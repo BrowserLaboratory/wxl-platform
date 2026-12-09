@@ -199,7 +199,7 @@ function initRepo(): Repo {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'wxl-pre-commit-')))
   const home = join(base, 'home')
   mkdirSync(home)
-  writeFileSync(join(home, 'gitconfig'), '[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n')
+  writeFileSync(join(home, 'gitconfig'), '[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n')
   const dir = join(base, '暫存 repo')
   mkdirSync(dir)
   const repo: Repo = { base, dir, env: isolatedEnv(home) }

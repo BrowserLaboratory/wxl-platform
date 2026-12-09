@@ -87,7 +87,10 @@
 #    discards the changed lock when the hook fails, so the hook puts the files
 #    back and drops the entry (O5).
 #    Besides _redirects the hook writes no index entry under platform/ and
-#    does not undo its push's, so it runs none of these commands itself. Their
+#    does not undo its push's, with one exception: in the S50 clause 3 state
+#    (the working tree under platform/ equals HEAD, so the push's patch is
+#    empty) it completes git's own `checkout --no-overlay <entry>^2` that git
+#    left undone. It runs none of the other commands itself. Their
 #    pathspecs start at the top level, so they work in any directory.
 
 set -euo pipefail
@@ -479,11 +482,12 @@ untracked_tree_child() {
     *) return 1 ;;
   esac
 }
-# When no file of a locale's folder is tracked, git lists its brief tree itself, platform/<L>/challenge/,
-# and no folder under it (S50 clause 1, S50-q3): the tree is expanded here, before the stash takes the
+# When no file under a locale's brief tree platform/<L>/challenge/ is tracked, git lists that tree
+# itself, and no folder under it (S50 clause 1, S50-q3): the tree is expanded here, before the stash takes the
 # files off the disk (D65), into the briefs it holds, one per `<tree><slug>/index.md` at exactly that
 # depth. The listing keeps git's ignore rules and reads `-z` output, so a newline in a name splits
-# nothing. platform/challenge/ is no brief tree: git lists the declaration folders inside it.
+# nothing. platform/challenge/ is no brief tree: while a file under platform/challenge/ is in the
+# index, git lists the declaration folders inside it.
 : > "$WORK/untracked-list"
 while IFS= read -r -d '' path; do
   if untracked_tree_child "$path"; then
@@ -537,12 +541,14 @@ if rest_dirty; then
   # S50 clause 3 (T-0058 item 1, D58): when the working tree under platform/ already equals HEAD
   # (a `git rm -r --cached` left the folder on disk, untracked), the patch git's push reverses
   # after it saved its entry is empty, and git stops with `No valid patches in input`. The
-  # push is run on a throwaway index first to see that state: HEAD's tree with the whole working
-  # tree under platform/ added, the way the push's own `git add` does it. Only in that state is
-  # the push's stderr held back; if it fails after the entry was gained and the index under
-  # platform/ equals HEAD (the push's `git add` put the untracked files in), the one step git
-  # left undone, putting the working tree and the index back to the entry's staged tree, is done
-  # here. Every other push, and every other failure, is what it was.
+  # push's own `git add` is replayed on a throwaway index first to see that state: HEAD's tree with
+  # the whole working tree under platform/ added. Only in that state is the push's stderr held back;
+  # if it fails after the entry was gained and the index under platform/ equals HEAD (the push's
+  # `git add` put the untracked files in), the one step git left undone, putting the working tree
+  # and the index back to the entry's staged tree, is done here. The hook does not check that the
+  # failure was the empty patch: in that state any failure of the push that left an entry and an
+  # index equal to HEAD under platform/ is treated so, and its stderr is not printed. Every push
+  # outside that state is what it was.
   EMPTY_PATCH=false
   GIT_INDEX_FILE="$WORK/probe-index" git read-tree HEAD
   GIT_INDEX_FILE="$WORK/probe-index" git -c core.safecrlf=false add -A -- "${REST[@]}"
@@ -564,7 +570,7 @@ if rest_dirty; then
     OWN_ENTRY=$after
   fi
   if [ "$pushed" -ne 0 ] && [ "$EMPTY_PATCH" = true ] && [ -n "$OWN_ENTRY" ] && git diff-index --quiet --cached HEAD -- "${REST[@]}"; then
-    git checkout --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
+    git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
     pushed=0
   fi
   if [ "$pushed" -ne 0 ]; then

@@ -20,9 +20,11 @@ the common case:
 2. 0007 W4 names nothing when a whole tree is untracked: git lists the tree itself, a path no W4
    pattern matches. In the new layout a teacher adding a translation creates a whole untracked
    `platform/<L>/` folder, which git lists as `platform/<L>/`.
-3. W4 prints a directory name with its control characters to the teacher's terminal (TB-S4). Since
-   T-0077 the listing is described by the generator's TypeScript (`--describe-untracked`, D65),
-   where escaping is simple.
+3. W4 and W6 print a directory or slug name with its control characters to the teacher's terminal
+   (TB-S4). Since T-0077 the W4 listing is described by the generator's TypeScript
+   (`--describe-untracked`, D65), and the W6 lines are the generator's (`briefFaultLine`), so escaping
+   is simple in both. The hook's other lines (the validator's, `restore_entry`'s symbolic-link lines)
+   are not touched.
 
 This ticket starts after T-0077 lands: it changes the hook and the generator's untracked-directory
 description as T-0077 leaves them (W4b's wording, S-§4.5). Reproductions are in T-0058's file and in
@@ -38,7 +40,8 @@ row S50, S-§4.5 (W4b), constraint T7, "Trust boundaries › Area S" TB-S4; T-00
 
 A commit that only removes a translation directory from the index (`git rm -r --cached`) exits 0
 and stages `_redirects` with that locale's rules re-targeted; W4 names a whole untracked locale
-folder; W4 prints control characters in a directory name escaped.
+folder; W4 and W6 print control characters in a directory or slug name escaped (D140's escape
+without its quotes).
 
 ## Acceptance criteria
 
@@ -65,11 +68,11 @@ creating the temporary range and deleting them each need the user's approval fir
 
 ## 給使用者（zh-TW）
 
-T-0058 整張搬進這個 epic（D72）：pre-commit hook 三個原本就有的問題。一是只用 `git rm -r --cached` 把翻譯目錄移出 index 時，stash 會中斷、結束在 O5；二是整個語系資料夾都沒被追蹤時，W4 什麼都不列——新版面下老師新增一個語系的翻譯，正好就是這種情況；三是 W4 會把目錄名稱裡的控制字元原樣印到終端機。這張票在 T-0077 改好 hook 之後才開始，把三個問題修掉並各補測試。它是短連結區最後一張票，所以第 8 階段要把 V-S1–V-S7 全部重跑一次（Cloudflare 預覽、暫時的 GitHub Pages 靶場與暫存 clone，推分支與建立靶場前都會先問你）。要確認的決策只有 D72。
+T-0058 整張搬進這個 epic（D72）：pre-commit hook 三個原本就有的問題。一是只用 `git rm -r --cached` 把翻譯目錄移出 index 時，stash 會中斷、結束在 O5；二是整個語系資料夾都沒被追蹤時，W4 什麼都不列——新版面下老師新增一個語系的翻譯，正好就是這種情況；三是 W4 與 W6 會把目錄或 slug 名稱裡的控制字元原樣印到終端機（這張票改成跳脫後再印；hook 的其他行，例如驗證器與 `restore_entry` 的符號連結訊息，名稱仍照原樣印出）。這張票在 T-0077 改好 hook 之後才開始，把三個問題修掉並各補測試。它是短連結區最後一張票，所以第 8 階段要把 V-S1–V-S7 全部重跑一次（Cloudflare 預覽、暫時的 GitHub Pages 靶場與暫存 clone，推分支與建立靶場前都會先問你）。要確認的決策只有 D72。
 
 ## Test plan (stage 5)
 
-Approved under the user's standing authorization (renewed 2026-12-08; see Comments). This is revision 2: one review round, which resolved four findings (see "Changes in revision 2" at the end). It was drafted at `0d277fa`, which is `origin/main` (`18fd7a1`, T-0077's squash) plus ticket-record commits. It is checked against these sources:
+Approved under the user's standing authorization (renewed 2026-12-08; see Comments). This is revision 2: one review round, which resolved four findings (see "Changes in revision 2" at the end). It was drafted on `bba893e`. `0d277fa` (the ticket-record commit on the same `origin/main` `18fd7a1`, T-0077's squash) has the same tree: `git diff --stat 0d277fa bba893e` prints nothing, so every `path:line` below reads the same at either commit. It is checked against these sources:
 
 - `spec.en.md` revision 2: AC-32, AC-58 and TB6.
 - `traceability.md` revision 2: row S50, S-§4.5 W4b, the W6a–W6d table, TB-S4, D58, D64, D65, D72, D126, D150, constraint T7, S62 and V-S4.
@@ -133,6 +136,58 @@ Open items S50-q1 to S50-q5 follow the table. They are settled at `/tdd` or put 
 | V-S4 names no Browser panel action (two findings) | V-S4 opens `/en/c/998` and `/zh-TW/c/998` in new tabs with no stored preference. Each must land on `/challenge/en-only/` and show the English page, not the not-found page. The line and `wxl-locale` are recorded. |
 | W6 names left raw | A new W6 row covers W6a, W6b, W6c and W6d with escaped `present` and `missing` paths, on both P. S50-q2 is resolved and no longer a gap. |
 
+## Stage 6 review
+
+Reviewed on 2026-12-09 with the project `code-review` skill. Full findings:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0078.md`; one disposition per finding:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0078-disposition.md`.
+
+**Surface.** Committed layer, base and merge-base `bba893e`, HEAD `8b96262` (branch
+`tickets/T-0078/hook-cached-removal-and-untracked-tree`): two commits, one captured diff; this ticket file excluded as
+the record. Entry: `status: review`, ACs 1-4 checked; AC 5 and AC 6 wait for stages 8 and 9.
+
+**Method.** `harness-reviewer` (Opus 5.5, high), read-only, Read/Glob/Grep only, one axis each (Standards, Spec).
+Every finding was classed by the fixed rule stated at the top of the disposition file (the same as T-0077's). One fix
+round followed; a checker then read only the fixed items.
+
+**Counts.** 37 findings: Standards 21 (0 high, 1 medium, 20 low), Spec 16 (0 high, 1 medium, 15 low). Dispositions:
+20 fixed in this ticket, 5 decided under the standing authorization (STD-9, STD-12, F2, F3, F9), 3 another ticket or
+step (F7, F10 behaviour half, F11), 9 quality-only cleanup not taken (STD-13, SMELL-1 to SMELL-8).
+
+**The worst issue on each axis.** Standards, STD-1: the hook's header point 7 said it writes no index entry under
+`platform/` and does not complete the push, which the new cached-only branch does. Spec, F1: the probe and remedy
+trigger is wider than S50 clause 3, so two more states change from O5 to O2 with no test.
+
+**What was fixed.** The hook's comments (STD-1, 3, 4, 5; F10's comment half); `--quiet` and a stderr assertion on the
+remedy (STD-2, F4); two cases for the states F1 names (both give O2, no remedy change needed); an H45 case for the W4b
+expansion (F5); `LC_ALL=C` for the negative `No valid patches` assertion (F6); auto maintenance off in the fixture
+(F12); whole-line equality in row 1 (F14); `process.execPath` (F15); a `git commit -a` case (F16); the Windows
+symbolic-link sub-case skips with a stated reason (STD-11); traceability revision 2.7 (F8); this ticket's wording and
+reproducing commands (STD-6, 7, 8, 10, F13). Test count 320 to 330 in the two files; full suite 154 files, 7312 tests.
+
+**Open after the checker (listed to the user).** Two P1 items: F6 is partly fixed (two cached-only cases, whole
+challenge and VM10, 4 tests, still run without `LC_ALL=C`), and STD-10 is partly fixed (reproducing commands missing for
+four mutation claims). P2: the "Red today" count (6 failed) measured 4 failed, 2 passed; two more traceability passages
+(lines 199 and 1798) still say the hook prints raw names; `unprefixedLines` runs in the four row 5 tests only.
+Details in the disposition file's "Open after the checker".
+
+## Stage 7 security review
+
+Reviewed on 2026-12-09 with the project `security-review` skill (`.claude/skills/security-review/SKILL.md`). Report:
+`.proj.specs/0010-primary-locale-layout/review/security-T-0078.md` (zh-TW).
+
+- Surface: base `bba893e`, HEAD `8b96262`; the committed layer is the whole review.
+- Method: one candidate reviewer listed 8 candidates (C1 to C8) without judging them; each candidate then went to its
+  own independent reviewer for false-positive validation. All `harness-reviewer`, read-only; nothing was executed.
+- Result: **0 confirmed, 8 rejected as false positives.** Most of the underlying behaviours are real but are not new in
+  this change, cross no trust boundary, or fall under the method's exclusions.
+- Residual notes for the epic's chain analysis (not defects of this ticket): C1 (the validator's `✗`, `⊘`, `✓` and
+  message lines still print names raw; TB6's wording reads wider than TB-S4), C2 (the `restore_entry` symbolic-link
+  messages print raw paths), C4 (`challenge-numbers.ts:118` does not escape DEL and C1 in a `number` fault) and C7
+  (a wholly untracked `platform/challenge/` gets no W4a line; the same class as T-0058 item 2; candidate ticket, listed
+  at close-out). C3 (bidi and zero-width characters) is accepted by D140 and R-11.
+- This is not a claim that the whole project is secure.
+
 ## Comments
 
 ### 2026-12-09 (parent, new session; standing authorization renewed)
@@ -142,7 +197,7 @@ Open items S50-q1 to S50-q5 follow the table. They are settled at `/tdd` or put 
   provided the decision follows the approved test plan, the spec and the agent's recommendation, and is listed to the
   user. Epic 0011 comes after the release (the user's answer the same day: 「排在推版之後」).
 - Not in scope, still stopped for the user in person: creating or deleting a GitHub repository, including stage 8's temporary ranges; pushing the stage 8 fixture branches (`stage8/T-0078`, `stage8/T-0078-en`) and deleting them afterwards; any release (`v*` tag); RP2; RP5; any step that needs the user's npm login.
-- Test plan (stage 5) drafted against `bba893e`, reviewed by two independent Opus 5.5 reviewers on a frozen rubric
+- Test plan (stage 5) drafted on `bba893e` (same tree as `0d277fa`; see the plan's header), reviewed by two independent Opus 5.5 reviewers on a frozen rubric
   (coverage and correctness), revised once, re-checked; approved under the authorization above and listed to the user.
   The parent corrected two cases of the W6 row after the reviewer's re-check (both P0 against D64 and D69; one fix round only, so the parent applied the reviewer's stated fix): W6c writes the brief at P (a translation-only brief also faults `missing-primary`, S35 (iv)); W6d uses the old-layout path `platform/challenge/c\u001bd/index.md` (a page directly in `platform/` is no `old-layout` fault, `scripts/generate-redirects.ts:468-472`).
 - Decisions confirmed under the same authorization and listed to the user: D72.
@@ -223,4 +278,79 @@ Header per `docs/agents/workflow.md:115`. Commands: root `pnpm test --run` (154 
 | Ticket record, T-0058's `revisit_when` fires | no test | not measured | AC-6 | stage 9: the Comments entry on T-0058 after the squash merge |
 | V-S1 to V-S7 (0010-S50, stage 8) | no unit; terminal and Browser panel rows on the F-1, F-2 and temporary GitHub Pages previews | not measured | AC-5 (AC-58) | stage 8: they need the pushed branches, the previews and the user's approval for pushing and for the temporary range |
 
-Notes: the per-describe counts were taken from the vitest JSON report of the run above. The 320 total equals the executor's earlier `320 tests passed`. The coverage column stays "not measured" because no `@vitest/coverage-*` package is installed in `node_modules`; the executor's mutation checks (revert of the fix, escape removed, expansion removed) stand in for line coverage on rows 1 to 5. No AC checkbox or status was changed.
+Notes: the per-describe counts were taken from the vitest JSON report of the run above. The 320 total equals the executor's earlier `320 tests passed`. The coverage column stays "not measured" because no `@vitest/coverage-*` package is installed in `node_modules`; the executor's mutation checks (revert of the fix, escape removed, expansion removed) stand in for line coverage on rows 1 to 5. This stage 5 entry changed no AC checkbox or status. The stage 6 entry move (`status: review`, ACs 1–4 checked) was made by the parent in commit `8b96262`.
+
+### 2026-12-09 (executor, stage 6 fix round)
+
+Reproducing commands for claims above. Each uses `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run <file> -t <name>`, git 2.54.0, run in this worktree, the file restored afterwards from a saved copy.
+
+- "Red today ... (reproduced with git 2.54.0)": put `git show 18fd7a1:scripts/pre-commit.sh` over `scripts/pre-commit.sh`, then run `tests/pre-commit-sh.test.ts -t "whole untracked locale folder"`: 4 failed, 2 passed (corrected by the parent after the fix check re-ran it); the row 1 cases fail with `platform/<T>/challenge/door/: expected [] to have a length of 1 but got +0`. Row 5 (`-t "other states with the working tree|cached-only removal"`) fails with git's `error: No valid patches in input (allow with "--allow-empty")` and exit 1.
+- `const dir = raw`: `sed -i '' 's/const dir = escapeName(raw)/const dir = raw/' scripts/generate-redirects.ts`; `tests/unit/site/redirects.test.ts -t "describe-untracked"` gives 2 failed; `tests/pre-commit-sh.test.ts -t "W4 names with control"` gives 4 failed.
+- `git ls-files` without `-z`, newline split: `sed -i '' 's/git ls-files -z --others --exclude-standard -- "\$tree" > "\$WORK\/tree-files"/git ls-files --others --exclude-standard -- "$tree" | tr "\\n" "\\0" > "$WORK\/tree-files"/' scripts/pre-commit.sh`; `-t "wholly untracked locale folder is printed escaped"` gives 2 failed.
+- `EMPTY_PATCH=false` forced: `sed -i '' 's/^  PUSH_STARTED=true$/  PUSH_STARTED=true; EMPTY_PATCH=false/' scripts/pre-commit.sh`; `-t "cached-only removal"` gives 12 failed, 2 passed (the stage 6 additions included).
+- Expansion removed (also under `/bin/bash` 3.2): `sed -i '' 's#        \*/index.md) ;;#        */xindex.md) ;;#' scripts/pre-commit.sh`; `-t "H45: W4b"` gives 2 failed.
+- The other mutations of the stage 5 table (an `escapeName` that also escapes non-ASCII; skipping `escapeName` for the primary locale's tree) are one-line edits of `escapeName` and `untrackedLines` in `scripts/generate-redirects.ts`, as described in their rows.
+
+Stage 6 dispositions applied in this round (parent's list, "fixed in this ticket"):
+- Comments of `scripts/pre-commit.sh` made true: header point 7 (the hook completes git's own `checkout --no-overlay <entry>^2` in the S50 clause 3 state), the push-stderr and "every other push" sentence, the throwaway index (the push's own `git add` is replayed there), the expansion trigger, and the `platform/challenge/` comment.
+- The remedy's `git checkout` has `--quiet`. git 2.54.0 prints nothing for it either way (checked by removing the flag: the new stderr assertion stays green), so this is a first-run green with the mutation check "a stray unprefixed line after the remedy" (4 failed).
+- F1: two new cases (staged edit reverted in the working tree; new file git-added then deleted), both P. On `18fd7a1`'s hook both exit 1 with git's `No valid patches` (O5, the working tree restored by that path); on this branch both give O2 with the index holding exactly the staged content and the working tree as it was. No remedy change was needed.
+- F16: `git commit -a` after a cached-only removal (the hook runs on `index.lock`), both P, exit 0 and the committed `_redirects` re-targeted; green on first run (it fails on `18fd7a1`'s hook with the same O5 text, so the case guards the fix).
+- F5: H45 case for the W4b expansion under a wholly untracked locale folder with W3 forced, both P (row 1's body is now `expectWholeUntrackedLocale`, shared); mutation above.
+- F6: the cached-only runs set `LC_ALL=C`, so git's English `No valid patches` text is what the negative assertion looks for. Proof: with `if [ "$EMPTY_PATCH" = true ]` forced false the assertion fails with `expected 'error: No valid patches in input (all…' not to contain 'No valid patches'`; under the zh-TW git locale that assertion could not fail.
+- F12: the fixture's gitconfig sets `maintenance.auto = false` and `gc.auto = 0`.
+- F14: row 1 counts whole lines with `w4bLine`. F15: `redirects.test.ts` spawns `process.execPath`. STD-11: the symbolic-link sub-case is its own `it.skipIf(process.platform === 'win32')` with the reason in its title.
+- F8: `traceability.md` revision 2.7 (wording only): W4 and W6 names are escaped since this ticket.
+
+### 2026-12-09 (parent, stage 6 and 7 dispositions; 依使用者授權核准)
+
+- The dispositions in `code-review-T-0078-disposition.md` and the stage 7 judgements in `security-T-0078.md` were made
+  by the parent under the user's standing authorization (quoted in the first Comments entry; scope "this ticket's
+  stages 5-9") and are listed to the user. The rule is T-0077's fixed rule (a) to (e).
+- Decided under the standing authorization: STD-9 (coverage stays "not measured", as in earlier tickets); STD-12 (the
+  wording is in the branch commit message; the squash message is written anew with `tw-emoji-commit` at landing and
+  uses 語系資料夾); F2 (the probe's blobs are the same objects the stash writes, local, unreachable after the drop,
+  pruned by gc); F3 (a probe failure is a new early failure point with git's own error; accepted); F9 (quote and
+  backslash escaping, approved as S50-q1).
+- Another ticket or step: F7 and security C1, C2, C4 (other hook lines print names raw, outside TB-S4; input for the
+  epic's chain analysis); F10's behaviour half and C7 (a wholly untracked `platform/challenge/`; candidate ticket,
+  listed at close-out); F11 (residual O5 variants, untrack-and-ignore and sparse checkout; not regressions).
+  Quality-only cleanup, not this ticket: STD-13, SMELL-1 to SMELL-8.
+- The checker left two P1 items open (F6 partly, STD-10 partly) and some P2 items; they are listed in the disposition
+  file and in "Stage 6 review" above. One correction to the executor's entry above: the "Red today" reproduction on
+  `18fd7a1`'s hook with `-t "whole untracked locale folder"` gives 4 failed, 2 passed (the checker reran it), not 6
+  and 2; the red result holds.
+- Fix-round commands and results (git 2.54.0, this worktree):
+  - `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`, run three times: 2 files passed, 330/330 each time (320 before the round).
+  - `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run`: exit 0, 154 files, 7312 tests passed.
+  - Red and mutation checks, files restored from saved copies afterwards: main's hook (`18fd7a1`) over `pre-commit.sh`: the F1 states and F16 fail with `No valid patches` (exit 1), the row 1 cases fail with `expected [] to have a length of 1`; `const dir = raw`: 2 + 4 failed; `ls-files` without `-z`: 2 failed; `EMPTY_PATCH=false` forced: 12 failed in the cached-only tests; expansion removed under bash 3.2: 2 H45 failed; a stray stderr line: 4 failed; forced-false `EMPTY_PATCH` branch: the `LC_ALL=C` `No valid patches` assertion fails. First-run greens (recorded with a mutation check): the `--quiet` remedy (git prints nothing either way), the `git commit -a` case.
+  - The checker's independent reruns on a scratch copy: `EMPTY_PATCH=false` sed 12 failed, 2 passed; `xindex.md` 2 failed; `ls-files` without `-z` 2 failed; `const dir = raw` 2 and 4 failed; seven further F1-style states all gave O2 with index, files and untracked list unchanged. `git status` showed only the six expected files modified.
+
+
+### 2026-12-09 (parent, after the stage 6 fix check: two P1 closed by the parent; 依使用者授權核准)
+
+The fix check left two P1 (one fix round only, so the parent applied them directly, under the user's standing
+authorization quoted above, and listed them to the user). Commands run in this worktree on 2026-12-09 with the prefix
+`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`; each mutation was undone by copying
+the saved file back, and `pnpm vitest run tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts` then gave
+330 passed.
+
+- F6, the two cases it missed: "a cached-only removal of the whole challenge" and "a cached-only removal of door's
+  primary brief alone is refused with VM10" now run the hook with `GIT_ENGLISH` (`LC_ALL=C`). Proof, the checker's own
+  mutation: remove ` 2> "$WORK/push-err"` from the push in the `EMPTY_PATCH` branch (`scripts/pre-commit.sh:561`), so
+  git's text reaches the terminal; `pnpm vitest run tests/pre-commit-sh.test.ts -t "a cached-only removal of (the
+  whole challenge|door's primary brief alone)"` → 4 failed (both cases, both P); restored → 4 passed.
+- STD-10, mutation claims without a command (each: edit, `pnpm vitest run <file> -t "<filter>"`, result):
+  - M1, `escapeName` also escapes non-ASCII: insert
+    `s = s.replace(/[^\x00-\x7f]/gu, (c) => "\\u" + c.codePointAt(0).toString(16))` as the first line of `escapeName`
+    (`scripts/generate-redirects.ts:557`); `tests/unit/site/redirects.test.ts -t "prints unchanged"` → 2 failed.
+  - M2, `untrackedLines` skips the escape for the primary locale's tree:
+    `sed -i '' "s|    const dir = escapeName(raw)|    const dir = raw.startsWith(\`platform/\${primary}/\`) ? raw : escapeName(raw)|" scripts/generate-redirects.ts`;
+    `-t "printed escaped"` → 2 failed.
+  - M3, a stray unprefixed stderr line after the remedy: add `echo stray >&2` on the line after
+    `git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"` (`scripts/pre-commit.sh:573`);
+    `tests/pre-commit-sh.test.ts -t "cached-only"` → 4 failed, 10 passed.
+  - M4, F6's "`EMPTY_PATCH` forced false" names the push branch: `sed -i '' '560s/if \[ "$EMPTY_PATCH" = true \]; then/if false; then/' scripts/pre-commit.sh`;
+    `-t "cached-only|other states"` → 16 failed, 2 passed.
+- P2 from the check, also closed: the "Red today" count above is corrected to 4 failed, 2 passed (the check re-ran
+  it); traceability's D140 row and B-T2 row (the two passages item 11 did not cite) are brought in line with revision 2.7.

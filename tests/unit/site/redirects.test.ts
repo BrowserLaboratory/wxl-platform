@@ -939,7 +939,7 @@ describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) =
     const list = join(root, '.list')
     writeFileSync(list, dirs.map((d) => `${d}\0`).join(''))
     const run = spawnSync(
-      'node',
+      process.execPath,
       ['--experimental-strip-types', join(REPO_ROOT, 'scripts/generate-redirects.ts'), '--describe-untracked', list, '--root', root],
       { encoding: 'utf8' },
     )
