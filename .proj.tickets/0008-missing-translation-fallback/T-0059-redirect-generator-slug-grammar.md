@@ -2,12 +2,8 @@
 id: T-0059
 title: The redirect generator refuses a slug outside the grammar or shadowed by a number
 epic: 0008-missing-translation-fallback
-status: pending
+status: done
 blocked_by: []
-pending_reason: "Recorded by T-0056's security review (S-1, S-4) as predating that ticket, widened from two rule forms to four; raised as N-3 by 0008's chain analysis. Opened as pending under the user's standing instruction of 2026-11-06; the user confirmed on 2026-11-06 that it stays pending until they schedule it."
-pending_evidence: "review/security-T-0056.md S-1 and S-4; review/chain-analysis.md C-4 and N-3. Of the tools that write _redirects, none checks the slug grammar; create:challenge (scripts/create-challenge.ts:96, with the regex at :39) and the copy control (.vitepress/challenge/shortLink.ts:91) do. generate-redirects.ts and challenge-numbers.ts take directory names as they are. On wxl.browserlab.online, /en/c/%2F%2Fevil.example redirects to the same-origin /challenge/%2F%2Fevil.example/ (curl, 2026-11-06)."
-pending_on: 2026-11-06
-revisit_when: "When T-0077 lands."
 ---
 
 ## Context
@@ -29,9 +25,9 @@ outside the slug grammar, or an all-digit slug equal to another challenge's padd
 
 ## Acceptance criteria
 
-- [ ] A directory name outside the slug grammar stops `redirects:generate` with a message naming it, with a test
-- [ ] An all-digit slug equal to another challenge's padded number stops it the same way, with a test; a slug equal to its own challenge's padded number does not, with a test
-- [ ] The hook and CI report the same refusal, as they report a number clash today
+- [x] A directory name outside the slug grammar stops `redirects:generate` with a message naming it, with a test
+- [x] An all-digit slug equal to another challenge's padded number stops it the same way, with a test; a slug equal to its own challenge's padded number does not, with a test
+- [x] The hook and CI report the same refusal, as they report a number clash today
 
 ## 給使用者（zh-TW）
 
@@ -48,3 +44,11 @@ old `revisit_when`. Its scope is now part of **T-0077**, the layout switch
 (`.proj.tickets/0010-primary-locale-layout/`), approved with stage 4's breakdown under the user's
 standing authorization of 2026-11-15. `revisit_when` is rewritten to "When T-0077 lands"; the ticket
 stays `pending` until then.
+
+### 2026-12-09 — landed with T-0077
+
+The `revisit_when` "When T-0077 lands" fired: T-0077 landed on `main` as `18fd7a1` (squash of PR #95,
+2026-11-22), carrying this ticket's scope whole (D72, row S51, constraint T7 of
+`.proj.specs/0010-primary-locale-layout/traceability.md`); evidence in T-0077's "Stage 9 land" and
+"Stage 8 end-to-end". The three acceptance criteria are met in the new layout by T-0077's
+criterion S51 (checked in its ticket), so they are checked here. Status set to `done`; the `pending_*` and `revisit_when` fields are removed.
