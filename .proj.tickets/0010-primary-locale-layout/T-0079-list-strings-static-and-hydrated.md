@@ -2,7 +2,7 @@
 id: T-0079
 title: Every Traditional Chinese list string is right in static HTML and after hydration
 epic: 0010-primary-locale-layout
-status: processing
+status: review
 blocked_by: [T-0077]
 ---
 
@@ -52,28 +52,28 @@ gets an empty list and one LW1 warning per component instance.
 
 ## Acceptance criteria
 
-- [ ] L23: for each (`P`, `localeIndex`) of the four, with the runtime locale the other one, the
+- [x] L23: for each (`P`, `localeIndex`) of the four, with the runtime locale the other one, the
   component renders `lists[pageLocale]` and CS3–CS10 and CH1 in the page locale, in SSR and after
   mount (AC-22)
-- [ ] L24, L25: CS1 and CS2 from the list page's `title` and `subtitle`; CS10 in static HTML and
+- [x] L24, L25: CS1 and CS2 from the list page's `title` and `subtitle`; CS10 in static HTML and
   after filtering to zero (AC-22)
-- [ ] L26: dates are the UTC calendar day in the page locale's tag in three time zones (AC-22)
-- [ ] L27, L28: borrowed entries' mark and `lang` in static HTML; none in the primary list (AC-22)
-- [ ] L30, L31: home counts and latest cards over `lists[pageLocale]`; search, filters, sort and the
+- [x] L26: dates are the UTC calendar day in the page locale's tag in three time zones (AC-22)
+- [x] L27, L28: borrowed entries' mark and `lang` in static HTML; none in the primary list (AC-22)
+- [x] L30, L31: home counts and latest cards over `lists[pageLocale]`; search, filters, sort and the
   solved badge on borrowed entries (AC-22)
-- [ ] L32, L45: a missing prop or a missing locale key renders an empty list without throwing; LW1
+- [x] L32, L45: a missing prop or a missing locale key renders an empty list without throwing; LW1
   once per component instance, only for a missing prop (AC-22)
-- [ ] L33: `tests/site-smoke/list-strings.spec.ts` on the upstream test build, JavaScript disabled and after
+- [x] L33: `tests/site-smoke/list-strings.spec.ts` on the upstream test build, JavaScript disabled and after
   hydration, for both lists and both home pages; paths from D54's helper (AC-22)
-- [ ] L46: the list pages' `<meta name="description">` is the site's description and the subtitle
+- [x] L46: the list pages' `<meta name="description">` is the site's description and the subtitle
   only in `header p`, checked in `list-strings.spec.ts` (AC-22)
 - [ ] L44: stage 6 confirms LH1–LH5 on the epic's diff, in both languages where a passage has two;
   this ticket writes LH1's list-title row removal; T-0077 wrote LH1's difficulty-badge clause, LH2,
   LH3 and LH4, the passages the switch made false; LH5's sentence on the renamed prop is release-note
   input, which the close-out collects with B89 (AC-26)
-- [ ] T-0060's first criterion: the cause of the sort-direction and view-mode `title`s (the
+- [x] T-0060's first criterion: the cause of the sort-direction and view-mode `title`s (the
   placeholder's, or their own) is recorded in Comments at stage 5
-- [ ] "Overridden contracts › Area L": the toolbar row, the dates row, the home-strings row and LW1 in
+- [x] "Overridden contracts › Area L": the toolbar row, the dates row, the home-strings row and LW1 in
   the prop row change only as stated
 - [ ] VL1–VL9 (AC-57), as below
 - [ ] After landing, T-0060 is set to `done` after the merge, its `pending_*` fields and
