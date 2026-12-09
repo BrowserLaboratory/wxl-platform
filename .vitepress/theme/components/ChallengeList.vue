@@ -10,6 +10,7 @@ import { useProgressBlockReason } from '../composables/useSessionGate'
 import type { ShortLinkLocale } from '../../challenge/shortLink'
 import { pageLocaleOf } from '../i18n'
 import { primaryLocale } from '../i18n/primaryLocale'
+import { LOCALE_LANG } from '../../locales'
 
 const { t } = useI18n()
 const { localeIndex, frontmatter, page } = useData()
@@ -252,7 +253,7 @@ function paddedId(c: ChallengeData): string {
  */
 function formatDate(d: string | null | undefined): string {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(pageLocale.value === 'zh-TW' ? 'zh-TW' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+  return new Date(d).toLocaleDateString(LOCALE_LANG[pageLocale.value], { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 function toggleSortDir(): void {

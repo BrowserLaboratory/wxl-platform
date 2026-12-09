@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, config } from '@vue/test-utils'
+import { LOCALE_LANG } from '../../../.vitepress/locales'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
@@ -1404,7 +1405,7 @@ const utcDay = (tag: string, date: string) =>
   new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 
 describe.each(['en', 'zh-TW'] as const)('ChallengeList dates, page %s (L26)', (page) => {
-  const tag = page === 'zh-TW' ? 'zh-TW' : 'en-US'
+  const tag = LOCALE_LANG[page]
   const lists = TWO_LISTS(page)
 
   beforeEach(() => {

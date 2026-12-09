@@ -7,8 +7,9 @@ import { LOCALES, type Locale } from '../../.vitepress/locales.ts'
 
 // 0010 L33, L46 (T-0079): on the test build (`WXL_SMOKE_PAGES=1 pnpm build`, served by `vitepress
 // preview`), each list page and each home page shows its strings in its own locale in the HTML as
-// served (JavaScript disabled) and after hydration, and the dates read the same in both states in a
-// reader's zone that is not the build's. Every URL comes from `localePath` (D54) and every expected
+// served (JavaScript disabled) and after hydration, and the dates read the same in both states for a
+// reader in UTC+8. That date check discriminates only when the build runs in UTC (`TZ=UTC`), as CI's
+// site-smoke job sets; a build in UTC+8 passes it without testing D45. Every URL comes from `localePath` (D54) and every expected
 // value from the string tables, the page's own frontmatter or the other state of the same page, never
 // from a literal locale prefix or a literal string, so the same suite passes in a range whose
 // primary locale is English (L-f).
@@ -41,7 +42,7 @@ async function staticPage(browser: Browser) {
   return { context, page: await context.newPage() }
 }
 
-/** A reader in the zone of the D45 defect (the build is UTC, this reader UTC+8) who stored `locale`. */
+/** A reader in the zone of the D45 defect (when the build runs in UTC, as CI's site-smoke job sets, this reader is UTC+8) who stored `locale`. */
 async function hydratedPage(browser: Browser, locale: Locale) {
   const context = await browser.newContext({
     baseURL: baseURL(),
@@ -65,10 +66,11 @@ const text = async (locator: ReturnType<Page['locator']>) => (await locator.firs
 /** What a list page shows: CS1-CS9 as texts and attributes, each read from its own element, plus the row dates. */
 async function listSnapshot(page: Page) {
   const root = page.locator('div.max-w-screen-xl:has([data-list-count])')
-  const header = page.locator('header:has(h1)')
+  // The list's own header, whether it holds the h1, the subtitle, both or neither (a range may leave either out).
+  const header = root.locator('header').first()
   const selects = root.locator('select')
   return {
-    h1: await text(header.locator('h1')),
+    h1: (await header.locator('h1').count()) ? await text(header.locator('h1')) : null,
     subtitle: (await header.locator('p').count()) ? await text(header.locator('p')) : null,
     placeholder: await root.locator('input[type=text]').getAttribute('placeholder'),
     allDifficulties: await text(selects.nth(0).locator('option[value=""]')),
@@ -88,10 +90,10 @@ function expectListStrings(shot: Awaited<ReturnType<typeof listSnapshot>>, local
   const own = messages(locale).challenge_list
   const foreign = messages(otherOf(locale)).challenge_list
   const fm = frontmatterOf(locale, 'challenges.md')
-  expect(fm.title, 'challenges.md frontmatter title').toEqual(expect.any(String))
-  expect(fm.subtitle, 'challenges.md frontmatter subtitle').toEqual(expect.any(String))
-  expect(shot.h1).toBe(fm.title)
-  expect(shot.subtitle).toBe(fm.subtitle)
+  // A range may leave the frontmatter title or subtitle out: then the element is absent, not empty.
+  const given = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
+  expect(shot.h1).toBe(given(fm.title))
+  expect(shot.subtitle).toBe(given(fm.subtitle))
   const strings: Array<[string | null, string, string]> = [
     [shot.placeholder, own.search_placeholder, foreign.search_placeholder],
     [shot.allDifficulties, own.all_difficulties, foreign.all_difficulties],
@@ -137,7 +139,7 @@ for (const L of LOCALES) {
       const after = await listSnapshot(reader.page)
       expectListStrings(after, L)
       expect(after.dates.length, 'the list has dated rows').toBeGreaterThan(0)
-      // The build is UTC and this reader is UTC+8: a zone-dependent date would read another day here.
+      // When the build runs in UTC, as CI's site-smoke job sets, and this reader is UTC+8, a zone-dependent date reads another day here.
       expect(after.dates).toEqual(before.dates)
       expect(after).toEqual(before)
     } finally {
@@ -185,8 +187,9 @@ for (const L of LOCALES) {
   test(`keeps the site description in <meta name="description"> and the subtitle only in header p: ${L}`, () => {
     const dist = (url: string) => readFileSync(join(ROOT, '.vitepress/dist', url.replace(/^\//, '').replace(/\/$/, '/index').replace(/^$/, 'index') + '.html'), 'utf8')
     const metaDescriptions = (html: string) => [...html.matchAll(/<meta\s+name="description"\s+content="([^"]*)"/g)].map((m) => m[1])
-    const subtitle = frontmatterOf(L, 'challenges.md').subtitle
-    expect(subtitle, 'challenges.md frontmatter subtitle').toEqual(expect.any(String))
+    const raw = frontmatterOf(L, 'challenges.md').subtitle
+    // A range may leave the subtitle out (L24, D44): the description checks still run, the subtitle ones do not.
+    const subtitle = typeof raw === 'string' && raw !== '' ? raw : null
     expect(frontmatterOf(L, 'index.md').description, 'the home page has no description of its own').toBeUndefined()
 
     const list = dist(localePath(L, 'challenges'))
@@ -194,12 +197,13 @@ for (const L of LOCALES) {
     const siteDescription = metaDescriptions(home)
     expect(siteDescription).toHaveLength(1)
     expect(metaDescriptions(list)).toEqual(siteDescription)
+    if (subtitle === null) return
     expect(siteDescription[0]).not.toBe(subtitle)
     const metaContents = [...list.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"/g)].map((m) => m[1])
-    for (const content of metaContents) expect(content).not.toContain(subtitle as string)
+    for (const content of metaContents) expect(content).not.toContain(subtitle)
     // Once in the whole page, and that once is the text of the header's `p`.
-    const occurrences = list.split(subtitle as string).length - 1
+    const occurrences = list.split(subtitle).length - 1
     expect(occurrences).toBe(1)
-    expect(list).toMatch(new RegExp(`<header[^>]*>[\\s\\S]*?<p[^>]*>${(subtitle as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`))
+    expect(list).toMatch(new RegExp(`<header[^>]*>[\\s\\S]*?<p[^>]*>${subtitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`))
   })
 }

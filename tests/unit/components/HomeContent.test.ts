@@ -3,6 +3,7 @@ import { mount, config } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
 import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
+import { LOCALE_LANG } from '../../../.vitepress/locales'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
 
@@ -348,7 +349,7 @@ const utcDay = (tag: string, date: string) =>
   new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 
 describe.each(['en', 'zh-TW'] as const)('HomeContent dates, page %s (L26, CH3)', (page) => {
-  const tag = page === 'zh-TW' ? 'zh-TW' : 'en-US'
+  const tag = LOCALE_LANG[page]
   const lists = TWO_LISTS(page)
   const expected = latestOf(lists[page]).map((c) => utcDay(tag, c.date!))
 

@@ -16,3 +16,9 @@ export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
   en: 'English',
   'zh-TW': 'Traditional Chinese',
 }
+
+/** Each locale's language tag: the `lang` of D8's locale table (D45), also the tag a date is formatted in. */
+export const LOCALE_LANG: Record<Locale, string> = {
+  en: 'en-US',
+  'zh-TW': 'zh-TW',
+}

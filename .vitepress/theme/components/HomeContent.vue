@@ -6,6 +6,7 @@ import type { ChallengeData, ChallengeLists } from '../../../platform/shared/cha
 import type { Locale } from '../../locales'
 import { pageLocaleOf } from '../i18n'
 import { primaryLocale } from '../i18n/primaryLocale'
+import { LOCALE_LANG } from '../../locales'
 
 const { t } = useI18n()
 const { localeIndex, page } = useData()
@@ -69,7 +70,7 @@ const difficultyBadge: Record<string, string> = {
 /** A date as the UTC calendar day in the PAGE locale's tag (L26, D45), whatever the runtime locale and the reader's zone. */
 function formatDate(d: string | null | undefined): string {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(pageLocale.value === 'zh-TW' ? 'zh-TW' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+  return new Date(d).toLocaleDateString(LOCALE_LANG[pageLocale.value], { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 </script>
 

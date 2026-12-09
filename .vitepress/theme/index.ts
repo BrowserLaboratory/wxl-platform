@@ -243,9 +243,7 @@ export default {
     // SourceViewer is used in challenge pages via markdown
     app.component('SourceViewer', SourceViewer)
 
-    // ChallengeList requires a `lists: ChallengeLists` prop (D40); each locale's challenges
-    // page (platform/<locale>/challenges.md) passes it via <ChallengeList :lists="data" />
-    // after loading the one data file.
+    // every page should pass `lists`; a missing prop renders an empty list and warns once (LW1, D40, L45)
     app.component('ChallengeList', ChallengeList)
 
     // HomeContent is used in each locale's home page (platform/<locale>/index.md) via <HomeContent :lists="data" />

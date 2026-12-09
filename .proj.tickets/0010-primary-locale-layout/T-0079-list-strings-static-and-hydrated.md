@@ -67,10 +67,12 @@ gets an empty list and one LW1 warning per component instance.
   hydration, for both lists and both home pages; paths from D54's helper (AC-22)
 - [x] L46: the list pages' `<meta name="description">` is the site's description and the subtitle
   only in `header p`, checked in `list-strings.spec.ts` (AC-22)
-- [ ] L44: stage 6 confirms LH1–LH5 on the epic's diff, in both languages where a passage has two;
+- [x] L44: stage 6 confirms LH1–LH5 on the epic's diff, in both languages where a passage has two;
   this ticket writes LH1's list-title row removal; T-0077 wrote LH1's difficulty-badge clause, LH2,
   LH3 and LH4, the passages the switch made false; LH5's sentence on the renamed prop is release-note
   input, which the close-out collects with B89 (AC-26)
+  (stage 6, 2026-12-09: LH1–LH4 confirmed, with F10's correction to LH1's badge passage; LH5 is deferred to the
+  close-out with B89, see "Stage 6 review")
 - [x] T-0060's first criterion: the cause of the sort-direction and view-mode `title`s (the
   placeholder's, or their own) is recorded in Comments at stage 5
 - [x] "Overridden contracts › Area L": the toolbar row, the dates row, the home-strings row and LW1 in
@@ -203,6 +205,52 @@ The ticket's rows reach VL1, VL2, VL4 and VL9. It claims the VL table, so it run
 | P1 hydration row 1 | Hydrate runtime `zh-TW` (page locale); row 4 uses SSR `en` / hydrate `zh-TW` in all four combinations | T-0060 Context (built `en`, read `zh-TW`) |
 | P1 L45 old prop | Non-empty `challenges` attr now asserts empty count, empty state, no rows; HomeContent total `0`, no latest section | spec.en.md AC-22; traceability L45 "Empty list as L32" |
 
+## Stage 6 review
+
+Records: [code-review-T-0079.md](../../.proj.specs/0010-primary-locale-layout/review/code-review-T-0079.md) (the findings,
+verbatim) and [code-review-T-0079-disposition.md](../../.proj.specs/0010-primary-locale-layout/review/code-review-T-0079-disposition.md)
+(one row per finding). Surface: committed layer, base `bba893e`, HEAD `ed83a69`; two `harness-reviewer` axes
+(Standards, Spec), Read, Glob and Grep only, no shell. 28 findings (16 Standards: 2 medium, 14 low; 12 Spec: all
+low). One fix round, then a read-only check of the fixed items.
+
+| Disposition | Findings |
+|---|---|
+| fixed in this ticket | 9 (STD-1, STD-2, STD-6, STD-8, F1, F6, F7, F10, F11; F1 = STD-6, F6 = STD-1, F11 = STD-2) |
+| decided under the standing authorization | 6 (STD-3, STD-4, STD-5, F2, F5, F12) |
+| another step | 3 (F3, F4, STD-7) |
+| quality-only cleanup, not this ticket | 10 (STD-9, F8, F9, SMELL-1 to SMELL-7) |
+
+- **Open after the check.** STD-8 carries two P1 items from the check, both in `tests/site-smoke/list-strings.spec.ts`
+  (`header:has(h1)` hides the subtitle of a page with no title; the L46 case still requires a string subtitle at :189).
+  F11's P2 (the L46 mutation was red at that precondition, not at the meta-description assertions) closes with the
+  second. Both must be fixed, with a mutation that keeps `subtitle` and adds `description:` with the same text, before
+  the ticket moves to stage 7's close and stage 8. The check's other P2 items (the spec file-header comment and
+  AGENTS.md do not name `TZ=UTC`; the `LOCALE_LANG` equality test passes by construction; a double import in
+  `HomeContent.vue`; "written" repeated in the English guide sentence) are quality-only.
+- **STD-4 clarified.** The Context sentence "not ordered" is outdated: `tickets.md`, "Open items for the user", item 5
+  leaves the two tickets unordered only until stage 5 finds a shared file; none was found, and T-0080 lands after
+  this ticket. The Comments line "This ticket must land before the next `v*` tag (T-0080 depends on it)" is right.
+- **STD-5.** `bba893e` is the base. `git diff --stat 0d277fa bba893e` is empty: the trees are identical, so the plan's
+  line numbers hold on both.
+- **STD-7, note for B88 / L-O3.** The zh-TW list h1 now shows the frontmatter title 挑戰 (GLOSSARY's avoided term);
+  a ticket that changes the term changes `platform/zh-TW/challenges.md`'s `title` with it.
+- **F3 and F4, release-note input for B89.** List pages need frontmatter `title` and `subtitle` (not `description`);
+  a missing `title` means no h1. LH5 is confirmed at the close-out, with B89.
+- **L44 result.** LH1–LH4 confirmed on the epic's diff, in both languages where a passage has two. Correction to
+  LH1's badge passage (F10): the badge prints the value written in the challenge declaration, as written, in both
+  interface languages, and the challenges that ship with WXL write it in lowercase English
+  (`platform/en/guide/index.md` and `platform/zh-TW/guide/index.md`, step 3; prose-audit PASS; the check found no P0/P1).
+  LH5 is deferred to the close-out with B89 (F4).
+
+## Stage 7 security review
+
+Record: [security-T-0079.md](../../.proj.specs/0010-primary-locale-layout/review/security-T-0079.md) (in Traditional
+Chinese). Two candidates, both about LW1's `console.warn` printing the page's `relativePath` unescaped (control
+characters, format specifiers); both judged false positives by independent reviewers. **Zero confirmed findings.**
+One low documentation observation (not a security defect): spec TB2's "Does not protect" column does not list LW1 among
+the messages that print names bare; for the close-out. The review read HEAD `ed83a69`, before the fix round; the fix
+round adds a constant locale-to-tag table, a CI environment variable and text, with no new data flow.
+
 ## Comments
 
 ### 2026-12-09 (parent, new session; standing authorization renewed)
@@ -316,3 +364,58 @@ Commands: root `pnpm test --run` (154 files, 7410 passed), `WXL_SMOKE_PAGES=1` b
 | Comment and record updates (row 25) | no new test; the components, site and i18n folders rerun green (50 files, 3358 passed) | not measured | "Overridden contracts › Area L" | stage 6 reads the diff |
 | Ticket records (row 26) | none | not measured | D134 / T-0060 `done` | applied by the parent after the merge, not on this branch |
 | VL1-VL9 | no unit | not measured | AC-57 | stage 8 on the previews (VL3, VL5-VL9 need the user's approval for pushing and for any temporary range) |
+
+### 2026-12-09 (parent, stage 6 and 7 dispositions; 依使用者授權核准)
+
+- The dispositions of `code-review-T-0079-disposition.md` were made by the parent under the user's standing
+  authorization (quoted in the first Comments entry above, 2026-12-08) and are listed to the user. The decisions and
+  the open items are in "Stage 6 review" and "Stage 7 security review".
+- Fix-round commands and results (executor; surface: Vitest + happy-dom for the unit rows, the built site under
+  Playwright for the smoke rows; not the Browser panel):
+
+| Command | Result |
+|---|---|
+| `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/i18n/locales.test.ts` (before the helper existed) | red: 3 failed, 9 passed |
+| the same env prefix, `pnpm vitest run tests/unit/components/ChallengeList.test.ts tests/unit/components/HomeContent.test.ts tests/unit/i18n tests/unit/site` | 29 files, 2839 passed |
+| `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`, then `pnpm test:smoke -- tests/site-smoke/list-strings.spec.ts` | 8 passed |
+| timeZone mutation: `sed` removes `timeZone: 'UTC'` from both components' `formatDate`, same `TZ=UTC` build, same smoke file | 4 failed (hydration cases `/en/challenges` and `/challenges`, home cases `/en/` and `/`), 4 passed; restored from copies, rebuilt, 8 passed |
+| L46 mutation: `cp platform/en/challenges.md` aside; `sed -i '' 's/^subtitle:/description:/' platform/en/challenges.md`; `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`; the same smoke file | 1 failed (the L46 case for en, at the frontmatter-subtitle precondition), 7 passed; file restored, rebuilt, 8 passed |
+| `python3 scripts/prose-audit/run.py platform/en/guide/index.md platform/zh-TW/guide/index.md` | verdict PASS (exit 0) |
+| final: same env prefix, `pnpm vitest run tests/unit/components/ChallengeList.test.ts tests/unit/components/HomeContent.test.ts tests/unit/i18n` | 14 files, 1649 passed |
+| final: same env prefix, `pnpm test --run` | 154 files, 7413 passed |
+| final: `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`; `pnpm test:smoke -- tests/site-smoke/list-strings.spec.ts` | 8 passed |
+
+- Corrections to the stage 5 entry (the entry itself is left as written; these commands are the reproduction its
+  "(verified)" claims lacked): the TZ note and row 21 are the timeZone mutation above, which turns **four** cases red
+  (the entry says tests 2 and 4; the executor's run counts the two hydration cases and the two home cases); row 23's
+  "not an isolated check" is superseded by the isolated L46 mutation above. Because STD-8 made the list cases skip
+  the h1 and subtitle assertions when the frontmatter value is missing, that rename now turns only the L46 case red,
+  by design, and at its precondition rather than at the meta-description assertions (F11's open P2).
+- Known state: the worktree holds the 12 modified files of the fix round, uncommitted, and the gitignored
+  `TZ=UTC WXL_SMOKE_PAGES=1` build.
+
+### 2026-12-09 (parent, after the stage 6 fix check: three P1 closed by the parent; 依使用者授權核准)
+
+The fix check left three P1 (one fix round only, so the parent applied them directly, under the user's standing
+authorization quoted above, and listed them to the user):
+
+- STD-8, half 1: `listSnapshot` located the header as `header:has(h1)`, so a list page with a subtitle and no title
+  read the subtitle as absent. Now `root.locator('header').first()` (`tests/site-smoke/list-strings.spec.ts:70`).
+- STD-8, half 2: the L46 case required a non-empty subtitle. Now an absent subtitle (L24, D44) still runs the
+  `<meta name="description">` checks and skips only the subtitle checks.
+- STD-2 / F11: reproducing commands, run in this worktree on 2026-12-09 (prefix
+  `E="GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true"`; each step is
+  `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build && env $E pnpm test:smoke -- tests/site-smoke/list-strings.spec.ts`):
+  - baseline: 8 passed;
+  - `sed -i '' '/^title:/d' platform/en/challenges.md`: 8 passed (h1 absent, subtitle shown); restored;
+  - `sed -i '' '/^subtitle:/d' platform/en/challenges.md`: 8 passed (subtitle absent); restored;
+  - L46 alone, the stronger mutation the check asked for: keep `subtitle` and add
+    `description: Choose a challenge to begin` to `platform/en/challenges.md`: 1 failed (case 6, the L46 case for
+    `en`, at the meta-description equality), 7 passed; restored, rebuilt: 8 passed. This replaces row 23's
+    "not an isolated check".
+  - Row 21 and the TZ note's "(verified)": the fix round's mutation (both components' `formatDate` without
+    `timeZone: 'UTC'`, same `TZ=UTC` build) gave 4 failed (the hydration cases for `/en/challenges` and
+    `/challenges`, the home cases for `/en/` and `/`), 4 passed; restored: 8 passed. Row 21's "tests 2 and 4 red"
+    predates the home cases' date check and is superseded by this count.
+- Also closed (P2 from the check): the spec file's header comment now states the date check discriminates only
+  when the build runs in UTC.
