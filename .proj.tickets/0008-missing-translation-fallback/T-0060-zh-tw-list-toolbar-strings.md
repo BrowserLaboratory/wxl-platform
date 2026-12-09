@@ -2,7 +2,7 @@
 id: T-0060
 title: The Traditional Chinese challenge list's toolbar reads in Traditional Chinese
 epic: 0008-missing-translation-fallback
-status: pending
+status: done
 blocked_by: []
 pending_reason: "Seen in passing in T-0057's stage 8; the placeholder part has been recorded in ChallengeList.vue's comment since 2026-10-10, before epic 0008, with no ticket. A learner on the default-language list sees English controls. Opened as pending under the user's standing instruction of 2026-11-06; on 2026-11-06 the user chose to take it into the next epic, the primary locale (ADR-0008), whose stage 1 brings it into scope."
 pending_evidence: "T-0057's stage 8 record, 'Seen in passing, outside this ticket' (zh-ui.cjs, headless Chromium; the same on https://wxl.browserlab.online and on stage8-t-0056). New observations, 2026-11-06: in the same run the dates read 2026年4月2日 while the placeholder and titles stay English; `curl -s https://wxl.browserlab.online/zh-TW/challenges | grep -o 'title=\"[^\"]*\"\\|placeholder=\"[^\"]*\"'` prints placeholder=\"Search challenges, descriptions, tags…\", title=\"Ascending\", title=\"Grid mode\". ChallengeList.vue:25-35 (git blame 2026-10-10) records the placeholder as measured on a real build."
@@ -29,9 +29,9 @@ after hydration, and the English list's in English, whatever the stored value.
 
 ## Acceptance criteria
 
-- [ ] The `title` attributes are confirmed to share the placeholder's cause, or their own cause is recorded here
-- [ ] The toolbar's placeholder and titles resolve at the page locale, with a component test reading the SSR output of both lists
-- [ ] A site-smoke case checks one toolbar title on `/zh-TW/challenges` after hydration
+- [x] The `title` attributes are confirmed to share the placeholder's cause, or their own cause is recorded here
+- [x] The toolbar's placeholder and titles resolve at the page locale, with a component test reading the SSR output of both lists
+- [x] A site-smoke case checks one toolbar title on `/zh-TW/challenges` after hydration
 
 ## 給使用者（zh-TW）
 
@@ -55,3 +55,14 @@ breakdown under the user's standing authorization of 2026-11-15. `revisit_when` 
 This ticket stays `pending` (the user's decision of 2026-11-06) until T-0079 lands on `main`; then
 the agent sets it to `done` after the merge, keeps the `pending_*` fields and `revisit_when` as
 history, and adds a Comments entry naming T-0079 and the date.
+
+### 2026-12-09 — replaced by T-0079, landed
+
+T-0079 (epic 0010, `.proj.tickets/0010-primary-locale-layout/T-0079-list-strings-static-and-hydrated.md`) replaced
+this ticket and widened it (D44, D47, D55): every list and home string is a page-locale string in the static HTML and
+after hydration. It landed on `main` as `cf00fbd` (PR #97) on 2026-12-09. Per D134 this ticket is set to `done`;
+`pending_reason`, `pending_evidence`, `pending_on` and `revisit_when` are kept as history. This ticket's first
+criterion (the cause of the sort-direction and view-mode `title`s) is answered in T-0079's Comments, "stage 5 row 1";
+the second is met by T-0079's L23 component tests (SSR of both lists); the third by `tests/site-smoke/list-strings.spec.ts`
+(L33), which reads every toolbar title after hydration on the Traditional Chinese list, now at `/challenges` since
+T-0077's switch. The three criteria are checked on that evidence.

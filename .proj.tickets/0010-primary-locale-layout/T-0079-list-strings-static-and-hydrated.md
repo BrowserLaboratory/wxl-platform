@@ -2,8 +2,8 @@
 id: T-0079
 title: Every Traditional Chinese list string is right in static HTML and after hydration
 epic: 0010-primary-locale-layout
-status: review
-blocked_by: [T-0077]
+status: done
+blocked_by: []
 ---
 
 ## Context
@@ -78,7 +78,7 @@ gets an empty list and one LW1 warning per component instance.
 - [x] "Overridden contracts › Area L": the toolbar row, the dates row, the home-strings row and LW1 in
   the prop row change only as stated
 - [x] VL1–VL9 (AC-57), as below (re-checked 2026-12-09 after the parent closed VL4, see Comments)
-- [ ] After landing, T-0060 is set to `done` after the merge, its `pending_*` fields and
+- [x] After landing, T-0060 is set to `done` after the merge, its `pending_*` fields and
   `revisit_when` kept as history, with a Comments entry naming this ticket and the date (D134)
 
 ## Stage 8
@@ -481,3 +481,12 @@ path stays `/en/`, `lang="en-US"`, stored becomes `en` (A5); stats 5/4/1/0/0 as 
 cards with mark `Traditional Chinese only`, the other two unmarked. VL4 holds; VL1–VL9 all pass; the AC-57 criterion is
 checked. Details and two notes for the close-out (VL6's L34 citation; F-6 needs `pnpm challenge:keygen`) are in
 `review/stage8-T-0079.md`.
+
+### 2026-12-09 (parent, landing)
+
+Landed on `main` as `cf00fbd` (squash of PR #97, merged by the parent under the user's standing authorization on
+2026-12-09T04:27:00Z). PR #97's head `5900f68` passed all 10 checks (`gh pr checks 97`); `main`'s tree at `cf00fbd`
+equals `5900f68`'s (`git diff --stat 5900f68 cf00fbd` prints nothing), and Quality Gates run 48228562991 on `cf00fbd`
+is `success`. T-0060 is set to `done` with its `pending_*` fields and `revisit_when` kept as history (D134). Status set
+to `done`. Stage 8's fixture branches and F-3 are deleted together with T-0078's, after its stage 8 (the user's
+approval of 2026-12-09 covers both).
