@@ -216,3 +216,103 @@ The ticket's rows reach VL1, VL2, VL4 and VL9. It claims the VL table, so it run
   (coverage and correctness), revised once, re-checked; approved under the authorization above and listed to the user.
   The drafter's sequencing note ("after the release") misread the user's answer, which placed epic 0011, not this ticket, after the release; the parent removed it. This ticket must land before the next `v*` tag (T-0080 depends on it).
 - Decisions confirmed under the same authorization and listed to the user: D44, D45, D47 and D131 (D134 is applied when this ticket lands).
+
+### 2026-12-09 (executor, stage 5 row 1: T-0060's first criterion)
+
+Characterization on unchanged code (HEAD `a8ee80c`, which carries `0d277fa`'s component code), run before any production change. Surface: Vitest + happy-dom (`createSSRApp` + `renderToString` with SSR runtime `en`, then `createSSRApp(...).mount(container)` with runtime `zh-TW`, zh-TW page with `P = zh-TW`, `localeIndex 'root'`); this is a unit-level harness, not the Browser panel.
+
+Command: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/components/ChallengeList.test.ts -t "characterizes T-0060"` → `Tests 1 passed | 95 skipped (96)` (green on first run, as expected for a characterization).
+
+What it shows after hydration:
+
+- `placeholder` stays `Search challenges, descriptions, tags…` (the SSR runtime-`en` value); the grid, list and sort-direction `title`s stay `Grid mode` / `List mode` / `Ascending`.
+- Vue logs `[Vue warn]: Hydration attribute mismatch` for the three `title`s (`rendered on server: title="Ascending"`, `expected on client: title="升冪"`, and the same for the two view buttons). It logs none for the `placeholder`, but the value is equally unchanged.
+- Text children are patched: the CS4 option reads `所有難度` after hydration, and Vue logs `Hydration text content mismatch` for the options, the count and the dates.
+
+Cause: the same as the placeholder's. The sort-direction and view-mode `title`s are element props rendered from the runtime `$t`; the static HTML is built with runtime `en`, and Vue's hydration does not re-apply element props, so they keep the build's value for good. No different cause was found. Fix path: translate them at the page locale (`tp`), which is row 2.
+
+### 2026-12-09 (executor, stage 5 row 24: L44 PAT)
+
+Authority: the user's standing authorization quoted above, scope "this ticket's stages 5–9"; the executor applied the approved test plan only.
+
+`git grep -n "Choose a challenge to begin" -- platform .vitepress`
+
+- Before: `platform/en/guide/troubleshooting.md:215`, `platform/zh-TW/guide/troubleshooting.md:215` (the list-title row); `ChallengeList.vue`'s literal was already removed by row 7 when this was first run.
+- After the removal of both rows (nothing else in either file changed): `platform/en/challenges.md:3:subtitle: Choose a challenge to begin`. Only that line.
+- `tests/unit/site/upstream-equality.test.ts` rerun unchanged: green.
+
+### 2026-12-09 (executor, stage 5)
+
+Authority: the user's standing authorization quoted above (scope: this ticket's stages 5-9). The executor applied the approved test plan only; no commit, push, stash or checkout was made. Surface: Vitest + happy-dom for rows 1-19, 25; Playwright against a `WXL_SMOKE_PAGES=1` build for rows 20-23; `git grep` for row 24. None of it is the Browser panel; VL1-VL9 are stage 8.
+
+**Rows done:** 1-25. **Row 26** (T-0060 to `done`, D134) is not done on the branch: the plan applies it only after the merge, so the parent does it then.
+
+**Red failure line per row** (from the executor's red log; "green" rows name the mutation check the plan asks for):
+
+| Row | Result |
+|---|---|
+| 1 | Characterization, green as planned (see the entry above). Vue logs `Hydration attribute mismatch` for the three `title`s; props are not re-applied on hydration |
+| 2 | red: `expected 'Search challenges, descriptions, tags…' to be '搜尋題目、描述、標籤…'` (and the mirror on en pages) |
+| 3 | green on first run (row 2's `tp` switch is the render path for SSR and mount). Mutation: `sort_dir` title reverted to `$t` gives `expected 'Ascending' to be '升冪'` (4 fails); restored |
+| 4 | red: `expected [ …(3) ] to deeply equal []` (3 `Hydration text content mismatch` warns, one per dated row) |
+| 5 | red: `expected 'About WXL' to be '關於 WXL'` (and the mirror); the latest-title assertion passed first, as the plan said |
+| 6 | red: `expected 'Challenges' to be '挑戰'`; for `''`/absent/`42`: `expected [ <h1> ] to have a length of +0 but got 1` |
+| 7 | red: `expected 'Choose a challenge to begin' to be '選一道題目開始'`; for `''`/absent/`['x']`: `expected [ <p> ] to have a length of +0 but got 1` |
+| 8 | red: `expected 'No challenges match your filters. Try…' to be '找不到符合條件的題目，請調整搜尋或篩選條件。'` (and the mirror) |
+| 9 | red: Asia/Taipei `expected 'Aug 18, 2026' to be 'Aug 17, 2026'`; America/Los_Angeles `expected 'Apr 1, 2026' to be 'Apr 2, 2026'`; UTC stayed green |
+| 10 | red: `expected [ '2026年11月4日', '2026年8月17日', …(1) ] to deeply equal [ 'Nov 4, 2026', 'Aug 17, 2026', …(1) ]` |
+| 11 | green on first run (behaviour since T-0077). Mutation `isBorrowed = false`: 12 cases red |
+| 12 | green on first run (existing behaviour). Mutation `isBorrowed = true`: 9 cases red |
+| 13 | green on first run (T-0077 behaviour). Mutation (lists key read from `primaryLocale()`): `expected [ 'delta (en)', 'bravo (en)', …] to deeply equal [ 'delta (en)', 'bravo (zh-TW)', …]` |
+| 14 | green on first run (characterization: `slugOf` takes the last path segment); 12 cells, 6 URL shapes x both P |
+| 15 | green on first run (characterization); 8 cells |
+| 16 | green on first run in the final form (the first attempt failed on the `i18n-t already registered` warning, 7 calls, fixed in the test by `mountAlone`, not in production code) |
+| 17 | red: `expected "warn" to be called with arguments: [ 'ChallengeList: the "lists" prop is missing on challenges.md; … ' ]`; two-instance case `expected [] to have a length of 2 but got +0` |
+| 18 | red: same for `HomeContent` |
+| 19 | green on first run (guard). Mutation routing the Easy option through `tp`: 8 cases red |
+| 20 | red: `challenges.md frontmatter subtitle — Expected: Any<String> Received: undefined` (precondition, before the frontmatter edit) |
+| 21 | red at the same precondition on the first build; green after the edit. Mutation: `timeZone` removed and the build run under `TZ=UTC` turned tests 2 and 4 red; restored |
+| 22 | green on first run (rows 5 and 10 had fixed `HomeContent` before the smoke build) |
+| 23 | red at the same precondition on the first build; green after the edit. Mutation: `subtitle` renamed to `description` is red, but combined with the date mutation, so not an isolated check |
+| 24 | PAT: before, `troubleshooting.md:215` in both languages; after, only `platform/en/challenges.md:3`. `upstream-equality.test.ts` green (entry above) |
+| 25 | no new test (comment updates); the two test files and the components, site and i18n folders rerun green |
+
+**Targeted commands** (prefix `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`):
+
+- `pnpm vitest run tests/unit/components/ChallengeList.test.ts tests/unit/components/HomeContent.test.ts` (254 passed at the last full run)
+- `pnpm vitest run tests/unit/components tests/unit/site tests/unit/i18n` (50 files, 3358 passed)
+- `pnpm vitest run tests/unit/site/upstream-equality.test.ts tests/unit/site/challenge-data-loaders.test.ts tests/unit/i18n/page-locale-of.test.ts` (3 files, 99 passed)
+- `WXL_SMOKE_PAGES=1 pnpm docs:build`, then `pnpm test:smoke -- tests/site-smoke/list-strings.spec.ts`: first build 6 failed, 2 passed (the homes), all 6 at the subtitle precondition; after the frontmatter edit and rebuild 8 passed
+- Full checks: root vitest 154 files / 7410 passed; `WXL_SMOKE_PAGES=1` build + `pnpm test:smoke` 120 passed (includes `list-strings.spec.ts`); `pnpm --dir create-wxl test` 890 passed, 1 skipped
+
+**Executor's notes on plan wording** (clarifications; each row keeps its intent, no row was dropped, shrunk or replaced):
+
+- Row 1: the characterization case was deleted when row 4 replaced it, as the plan says, so the `-t "characterizes T-0060"` command in the entry above no longer runs against HEAD. It ran on `a8ee80c` before any production change.
+- Row 2: the plan says row texts equal `lists[pageLocale].map(title)` "in order". The default sort is by number ascending (alpha, delta, bravo, charlie), not slug order, so the tests compare against the list sorted by number (`byNumber`). The same fixture, the same assertion on texts.
+- Row 7: `D` cannot be asserted absent from the HTML (the letter occurs in `ID` and other words). The test uses the distinctive value `D-ONLY-IN-THE-DESCRIPTION`. Same intent: the description is never printed.
+- Row 9: the list row always keeps its date span (empty for `charlie`) for the right-aligned layout. The test asserts `[data-row-date]` exists with empty text for `charlie` in list view and no element in grid view. This is how "charlie shows no date" is checked; no production change.
+- Rows 16-18: the case that counts `console.warn` mounts through a `mountAlone` helper (clears `config.global.plugins`) so the global i18n plugin from `tests/setup.ts` adds no `already registered` warnings. Test-only; no production change.
+- Row 21 / L33: this machine is in Asia/Taipei, so a build made here without `TZ=UTC` does not give the plan's "build UTC, reader UTC+8" difference, and the date-identity smoke case cannot go red there. It does discriminate when the build runs under `TZ=UTC` (verified). The CI and stage 8 builds should run in UTC (they normally do); to be stated in the stage 8 fixture notes.
+- Production changes beyond the plan's list: none. `ChallengeList.vue`: CS3-CS10 on `tp`; hooks `data-sort-dir`, `data-view-mode`, `data-list-count`, `data-row-date`, `data-card-date` (L-b); `h1` and subtitle from frontmatter; `formatDate` with the page-locale tag and `timeZone: 'UTC'`; `lists` optional with one LW1 warning in setup (L-a); the unused runtime locale dropped. `HomeContent.vue`: the 12 CH1 strings on `tp`, the date as above, `data-home-date`, LW1. Both `challenges.md` gain `subtitle`; both `troubleshooting.md` lose the list-title row. Existing tests changed only in the locale of the expected string (five view-mode lookups now `[data-view-mode="grid"]`, E8's count `zhTW.challenge_list.count_suffix`, stale comments).
+- Build artefacts (`.vitepress/wasm`, `.vitepress/dist`, `test-results`) are gitignored and absent from `git status`.
+
+#### Coverage report (hard rule 2, at the close of this ticket's stage 5)
+
+Commands: root `pnpm test --run` (154 files, 7410 passed), `WXL_SMOKE_PAGES=1` build + `pnpm test:smoke` (120 passed), `pnpm --dir create-wxl test` (890 passed, 1 skipped). Per-file counts: `pnpm vitest run <file>` for the unit files (with the env prefix above) and `npx playwright test --list -c playwright.site.config.ts tests/site-smoke/list-strings.spec.ts` for the smoke file. Row ids follow the rows of "Test plan (stage 5)" and the executor's numbering above. VL rows are stage 8 and are not unit tests.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0010-S19 hydration harness (rows 1, 4) | `tests/unit/components/ChallengeList.test.ts`, 189 tests in the file (was 95; the hydration cases are inside) | not measured (no coverage provider installed) | AC-22 / L23; T-0060's first criterion | none; row 1's case was replaced by row 4 as planned |
+| 0010-S19 `ChallengeList` SSR and mount, four combinations (rows 2, 3, 8) | `ChallengeList.test.ts` (same file, 189) | not measured | AC-22 / L23, L25 | none |
+| 0010-S19 `ChallengeList` CS1, CS2 (rows 6, 7) | `ChallengeList.test.ts` (same file, 189) | not measured | AC-22 / L24 | none |
+| 0010-S19 dates (rows 9, 10) | `ChallengeList.test.ts` (189) and `tests/unit/components/HomeContent.test.ts`, 65 tests in the file (was 17) | not measured | AC-22 / L26 | none |
+| 0010-S19 `HomeContent` SSR and mount (rows 5, 13) | `HomeContent.test.ts` (65) | not measured | AC-22 / L23, L30 | none |
+| 0010-S19 borrowed entries and marks (rows 11, 12) | `ChallengeList.test.ts` (189), `HomeContent.test.ts` (65) | not measured | AC-22 / L27, L28 | none |
+| 0010-S19 progress keys and sort on borrowed entries (rows 14, 15) | `ChallengeList.test.ts` (189) | not measured | AC-22 / L31 | none |
+| 0010-S19 L32 and LW1 (rows 16-18) | `ChallengeList.test.ts` (189), `HomeContent.test.ts` (65) | not measured | AC-22 / L32, L45 | none |
+| 0010-S19 literals CS12/CH2 (row 19) | `ChallengeList.test.ts` (189), `HomeContent.test.ts` (65) | not measured | AC-22 / D46, "Overridden contracts" Area L | none |
+| 0010-S8 `tests/site-smoke/list-strings.spec.ts` (rows 20-23) | `list-strings.spec.ts`, 8 tests (static half x2 lists, hydrated half x2 lists, homes x2, meta description x2 locales) | not measured | AC-22 / L33, L46 | none in the file; the Taipei-zone date case discriminates only on a UTC build (see row 21 note) |
+| Source checks and PAT (row 24) | `git grep` output recorded above; `tests/unit/site/upstream-equality.test.ts` unchanged and green (part of the 154-file run) | not measured | AC-26 / L44 | stage 6 confirms LH1-LH5 on the epic diff |
+| Comment and record updates (row 25) | no new test; the components, site and i18n folders rerun green (50 files, 3358 passed) | not measured | "Overridden contracts › Area L" | stage 6 reads the diff |
+| Ticket records (row 26) | none | not measured | D134 / T-0060 `done` | applied by the parent after the merge, not on this branch |
+| VL1-VL9 | no unit | not measured | AC-57 | stage 8 on the previews (VL3, VL5-VL9 need the user's approval for pushing and for any temporary range) |

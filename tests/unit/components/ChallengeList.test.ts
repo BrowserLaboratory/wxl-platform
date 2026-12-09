@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, config } from '@vue/test-utils'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
@@ -21,6 +21,10 @@ const DISPLAY_ORIGIN = SITE_ORIGIN.replace(/^https:\/\//, '')
 // instance says something else — which is the only way to see which of the two the
 // rendered strings actually follow.
 const mockLocaleIndex = { value: 'root' as 'root' | 'zh-TW' | 'en' }
+// The list page's own frontmatter and path, as VitePress's `useData` gives them (L24, L45). Reset to
+// `{}` and `challenges.md` before every case, so a case that reads neither keeps its meaning.
+const mockFrontmatter = { value: {} as Record<string, unknown> }
+const mockPage = { value: { relativePath: 'challenges.md' } }
 // Identity by default. The N04 cases make it prefix a non-root base, so a base wrongly added to
 // the copied URL shows up there while every other case keeps today's hrefs.
 const mockWithBase = vi.hoisted(() => ({ prefix: '' }))
@@ -30,7 +34,7 @@ vi.mock('vitepress', () => ({
   // the runtime instance starts at `en` and only reaches the right value after
   // hydration, so a zh-TW page would ship `/en/c/001` into its static HTML and
   // correct it to `/zh-TW/c/001` on hydration.
-  useData: () => ({ localeIndex: mockLocaleIndex }),
+  useData: () => ({ localeIndex: mockLocaleIndex, frontmatter: mockFrontmatter, page: mockPage }),
 }))
 
 // The link mode, a build-time constant read through one module, set per test. Short mode by
@@ -118,6 +122,8 @@ beforeEach(async () => {
   // locale at 'root' therefore keeps the two disagreeing, which is the state that
   // makes the page-locale assertions below mean something.
   mockLocaleIndex.value = 'root'
+  mockFrontmatter.value = {}
+  mockPage.value = { relativePath: 'challenges.md' }
   mockMode.value = 'short'
   mockWithBase.prefix = ''
   mockPrimaryLocale.value = 'en'
@@ -129,7 +135,7 @@ describe('ChallengeList', () => {
   it('renders a card for each challenge', async () => {
     const wrapper = mount(ChallengeList, { props: { lists: listsOf(mockChallenges) } })
     // Switch to grid view (default is now list)
-    await wrapper.find('button[title="格線模式"]').trigger('click')
+    await wrapper.find('[data-view-mode="grid"]').trigger('click')
     const cards = wrapper.findAll('[data-challenge-card]')
     expect(cards).toHaveLength(3)
   })
@@ -149,7 +155,7 @@ describe('ChallengeList', () => {
   it('each card contains a link to the challenge page', async () => {
     const wrapper = mount(ChallengeList, { props: { lists: listsOf(mockChallenges) } })
     // Switch to grid view (default is now list)
-    await wrapper.find('button[title="格線模式"]').trigger('click')
+    await wrapper.find('[data-view-mode="grid"]').trigger('click')
     const links = wrapper.findAll('a[data-challenge-link]')
     expect(links).toHaveLength(3)
     const hrefs = links.map((l) => l.attributes('href'))
@@ -389,7 +395,7 @@ describe.each(['en', 'zh-TW'] as const)('ChallengeList hrefs under P = %s (L22)'
     const expected = lists[page].map((entry) => `/repo${entry.url}`)
     expect(expected).toHaveLength(2)
     expect(wrapper.findAll('a.ch-list-row').map((a) => a.attributes('href'))).toEqual(expected)
-    await wrapper.find('button[title="格線模式"]').trigger('click')
+    await wrapper.find('[data-view-mode="grid"]').trigger('click')
     expect(wrapper.findAll('[data-challenge-card]').map((a) => a.attributes('href'))).toEqual(expected)
   })
 })
@@ -469,7 +475,7 @@ describe.each(['short', 'page'] as const)('ChallengeList badge and grid in %s mo
   it('renders no copy control in grid view (N06)', async () => {
     const { default: ShortLinkShare } = await import('../../../.vitepress/theme/components/ShortLinkShare.vue')
     const wrapper = mount(ChallengeList, { props: { lists: listsOf(mockChallenges) } })
-    await wrapper.find('button[title="格線模式"]').trigger('click')
+    await wrapper.find('[data-view-mode="grid"]').trigger('click')
     expect(wrapper.findAll('[data-challenge-card]')).toHaveLength(3)
     expect(wrapper.find('[data-short-link]').exists()).toBe(false)
     expect(wrapper.findAllComponents(ShortLinkShare)).toHaveLength(0)
@@ -500,7 +506,7 @@ describe('ChallengeList completion markers', () => {
 
   it('marks a completed challenge in grid view', async () => {
     const wrapper = await mounted([progress('sqli-demo', 1756000000000)])
-    await wrapper.find('button[title="格線模式"]').trigger('click')
+    await wrapper.find('[data-view-mode="grid"]').trigger('click')
     const cards = wrapper.findAll('[data-challenge-card]')
     expect(cards).toHaveLength(3)
     const marked = cards.filter((c: any) => c.find('[data-challenge-done]').exists())
@@ -527,9 +533,8 @@ describe('ChallengeList completion markers', () => {
   // say different words on the two surfaces of one zh-TW page — the runtime starts at
   // `en` and only catches up after hydration.
   //
-  // Measured on a real build before this was routed through the page locale: the zh-TW
-  // list page shipped `placeholder="Search challenges, descriptions, tags…"`. That
-  // defect still stands for this component's toolbar; these two keys are out of it.
+  // The toolbar's own strings follow the page locale the same way (T-0060, fixed by T-0079);
+  // the cases for them are the L23 ones below.
   it.each([
     ['root', 'Solved', 'Solved 1 of 3'],
     ['zh-TW', '已完成', '已完成 1 ／ 全部 3'],
@@ -853,6 +858,30 @@ describe('ChallengeList progress keys', () => {
       .map(a => a.attributes('href'))
     expect(marked).toEqual(['/challenge/door-is-open/'])
   })
+
+  // L31: the solved badge keys on the last path segment, so every URL shape the merge emits (with or
+  // without a locale segment, with or without the trailing slash) resolves to the stored slug.
+  describe.each(['en', 'zh-TW'] as const)('under P = %s', (P) => {
+    beforeEach(() => {
+      mockPrimaryLocale.value = P
+    })
+
+    it.each(['/challenge/s', '/challenge/s/', '/en/challenge/s', '/en/challenge/s/', '/zh-TW/challenge/s', '/zh-TW/challenge/s/'])(
+      'shows the solved badge on the row of %s (L31)',
+      async (url) => {
+        mockListAllProgress.mockResolvedValue([progress('s', 1756000000000)])
+        const wrapper = mount(ChallengeList, {
+          props: { lists: listsOf([
+            { id: 1, number: 1, title: 'Solved one', url, locale: P, difficulty: 'easy', category: 'web' },
+            { id: 2, number: 2, title: 'Other', url: '/challenge/other/', locale: P, difficulty: 'easy', category: 'web' },
+          ] as ChallengeData[]) },
+        })
+        await flushPromises()
+        const marked = wrapper.findAll('a.ch-list-row').filter((a) => a.find('[data-challenge-done]').exists()).map((a) => a.attributes('href'))
+        expect(marked).toEqual([url])
+      },
+    )
+  })
 })
 
 
@@ -964,7 +993,8 @@ describe('ChallengeList with an untranslated entry', () => {
   const cardOf = (wrapper: ReturnType<typeof mount>, title: string) =>
     wrapper.findAll('[data-challenge-card]').find((r) => r.text().includes(title))!
   async function toGrid(wrapper: ReturnType<typeof mount>) {
-    // The button's title follows the runtime locale, which these cases set apart from the page's.
+    // The button's title follows the page's locale (CS8), which these cases set apart from the runtime's;
+    // either table's value finds it.
     const titles = [en.challenge_list.view_mode_grid, zhTW.challenge_list.view_mode_grid]
     await wrapper.findAll('button').find((b) => titles.includes(b.attributes('title') ?? ''))!.trigger('click')
   }
@@ -1098,7 +1128,7 @@ describe('ChallengeList with an untranslated entry', () => {
 
   it('finds a borrowed entry by its English title and summary, and keeps it under its filters and counts (E8)', async () => {
     const wrapper = mountList(BORROWED, 'zh-TW', 'en')
-    expect(wrapper.text()).toContain(`3 ${en.challenge_list.count_suffix}`)
+    expect(wrapper.text()).toContain(`3 ${zhTW.challenge_list.count_suffix}`)
     const search = wrapper.get('input[type="text"]')
     // The list debounces the query by 300 ms; fake timers before the keystroke, as above.
     vi.useFakeTimers()
@@ -1129,5 +1159,507 @@ describe('ChallengeList with an untranslated entry', () => {
     expect(wrapper.text()).toContain(zhTW.challenge_progress.progress_summary.replace('{completed}', '1').replace('{total}', '3'))
     await toGrid(wrapper)
     expect(cardOf(wrapper, 'PHP Check').find('[data-challenge-done]').exists()).toBe(true)
+  })
+})
+
+// ─── 0010-S19 (T-0079): page-locale list strings, static and hydrated ────────────────────────────
+type Lang = 'en' | 'zh-TW'
+const tables: Record<Lang, typeof en> = { en, 'zh-TW': zhTW }
+const otherOf = (l: Lang): Lang => (l === 'en' ? 'zh-TW' : 'en')
+
+/**
+ * The unit fixture for L23 and L26-L31: `mergeLocaleChallenges` output for `alpha`, `bravo` and
+ * `charlie` (a brief in both locales) plus `delta` (a primary brief only, so it is borrowed into the
+ * other list). Numbers 10 / 30 / 40 / 20; dates as the test plan gives them; titles `<slug> (<locale>)`.
+ */
+function TWO_LISTS(P: Lang, deltaInBoth = false): ChallengeLists {
+  const T = otherOf(P)
+  const urlOf = (locale: Lang, slug: string) => (locale === P ? `/challenge/${slug}/` : `/${locale}/challenge/${slug}/`)
+  const briefs = ['alpha', 'bravo', 'charlie', 'delta'].flatMap((slug) =>
+    ([P, T] as const)
+      .filter((locale) => slug !== 'delta' || deltaInBoth || locale === P)
+      .map((locale) => ({ locale, slug, url: urlOf(locale, slug), frontmatter: { title: `${slug} (${locale})`, description: `${slug} summary (${locale})` } })),
+  )
+  return mergeLocaleChallenges({
+    briefs,
+    declarations: new Map<string, any>([
+      ['alpha', { ok: true, value: { number: 10, category: 'web', difficulty: 'easy', date: '2026-04-02' } }],
+      ['bravo', { ok: true, value: { number: 30, category: 'web', difficulty: 'medium', date: '2026-08-17T16:21:14.557Z' } }],
+      ['charlie', { ok: true, value: { number: 40, category: '綜合', difficulty: 'hard' } }],
+      ['delta', { ok: true, value: { number: 20, category: 'web', difficulty: 'mystery', date: '2026-11-04' } }],
+    ]),
+    locales: ['en', 'zh-TW'],
+    primary: P,
+  })
+}
+
+/** The four (P, localeIndex) combinations of L23 and the page locale each gives (runtime = the other). */
+const COMBOS = [
+  ['zh-TW', 'root', 'zh-TW'],
+  ['zh-TW', 'en', 'en'],
+  ['en', 'root', 'en'],
+  ['en', 'zh-TW', 'zh-TW'],
+] as const
+
+/** SSR with the build's runtime, then hydrate the HTML with a runtime of its own; `console.warn` is spied. */
+async function ssrAndHydrate(lists: ChallengeLists | undefined, ssrRuntime: Lang, hydrateRuntime: Lang) {
+  const { createSSRApp, h } = await import('vue')
+  const { renderToString } = await import('@vue/server-renderer')
+  const make = (runtime: Lang) => {
+    const app = createSSRApp({ render: () => h(ChallengeList, { lists }) })
+    app.use(runtimeI18n(runtime))
+    return app
+  }
+  const html = await renderToString(make(ssrRuntime))
+  const container = document.createElement('div')
+  container.innerHTML = html
+  document.body.appendChild(container)
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  make(hydrateRuntime).mount(container)
+  await flushPromises()
+  return { html, container, warn }
+}
+
+/**
+ * Mount with exactly one vue-i18n plugin. `tests/setup.ts` installs a global one, and a second one
+ * makes Vue warn "already been registered" twice, which a case counting `console.warn` calls cannot have.
+ */
+function mountAlone(props: Record<string, unknown>, runtime: Lang) {
+  const saved = config.global.plugins
+  config.global.plugins = []
+  try {
+    return mount(ChallengeList, { props, global: { plugins: [runtimeI18n(runtime)] } })
+  } finally {
+    config.global.plugins = saved
+  }
+}
+
+/** The list server-rendered with the given runtime locale, parsed into a detached container. */
+async function ssrContainer(lists: ChallengeLists | undefined, runtime: Lang) {
+  const { createSSRApp, h } = await import('vue')
+  const { renderToString } = await import('@vue/server-renderer')
+  const app = createSSRApp({ render: () => h(ChallengeList, { lists }) })
+  app.use(runtimeI18n(runtime))
+  const html = await renderToString(app)
+  const container = document.createElement('div')
+  container.innerHTML = html
+  return { html, container }
+}
+
+/** `actual` is the page's table value and holds nothing of the other table's (L-§4.4: every pair differs). */
+function expectPageValue(actual: string | null | undefined, page: Lang, read: (t: typeof en) => string) {
+  expect(actual).toBe(read(tables[page]))
+  expect(actual).not.toContain(read(tables[otherOf(page)]))
+}
+
+/** CS3-CS9 on the toolbar of a rendered list, each scoped to its own element. */
+function expectToolbar(root: ParentNode, page: Lang, count: number, sortDir: 'asc' | 'desc' = 'asc') {
+  const text = (el: Element | null | undefined) => el?.textContent ?? null
+  expectPageValue(root.querySelector('input[type=text]')!.getAttribute('placeholder'), page, (t) => t.challenge_list.search_placeholder)
+  const [difficulty, category, sort] = [...root.querySelectorAll('select')]
+  expectPageValue(text(difficulty.querySelector('option[value=""]')), page, (t) => t.challenge_list.all_difficulties)
+  expectPageValue(text(category.querySelector('option[value=""]')), page, (t) => t.challenge_list.all_categories)
+  const sortKeys = ['id', 'difficulty', 'category', 'date'] as const
+  const options = [...sort.querySelectorAll('option')]
+  expect(options).toHaveLength(4)
+  options.forEach((o, i) => expectPageValue(text(o), page, (t) => t.challenge_list[`sort_by_${sortKeys[i]}` as const]))
+  expectPageValue(
+    root.querySelector('[data-sort-dir]')!.getAttribute('title'), page,
+    (t) => (sortDir === 'asc' ? t.challenge_list.sort_dir_asc : t.challenge_list.sort_dir_desc),
+  )
+  expectPageValue(root.querySelector('[data-view-mode="grid"]')!.getAttribute('title'), page, (t) => t.challenge_list.view_mode_grid)
+  expectPageValue(root.querySelector('[data-view-mode="list"]')!.getAttribute('title'), page, (t) => t.challenge_list.view_mode_list)
+  const countText = text(root.querySelector('[data-list-count]'))
+  expect(countText).toBe(`${count} ${tables[page].challenge_list.count_suffix}`)
+  expect(countText).not.toContain(tables[otherOf(page)].challenge_list.count_suffix)
+}
+
+/** The list in the order the page shows it first: sort by ID (the declared number) ascending. */
+const byNumber = (list: ChallengeData[]) => [...list].sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+
+describe.each(COMBOS)('ChallengeList page-locale strings, P=%s localeIndex=%s (L23)', (P, localeIndex, page) => {
+  const other = otherOf(page)
+  const lists = TWO_LISTS(P)
+
+  beforeEach(() => {
+    mockPrimaryLocale.value = P
+    mockLocaleIndex.value = localeIndex
+  })
+
+  it('server-renders lists[pageLocale] and CS3–CS9 in the page locale', async () => {
+    const { container } = await ssrContainer(lists, other)
+    expect([...container.querySelectorAll('[data-row-title]')].map((e) => e.textContent)).toEqual(byNumber(lists[page]).map((e) => e.title))
+    expectToolbar(container, page, lists[page].length)
+  })
+
+  it('mounts lists[pageLocale] and CS3–CS9 in the page locale; the sort-direction title follows its state', async () => {
+    const wrapper = mount(ChallengeList, { props: { lists }, global: { plugins: [runtimeI18n(other)] } })
+    expect(wrapper.findAll('[data-row-title]').map((e) => e.text())).toEqual(byNumber(lists[page]).map((e) => e.title))
+    expectToolbar(wrapper.element, page, lists[page].length)
+    await wrapper.get('[data-sort-dir]').trigger('click')
+    expect(wrapper.get('[data-sort-dir]').attributes('data-sort-dir')).toBe('desc')
+    expectToolbar(wrapper.element, page, lists[page].length, 'desc')
+    await wrapper.get('[data-sort-dir]').trigger('click')
+    expectToolbar(wrapper.element, page, lists[page].length, 'asc')
+  })
+
+  // L25 (CS10): the empty state is a page-locale string in the static HTML and after filtering to zero.
+  it('server-renders the empty state and a zero count in the page locale (CS10)', async () => {
+    const { container } = await ssrContainer({ en: [], 'zh-TW': [] }, other)
+    expectPageValue(container.querySelector('.py-20 p')!.textContent, page, (t) => t.challenge_list.empty_state)
+    expect(container.querySelectorAll('[data-row-title]')).toHaveLength(0)
+    expectPageValue(container.querySelector('[data-list-count]')!.textContent, page, (t) => `0 ${t.challenge_list.count_suffix}`)
+  })
+
+  it('shows the empty state in the page locale once the search has filtered to zero, after the 300 ms debounce (CS10)', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(ChallengeList, { props: { lists }, global: { plugins: [runtimeI18n(other)] } })
+      await wrapper.get('input[type="text"]').setValue('zzzz-no-match')
+      vi.advanceTimersByTime(299)
+      await flushPromises()
+      expect(wrapper.findAll('[data-row-title]')).toHaveLength(lists[page].length)
+      expect(wrapper.find('.py-20').exists()).toBe(false)
+      vi.advanceTimersByTime(1)
+      await flushPromises()
+      expect(wrapper.findAll('[data-row-title]')).toHaveLength(0)
+      expectPageValue(wrapper.get('.py-20 p').text(), page, (t) => t.challenge_list.empty_state)
+      expectPageValue(wrapper.get('[data-list-count]').text(), page, (t) => `0 ${t.challenge_list.count_suffix}`)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // T-0060's own case on a zh-TW page (built with runtime en, read with runtime zh-TW), and the same
+  // pair on an English page, where the hydrate runtime is the other locale (L-c).
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('hydrates without changing CS3–CS9 and logs no Hydration warning', async () => {
+    const { container, warn } = await ssrAndHydrate(lists, 'en', 'zh-TW')
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('Hydration'))).toEqual([])
+    expect(warn).not.toHaveBeenCalled()
+    expect([...container.querySelectorAll('[data-row-title]')].map((e) => e.textContent)).toEqual(byNumber(lists[page]).map((e) => e.title))
+    expectToolbar(container, page, lists[page].length)
+  })
+})
+
+// L24 (D44): the list's heading and its line under it come from the list page's own frontmatter,
+// `title` and `subtitle`, and only when they are non-empty strings. Never `description`, which
+// stays the site's `<meta name="description">` (L46).
+const ABSENT = Symbol('absent')
+const fmOf = (entries: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(entries).filter(([, v]) => v !== ABSENT))
+
+describe.each(['en', 'zh-TW'] as const)('ChallengeList heading and subtitle from frontmatter, page %s (L24)', (page) => {
+  beforeEach(() => {
+    mockPrimaryLocale.value = page
+    mockLocaleIndex.value = 'root'
+  })
+
+  it.each([
+    ['a string', '挑戰', 1],
+    ['empty', '', 0],
+    ['absent', ABSENT, 0],
+    ['a number', 42, 0],
+  ] as const)('renders the h1 from the list page\'s frontmatter title: %s (L24)', async (_name, title, count) => {
+    mockFrontmatter.value = fmOf({ title, subtitle: '選一道題目開始' })
+    const { container } = await ssrContainer(TWO_LISTS(page), otherOf(page))
+    const h1s = [...container.querySelectorAll('h1')]
+    expect(h1s).toHaveLength(count)
+    if (count) expect(h1s[0].textContent).toBe(title)
+    expect(container.innerHTML).not.toContain('>Challenges<')
+  })
+
+  it.each([
+    ['a string', '選一道題目開始', 1],
+    ['empty', '', 0],
+    ['absent', ABSENT, 0],
+    ['an array', ['x'], 0],
+  ] as const)('renders the line under the heading from the list page\'s frontmatter subtitle: %s (L24)', async (_name, subtitle, count) => {
+    mockFrontmatter.value = fmOf({ title: '挑戰', subtitle })
+    const { container } = await ssrContainer(TWO_LISTS(page), otherOf(page))
+    const lines = [...container.querySelectorAll('header p')]
+    expect(lines).toHaveLength(count)
+    if (count) expect(lines[0].textContent).toBe(subtitle)
+    expect(container.innerHTML).not.toContain('Choose a challenge to begin')
+  })
+
+  // C-1: `description` is the site's meta description; the list page never prints it.
+  it('never prints the frontmatter description in place of a subtitle (L24, C-1)', async () => {
+    mockFrontmatter.value = { title: '挑戰', description: 'D-ONLY-IN-THE-DESCRIPTION' }
+    const { container, html } = await ssrContainer(TWO_LISTS(page), otherOf(page))
+    expect(container.querySelector('header p')).toBeNull()
+    expect(html).not.toContain('D-ONLY-IN-THE-DESCRIPTION')
+  })
+})
+
+// L26 (D45): a date is the UTC calendar day in the page locale's tag, whatever the reader's zone and
+// the runtime locale. The build runs in UTC and the reader's browser does not, so a zone-dependent
+// format ships one day and hydrates to another.
+const ZONES = ['UTC', 'Asia/Taipei', 'America/Los_Angeles'] as const
+const utcDay = (tag: string, date: string) =>
+  new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date))
+
+describe.each(['en', 'zh-TW'] as const)('ChallengeList dates, page %s (L26)', (page) => {
+  const tag = page === 'zh-TW' ? 'zh-TW' : 'en-US'
+  const lists = TWO_LISTS(page)
+
+  beforeEach(() => {
+    mockPrimaryLocale.value = page
+    mockLocaleIndex.value = 'root'
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  /**
+   * Each entry's date element: its text is the UTC day, and an undated entry (charlie) shows none. The
+   * list row keeps an empty date element for its right-aligned layout; the grid card renders no element.
+   */
+  function expectDates(root: ParentNode, itemSelector: string, dateAttr: string) {
+    const items = [...root.querySelectorAll(itemSelector)]
+    expect(items).toHaveLength(lists[page].length)
+    for (const entry of lists[page]) {
+      const item = items.find((el) => el.textContent!.includes(entry.title))!
+      const date = item.querySelector(`[${dateAttr}]`)
+      if (entry.date) expect(date?.textContent).toBe(utcDay(tag, entry.date))
+      else if (dateAttr === 'data-row-date') expect(date?.textContent).toBe('')
+      else expect(date).toBeNull()
+    }
+  }
+
+  it.each(ZONES)('prints the UTC day in list and grid view, server-rendered and mounted, TZ %s', async (zone) => {
+    vi.stubEnv('TZ', zone)
+    // The guard: the zone took effect (open item L-d), or the cases below prove nothing.
+    if (zone === 'Asia/Taipei') expect(new Date('2026-08-17T16:21:14.557Z').getDate()).toBe(18)
+    if (zone === 'America/Los_Angeles') expect(new Date('2026-04-02').getDate()).toBe(1)
+    expect(utcDay(tag, '2026-08-17T16:21:14.557Z')).toBe(page === 'en' ? 'Aug 17, 2026' : '2026年8月17日')
+    expect(utcDay(tag, '2026-04-02')).toBe(page === 'en' ? 'Apr 2, 2026' : '2026年4月2日')
+
+    const { container } = await ssrContainer(lists, otherOf(page))
+    expectDates(container, 'a.ch-list-row', 'data-row-date')
+
+    const wrapper = mount(ChallengeList, { props: { lists }, global: { plugins: [runtimeI18n(otherOf(page))] } })
+    expectDates(wrapper.element, 'a.ch-list-row', 'data-row-date')
+    await wrapper.get('[data-view-mode="grid"]').trigger('click')
+    expectDates(wrapper.element, '[data-challenge-card]', 'data-card-date')
+  })
+})
+
+// L27, L28 (0008 E6): an entry borrowed from the primary locale carries the mark in the page's locale
+// and the borrowed text's `lang` in the static HTML and after mount; no entry of the primary list does,
+// and neither does a list in which every challenge has both briefs (an upstream-shaped merge).
+describe.each(['en', 'zh-TW'] as const)('ChallengeList borrowed entries and marks, P = %s (L27, L28)', (P) => {
+  const T = otherOf(P)
+  const rowOf = (root: ParentNode, slug: string) =>
+    [...root.querySelectorAll('a.ch-list-row')].find((r) => r.textContent!.includes(`${slug} (`))!
+  const cardOf = (root: ParentNode, slug: string) =>
+    [...root.querySelectorAll('[data-challenge-card]')].find((r) => r.textContent!.includes(`${slug} (`))!
+
+  beforeEach(() => {
+    mockPrimaryLocale.value = P
+  })
+
+  /** `delta`, borrowed into page T's list from P: the mark in T's words, title and summary in `lang = P`. */
+  function expectBorrowed(item: Element) {
+    expect(item.querySelector('[data-locale-mark]')!.textContent).toBe(tables[T].missing_translation.mark)
+    const langs = [...item.querySelectorAll('[lang]')]
+    expect(langs.map((e) => e.getAttribute('lang'))).toEqual([P, P])
+    expect(langs.map((e) => e.textContent!.trim())).toEqual([`delta (${P})`, `delta summary (${P})`])
+  }
+  function expectNative(item: Element) {
+    expect(item.querySelector('[data-locale-mark]')).toBeNull()
+    expect(item.querySelector('[lang]')).toBeNull()
+  }
+
+  it('marks the borrowed row in the static HTML of list T and leaves the other rows plain', async () => {
+    mockLocaleIndex.value = T as 'zh-TW' | 'en'
+    const { container } = await ssrContainer(TWO_LISTS(P), P)
+    expectBorrowed(rowOf(container, 'delta'))
+    for (const slug of ['alpha', 'bravo', 'charlie']) expectNative(rowOf(container, slug))
+  })
+
+  it('marks the borrowed card in the grid view of list T after mount and leaves the other cards plain', async () => {
+    mockLocaleIndex.value = T as 'zh-TW' | 'en'
+    const wrapper = mount(ChallengeList, { props: { lists: TWO_LISTS(P) }, global: { plugins: [runtimeI18n(P)] } })
+    expectBorrowed(rowOf(wrapper.element, 'delta'))
+    await wrapper.get('[data-view-mode="grid"]').trigger('click')
+    expectBorrowed(cardOf(wrapper.element, 'delta'))
+    for (const slug of ['alpha', 'bravo', 'charlie']) expectNative(cardOf(wrapper.element, slug))
+  })
+
+  it.each([['with a borrowed entry', false], ['upstream-shaped, every slug in both locales', true]] as const)(
+    'puts no mark and no lang anywhere in the primary list, %s',
+    async (_name, deltaInBoth) => {
+      mockLocaleIndex.value = 'root'
+      const lists = TWO_LISTS(P, deltaInBoth)
+      const slugs = ['alpha', 'bravo', 'charlie', 'delta']
+      const { container } = await ssrContainer(lists, T)
+      expect(container.querySelectorAll('a.ch-list-row')).toHaveLength(4)
+      for (const slug of slugs) expectNative(rowOf(container, slug))
+      expect(container.querySelector('[data-locale-mark]')).toBeNull()
+      const wrapper = mount(ChallengeList, { props: { lists }, global: { plugins: [runtimeI18n(T)] } })
+      for (const slug of slugs) expectNative(rowOf(wrapper.element, slug))
+      await wrapper.get('[data-view-mode="grid"]').trigger('click')
+      for (const slug of slugs) expectNative(cardOf(wrapper.element, slug))
+      expect(wrapper.find('[data-locale-mark]').exists()).toBe(false)
+    },
+  )
+})
+
+// L31 sort: list T holds the borrowed `delta` (number 20, between alpha 10 and bravo 30) and sorts like
+// any other list; `charlie`'s null date sorts as 0.
+describe.each(['en', 'zh-TW'] as const)('ChallengeList sort with a borrowed entry, P = %s (L31)', (P) => {
+  const T = otherOf(P)
+  beforeEach(() => {
+    mockPrimaryLocale.value = P
+    mockLocaleIndex.value = T as 'zh-TW' | 'en'
+  })
+
+  it.each([
+    ['id', 'asc', ['alpha', 'delta', 'bravo', 'charlie']],
+    ['id', 'desc', ['charlie', 'bravo', 'delta', 'alpha']],
+    ['date', 'asc', ['charlie', 'alpha', 'bravo', 'delta']],
+    ['date', 'desc', ['delta', 'bravo', 'alpha', 'charlie']],
+  ] as const)('sorts by %s %s and keeps the borrowed mark', async (field, dir, order) => {
+    const wrapper = mount(ChallengeList, { props: { lists: TWO_LISTS(P) }, global: { plugins: [runtimeI18n(P)] } })
+    await wrapper.findAll('select')[2].setValue(field)
+    if (dir === 'desc') await wrapper.get('[data-sort-dir]').trigger('click')
+    expect(wrapper.get('[data-sort-dir]').attributes('data-sort-dir')).toBe(dir)
+    expect(wrapper.findAll('[data-row-title]').map((e) => e.text().split(' ')[0])).toEqual(order)
+    const delta = wrapper.findAll('a.ch-list-row').find((r) => r.text().includes('delta ('))!
+    expect(delta.get('[data-locale-mark]').text()).toBe(tables[T].missing_translation.mark)
+  })
+})
+
+// L32: a missing prop, an empty `lists` and a `lists` without the page locale's key all render an empty
+// list in the page locale and do not throw. `{}` and the missing key are valid input and warn about
+// nothing. (The missing prop's own warning is LW1's, L45, below.)
+describe.each(['en', 'zh-TW'] as const)('ChallengeList with no list for the page, page %s (L32)', (page) => {
+  const other = otherOf(page)
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  beforeEach(() => {
+    mockPrimaryLocale.value = page
+    mockLocaleIndex.value = 'root'
+  })
+
+  function expectEmpty(root: ParentNode) {
+    expect(root.querySelectorAll('[data-row-title]')).toHaveLength(0)
+    expectPageValue(root.querySelector('[data-list-count]')!.textContent, page, (t) => `0 ${t.challenge_list.count_suffix}`)
+    expectPageValue(root.querySelector('.py-20 p')!.textContent, page, (t) => t.challenge_list.empty_state)
+  }
+
+  it.each([
+    ['no prop', undefined, false],
+    ['an empty object', {}, true],
+    ['the other locale only', { [other]: TWO_LISTS(page)[other] }, true],
+  ] as const)('renders the empty list in the page locale for %s, in SSR and after mount', async (_name, lists, silent) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { container } = await ssrContainer(lists as ChallengeLists | undefined, other)
+    expectEmpty(container)
+    const wrapper = mountAlone({ lists }, other)
+    expectEmpty(wrapper.element)
+    if (silent) expect(warn).not.toHaveBeenCalled()
+  })
+})
+
+// L45 / D131 (LW1): a page that still passes the old `challenges` prop gets an empty list, no fallback
+// to it, and one warning per component instance that names the page and the rename. Only a missing
+// prop warns (`{}` and a missing locale key are L32's, silent). The prop is optional so Vue's own
+// "Missing required prop" warning does not make the count two (L-a).
+const LW1 = (component: string, path = 'challenges.md') =>
+  `${component}: the "lists" prop is missing on ${path}; pass :lists="data" from ../shared/challenges.data.ts (the "challenges" prop was renamed to "lists").`
+
+describe.each(['en', 'zh-TW'] as const)('ChallengeList with the old prop, page %s (LW1)', (page) => {
+  const other = otherOf(page)
+  const old = { challenges: TWO_LISTS(page)[page] }
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  beforeEach(() => {
+    mockPrimaryLocale.value = page
+    mockLocaleIndex.value = 'root'
+    mockPage.value = { relativePath: 'challenges.md' }
+  })
+
+  function expectEmpty(root: ParentNode) {
+    expect(root.querySelectorAll('[data-row-title]')).toHaveLength(0)
+    expectPageValue(root.querySelector('[data-list-count]')!.textContent, page, (t) => `0 ${t.challenge_list.count_suffix}`)
+    expectPageValue(root.querySelector('.py-20 p')!.textContent, page, (t) => t.challenge_list.empty_state)
+  }
+
+  it('server-renders an empty list and warns exactly once, with LW1', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { createSSRApp, h } = await import('vue')
+    const { renderToString } = await import('@vue/server-renderer')
+    const app = createSSRApp({ render: () => h(ChallengeList as any, old) })
+    app.use(runtimeI18n(other))
+    const container = document.createElement('div')
+    container.innerHTML = await renderToString(app)
+    expectEmpty(container)
+    expect(warn).toHaveBeenCalledWith(LW1('ChallengeList'))
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts an empty list and warns once, however often it re-renders', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const wrapper = mountAlone(old, other)
+    expectEmpty(wrapper.element)
+    expect(warn).toHaveBeenCalledWith(LW1('ChallengeList'))
+    expect(warn).toHaveBeenCalledTimes(1)
+    wrapper.vm.$forceUpdate()
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-sort-dir]').trigger('click')
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns once per instance: two instances in one app give two warnings, and nothing else warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { createApp, h } = await import('vue')
+    const app = createApp({ render: () => [h(ChallengeList as any, old), h(ChallengeList as any, old)] })
+    app.use(runtimeI18n(other))
+    app.mount(document.createElement('div'))
+    expect(warn.mock.calls.filter((c) => c[0] === LW1('ChallengeList'))).toHaveLength(2)
+    expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the page it is on', async () => {
+    mockPage.value = { relativePath: 'en/challenges.md' }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mountAlone(old, other)
+    expect(warn).toHaveBeenCalledWith(LW1('ChallengeList', 'en/challenges.md'))
+  })
+})
+
+// CS12 / D46: the difficulty labels and the declared values are not page-locale strings. They stay as
+// written in both page locales and under either runtime locale.
+describe.each(COMBOS)('ChallengeList literals and declared values, P=%s localeIndex=%s (CS12)', (P, localeIndex, page) => {
+  const lists = TWO_LISTS(P)
+  beforeEach(() => {
+    mockPrimaryLocale.value = P
+    mockLocaleIndex.value = localeIndex
+  })
+
+  function expectLiterals(root: ParentNode) {
+    const [difficulty, category] = [...root.querySelectorAll('select')]
+    expect([...difficulty.querySelectorAll('option')].slice(1).map((o) => o.textContent)).toEqual(['Easy', 'Medium', 'Hard', 'Mystery'])
+    expect([...category.querySelectorAll('option')].slice(1).map((o) => o.textContent)).toEqual([...new Set(lists[page].map((c) => c.category))])
+    expect([...category.querySelectorAll('option')].slice(1).map((o) => o.textContent)).toEqual(['web', '綜合'])
+    for (const entry of lists[page]) {
+      const row = [...root.querySelectorAll('a.ch-list-row')].find((r) => r.textContent!.includes(entry.title))!
+      const badges = [...row.querySelectorAll('[class*="ch-badge"]')].map((b) => b.textContent)
+      expect(badges).toEqual(expect.arrayContaining([entry.difficulty, entry.category]))
+    }
+  }
+
+  it.each([['en'], ['zh-TW']] as const)('keeps them as written with runtime %s, server-rendered and mounted', async (runtime) => {
+    const { container } = await ssrContainer(lists, runtime)
+    expectLiterals(container)
+    expectLiterals(mount(ChallengeList, { props: { lists }, global: { plugins: [runtimeI18n(runtime)] } }).element)
   })
 })

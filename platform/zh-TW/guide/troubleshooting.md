@@ -212,7 +212,6 @@ Any login or uploaded files from this challenge are gone.
 | 位置 | 維持英文的文字 |
 |---|---|
 | 題目頁的工具分頁 | `Browser`、`Network`、`Repeater`、`Code` |
-| 題目清單頁標題 | `Challenges`、`Choose a challenge to begin` |
 | 難度下拉選單 | `Easy`、`Medium`、`Hard`、`Mystery` |
 | 難度徽章 | 題目宣告裡寫的值 `easy`、`medium`、`hard`、`mystery` |
 | Network 面板 | 整個面板，從 `Network Traffic` 開始 |

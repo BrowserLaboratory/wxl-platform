@@ -11,8 +11,8 @@ import type { ShortLinkLocale } from '../../challenge/shortLink'
 import { pageLocaleOf } from '../i18n'
 import { primaryLocale } from '../i18n/primaryLocale'
 
-const { locale, t } = useI18n()
-const { localeIndex } = useData()
+const { t } = useI18n()
+const { localeIndex, frontmatter, page } = useData()
 
 // The short link's locale comes from the page, not from the vue-i18n runtime.
 // The runtime instance starts at `en` and only reaches the right value after
@@ -27,37 +27,43 @@ const pageLocale = computed<ShortLinkLocale>(() => pageLocaleOf(localeIndex.valu
  * Translate at the PAGE locale, the way the merged nav's `tp` does.
  *
  * `$t` reads the vue-i18n runtime instance, which starts at `en` and only reaches the
- * right value after hydration. Measured on a real build, the zh-TW list page ships
- * `placeholder="Search challenges, descriptions, tags…"` — and it is NEVER corrected.
- * Sibling `$t` strings rendered as text children do get fixed on hydration (the
- * difficulty select's first option, the result count), but a placeholder is an element
- * prop and Vue's hydration does not re-apply props. An earlier version of this comment
- * said hydration corrects it; that was wrong, and it made the defect sound temporary.
- * It is a pre-existing defect across this component's toolbar and it is not fixed here.
+ * right value after hydration. Text children are patched on hydration, but element props
+ * (`placeholder`, `title`) are not re-applied: a toolbar string read from the runtime ships
+ * in the build's language and stays there. Measured on a real build before this change, the
+ * zh-TW list page shipped `placeholder="Search challenges, descriptions, tags…"` and never
+ * corrected it (T-0060). Every string of this component that is not data therefore goes
+ * through `tp` (CS3–CS10, L23): the toolbar, the empty state, the counts, the mark, and
+ * the progress strings. The same words then reach the static HTML and the hydrated page.
  *
- * The two strings below are kept out of it for two DIFFERENT reasons, and an earlier
- * version of this comment gave only the first and applied it to both:
- *
- *  - `completed_badge` also renders in the merged nav, which already translates at the
- *    page locale. Left on `$t` it would say different words on the two surfaces of one
- *    zh-TW page.
- *  - `progress_summary` renders here and nowhere else, so that reason does not apply to
- *    it. It is on `tp` because it is the only string in this toolbar that states a fact
- *    about the reader, and shipping "Solved 0 of 9" into a zh-TW page is worse than
- *    shipping an English placeholder: it reads as an assertion, not as furniture.
- *
- * An earlier version of this comment claimed the cost was a mixed-language toolbar on
- * the built zh-TW page. Measured, that state never occurs: the summary is gated on the
- * progress read, so the static HTML contains no summary at all, and after hydration the
- * result count beside it is Chinese too. The real cost is narrower — the placeholder
- * above stays English for good — and it is not caused by this decision.
+ * Not on `tp`, on purpose (CS12, D46): the difficulty labels `Easy`…`Mystery`, and the
+ * declared `difficulty` and `category` values the badges and the category filter print.
+ * They are literals and data, not page-locale strings.
  */
 const tp = (key: string, named?: Record<string, unknown>) =>
   named ? t(key, named, { locale: pageLocale.value }) : t(key, {}, { locale: pageLocale.value })
 
+/**
+ * The heading and the line under it come from this list page's own frontmatter (L24, D44): `title`
+ * and `subtitle`, each only when it is a non-empty string. `description` is never read: it stays the
+ * site's `<meta name="description">` (L46).
+ */
+const nonEmptyString = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+const heading = computed(() => nonEmptyString(frontmatter.value?.title))
+const subtitle = computed(() => nonEmptyString(frontmatter.value?.subtitle))
+
 const props = defineProps<{
-  lists: ChallengeLists
+  // Optional on purpose (L-a): a page still passing the old `challenges` prop gets an empty list and
+  // LW1 below, not Vue's own "Missing required prop" warning on top of it.
+  lists?: ChallengeLists
 }>()
+
+// LW1 (L45, D131): once per component instance, only for a missing prop. `{}` and a list without the
+// page locale's key are valid input and say nothing. No fallback to the old `challenges` prop (D40).
+if (props.lists === undefined) {
+  console.warn(
+    `ChallengeList: the "lists" prop is missing on ${page.value.relativePath}; pass :lists="data" from ../shared/challenges.data.ts (the "challenges" prop was renamed to "lists").`,
+  )
+}
 
 /** This page's list: the list of the page's locale, from the one loader's per-locale lists (D40). */
 const challenges = computed<ChallengeData[]>(() => props.lists?.[pageLocale.value] ?? [])
@@ -239,9 +245,14 @@ function paddedId(c: ChallengeData): string {
   return `#${String(n).padStart(3, '0')}`
 }
 
+/**
+ * A date as the UTC calendar day in the PAGE locale's tag (L26, D45). Neither the runtime locale
+ * nor the reader's time zone may decide it: the build runs in one zone and the reader in another,
+ * so a zone-dependent day would ship one date and hydrate to the next.
+ */
 function formatDate(d: string | null | undefined): string {
   if (!d) return ''
-  return new Date(d).toLocaleDateString(locale.value === 'zh-TW' ? 'zh-TW' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(d).toLocaleDateString(pageLocale.value === 'zh-TW' ? 'zh-TW' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 function toggleSortDir(): void {
@@ -252,8 +263,8 @@ function toggleSortDir(): void {
 <template>
   <div class="max-w-screen-xl mx-auto px-6 py-10">
     <header class="mb-8">
-      <h1 class="text-[2em] font-bold m-0 mb-2 color-[var(--ch-text-1)]">Challenges</h1>
-      <p class="m-0 color-[var(--ch-text-2)]">Choose a challenge to begin</p>
+      <h1 v-if="heading" class="text-[2em] font-bold m-0 mb-2 color-[var(--ch-text-1)]">{{ heading }}</h1>
+      <p v-if="subtitle" class="m-0 color-[var(--ch-text-2)]">{{ subtitle }}</p>
     </header>
 
     <!-- Toolbar -->
@@ -262,13 +273,13 @@ function toggleSortDir(): void {
       <input
         v-model="searchQuery"
         type="text"
-        :placeholder="$t('challenge_list.search_placeholder')"
+        :placeholder="tp('challenge_list.search_placeholder')"
         class="ch-input flex-1 min-w-[180px]"
       />
 
       <!-- Difficulty filter -->
       <select v-model="difficultyFilter" class="ch-select">
-        <option value="">{{ $t('challenge_list.all_difficulties') }}</option>
+        <option value="">{{ tp('challenge_list.all_difficulties') }}</option>
         <option value="easy">Easy</option>
         <option value="medium">Medium</option>
         <option value="hard">Hard</option>
@@ -277,22 +288,23 @@ function toggleSortDir(): void {
 
       <!-- Category filter -->
       <select v-model="categoryFilter" class="ch-select">
-        <option value="">{{ $t('challenge_list.all_categories') }}</option>
+        <option value="">{{ tp('challenge_list.all_categories') }}</option>
         <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
       </select>
 
       <!-- Sort field -->
       <select v-model="sortField" class="ch-select">
-        <option value="id">{{ $t('challenge_list.sort_by_id') }}</option>
-        <option value="difficulty">{{ $t('challenge_list.sort_by_difficulty') }}</option>
-        <option value="category">{{ $t('challenge_list.sort_by_category') }}</option>
-        <option value="date">{{ $t('challenge_list.sort_by_date') }}</option>
+        <option value="id">{{ tp('challenge_list.sort_by_id') }}</option>
+        <option value="difficulty">{{ tp('challenge_list.sort_by_difficulty') }}</option>
+        <option value="category">{{ tp('challenge_list.sort_by_category') }}</option>
+        <option value="date">{{ tp('challenge_list.sort_by_date') }}</option>
       </select>
 
       <!-- Sort direction toggle -->
       <button
         :class="['ch-view-btn', 'text-sm font-mono']"
-        :title="$t(sortDir === 'asc' ? 'challenge_list.sort_dir_asc' : 'challenge_list.sort_dir_desc')"
+        :data-sort-dir="sortDir"
+        :title="tp(sortDir === 'asc' ? 'challenge_list.sort_dir_asc' : 'challenge_list.sort_dir_desc')"
         @click="toggleSortDir"
       >{{ sortDir === 'asc' ? '↑' : '↓' }}</button>
 
@@ -300,7 +312,8 @@ function toggleSortDir(): void {
       <div class="flex gap-1 ml-auto">
         <button
           :class="viewMode === 'grid' ? 'ch-view-btn-active' : 'ch-view-btn'"
-          :title="$t('challenge_list.view_mode_grid')"
+          data-view-mode="grid"
+          :title="tp('challenge_list.view_mode_grid')"
           @click="viewMode = 'grid'"
         >
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
@@ -310,7 +323,8 @@ function toggleSortDir(): void {
         </button>
         <button
           :class="viewMode === 'list' ? 'ch-view-btn-active' : 'ch-view-btn'"
-          :title="$t('challenge_list.view_mode_list')"
+          data-view-mode="list"
+          :title="tp('challenge_list.view_mode_list')"
           @click="viewMode = 'list'"
         >
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
@@ -358,7 +372,7 @@ function toggleSortDir(): void {
       </span>
 
       <!-- Result count -->
-      <span class="text-sm color-[var(--ch-text-3)] whitespace-nowrap">{{ filteredChallenges.length }} {{ $t('challenge_list.count_suffix') }}</span>
+      <span data-list-count class="text-sm color-[var(--ch-text-3)] whitespace-nowrap">{{ filteredChallenges.length }} {{ tp('challenge_list.count_suffix') }}</span>
     </div>
 
     <!-- Empty state -->
@@ -367,7 +381,7 @@ function toggleSortDir(): void {
       class="py-20 text-center color-[var(--ch-text-3)]"
     >
       <div class="text-4xl mb-4">🔍</div>
-      <p class="text-base">{{ $t('challenge_list.empty_state') }}</p>
+      <p class="text-base">{{ tp('challenge_list.empty_state') }}</p>
     </div>
 
     <!-- Grid view -->
@@ -407,7 +421,7 @@ function toggleSortDir(): void {
             <span v-for="tag in c.tags" :key="tag" class="ch-tag">{{ tag }}</span>
           </div>
           <span class="flex-1"></span>
-          <span v-if="c.date" class="text-[0.75em] color-[var(--ch-text-3)] shrink-0 whitespace-nowrap">{{ formatDate(c.date) }}</span>
+          <span v-if="c.date" data-card-date class="text-[0.75em] color-[var(--ch-text-3)] shrink-0 whitespace-nowrap">{{ formatDate(c.date) }}</span>
         </div>
       </a>
     </div>
@@ -447,7 +461,7 @@ function toggleSortDir(): void {
             class="shrink-0"
             :label="tp('challenge_progress.completed_badge')"
           />
-          <span class="text-[0.75em] color-[var(--ch-text-3)] shrink-0 ml-auto whitespace-nowrap">{{ formatDate(c.date) }}</span>
+          <span data-row-date class="text-[0.75em] color-[var(--ch-text-3)] shrink-0 ml-auto whitespace-nowrap">{{ formatDate(c.date) }}</span>
         </div>
         <!-- Line 2: Description + Tags -->
         <div class="flex items-center gap-2 w-full" v-if="c.description || (c.tags && c.tags.length > 0)">
