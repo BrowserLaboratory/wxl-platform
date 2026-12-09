@@ -2,8 +2,8 @@
 id: T-0077
 title: The layout switch
 epic: 0010-primary-locale-layout
-status: review
-blocked_by: [T-0076]
+status: done
+blocked_by: []
 ---
 
 ## Context
@@ -163,9 +163,9 @@ Stage 8 and the rest
 - [x] `platform/zh-TW/guide/notes.md` holds no `../../` link and names the export-format reference
   page as plain text; `docs:build` passes with `P = zh-TW` and with `P = en` (the interim text;
   B72, B74; T-0080 writes D16's link)
-- [ ] Green after landing, as T1 defines it (every `quality-gates.yml` job and the create-wxl tests on
+- [x] Green after landing, as T1 defines it (every `quality-gates.yml` job and the create-wxl tests on
   `main`; no tool writes a tree the build rejects; no hook refusal weaker than before)
-- [ ] After landing, T-0059's Comments name this ticket's merge (its `revisit_when` fires)
+- [x] After landing, T-0059's Comments name this ticket's merge (its `revisit_when` fires)
 
 ## Stage 8
 
@@ -3646,6 +3646,21 @@ by a targeted re-run.
   `git grep -n '代碼' -- README.md GLOSSARY.md platform/` (nothing), `pnpm vitest run tests/unit/site/glossary.test.ts
   tests/unit/site/sentence-map.test.ts` and five more files reading those documents (pass). Executor's change checked
   by an independent agent word by word.
+
+### Landing
+
+Landed on `main` as `18fd7a1` (squash of PR #95, merged by the user on 2026-11-22T07:09:59Z). PR #95's
+first push (`e316e2b`) failed `prose-audit` (16 `mainland_vocab` findings, disposed above); the second
+push (`69043e2`) passed all 10 checks (`gh pr checks 95`). `main`'s tree at `18fd7a1` equals `69043e2`'s
+(`git diff --stat 69043e2 18fd7a1` prints nothing), and Quality Gates run 44996979677 on `18fd7a1` is
+`success`: `test`, `build`, `site-smoke`, `challenge-verify` and the four `fork-init-cross-os` jobs (which
+run the create-wxl tests, `.github/workflows/quality-gates.yml:351-352`) passed; `prose-audit` is skipped
+on `push` and passed on `69043e2`. "Green after landing" is checked on that evidence; its other two
+clauses (no tool writes a tree the build rejects; no hook refusal weaker than before) rest on stage 8
+("Stage 8 end-to-end", S61 and every V row passed). T-0059's Comments name this merge (its
+`revisit_when` fired), so that ticket is `done`. After landing: F-3 (`CXPhoenix/wxl-e2e-0010-t0077`) was
+deleted by the user (a 2026-11-22 15:45 lookup returned 404), and `tickets/T-0077/layout-switch` is gone
+from `origin` (`git ls-remote`, 2026-12-09). Status set to `done`.
 
 ## Test plan (stage 5)
 
