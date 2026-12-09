@@ -237,6 +237,7 @@ jobs:
       - name: Build VitePress site
         env:
           WXL_SMOKE_PAGES: '1'
+          TZ: UTC  # L33/D45: the date-identity smoke case only discriminates when the build runs in UTC
         run: pnpm docs:build
 
       - name: Install Playwright Chromium

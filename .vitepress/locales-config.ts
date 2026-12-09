@@ -4,7 +4,7 @@
 // is written once per locale and prefixed generically, never duplicated per primary (BC1, BC7:
 // no locale comparison lives here — only membership in `LOCALES`, iterated).
 
-import { LOCALES, type Locale } from './locales.ts'
+import { LOCALES, LOCALE_LANG, type Locale } from './locales.ts'
 
 interface NavItem {
   text: string
@@ -22,7 +22,7 @@ interface LocaleContent {
 const LOCALE_CONTENT: Record<Locale, LocaleContent> = {
   en: {
     label: 'English',
-    lang: 'en-US',
+    lang: LOCALE_LANG.en,
     nav: [
       { text: 'Home', link: '/' },
       { text: 'Challenges', link: '/challenges/' },
@@ -40,7 +40,7 @@ const LOCALE_CONTENT: Record<Locale, LocaleContent> = {
   },
   'zh-TW': {
     label: '繁體中文',
-    lang: 'zh-TW',
+    lang: LOCALE_LANG['zh-TW'],
     nav: [
       { text: '首頁', link: '/' },
       { text: '挑戰', link: '/challenges/' },

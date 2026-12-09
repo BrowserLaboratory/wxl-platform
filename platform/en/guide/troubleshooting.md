@@ -212,7 +212,6 @@ Any login or uploaded files from this challenge are gone.
 | Where | Text that stays English |
 |---|---|
 | Challenge page tool tabs | `Browser`, `Network`, `Repeater`, `Code` |
-| Challenge list header | `Challenges`, `Choose a challenge to begin` |
 | Difficulty filter | `Easy`, `Medium`, `Hard`, `Mystery` |
 | Difficulty badges | the value written in the challenge declaration — `easy`, `medium`, `hard`, `mystery` |
 | Network panel | all of it, starting with `Network Traffic` |

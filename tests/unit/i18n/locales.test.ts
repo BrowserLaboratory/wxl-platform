@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { LOCALES, DEFAULT_PRIMARY_LOCALE, isKnownLocale, LOCALE_ENGLISH_NAMES } from '../../../.vitepress/locales'
+import { LOCALES, DEFAULT_PRIMARY_LOCALE, isKnownLocale, LOCALE_ENGLISH_NAMES, LOCALE_LANG } from '../../../.vitepress/locales'
+import { localesConfig } from '../../../.vitepress/locales-config'
 import { otherLocale } from '../../../.vitepress/theme/i18n'
 
 const REPO_ROOT = resolve(__dirname, '../../..')
@@ -72,5 +73,17 @@ describe('otherLocale reads the locale list (D4, D33)', () => {
 
   it('does not spell a locale code in its own body', () => {
     expect(otherLocale.toString()).not.toMatch(/['"](en|zh-TW)['"]/)
+  })
+})
+
+// D45: a date's language tag is the `lang` of D8's locale table, read from one source.
+describe('LOCALE_LANG is the lang of the locale table (D45, D8)', () => {
+  it('is keyed exactly by LOCALES', () => {
+    expect(Object.keys(LOCALE_LANG).sort()).toEqual([...LOCALES].sort())
+  })
+
+  it.each(LOCALES)('equals localesConfig lang for %s', (code) => {
+    const entry = localesConfig(code).root as { lang: string }
+    expect(LOCALE_LANG[code]).toBe(entry.lang)
   })
 })

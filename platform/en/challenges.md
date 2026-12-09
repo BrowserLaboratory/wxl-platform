@@ -1,5 +1,6 @@
 ---
 title: Challenges
+subtitle: Choose a challenge to begin
 layout: page
 ---
 
