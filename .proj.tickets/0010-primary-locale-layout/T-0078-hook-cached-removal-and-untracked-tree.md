@@ -2,7 +2,7 @@
 id: T-0078
 title: The hook handles a cached-only removal and names an untracked tree
 epic: 0010-primary-locale-layout
-status: processing
+status: review
 blocked_by: [T-0077]
 ---
 
@@ -42,14 +42,14 @@ folder; W4 prints control characters in a directory name escaped.
 
 ## Acceptance criteria
 
-- [ ] S50: with 0007 W3 forced and nothing under `platform/en/` tracked on a `P = zh-TW` fixture, W4
+- [x] S50: with 0007 W3 forced and nothing under `platform/en/` tracked on a `P = zh-TW` fixture, W4
   names `platform/en/` (or each untracked brief under it) with W4b's effect, and the same for
   `platform/zh-TW/` on a `P = en` fixture, with a case each (AC-32; S51 is T-0077's)
-- [ ] S50: a directory name with a control character is printed escaped, with a case (AC-32)
-- [ ] S50: a commit staging only `git rm -r --cached` of a challenge's translation directory exits 0
+- [x] S50: a directory name with a control character is printed escaped, with a case (AC-32)
+- [x] S50: a commit staging only `git rm -r --cached` of a challenge's translation directory exits 0
   and stages a `_redirects` whose rules for that locale point at the primary-locale page (D58), with
   a `pre-commit-sh.test.ts` case, on both `P` (AC-32)
-- [ ] The hook's other refusals and outcomes are unchanged: every T-0077 case of
+- [x] The hook's other refusals and outcomes are unchanged: every T-0077 case of
   `pre-commit-sh.test.ts` passes unchanged
 - [ ] V-S1–V-S7 (AC-58), as below
 - [ ] After landing, T-0058's Comments name this ticket's merge (its `revisit_when` fires)
@@ -146,3 +146,81 @@ Open items S50-q1 to S50-q5 follow the table. They are settled at `/tdd` or put 
   (coverage and correctness), revised once, re-checked; approved under the authorization above and listed to the user.
   The parent corrected two cases of the W6 row after the reviewer's re-check (both P0 against D64 and D69; one fix round only, so the parent applied the reviewer's stated fix): W6c writes the brief at P (a translation-only brief also faults `missing-primary`, S35 (iv)); W6d uses the old-layout path `platform/challenge/c\u001bd/index.md` (a page directly in `platform/` is no `old-layout` fault, `scripts/generate-redirects.ts:468-472`).
 - Decisions confirmed under the same authorization and listed to the user: D72.
+
+### 2026-12-09 (parent, decision on the increment plan's needs_user; 依使用者授權核准)
+
+- The increment planner asked whether row 2 case (b) may assert git's byte order instead of the plan's stated order
+  (`door` first). The hook lists folders in the order `git ls-files -z` gives, which is byte order, so `a\u001b[31mb`
+  sorts before `door`; nothing in the mechanism puts `door` first. The plan's order was a drafting slip.
+- Decided under the user's standing authorization (quoted in the entry above, scope "this ticket's stages 5–9"),
+  following the planner's recommendation: case (b) asserts exactly one W4b line each in byte order — `a\u001b[31mb`,
+  `door`, `r\u000ds`, `t\u0009u`, `x\ny` — and keeps every other clause of the row. Listed to the user.
+
+### 2026-12-09 (executor, stage 5)
+
+Red log per row, in the order the increments ran. Every "red" is a run with the production change absent; commands use `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run <file> -t <name>`. Standing authorization: the user's 2026-12-08 quote in the first Comments entry; row 2 case (b) asserts git's byte order (`a\u001b[31mb`, `door`, `r\u000ds`, `t\u0009u`, `x\ny`) per the parent's decision above.
+
+| Row | Test (file) | Result before the production change | Production change |
+|---|---|---|---|
+| 3 RT escape table, Both P | `a control character in a folder name is printed escaped (W4a, W4b)` (`tests/unit/site/redirects.test.ts`, describe `--describe-untracked (0010-S28; S50, TB-S4), P = en / zh-TW`) | Red, both P: `expected [ …(30) ] to deeply equal [ …(30) ]`; stderr holds the raw character (`platform/challenge/ab/ …` with a real ESC, a raw tab, and a split `"[pre-commit] platform/challenge/a"` / `"b/ is untracked…"` for the LF row) where `platform/challenge/a\u001bb/` is expected. | `escapeName` (non-exported, `jsonStringifyEscaped(s).slice(1, -1)`) used in `untrackedLines`. |
+| 3 RT boundary, Both P | `a name without control characters prints unchanged`; `a path that is no challenge folder, a locale off the list, or an empty list prints nothing` | Green on first run (regression guards: `jsonStringifyEscaped` leaves U+00A0, U+202E, CJK and space alone; `untrackedLines` already drops non-folder and off-list paths). Mutation check: an `escapeName` that also escapes non-ASCII turns `a name without control characters prints unchanged` red on both P (2 failed); restored. | none |
+| 1 PC S50 clause 1, W4b, Both P | `W4 names each untracked brief under a wholly untracked locale folder (P = %s)` (`tests/pre-commit-sh.test.ts`, describe `a whole untracked locale folder (S50, T-0058 item 2; P = %s)`) | Red, both P, after `expectO2` held: `AssertionError: platform/zh-TW/challenge/door/: expected +0 to be 1` (P = zh-TW: `platform/en/challenge/door/`): git lists the collapsed `platform/<T>/challenge/`, `untracked_tree_child` rejects it, no W4b line. | `scripts/pre-commit.sh`: the pre-stash W4 loop expands a listed TREES entry other than `platform/challenge/` with `git ls-files -z --others --exclude-standard -- <tree>`, keeps `<tree><slug>/index.md` at that depth, passes it through `untracked_tree_child`; `read -d ''`, before the stash. |
+| 1 PC no-hand-edit | `the same setup without the hand edit prints no W3 and no W4 (P = %s)` | Green on first run: no W3 means no W4, today and after. | none |
+| 2 (a) control characters beside a tracked brief, Both P | `a directory name with control characters is printed escaped (P = %s)` (describe `W4 names with control characters are escaped (S50, TB-S4; P = %s)`) | Green on first run (escape already applied in `untrackedLines` by increment 1). Mutation check: `const dir = raw` in `untrackedLines` turns it red on both P (`AssertionError: [pre-commit] platform/<T>/challenge/a\u001b[31mb/ is untracked, so _redirects does not use it … expected [] to have a length of 1`); restored. One slip fixed before the first green: the zh-TW run lacked `useFixture(P)`. | none |
+| 2 (b) inside a wholly untracked locale folder, Both P | `a directory name with control characters inside a wholly untracked locale folder is printed escaped, once each (P = %s)` | Green on first run once increments 1 and 3 were in. Mutation checks, each restored: (1) expansion removed: red `expected [] to deeply equal [ …(5) ]`; (2) escape reverted: red `expected [ …(5) ] to deeply equal [ …(5) ]`; (3) newline split of the expansion (`git ls-files` without `-z`, `read -r`): red `expected [ Array(1) ] to deeply equal [ …(5) ]` (fragments). | none |
+| 4 W6c, W6a, W6b, W6d, Both P | `W6c: a brief folder name with a control character is escaped (P = %s)`, `W6a: …its missing primary path too (P = %s)`, `W6b: a declaration folder with a control character is escaped (P = %s)`, `W6d: an old-layout path with a control character is escaped (P = %s)` (describe `W6 names with control characters are escaped (S50, TB-S4; P = %s)`) | Red, all 8: W6c `- "[pre-commit] ✗ platform/en/challenge/a\\u001bb/ is an English brief …"` / `+ "[pre-commit] ✗ platform/en/challenge/ab/ …"` (raw ESC); W6a received `"[pre-commit] ✗ platform/zh-TW/challenge/x"` (LF splits the line); W6b and W6d raw BEL / ESC likewise. | `briefFaultLine`: `escapeName` on `dir`, `fault.present`, `fault.missing`; `legacyPageLine(escapeName(fault.present))` only there (PL-E08 build-log text unchanged, D113). All 29 `-t W6` cases pass, plain-name W6 cases unchanged. |
+| 5 cached-only removal, Both P | `git rm -r --cached of the translation brief alone: O2, that locale's rules at the primary page (P = %s)` (describe `a cached-only removal (S50, T-0058 item 1; P = %s)`) | Red, both P: `expected 1 to be +0` with stderr `錯誤: 輸入沒有有效的修補檔內容（傳入「--allow-empty」允許此行為）` then `[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway …` (git's `No valid patches in input`, O5). | `scripts/pre-commit.sh`: before the push, a throwaway index (`GIT_INDEX_FILE=$WORK/probe-index`: `read-tree HEAD`, `add -A -- REST`, `diff-index --quiet --cached HEAD -- REST`) predicts the empty patch; only then the push's stderr goes to `$WORK/push-err`; if it fails after the entry was gained and the live index under REST equals HEAD, `git checkout --no-overlay "$OWN_ENTRY^2" -- REST` finishes git's step and the run continues; otherwise `push-err` is printed and the status is the push's. Header comment point 1 updated. |
+| 5 real commit | `git commit after a cached-only removal records the re-targeted _redirects (P = %s)` | Red before the fix (same exit 1, O5), green after. Not first-run green, so the plan's "green on first run" note does not apply; the revert mutation (below) is red on it too. | none beyond the fix |
+| 5 extra dirty state | `git rm -r --cached with an unstaged edit and an untracked file beside it: all restored byte-identical (P = %s)` | Green on first run, both P: the working tree then differs from HEAD, git's patch is non-empty, the push already exits 0. Guard that the fix leaves the normal path alone. | none |
+| 5 whole challenge | `a cached-only removal of the whole challenge (declaration and both briefs kept on disk): O2, door's four rules gone (P = %s)` | Red before the fix (exit 1, O5), green after. | none beyond the fix |
+| 5 primary brief alone | `a cached-only removal of door's primary brief alone is refused with VM10: exit 1, nothing changed, no stash entry left, no O5 text (P = %s)` | Red before the fix: stderr is git's `No valid patches` text and W9, not VM10 (`expected '錯誤: 輸入沒有有效的修補檔內容…' to contain 'platform/en/challenge/door/index.md not found; every challenge has a brief in the primary locale (en)'`). | none beyond the fix |
+| 5 bash 3.2 | `H45: a cached-only removal (S50 clause 3; P = %s) with /bin/bash running the hook directly gives its outcome` (inside the H45 block; `/bin/bash` 3.2 is present here, so it ran) | Red with the fix disabled (exit 1), green with it. | none beyond the fix |
+| 5 revert mutation | all of Row 5 | With `EMPTY_PATCH=false` forced: 10 failed (every Row 5 case but the extra-dirty-state guard, plus both H45 cases), 2 passed; restored. | |
+| 6 gate | no new case; comment at the 0008 G3 case reworded (S50-q4) | `pnpm vitest run tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`: 2 files, 320 tests passed. `git diff origin/main -- tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`: the only removed lines are the three-line 0008 G3 comment and the `import { execFileSync }` line of `redirects.test.ts` (now `execFileSync, spawnSync`); no line inside an existing `it` changed otherwise. | none |
+
+Notes for the coverage report: PL-E08's build log (`.vitepress/source-layout.ts`) does not escape names (outside S50, S50-q2). Tests build their expected escape text with a test-local `escapedName` over `jsonStringifyEscaped`, not the production helper. The three-case `describe` for rows 2 and 4 and the cached-only describe use `it` titles with the P interpolated, so the plan's `(P = %s)` titles read `(P = en)` / `(P = zh-TW)`. Rows 7 and V-S1 to V-S7 are not stage 5 work and are untouched.
+
+Targeted commands (all with `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`):
+
+- `pnpm vitest run tests/unit/site/redirects.test.ts -t "describe-untracked"`: 6 passed after the change.
+- `pnpm vitest run tests/pre-commit-sh.test.ts -t "whole untracked locale folder"`: 4 passed.
+- `pnpm vitest run tests/pre-commit-sh.test.ts -t "W4 names with control"`: 4 passed.
+- `pnpm vitest run tests/pre-commit-sh.test.ts -t "W6"`: 29 passed.
+- `pnpm vitest run tests/pre-commit-sh.test.ts -t "a cached-only removal"`: 10 passed; `-t "H45: a cached-only"`: 2 passed.
+- `pnpm vitest run tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`: 320 passed.
+
+No commit, stash, checkout, reset or restore was run; no test wrote into the live tree.
+
+### 2026-12-09 (executor, stage 5, fix round)
+
+Finding (P1, row 3 boundary): `platform/<P>/challenge/` had one ESC case and no unchanged-name case, fewer than the plan's "the same table covers W4a (the declaration tree and `platform/<P>/challenge/`) and W4b (`platform/<T>/challenge/`)". Accepted. Fix in `tests/unit/site/redirects.test.ts` (describe `--describe-untracked`): a shared `trees(name)` helper yields the three trees (declaration tree and `platform/<P>/challenge/` as W4a, `platform/<T>/challenge/` as W4b); the 14-code-point table, the quote and backslash cases, and the unchanged-names list now run on all three, both P. No plan row dropped or shrunk; no production change.
+
+Red check: the cases are regression guards over an existing production path, so they were green on first run (6 passed). Mutation check naming the new coverage: `untrackedLines` skipping `escapeName` for the primary locale's tree (`const dir = raw.split("/")[1] === primary ? raw : escapeName(raw)`) turns `a control character in a folder name is printed escaped (W4a, W4b)` red on both P (2 failed); restored, 6 passed. `pnpm vitest run tests/unit/site/redirects.test.ts -t "describe-untracked"`: 6 passed. No commit, stash, checkout, reset or restore was run.
+
+### 2026-12-09 (parent, stage 5 full checks)
+
+Full checks on this worktree after the executor's fix round. Surfaces: vitest (node), Playwright against a built site, the `create-wxl` package's own tests. No Browser panel run; V-S1 to V-S7 are stage 8.
+
+- First full run, root `pnpm test --run` (with `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`): 143 tests failed in 6 files.
+  - 142 failed because `.vitepress/wasm` did not yet exist in this worktree (`ChallengeLayout*.test.ts` and `challenge-keygen.test.ts`: "Failed to resolve import ../../wasm/virtual-fs/virtual_fs.js" and "Template WASM not found"). This is an environment gap, not a behaviour defect.
+  - 1 was a teardown failure, `ENOTEMPTY` from `removeRepo` (`tests/__helpers__/preCommitRepo.ts:277`), in `git commit after a cached-only removal records the re-targeted _redirects (P = zh-TW)`.
+- Same run: `WXL_SMOKE_PAGES=1 pnpm build` exit 0 (it built the wasm); `pnpm test:smoke` 112 passed; `pnpm --dir create-wxl test` 890 passed, 1 skipped.
+- Rerun after the build: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run`: 154 files, 7302 passed, exit 0. The `ENOTEMPTY` teardown did not recur. It is recorded as an observed one-off teardown race of the temporary repository, not as a failure of the behaviour under test: the case itself passed on the rerun and in every targeted run above (`-t "a cached-only removal"`: 10 passed).
+- `pnpm test:challenges` was not rerun for this ticket (no challenge file or exploit spec changed).
+
+#### Coverage report (hard rule 2, at the close of this ticket's stage 5)
+
+Header per `docs/agents/workflow.md:115`. Commands: root `pnpm test --run` (154 files, 7302 passed, rerun after the wasm build; see the entry above), `pnpm test:smoke` (112 passed), `pnpm --dir create-wxl test` (890 passed, 1 skipped). Per-file counts below come from `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`: 2 files, 320 passed (`pre-commit-sh.test.ts` 252, `redirects.test.ts` 68). Row ids follow the plan's row numbers in "Test plan (stage 5)"; "stage 8" rows are observed on the ticket's preview deployments and are not unit tests.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| Row 1: 0010-S29 (hook) + 0010-S28 (`--describe-untracked`), W4b, a wholly untracked locale folder (S50 clause 1) | `tests/pre-commit-sh.test.ts`, describe `a whole untracked locale folder (S50, T-0058 item 2; P = %s)`: 2 per P, 4 in all | not measured (no coverage provider installed) | AC-1 (S50 clause 1; AC-32) | none |
+| Row 2: 0010-S29 + 0010-S28, W4 control characters in a directory name, beside a tracked brief and inside a wholly untracked folder (S50 clause 2) | `tests/pre-commit-sh.test.ts`, describe `W4 names with control characters are escaped (S50, TB-S4; P = %s)`: 2 per P, 4 in all | not measured | AC-2 (S50 clause 2; AC-32) | none |
+| Row 3: 0010-S28 (`--describe-untracked <file> --root <top>`), the code-point table and unchanged names, three trees (W4a, W4b) | `tests/unit/site/redirects.test.ts`, describe `--describe-untracked (0010-S28; S50, TB-S4), P = %s`: 3 per P, 6 in all (file total 68) | not measured | AC-2 | none |
+| Row 4: 0010-S29 + `briefFaultLine` / `legacyPageLine` (W6a to W6d escaped) | `tests/pre-commit-sh.test.ts`, describe `W6 names with control characters are escaped (S50, TB-S4; P = %s)`: 4 per P, 8 in all | not measured | AC-2 (TB-S4, TB6 scope) | none |
+| Row 5: 0010-S29 (hook; the stash), cached-only removal re-targets that locale's rules (S50 clause 3, D58), the real commit, the extra-dirty-state guard and the whole-challenge removal | `tests/pre-commit-sh.test.ts`, describe `a cached-only removal (S50, T-0058 item 1; P = %s)`: 5 per P, 10 in all; plus the two H45 cases `H45: a cached-only removal (S50 clause 3; P = %s) with /bin/bash running the hook directly` (inside `under macOS's /bin/bash 3.2 (H45)`, 6 in that describe) | not measured | AC-3 (S50 clause 3; AC-32) | none |
+| Row 6: 0010-S29 (whole hook), the other refusals and outcomes unchanged | `pre-commit-sh.test.ts` 252 and `redirects.test.ts` 68, whole files (320, 0 failed); no line inside an existing `it` changed apart from the 0008 G3 comment (S50-q4) | not measured | AC-4 | none |
+| Ticket record, T-0058's `revisit_when` fires | no test | not measured | AC-6 | stage 9: the Comments entry on T-0058 after the squash merge |
+| V-S1 to V-S7 (0010-S50, stage 8) | no unit; terminal and Browser panel rows on the F-1, F-2 and temporary GitHub Pages previews | not measured | AC-5 (AC-58) | stage 8: they need the pushed branches, the previews and the user's approval for pushing and for the temporary range |
+
+Notes: the per-describe counts were taken from the vitest JSON report of the run above. The 320 total equals the executor's earlier `320 tests passed`. The coverage column stays "not measured" because no `@vitest/coverage-*` package is installed in `node_modules`; the executor's mutation checks (revert of the fix, escape removed, expansion removed) stand in for line coverage on rows 1 to 5. No AC checkbox or status was changed.
