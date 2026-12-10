@@ -3,7 +3,7 @@ id: T-0075
 title: Keep npm sign-ins and the admin credential out of the agent's reach
 epic: 0009-npm-trusted-publishing
 status: pending
-blocked_by: []
+blocked_by: [T-0074]
 pending_reason: "Opened by epic 0009's close-out chain analysis (S-3, R-3). The user chose on 2026-11-14 to close the epic first and schedule this later, quoted: 「先結案，之後再排」."
 pending_evidence: "review/chain-analysis.md (S-3, R-3; V-1 and V-2 show 3.1.1 was not affected)."
 pending_on: 2026-11-14
@@ -22,7 +22,7 @@ found that the agent and the user run as the same macOS account and share the ch
   reach. After T-0073, `npm whoami` in the agent's shell printed `cxphoenix` (V-8): MN1's sign-in
   was still valid there. MN3's actual option refuses only "bypass 2fa tokens", not a session.
 - **R-3.** B1 lists the agent as an adversary, while the threat model excludes "anyone with admin
-  rights on the repository" (`spec.en.md:206-207`); the agent holds that admin right (it pushed
+  rights on the repository" (`spec.en.md:251-252`, measured at revision 3.2); the agent holds that admin right (it pushed
   `v3.1.1` under a ruleset whose only bypass is admin). PC-4 follows: that credential can disable
   the no-bypass ruleset and move a release tag, while D11 and `CHANGELOG.md:23` say tags cannot be
   moved or deleted.
@@ -34,7 +34,8 @@ S-3, R-3 and the wording that depends on them. T-0074 takes the SHA sources (S-1
 
 ## Deliverable
 
-Spec 0009 revision 3.2 (shared with T-0074) and the files it governs:
+Spec 0009 revision 3.3, on top of T-0074's revision 3.2, and the files it governs. Its decisions
+are numbered from D18 (revision 3.2 took D15–D17):
 
 - Every step that needs an npm sign-in (MN1's collaborator check, RP5 by CLI, F6) is done on
   npmjs.com or in a macOS account the agent does not run as; each release records `npm whoami`
@@ -42,17 +43,25 @@ Spec 0009 revision 3.2 (shared with T-0074) and the files it governs:
 - R-3 decided by the user and written into B1 and the threat model: for example, the agent works
   with a credential without admin and the user pushes the tag, or admin stays with the agent and
   the spec says what that leaves unprotected.
+- Whether the `gh` read path stays in the agent's reach on the shared account, decided and written
+  into the spec: revision 3.2's self-check row for D15 and B4 (`traceability.md:427`) hands this over,
+  and `review/security-T-0074.md`'s candidates C1 (a `gh` or `npm` shim, or config the agent can
+  rewrite, that feeds the user's CLI reads) and C2 (the agent supplying the way to a source: a PR
+  number, run id, page address or `gh` command) are its evidence.
 - D11 and the documents no longer say a tag cannot be moved: only disabling a ruleset can, and the
   audit log keeps it. MN3, traceability and R2 use npm's actual label.
 - `release.md`, `release-docs.test.mjs` and `CHANGELOG.md`'s wording follow.
 
 ## Acceptance criteria
 
-To be written as rows in spec 0009 revision 3.2's `traceability.md` before stage 5. At least:
+To be written as rows in spec 0009 revision 3.3's `traceability.md` before stage 5. At least:
 
 - [ ] `release.md` puts every npm sign-in outside the agent's account and asks for the
   `npm whoami` check (R2 string checks).
 - [ ] B1 and the threat model no longer contradict each other about the agent's admin credential.
+- [ ] The `gh` read path of RP2 and RP5 is kept, restricted or removed on the shared account, with
+  the decision written into the spec and `release.md`, and `review/security-T-0074.md`'s candidates
+  C1 and C2 answered by it (revision 3.2's self-check row for D15 and B4 hands this over).
 - [ ] MN3's label in `release.md`, traceability and R2 is npm's actual label.
 
 ## 給使用者（zh-TW）
@@ -69,9 +78,14 @@ epic 0009 收尾的串連分析發現：agent 跟你用同一個 macOS 帳號，
 - R-3 由你決定怎麼處理，寫進 spec。
 - tag 與 MN3 的說法改成實際情況。
 
-需要先修訂 spec 0009（revision 3.2，和 T-0074 共用），再走第 5～9 階段。
+要等 T-0074 落地（它是 revision 3.2，用掉 D15–D17）。這張票再把 spec 0009 修訂成 revision 3.3，決定從 D18 起編號，然後走第 5～9 階段。
 
 ## Comments
 - 2026-11-14, opened from the chain analysis (S-3, R-3, PC-4, V-6, V-8) at the user's choice to
   split by root cause. Not started. R-3 needs the user's decision before stage 2 of the revision.
 - 2026-11-14, set to `pending` at the user's choice to close the epic first (「先結案，之後再排」).
+- 2026-12-10, edited in T-0074's branch at the user's confirmation of that day (「都照建議」, quoted in
+  T-0074's Comments): `blocked_by: [T-0074]`; this ticket's revision is 3.3, on top of T-0074's
+  revision 3.2, with decisions from D18. The Deliverable, the acceptance criteria's heading and the
+  zh-TW section were changed to say so. Nothing else in this ticket was changed, and its status
+  stays `pending`.

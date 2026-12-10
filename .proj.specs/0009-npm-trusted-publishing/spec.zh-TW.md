@@ -1,26 +1,26 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
+synced_from_sha: f414a22c5337ac0ca270b619db59428df2c01ec6
 ---
 
 # Spec 0009：npm trusted publishing——由 CI 把 create-wxl 送進 npm 的 staged，上游核准後才上架
 
-狀態：第 3.1 版（2026-11-13）。
+狀態：第 3.2 版（2026-12-10）。
 
 對抗式審查已跑兩輪：
 
 - 第 1 輪找到一個 P0，第 2 版已處理。
 - 第 2 輪沒有 P0（`review/round-2.md`），第 3 階段的閘門已達成。
 
-第 3 版套用第 2 輪的處置（`review/disposition-2.md`）與使用者的裁決 U8–U10。兩輪是上限，所以第 3 版只做自我檢查，不再送審。第 3.1 版（2026-11-13）加入 D11–D14，來自 T-0071 與 T-0072 第 7 階段的安全審查，同樣只做自我檢查：MN7 拆成兩條 ruleset、F6 先把 `latest` 移回前一版、commit 一律比對，以及 MN7 與 MN2 要在任何 `v*` tag 之前完成。
+第 3 版套用第 2 輪的處置（`review/disposition-2.md`）與使用者的裁決 U8–U10。兩輪是上限，所以第 3 版只做自我檢查，不再送審。第 3.1 版（2026-11-13）加入 D11–D14，來自 T-0071 與 T-0072 第 7 階段的安全審查，同樣只做自我檢查：MN7 拆成兩條 ruleset、F6 先把 `latest` 移回前一版、commit 一律比對，以及 MN7 與 MN2 要在任何 `v*` tag 之前完成。第 3.2 版（2026-12-10）加入 D15–D17，來自收尾的串連分析（`review/chain-analysis.md` 的 S-1、S-2；ticket T-0074），經使用者確認，同樣只做自我檢查：release commit 只用完整的 40 碼 SHA 讀取與比對、核准前的比對由使用者本人來做，以及每一項對 `main` 的檢查都寫出 `refs/remotes/origin/main`。
 
 本文由 `traceability.md` 推導，那份檔案收錄：
 
-- 決定（Q1–Q4、U1–U10、D1–D14）與被覆寫的契約 O1–O5；
+- 決定（Q1–Q4、U1–U10、D1–D17）與被覆寫的契約 O1–O5；
 - seam 0009-S1 到 S5 與名詞表；
 - 新的 X9（K1–K4，訊息 XM）、workflow（W1–W8）、manifest 規則 MR1–MR2；
 - 發布流程（RP0–RP7）、使用者步驟（MN1–MN7）與失敗表（F1–F7）；
-- 信任邊界 B1–B3、文件規則 R2 與 DS1–DS3，以及 K、W、M、D、S8 各列。
+- 信任邊界 B1–B3、文件規則 R2 與 DS1–DS3，以及 K、W、M、D、SH、S8 各列。
 
 第 1 階段的紀錄在兩份本機研究筆記：`.proj.research/2026-11-11-trusted-publishing-stage1.md` 與 `.proj.research/2026-11-11-npm-trusted-publishing.md`。
 
@@ -78,7 +78,7 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
     2. 設定 pnpm。
     3. 設定 Node 24，不使用 package-manager cache。
     4. 安裝一個確切的 npm 11 版本，不低於 11.15.0（第一個提供 `npm stage publish` 的版本）。
-    5. 確認 commit 是 `origin/main` 的祖先（U7）。
+    5. 確認 ref `refs/remotes/origin/main` 存在，而且 commit 是它的祖先。ref 寫全名，所以名字叫 `origin/main` 的 tag 或 branch 不會被拿來用（U7、D17）。
     6. 依 create-wxl 的 lockfile 只安裝 runtime 相依套件，不執行 install script。
     7. 跑發布閘門。
     8. 送進 npm 的 staged。
@@ -93,9 +93,22 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
 - **把發布流程寫成文件（D7、U5、U8）**：新增 `docs/agents/release.md`，標明只適用於上游，並從 `AGENTS.md` 與 `CONTRIBUTE.md` 連過去。內容包括：
   - **每張 code ticket 的第 8 階段**：在終端機確認 manifest 的 repository，以及閘門會拒絕發布；在 CI 確認 workflow 的測試通過。
   - **發布變更**：合併時附上由 release-note skill 產生的 CHANGELOG 條目；這個 skill 只負責產生條目。
-  - **推 tag**：使用者確認 tag 名稱與 merge commit 的 SHA；SHA 由使用者自己讀出，不是確認 agent 提出的值（D13）。agent 先確認這個 tag 還不存在，再只推這一個 tag。永遠不用 `git push --tags`（在這個 repo 裡優先於使用者的一般規則），而且一次只推一個 tag。
+  - **推 tag**：使用者確認 tag 名稱與 merge commit 的 SHA，40 碼全部（D13、D15）。
+    - **使用者從哪裡讀**：從伺服器端、會給出完整值的來源讀：已合併的 pull request 上 commit 連結打開後那個 commit 頁面的網址，或 `gh pr view <n> --json mergeCommit`。不從 GitHub 頁面顯示的 7 碼讀，不從 `git log` 讀，也不採用 agent 提出的值。
+    - **SHA 訊息**：使用者用單獨一則訊息給出 SHA，訊息裡沒有別的內容。tag 名稱，以及使用者讀的是哪一個來源，寫在其他訊息裡。
+    - **agent 接受什麼**：agent 只去掉使用者整則訊息兩端的空白、tab、CR 與 LF 字元，其他都不動。剩下的內容必須剛好是 40 個字元，每個都是 `0-9` 或 `a-f`，才接受。訊息裡如果還帶著 tag 名稱、標籤文字、網址、引號或任何其他內容，就不接受：agent 會停下來，請使用者重讀一次 SHA，並且用單獨一則訊息只給 SHA。
+    - **agent 絕不做的事**：不補齊、不縮短、不改大小寫；不從較長的文字裡擷取；不從 ref 或縮寫解析；也不自己提出一個值。指令裡凡是要指名這個 commit 的地方，都原封不動寫出這 40 個字元。
+    - **agent 的檢查與打 tag**：agent 用和第 5 步相同的指令（把 `HEAD` 換成 SHA）確認 SHA 在 `main` 上（D17），確認兩份 manifest 在這個 SHA 上都是這個版號，並確認這個 tag 還不存在。之後才在這個 SHA 上建立 annotated tag，而且只推這一個 tag。永遠不用 `git push --tags`（在這個 repo 裡優先於使用者的一般規則），而且一次只推一個 tag。
+    - **紀錄**：完整引述 SHA 訊息、使用者說明來源的訊息，以及 agent 拒絕過的每一則訊息。
   - **CI**：建立 GitHub Release 並送進 npm 的 staged；agent 把 release notes 換成 CHANGELOG 條目。
-  - **使用者的比對與核准**：只有一筆 staged entry；兩個 run 都成功，而且 publish run 的 commit 等於確認過的 SHA（D13）；npm 顯示的每個欄位都和 run、和確認過的 SHA 相符，而且至少比對到一個欄位，否則由使用者自行決定。之後才核准。
+  - **使用者的比對與核准（D13、D16）**：以下全部成立，使用者才核准：
+    - 只有一筆 staged entry，而且是這個版本。
+    - 兩個 run 都成功，而且 publish run 的 commit 和確認過的 SHA 40 碼全部相同。這項比對由使用者本人在核准之前做；run 的 commit 要從 run 頁面上 commit 連結打開後那個 commit 頁面的網址讀，或從 `gh run view <run-id> --json headSha` 讀。run 頁面顯示的 7 碼不算比對。
+    - staged entry 上的 ref 與 commit 兩欄一定要比：ref 是這個版本的 tag，commit 是確認過的 SHA，40 碼全部。npm 顯示的其他欄位也都要比，任何一欄不同就不通過。
+
+    npm 如果沒有顯示 ref，或沒有顯示 40 碼的完整 commit，使用者就不核准，這個版本照失敗表裡「比對不過的 staged 版本」退回。在這條比對規則以新的決定修訂之前，不打下一個 patch 的 tag。
+
+    agent 不替使用者讀 run 的 commit 或 staged entry，agent 說的任何話也都不算這兩項比對。紀錄引述使用者的回報；agent 核對確認過的 SHA 是否就是回報裡的那兩個 commit，只要有一個不同就立刻說出來。
   - **agent 的驗證（重試有上限）**：registry、provenance 聲明的內容，以及一次全新的 `npm create wxl`。
   - **使用者的一次性與每次發布的步驟**，依序是：
     1. 建立兩條 `v*` 的 tag ruleset：一條限制建立，只有上游能 bypass；另一條禁止更新與刪除，不設任何 bypass（D11）。
@@ -120,6 +133,7 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
   - 本 epic 的最後一張 ticket 就是第一次 CI 發布。它的 PR 在第 6～7 階段之後合併，它的第 8 階段就是 AC-7。
   - 這張 ticket 維持 `review` 到 AC-7 成立，才改為 `done`。close-out 要等它。
   - npm 頁面上的證據由使用者回報；新的 open question OQ-028 記錄這種驗證方式。
+  - **之後的發布 ticket（第 3.2 版）。** 「之後的發布 ticket」是指本 epic 結案之後、調高版號並照 RP1–RP7 進行的 ticket。它的第 8 階段是 AC-9（O3 (d)）。它的 PR 在第 6～7 階段之後合併，維持 `review` 到 AC-9 成立，才改為 `done`（O4）。上一條的證據規則對它同樣適用。它的紀錄要寫明：它推的每一個 tag，`publish-npm.yml` 的第 5 步在 GitHub 的 runner 上結果如何。`release.md` 在定義發布 ticket 的地方也寫同樣的內容。
 - **其他 spec 一併記錄變更（DS1–DS3）。**
   - 0005 改為第 2.4 版：X9、D4、seam 0005-S2、C42、C43、C45、listing、Seams 的註記，以及 spec 中關於 X9、B2、CI、`main`、「事先詢問」的句子。寫進 0005 的 0009 編號一律加上「0009's」前綴。
   - 0004 加上 O1 的註記；fork-init 的 skill 與兩份 README 寫明這一行會被保留。
@@ -131,7 +145,7 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
 
 - **B1：npm 與上游的 Actions job 之間，經由 OIDC。**
   - **保護的事**：只有上游的 `publish-npm.yml`，在 environment `npm` 裡、從上游建立的 `v*` tag 部署時，才能把 create-wxl 送進 staged，而且只能送進 staged。上游把 staged entry 和 run、和自己確認過的 SHA 比對之後，用 2FA 核准，版本才能被安裝。token 撤銷並被拒絕之後，外洩的 token 也無法發布。
-  - **不保護：在任意 commit 上打 tag。** 任何持有上游 push 憑證的人（包括 agent）都能在任意 commit 上推 `v*` tag，而執行的會是那個 commit 自己的 workflow，guard 也一樣。能抓到這種情況的，是拿 commit 和確認過的 SHA 比對。
+  - **不保護：在任意 commit 上打 tag。** 任何持有上游 push 憑證的人（包括 agent）都能在任意 commit 上推 `v*` tag，而執行的會是那個 commit 自己的 workflow，guard 也一樣。能抓到這種情況的，是使用者本人把 run 的 commit 與 staged entry 的 commit，以 40 碼全部和確認過的 SHA 比對（D16）。
   - **不保護：job 裡的程式碼。** job 裡執行的任何程式碼都能要求 OIDC token，包括各個 action、pnpm、Node、npm CLI、create-wxl 的 runtime 相依套件，以及 repository 本身的程式碼。不裝 devDependencies、不跑 script，只排除了這兩類。
   - **接受的殘餘風險**：上游仍然可以用互動式 2FA 直接發布。
 - **B2：上游自己的電腦與 npm 之間。**
@@ -169,9 +183,10 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
   - 第 4 步是 npm 11.y（y ≥ 15）；
   - 剛好八步，指令逐字相同；
   - 沒有任何被禁止的字串或鍵；
-  - 封閉的鍵集合。
+  - 封閉的鍵集合；
+  - `origin/main` 只出現在 `refs/remotes/origin/main` 裡面。
 
-  upstream-only 測試與 rebrand 不變式的測試，依 W09、W10 涵蓋它；祖先檢查指令的行為符合 W12。（W01–W10、W12）
+  upstream-only 測試與 rebrand 不變式的測試，依 W09、W10 涵蓋它；祖先檢查指令的行為符合 W12–W14：分得出 commit 在不在 `main` 上；同名的 tag 或 branch 不會讓它改看別的 commit；ref 不存在時以「有缺陷」的結束碼結束，絕不算通過。（W01–W10、W12–W14）
 - **AC-5**：manifest 與相關檢查：
   - create-wxl 的 manifest 的 `repository` 符合 MR1：位置、鍵、值與那五行都相同，URL 等於根目錄 manifest 的 URL；其餘部分仍等於 0005 的 listing。
   - rebrand 之後，這個 URL 仍等於根目錄的。
@@ -182,8 +197,10 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
 - **AC-6**：文件：
   - `release.md`、`AGENTS.md`、`CONTRIBUTE.md` 通過 R2 的每一項行檢查與字串檢查，`release.md` 不寫出上游 slug。
   - DS1–DS3 指名的每個地方都完成它的變更並註明 0009，在第 6 階段判定。
+  - `release.md` 對 SHA 訊息只寫一條接受規則：一種修剪、一個 pattern。用檔案自己的文字組出這條規則之後，它對 SH01–SH05 與 SH08–SH10 各則訊息的接受或拒絕，都和那幾列寫的一樣。
+  - RP2 的指令照 `release.md` 的寫法執行，行為符合 SH06 與 SH07。
 
-  （D01、D02）
+  （D01、D02、SH01–SH10）
 - **AC-7**：發布 ticket 的第 8 階段（RP1–RP7、U4），由第一個被核准、而且通過 RP6 的 `v<V>` 達成：
   - 它的 `publish-npm.yml` run、祖先檢查步驟與閘門步驟都以 success 結束，`npm stage publish` 以 0 結束。
   - 使用者回報：整體只有一筆 staged entry，而且是 `<V>`；兩個 run 都成功；頁面顯示了哪些欄位、每一個都相符。這時 `latest` 仍是前一版。看到的欄位寫進 OQ-027。
@@ -198,6 +215,13 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
   - PR 的 CI 通過 workflow 測試。
 
   （S8-08）
+- **AC-9**：從第 3.2 版起，每一次被核准的發布都由一張「之後的發布 ticket」進行，在那張 ticket 的第 8 階段判定（O3 (d)）：
+  - 紀錄完整引述 SHA 訊息；修剪之後，那段文字是 40 個 `0-9a-f` 字元，而且等於所推 tag 的 commit；紀錄也引述使用者說明來源的訊息，以及 agent 拒絕過的每一則訊息（S8-09）。
+  - 紀錄引述使用者的回報：run 的 commit、staged entry 的 ref、staged entry 的 commit，而且是在核准之前比對的；兩個 commit 都等於那個 SHA，ref 是這個版本的 tag（S8-10）。
+  - 沒有被核准的每一次嘗試，都依它對應的 F 列記錄；依 D16 退回的，還要寫明是哪一種情況（S8-11）。
+  - 它推的每一個 tag，紀錄都寫出第 5 步在 GitHub 的 runner 上結果如何（S8-12）。
+
+  （S8-09–S8-12）
 
 ## 測試決定
 
@@ -205,7 +229,7 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
   - `checkPublish` 丟出的檢查 id 與訊息（0009-S1）；
   - 解析後的 workflow、它的原始文字，以及祖先檢查指令（0009-S2）；
   - manifest、guard 與被追蹤的路徑（0009-S3）；
-  - 發布文件（0009-S5）。
+  - 發布文件、文件裡寫的接受規則，以及照文件寫法執行的 RP2 指令（0009-S5）。
 - **0009-S1** 延伸 0005 的發布測試（`create-wxl/test/publish.test.mjs`）。X1–X8 的案例保持原樣，只是改用滿足 K1–K4 的 `env` 執行。K11 是靜態讀檔。T-0068 分支裡有針對舊 X9 原因的測試，只沿用它們的結構。
 - **0009-S2** 延伸三處：
   - `tests/unit/workflows/upstream-only-jobs.test.ts`；
@@ -214,8 +238,8 @@ synced_from_sha: 7b60bebb2fce0b554bcd08e9416ac8e7bbce334a
 
   `toolchain-parity.test.ts` 仍只負責題目建置用的 toolchain。
 - **0009-S3** 延伸 `create-wxl/test/upstream-config.test.mjs`（0005 的 C45）與 `tests/unit/scripts/upstream-guard.test.ts`。
-- **0009-S5** 放在 `create-wxl/test/`，所以永遠不會進到靶場。做法比照 0005 的 U 項：行檢查用修剪過的行，字串檢查先把連續空白收成一個。
-- **0009-S4** 只在發布 ticket 裡執行，由使用者核准。實際送進 npm 的 staged 是安全的：核准之前什麼都裝不到，錯誤的 staged 版本會被退回。
+- **0009-S5** 放在 `create-wxl/test/`，所以永遠不會進到靶場。做法比照 0005 的 U 項：行檢查用修剪過的行，字串檢查先把連續空白收成一個。從第 3.2 版起，它還會用 `release.md` 自己的文字組出接受規則（修剪句列出的字元，加上檔案裡唯一的 `^…$` pattern），拿整則訊息來套用；也會從檔案取出 RP2 的指令，在暫時的 git repository 裡執行。agent 遇到被拒絕的訊息時實際怎麼做，沒有程式上的 seam 可以測；這部分由 AC-9 依發布紀錄判定。
+- **0009-S4** 只在發布 ticket 與之後的發布 ticket 裡執行，由使用者核准。實際送進 npm 的 staged 是安全的：核准之前什麼都裝不到，錯誤的 staged 版本會被退回。
 
 ## 範圍外
 
