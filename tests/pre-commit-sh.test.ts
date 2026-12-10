@@ -641,9 +641,8 @@ describe('pre-commit.sh: the expected _redirects (AC-12)', () => {
     useFixture(P)
     const T = OTHER[P]
     git(repo, ['rm', '-rq', '--cached', `platform/${T}/challenge/door`])
-    // With the removal from the index as the only staged change, the hook's stash push stops
-    // partway and the run ends in O5, before generation (a hook defect predating spec 0008,
-    // recorded in T-0056). A change staged beside it reaches generation.
+    // A change staged beside the removal; the removal alone is the cached-only case below (S50
+    // clause 3, T-0058 item 1), which no longer ends in O5.
     stageDoorChange()
     const expected = expectedRedirects(repo)
     const before = snapshot(repo)
@@ -797,11 +796,6 @@ function w4LeftOut(dir: string): RegExp {
  */
 function w4Opens(dir: string, L: Locale, P: Locale): RegExp {
   return new RegExp(`${escapeRe(dir)} is untracked, so _redirects does not use it: its challenge's ${LOCALE_ENGLISH_NAMES[L]} short links open the ${LOCALE_ENGLISH_NAMES[P]} page, if there is one\\. To include it, git add it and commit again\\.$`, 'm')
-}
-
-/** W4b's wording for an untracked Traditional Chinese directory on `P = en` (spec 0008, H1a; today's sentence). */
-function w4EnglishPage(dir: string): RegExp {
-  return w4Opens(dir, 'zh-TW', 'en')
 }
 
 const DOOR_APP = 'platform/challenge/door/src/app.py'
@@ -1038,6 +1032,358 @@ describe('pre-commit.sh: W3, W4 and unstaged work', () => {
     expect(run.stderr).not.toContain('carries different numbers across locale trees')
     expect(readRecord(generator).filter((r) => r.argv.includes('--staged'))).toEqual([])
     expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+})
+
+// ─── A wholly untracked translation folder (S50 clause 1, T-0058 item 2) ────
+
+/** The lines of stderr that name an untracked folder (W4). */
+function w4Lines(stderr: string): string[] {
+  return stderr.split('\n').filter((l) => l.includes(' is untracked, '))
+}
+
+/** Force W3, so that the hook prints W4 as well. */
+function forceW3(): void {
+  write(repo, REDIRECTS, `${read(repo, REDIRECTS)}/c/999  /challenge/hand-edit/  302\n`)
+}
+
+/** `P`'s expected rules after door's translation brief left the index and test-chall's is untracked. */
+const rulesAfterUntracking = (P: Locale): string[] =>
+  P === 'en'
+    ? [...TEST_CHALL_RULES, ...DOOR_RULES_AT_ENGLISH, ...PARAMETERISED_RULES]
+    : [...ZH_TEST_CHALL_RULES, ...ZH_DOOR_RULES_AT_PRIMARY, ...ZH_PARAMETERISED_RULES]
+
+/** Take door's translation brief out of the index (it stays on disk): nothing under `platform/<T>/` is tracked. */
+function untrackTranslation(P: Locale): void {
+  useFixture(P)
+  git(repo, ['rm', '-rq', '--cached', `platform/${OTHER[P]}/challenge/door`])
+  expect(git(repo, ['ls-files', '--', `platform/${OTHER[P]}/`])).toBe('')
+}
+
+/**
+ * W4b for each brief under a wholly untracked locale folder, W3 forced (S50 clause 1, T-0058 item 2): the
+ * expansion of the folder's brief tree, under `bash` (H45 sets `/bin/bash`).
+ */
+function expectWholeUntrackedLocale(P: Locale, bash = 'bash'): void {
+  const T = OTHER[P]
+  untrackTranslation(P)
+  writeBrief(repo, T, 'test-chall')
+  // None of these is a brief, so none is named (D127): pages, a folder without index.md, an ignored folder.
+  write(repo, `platform/${T}/index.md`, '# home\n')
+  write(repo, `platform/${T}/guide/a.md`, '# a\n')
+  write(repo, `platform/${T}/challenge/t/diagram.png`, 'png\n')
+  write(repo, `platform/${T}/challenge/tmp/index.md`, '# ignored\n')
+  stageDoorChange()
+  forceW3()
+  const expected = expectedRedirects(repo)
+  const before = snapshot(repo)
+
+  const run = runHook(repo, {}, bash)
+
+  expectO2(run, before, snapshot(repo), expected)
+  expect(rulesOf(expected)).toEqual(rulesAfterUntracking(P))
+  expect(run.stderr).toMatch(W3)
+  for (const slug of ['door', 'test-chall']) {
+    const dir = `platform/${T}/challenge/${slug}/`
+    expect(run.stderr.split('\n').filter((l) => l === w4bLine(dir, T, P)), dir).toHaveLength(1)
+  }
+  // Exactly these two lines name a folder: not the tree, the locale folder, `t/` or `tmp/`.
+  expect(w4Lines(run.stderr)).toHaveLength(2)
+  for (const name of [`platform/${T}/challenge/ `, `platform/${T}/ `, 'challenge/t/', 'challenge/tmp/', 'guide', 'index.md']) {
+    expect(run.stderr, name).not.toContain(name)
+  }
+  expect(run.stderr).not.toMatch(/undefined|function|=>/)
+}
+
+describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: a whole untracked locale folder (S50, T-0058 item 2; P = %s)', (P) => {
+  const T = OTHER[P]
+
+  it(`W4 names each untracked brief under a wholly untracked locale folder (P = ${P})`, () => {
+    expectWholeUntrackedLocale(P)
+  }, TIMEOUT)
+
+  // Skipped on Windows: creating a symbolic link there needs a privilege a test run does not have.
+  it.skipIf(process.platform === 'win32')(`W4 does not name a folder whose index.md is a symbolic link (P = ${P}; skipped on Windows, where a symbolic link needs a privilege)`, () => {
+    untrackTranslation(P)
+    writeBrief(repo, T, 'test-chall')
+    mkdirSync(join(repo.dir, `platform/${T}/challenge/sym`), { recursive: true })
+    symlinkSync(join(repo.dir, `platform/${T}/challenge/door/index.md`), join(repo.dir, `platform/${T}/challenge/sym/index.md`))
+    stageDoorChange()
+    forceW3()
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(w4Lines(run.stderr)).toHaveLength(2)
+    expect(run.stderr).not.toContain('challenge/sym/')
+  }, TIMEOUT)
+
+  it(`the same setup without the hand edit prints no W3 and no W4 (P = ${P})`, () => {
+    untrackTranslation(P)
+    writeBrief(repo, T, 'test-chall')
+    stageDoorChange()
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expect(rulesOf(expected)).toEqual(rulesAfterUntracking(P))
+    expectO2(run, before, snapshot(repo), expected)
+    expectNoW3W4(run)
+  }, TIMEOUT)
+})
+
+// ─── Names with control characters in W4 (S50 clause 2, T-0058 item 3, TB-S4) ───
+
+/** A folder name as the hook prints it (S50-q1): D140's escape without its two quotes. Test-local, so the production helper is not the oracle. */
+const escapedName = (name: string): string => (jsonStringifyEscaped(name) as string).slice(1, -1)
+
+/** W4a's line for an untracked declaration folder or primary brief folder, as the hook prints it. */
+const w4aLine = (dir: string): string =>
+  `[pre-commit] ${dir} is untracked, so _redirects leaves it out. To include it, git add it and commit again.`
+
+/** W4b's line (S-§4.5) for an untracked brief folder of locale `L` when the primary locale is `P`. */
+const w4bLine = (dir: string, L: Locale, P: Locale): string =>
+  `[pre-commit] ${dir} is untracked, so _redirects does not use it: its challenge's ${LOCALE_ENGLISH_NAMES[L]} short links open the ${LOCALE_ENGLISH_NAMES[P]} page, if there is one. To include it, git add it and commit again.`
+
+/** No control character in stderr but the line feeds that end its lines (TB-S4). */
+const CONTROL_CHARACTERS = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/
+
+/** Create `dir/<file>` in the repository; true when the filesystem refused the name. */
+function refusedByFilesystem(dir: string, file: string): boolean {
+  try {
+    write(repo, `${dir}/${file}`, file === 'index.md' ? '---\ntitle: "x"\nlayout: challenge\n---\n\nx\n' : 'x\n')
+    return false
+  } catch {
+    return true
+  }
+}
+
+describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: W4 names with control characters are escaped (S50, TB-S4; P = %s)', (P) => {
+  const T = OTHER[P]
+
+  it(`a directory name with control characters is printed escaped (P = ${P})`, (ctx) => {
+    useFixture(P)
+    const esc = `platform/${T}/challenge/a\u001b[31mb`
+    const lf = `platform/${T}/challenge/x\ny`
+    const bel = 'platform/challenge/d\u0007e'
+    if (refusedByFilesystem(esc, 'index.md') || refusedByFilesystem(lf, 'index.md') || refusedByFilesystem(bel, 'challenge.yaml')) {
+      ctx.skip('this filesystem refuses a control character in a folder name')
+    }
+    stageDoorChange()
+    forceW3()
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectO2(run, before, snapshot(repo), expected)
+    const stderrLines = run.stderr.split('\n')
+    for (const line of [
+      w4bLine(`platform/${T}/challenge/a\\u001b[31mb/`, T, P),
+      w4bLine(`platform/${T}/challenge/x\\ny/`, T, P),
+      w4aLine('platform/challenge/d\\u0007e/'),
+    ]) {
+      expect(stderrLines.filter((l) => l === line), line).toHaveLength(1)
+    }
+    expect(w4Lines(run.stderr)).toHaveLength(3)
+    // No fragment of the folder whose name holds a line feed.
+    expect(run.stderr).not.toContain(`platform/${T}/challenge/x/`)
+    expect(run.stderr).not.toMatch(/(^|\n)y\/ is untracked/)
+    expect(run.stderr).not.toMatch(CONTROL_CHARACTERS)
+  }, TIMEOUT)
+
+  it(`a directory name with control characters inside a wholly untracked locale folder is printed escaped, once each (P = ${P})`, (ctx) => {
+    untrackTranslation(P)
+    const names = ['a\u001b[31mb', 'x\ny', 't\tu', 'r\rs']
+    if (names.some((n) => refusedByFilesystem(`platform/${T}/challenge/${n}`, 'index.md')) || refusedByFilesystem(`platform/${T}/challenge/p\nq`, 'diagram.png')) {
+      ctx.skip('this filesystem refuses a control character in a folder name')
+    }
+    stageDoorChange()
+    forceW3()
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(rulesOf(expected)).toEqual(P === 'en' ? [...TEST_CHALL_RULES, ...DOOR_RULES_AT_ENGLISH, ...PARAMETERISED_RULES] : [...ZH_TEST_CHALL_RULES, ...ZH_DOOR_RULES_AT_PRIMARY, ...ZH_PARAMETERISED_RULES])
+    // One line each, in git's byte order (`git ls-files -z`): a ESC, door, r CR, t TAB, x LF.
+    expect(w4Lines(run.stderr)).toEqual(
+      ['a\u001b[31mb', 'door', 'r\rs', 't\tu', 'x\ny'].map((n) => w4bLine(`platform/${T}/challenge/${escapedName(n)}/`, T, P)),
+    )
+    for (const name of [`platform/${T}/challenge/ `, `platform/${T}/ `, 'p\\n', 'q/', `platform/${T}/challenge/x/`, 'platform/' + T + '/challenge/r/']) {
+      expect(run.stderr, name).not.toContain(name)
+    }
+    expect(run.stderr).not.toMatch(/(^|\n)y\/ is untracked/)
+    expect(run.stderr).not.toMatch(CONTROL_CHARACTERS)
+  }, TIMEOUT)
+})
+
+// ─── A cached-only removal (S50 clause 3, T-0058 item 1, D58) ───────────────
+
+/**
+ * O5's marks: git's own text and the hook's stash-entry lines, none of which a cached-only removal
+ * may print (0007 O5).
+ */
+const O5_TEXT = ['stash entry', 'git stash apply', 'git restore', 'No valid patches']
+
+/**
+ * git's own text is English only under this locale; under any other `No valid patches` is translated and the
+ * absence of the English text proves nothing. The runs that look for it set it.
+ */
+const GIT_ENGLISH = { LC_ALL: 'C' }
+
+/** The stderr lines that lack the hook's own prefix, apart from Node's experimental-feature notice (S50 clause 3: git's `Updated N paths` is not to show). */
+function unprefixedLines(stderr: string): string[] {
+  return stderr
+    .split('\n')
+    .filter((l) => l !== '' && !l.startsWith('[pre-commit] ') && !l.includes('ExperimentalWarning') && !l.startsWith('(Use `node --trace-warnings'))
+}
+
+/**
+ * S50 clause 3: `git rm -r --cached` of door's translation brief is the only staged change; the brief
+ * stays on disk, untracked. Both P and under `bash`, which H45 sets to `/bin/bash`.
+ */
+function expectCachedOnlyRemoval(P: Locale, bash = 'bash'): void {
+  const T = OTHER[P]
+  useFixture(P)
+  const head = rulesOf(git(repo, ['show', `HEAD:${REDIRECTS}`]))
+  git(repo, ['rm', '-rq', '--cached', `platform/${T}/challenge/door`])
+  const expected = expectedRedirects(repo)
+  const before = snapshot(repo)
+  expect(before.untracked).toContain(`?? platform/${T}/challenge/door/index.md`)
+
+  const run = runHook(repo, GIT_ENGLISH, bash)
+
+  expectO2(run, before, snapshot(repo), expected)
+  expect(rulesOf(expected)).toEqual(rulesAfterUntracking(P))
+  expect(rulesOf(expected)).toHaveLength(head.length)
+  for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+  expect(run.stderr).not.toMatch(W3)
+  expect(unprefixedLines(run.stderr), 'git printed on the hook\'s stderr').toEqual([])
+}
+
+describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: a cached-only removal (S50, T-0058 item 1; P = %s)', (P) => {
+  const T = OTHER[P]
+
+  it(`git rm -r --cached of the translation brief alone: O2, that locale's rules at the primary page (P = ${P})`, () => {
+    expectCachedOnlyRemoval(P)
+  }, TIMEOUT)
+
+  it(`git commit after a cached-only removal records the re-targeted _redirects (P = ${P})`, () => {
+    useFixture(P)
+    git(repo, ['rm', '-rq', '--cached', `platform/${T}/challenge/door`])
+    const expected = expectedRedirects(repo)
+    const brief = read(repo, `platform/${T}/challenge/door/index.md`)
+
+    const run = commit(repo, ['-q', '-m', 'untrack translation'], GIT_ENGLISH)
+
+    expect(run.status, run.stderr).toBe(0)
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+    expect(git(repo, ['show', `HEAD:${REDIRECTS}`])).toBe(expected)
+    expect(git(repo, ['ls-files', '--', `platform/${T}/`])).toBe('')
+    expect(read(repo, `platform/${T}/challenge/door/index.md`)).toBe(brief)
+  }, TIMEOUT)
+
+  it(`git rm -r --cached with an unstaged edit and an untracked file beside it: all restored byte-identical (P = ${P})`, () => {
+    useFixture(P)
+    git(repo, ['rm', '-rq', '--cached', `platform/${T}/challenge/door`])
+    write(repo, 'platform/challenge/test-chall/src/app.py', 'from flask import Flask\napp = Flask("test-chall, unstaged")\n')
+    write(repo, 'platform/notes/u.txt', 'untracked notes\n')
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(read(repo, 'platform/challenge/test-chall/src/app.py')).toBe('from flask import Flask\napp = Flask("test-chall, unstaged")\n')
+    expect(read(repo, 'platform/notes/u.txt')).toBe('untracked notes\n')
+    expect(rulesOf(expected)).toEqual(rulesAfterUntracking(P))
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+  }, TIMEOUT)
+
+  it(`a cached-only removal of the whole challenge (declaration and both briefs kept on disk): O2, door's four rules gone (P = ${P})`, () => {
+    useFixture(P)
+    git(repo, ['rm', '-rq', '--cached', 'platform/challenge/door', 'platform/en/challenge/door', 'platform/zh-TW/challenge/door'])
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo, GIT_ENGLISH)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(rulesOf(expected)).toEqual(P === 'en' ? [...TEST_CHALL_RULES, ...PARAMETERISED_RULES] : [...ZH_TEST_CHALL_RULES, ...ZH_PARAMETERISED_RULES])
+    expect(run.stderr).toContain('door (removed)')
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+  }, TIMEOUT)
+
+  it(`a cached-only removal of door's primary brief alone is refused with VM10: exit 1, nothing changed, no stash entry left, no O5 text (P = ${P})`, () => {
+    useFixture(P)
+    git(repo, ['rm', '-q', '--cached', `platform/${P}/challenge/door/index.md`])
+    const before = snapshot(repo)
+
+    const run = runHook(repo, GIT_ENGLISH)
+
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain(`platform/${P}/challenge/door/index.md not found; every challenge has a brief in the primary locale (${P})`)
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+})
+
+// ─── The same remedy's other states (T-0078 stage 6, F1, F16) ──────────────
+
+describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: other states with the working tree under platform/ equal to HEAD (S50 clause 3; P = %s)', (P) => {
+  const T = OTHER[P]
+
+  it(`a staged edit whose working-tree content was reverted to HEAD's: O2, the index keeps the edit, the working tree stays as it was (P = ${P})`, () => {
+    useFixture(P)
+    const head = git(repo, ['show', `HEAD:${DOOR_APP}`])
+    stageDoorChange()
+    write(repo, DOOR_APP, head)
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+    expect(git(repo, ['diff', '--cached', '--name-only', '--', DOOR_APP]).trim()).toBe(DOOR_APP)
+
+    const run = runHook(repo, GIT_ENGLISH)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(git(repo, ['show', `:${DOOR_APP}`])).toContain('door, staged')
+    expect(read(repo, DOOR_APP)).toBe(head)
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+  }, TIMEOUT)
+
+  it(`a new file git-added, then deleted from the working tree: O2, the index keeps it, the working tree stays without it (P = ${P})`, () => {
+    useFixture(P)
+    write(repo, 'platform/challenge/door/src/extra.py', 'x = 1\n')
+    git(repo, ['add', 'platform/challenge/door/src/extra.py'])
+    unlinkSync(join(repo.dir, 'platform/challenge/door/src/extra.py'))
+    const expected = expectedRedirects(repo)
+    const before = snapshot(repo)
+
+    const run = runHook(repo, GIT_ENGLISH)
+
+    expectO2(run, before, snapshot(repo), expected)
+    expect(git(repo, ['show', ':platform/challenge/door/src/extra.py'])).toBe('x = 1\n')
+    expect(existsSync(join(repo.dir, 'platform/challenge/door/src/extra.py'))).toBe(false)
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
+  }, TIMEOUT)
+
+  it(`git commit -a after a cached-only removal of the translation brief records the re-targeted _redirects (P = ${P})`, () => {
+    useFixture(P)
+    git(repo, ['rm', '-rq', '--cached', `platform/${T}/challenge/door`])
+    const expected = expectedRedirects(repo)
+    const brief = read(repo, `platform/${T}/challenge/door/index.md`)
+
+    const run = commit(repo, ['-a', '-q', '-m', 'untrack translation'], GIT_ENGLISH)
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(git(repo, ['show', `HEAD:${REDIRECTS}`])).toBe(expected)
+    expect(git(repo, ['ls-files', '--', `platform/${T}/`])).toBe('')
+    expect(read(repo, `platform/${T}/challenge/door/index.md`)).toBe(brief)
+    for (const text of O5_TEXT) expect(run.stderr, text).not.toContain(text)
   }, TIMEOUT)
 })
 
@@ -1765,6 +2111,55 @@ describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: slug names the generator
     expectW6(run, [W6.c(P, 'Bad Name')], generator)
     expect(run.stderr).not.toContain(`is outside ${SLUG_RULE}`)
     expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+})
+
+// ─── Names with control characters in W6 (S50 clause 2, TB-S4, TB6) ────────
+
+describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: W6 names with control characters are escaped (S50, TB-S4; P = %s)', (P) => {
+  const T = OTHER[P]
+
+  /** The fault is committed with --no-verify and an unrelated change is staged: the hook refuses with `line` alone. */
+  function expectEscapedW6(stage: () => void, line: string, generator: string): void {
+    stage()
+    git(repo, ['add', '-A', '--', 'platform/'])
+    commitFault()
+    stageSrcChange('door')
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectW6(run, [line], generator)
+    expect(run.stderr).not.toContain(`is outside ${SLUG_RULE}`)
+    expect(run.stderr).not.toMatch(CONTROL_CHARACTERS)
+    expectNothingChanged(before, snapshot(repo))
+  }
+
+  it(`W6c: a brief folder name with a control character is escaped (P = ${P})`, () => {
+    useFixture(P)
+    const generator = generatorLog()
+    expectEscapedW6(() => writeBrief(repo, P, 'a\u001bb'), W6.c(P, 'a\\u001bb'), generator)
+  }, TIMEOUT)
+
+  it(`W6a: a translation brief folder with a control character is escaped, its missing primary path too (P = ${P})`, () => {
+    useFixture(P)
+    const generator = generatorLog()
+    expectEscapedW6(() => {
+      writeBrief(repo, T, 'x\ny')
+      write(repo, 'platform/challenge/x\ny/challenge.yaml', declarationText(7))
+    }, W6.a(T, 'x\\ny', P), generator)
+  }, TIMEOUT)
+
+  it(`W6b: a declaration folder with a control character is escaped (P = ${P})`, () => {
+    useFixture(P)
+    const generator = generatorLog()
+    expectEscapedW6(() => write(repo, 'platform/challenge/d\u0007e/challenge.yaml', declarationText(7)), W6.b('d\\u0007e', P), generator)
+  }, TIMEOUT)
+
+  it(`W6d: an old-layout path with a control character is escaped (P = ${P})`, () => {
+    useFixture(P)
+    const generator = generatorLog()
+    expectEscapedW6(() => write(repo, 'platform/challenge/c\u001bd/index.md', '---\ntitle: x\n---\n'), W6.d('platform/challenge/c\\u001bd/index.md'), generator)
   }, TIMEOUT)
 })
 
@@ -3052,6 +3447,14 @@ describe.skipIf(!BASH_3)('pre-commit.sh: under macOS’s /bin/bash 3.2 (H45)', (
 
   it('H45: S44’s first case (a brief fault the index holds) with /bin/bash running the hook directly gives its outcome', () => {
     expectS44First('/bin/bash')
+  }, TIMEOUT)
+
+  it.each(['en', 'zh-TW'] as const)('H45: a cached-only removal (S50 clause 3; P = %s) with /bin/bash running the hook directly gives its outcome', (P) => {
+    expectCachedOnlyRemoval(P, '/bin/bash')
+  }, TIMEOUT)
+
+  it.each(['en', 'zh-TW'] as const)('H45: W4b for each brief under a wholly untracked locale folder (S50 clause 1; P = %s) with /bin/bash running the hook directly gives its lines', (P) => {
+    expectWholeUntrackedLocale(P, '/bin/bash')
   }, TIMEOUT)
 
   it('H45: H07 through git commit with /bin first on PATH gives its outcome', () => {

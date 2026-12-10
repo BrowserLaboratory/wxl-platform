@@ -549,7 +549,19 @@ function localeOfBrief(path: string): Locale {
   return locale
 }
 
-/** One fault as the hook prints it (W6a–W6d), without the hook's `[pre-commit] ` prefix. */
+/**
+ * A path or folder name as the hook prints it (S50, TB-S4): D140's `jsonStringifyEscaped` without its
+ * two quotes. A control character, `"` and `\` are written as escapes, so a name can never move the
+ * cursor, split a line or pass for an escape of its own; every other name prints unchanged.
+ */
+function escapeName(s: string): string {
+  return (jsonStringifyEscaped(s) as string).slice(1, -1)
+}
+
+/**
+ * One fault as the hook prints it (W6a–W6d), without the hook's `[pre-commit] ` prefix. Every path in
+ * the line is escaped (`escapeName`); the build log's PL-E08 text is not (D113, outside S50).
+ */
 export function briefFaultLine(fault: BriefFault, primary: Locale): string {
   const names = LOCALE_ENGLISH_NAMES
   // `an` before a vowel letter, `a` otherwise (D151).
@@ -558,32 +570,33 @@ export function briefFaultLine(fault: BriefFault, primary: Locale): string {
     return `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`
   }
   const tail = 'so CI would fail this commit.'
-  if (fault.kind === 'old-layout') return `✗ ${legacyPageLine(fault.present)}`
+  if (fault.kind === 'old-layout') return `✗ ${legacyPageLine(escapeName(fault.present))}`
   if (fault.kind === 'missing-declaration') {
-    const dir = fault.present.slice(0, -'index.md'.length)
-    return `✗ ${dir} is ${kind(fault.present)} brief, but the index holds no challenge declaration ${fault.missing}, ${tail}`
+    const dir = escapeName(fault.present.slice(0, -'index.md'.length))
+    return `✗ ${dir} is ${kind(fault.present)} brief, but the index holds no challenge declaration ${escapeName(fault.missing)}, ${tail}`
   }
-  const primaryBrief = `${names[primary]} brief ${fault.missing}, the primary locale's`
+  const primaryBrief = `${names[primary]} brief ${escapeName(fault.missing)}, the primary locale's`
   if (fault.present.endsWith('challenge.yaml')) {
-    return `✗ ${fault.present} declares a challenge, but the index holds no ${primaryBrief}, ${tail}`
+    return `✗ ${escapeName(fault.present)} declares a challenge, but the index holds no ${primaryBrief}, ${tail}`
   }
-  const dir = fault.present.slice(0, -'index.md'.length)
+  const dir = escapeName(fault.present.slice(0, -'index.md'.length))
   return `✗ ${dir} is ${kind(fault.present)} brief, but the index holds no ${primaryBrief}, ${tail}`
 }
 
 /**
  * W4a and W4b (S-§4.5, 0010-S28): one hook line for each untracked folder directly under a challenge
  * tree, without the hook's `[pre-commit] ` prefix. `dirs` are repository-relative paths ending in
- * `/`. The declaration folder and the primary locale's brief folder are left out of the file
- * (W4a); another locale's brief folder is not used, and its short links open the primary locale's
+ * `/`; each is printed escaped (`escapeName`). The declaration folder and the primary locale's brief
+ * folder are left out of the file (W4a); another locale's brief folder is not used, and its short links open the primary locale's
  * page (W4b). A path that is no such folder, or whose locale is not on the list, gets no line.
  */
 export function untrackedLines(dirs: readonly string[], primary: Locale): string[] {
   const lines: string[] = []
   const include = 'To include it, git add it and commit again.'
-  for (const dir of dirs) {
-    if (!dir.endsWith('/')) continue
-    const parts = dir.replace(/\/$/, '').split('/')
+  for (const raw of dirs) {
+    if (!raw.endsWith('/')) continue
+    const dir = escapeName(raw)
+    const parts = raw.replace(/\/$/, '').split('/')
     if (parts[0] !== 'platform') continue
     if (parts.length === 3 && parts[1] === 'challenge') {
       lines.push(`${dir} is untracked, so _redirects leaves it out. ${include}`)

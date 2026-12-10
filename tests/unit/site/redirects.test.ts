@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -910,5 +910,103 @@ describe('briefFaults order (S35, S-§4.7)', () => {
       legacyPaths: ['platform/challenge/s/index.md', 'platform/challenge/s.md'],
     }
     expect(briefFaults(trees, 'en').map((f) => f.present)).toEqual(['platform/challenge/s.md', 'platform/challenge/s/index.md'])
+  })
+})
+
+// 0010-S28 + S50 clause 2 (T-0058 item 3), TB-S4: `--describe-untracked` prints a folder name with
+// control characters escaped (S50-q1: `jsonStringifyEscaped` without its two quotes), W4a and W4b.
+describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) => {
+  const T: Primary = P === 'en' ? 'zh-TW' : 'en'
+  const NAME: Record<Primary, string> = { en: 'English', 'zh-TW': 'Traditional Chinese' }
+  const INCLUDE = 'To include it, git add it and commit again.'
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'describe-untracked-'))
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    if (P === 'en') {
+      writeFileSync(join(root, 'range.json'), '{"primaryLocale":"en"}')
+      execFileSync('git', ['add', 'range.json'], { cwd: root })
+    }
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  /** Spawns the generator on a NUL separated list of folders; returns its stderr as lines. */
+  function describeUntracked(dirs: string[]): { status: number | null; stdout: string; lines: string[] } {
+    const list = join(root, '.list')
+    writeFileSync(list, dirs.map((d) => `${d}\0`).join(''))
+    const run = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', join(REPO_ROOT, 'scripts/generate-redirects.ts'), '--describe-untracked', list, '--root', root],
+      { encoding: 'utf8' },
+    )
+    const lines = run.stderr.split('\n').filter((l) => !l.includes('ExperimentalWarning') && !l.startsWith('(Use `node --trace-warnings'))
+    if (lines[lines.length - 1] === '') lines.pop()
+    return { status: run.status, stdout: run.stdout, lines }
+  }
+
+  const W4A = (dir: string): string => `[pre-commit] ${dir} is untracked, so _redirects leaves it out. ${INCLUDE}`
+  const W4B = (dir: string): string =>
+    `[pre-commit] ${dir} is untracked, so _redirects does not use it: its challenge's ${NAME[T]} short links open the ${NAME[P]} page, if there is one. ${INCLUDE}`
+
+  // [the code point, how the line spells it]
+  const ESCAPES: Array<[number, string]> = [
+    [0x01, '\\u0001'], [0x07, '\\u0007'], [0x08, '\\u0008'], [0x09, '\\u0009'], [0x0a, '\\n'],
+    [0x0b, '\\u000b'], [0x0c, '\\u000c'], [0x0d, '\\u000d'], [0x1b, '\\u001b'], [0x1f, '\\u001f'],
+    [0x7f, '\\u007f'], [0x80, '\\u0080'], [0x9b, '\\u009b'], [0x9f, '\\u009f'],
+  ]
+
+  // The three trees the plan names: the declaration tree and `platform/<P>/challenge/` (W4a), `platform/<T>/challenge/` (W4b).
+  const trees = (name: string): Array<[string, (dir: string) => string]> => [
+    [`platform/challenge/${name}/`, W4A],
+    [`platform/${P}/challenge/${name}/`, W4A],
+    [`platform/${T}/challenge/${name}/`, W4B],
+  ]
+
+  it('a control character in a folder name is printed escaped (W4a, W4b)', () => {
+    const dirs: string[] = []
+    const expected: string[] = []
+    for (const [code, text] of ESCAPES) {
+      const raw = `a${String.fromCodePoint(code)}b`
+      const esc = `a${text}b`
+      for (const [i, [, line]] of trees(raw).entries()) {
+        dirs.push(trees(raw)[i][0])
+        expected.push(line(trees(esc)[i][0]))
+      }
+    }
+    // The quote and the backslash follow the same format (S50-q1).
+    for (const [raw, esc] of [['q"r', 'q\\"r'], ['s\\t', 's\\\\t']]) {
+      for (const [i, [, line]] of trees(raw).entries()) {
+        dirs.push(trees(raw)[i][0])
+        expected.push(line(trees(esc)[i][0]))
+      }
+    }
+
+    const run = describeUntracked(dirs)
+    expect(run.status).toBe(0)
+    expect(run.stdout).toBe('')
+    expect(run.lines).toEqual(expected)
+  })
+
+  it('a name without control characters prints unchanged', () => {
+    const names = ['door', '名稱 a', 'a b', 'a\u00a0b', 'a\u202eb']
+    const run = describeUntracked(names.flatMap((n) => trees(n).map(([d]) => d)))
+    expect(run.status).toBe(0)
+    expect(run.stdout).toBe('')
+    expect(run.lines).toEqual(names.flatMap((n) => trees(n).map(([d, line]) => line(d))))
+  })
+
+  it('a path that is no challenge folder, a locale off the list, or an empty list prints nothing', () => {
+    const none = describeUntracked(['platform/challenge/stray.md', 'platform/ja/challenge/s/', 'platform/constructor/challenge/s/'])
+    expect(none.status).toBe(0)
+    expect(none.stdout).toBe('')
+    expect(none.lines).toEqual([])
+    const empty = describeUntracked([])
+    expect(empty.status).toBe(0)
+    expect(empty.stdout).toBe('')
+    expect(empty.lines).toEqual([])
   })
 })
