@@ -48,7 +48,7 @@ jobs:
         run: npm install --global npm@11.21.2
 
       - name: Check the tagged commit is on main
-        run: git merge-base --is-ancestor HEAD origin/main
+        run: git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor HEAD refs/remotes/origin/main
 
       - name: Install create-wxl runtime dependencies
         run: pnpm --dir create-wxl install --frozen-lockfile --prod --ignore-scripts

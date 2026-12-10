@@ -41,6 +41,9 @@ const publish = () => load(PUBLISH_PATH)
 const release = () => load(RELEASE_PATH)
 const steps = () => publish().doc.jobs.stage?.steps ?? []
 
+// D17 (revision 3.2): step 5 names the remote-tracking ref in full, after checking that it exists.
+const STEP5 = 'git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor HEAD refs/remotes/origin/main'
+
 const ACTIONS = ['actions/checkout', 'pnpm/action-setup', 'actions/setup-node']
 
 /** The raw `uses:` line for `action` in `raw`, from `uses:` to the line's end (comment included). */
@@ -104,13 +107,19 @@ describe('publish-npm.yml (spec 0009 W1-W8)', () => {
     expect(s).toHaveLength(8)
     ACTIONS.forEach((action, i) => expect(s[i].uses?.startsWith(`${action}@`), `step ${i + 1}`).toBe(true))
     expect(s[3].run).toMatch(/^npm install --global npm@/)
-    expect(s[4].run).toBe('git merge-base --is-ancestor HEAD origin/main')
+    expect(s[4].run).toBe(STEP5)
     expect(s[5].run).toBe('pnpm --dir create-wxl install --frozen-lockfile --prod --ignore-scripts')
     expect(s[6].run).toBe('node scripts/prepare-dist.mjs && node scripts/check-publish.mjs')
     expect(s[7].run).toBe('npm stage publish')
     s.forEach((step, i) => {
       expect(step['working-directory'], `step ${i + 1}`).toBe(i >= 6 ? 'create-wxl' : undefined)
     })
+  })
+
+  // W06's last clause (D17): comments included, the file never names the ref by its short name.
+  it('W6: the raw file names origin/main only inside refs/remotes/origin/main', () => {
+    expect(publish().raw).toContain('refs/remotes/origin/main')
+    expect(publish().raw.replaceAll('refs/remotes/origin/main', '')).not.toContain('origin/main')
   })
 
   it.each([
@@ -159,10 +168,12 @@ describe('publish-npm.yml (spec 0009 W1-W8)', () => {
   })
 })
 
-// W12: the ancestry step, run exactly as the workflow spells it, in a temporary repository whose
-// `origin/main` is a remote-tracking ref (as `actions/checkout` with `fetch-depth: 0` leaves it).
-describe('publish-npm.yml ancestry step (spec 0009 W12)', () => {
-  const ANCESTRY = 'git merge-base --is-ancestor HEAD origin/main'
+// W12-W14: the ancestry step, run exactly as the workflow spells it (each ` && ` part in turn,
+// stopping at the first non-zero exit, as the shell does), in a temporary repository whose
+// `refs/remotes/origin/main` is a remote-tracking ref (as `actions/checkout` with `fetch-depth: 0`
+// leaves it). Revision 3.2 (D17): W13 adds same-named refs, W14 a missing remote-tracking ref.
+describe('publish-npm.yml ancestry step (spec 0009 W12-W14)', () => {
+  const REMOTE_REF = 'refs/remotes/origin/main'
   let dir: string
   let home: string
   const git = (...args: string[]) => {
@@ -196,7 +207,7 @@ describe('publish-npm.yml ancestry step (spec 0009 W12)', () => {
     setup('init', '-q', '-b', 'main')
     onMainOld = commit('a')
     onMainTip = commit('b')
-    setup('update-ref', 'refs/remotes/origin/main', onMainTip)
+    setup('update-ref', REMOTE_REF, onMainTip)
     setup('switch', '-q', '-c', 'topic')
     offMain = commit('c')
   })
@@ -207,18 +218,85 @@ describe('publish-npm.yml ancestry step (spec 0009 W12)', () => {
   })
 
   // The workflow's step 5 is executed only once it is known to be the specified command (W6), so
-  // an edited workflow never reaches git from this test.
-  function runAncestryAt(commitSha: string) {
+  // an edited workflow never reaches git from this test. The parts run in order; the first
+  // non-zero exit is the step's exit.
+  function runStep5At(commitSha: string): number {
     setup('checkout', '-q', '--detach', commitSha)
-    expect(steps()[4].run).toBe(ANCESTRY)
-    return git(...ANCESTRY.split(' ').slice(1)).code
+    const run = steps()[4].run
+    expect(run).toBe(STEP5)
+    for (const part of run!.split(' && ')) {
+      const [cmd, ...args] = part.split(' ')
+      expect(cmd).toBe('git')
+      const code = git(...args).code
+      if (code !== 0) return code as number
+    }
+    return 0
   }
 
   it.each([
-    ["origin/main's own commit", () => onMainTip, 0],
-    ['an ancestor of origin/main', () => onMainOld, 0],
+    ["the remote-tracking ref's own commit", () => onMainTip, 0],
+    ['an ancestor of the remote-tracking ref', () => onMainOld, 0],
     ['a commit not on main', () => offMain, 1],
-  ] as const)('exits as expected at %s', (_label, shaOf, code) => {
-    expect(runAncestryAt(shaOf())).toBe(code)
+  ] as const)('W12: exits as expected at %s', (_label, shaOf, code) => {
+    expect(runStep5At(shaOf())).toBe(code)
+  })
+
+  // W13: each same-named ref points at the off-main commit X; none may redirect the step.
+  const SAME_NAMED: [string, () => void, () => void][] = [
+    [
+      'a lightweight tag origin/main',
+      () => setup('update-ref', 'refs/tags/origin/main', offMain),
+      () => setup('update-ref', '-d', 'refs/tags/origin/main'),
+    ],
+    [
+      'an annotated tag origin/main',
+      () => setup('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'tag', '-a', '-m', 'x', 'origin/main', offMain),
+      () => setup('tag', '-d', 'origin/main'),
+    ],
+    [
+      'a branch origin/main',
+      () => setup('update-ref', 'refs/heads/origin/main', offMain),
+      () => setup('update-ref', '-d', 'refs/heads/origin/main'),
+    ],
+    [
+      'a tag refs/remotes/origin/main',
+      () => setup('update-ref', `refs/tags/${REMOTE_REF}`, offMain),
+      () => setup('update-ref', '-d', `refs/tags/${REMOTE_REF}`),
+    ],
+  ]
+
+  describe.each(SAME_NAMED)('W13: with %s at X', (_label, create, remove) => {
+    beforeAll(create)
+    afterAll(remove)
+    it('exits 1 at X', () => {
+      expect(runStep5At(offMain)).toBe(1)
+    })
+    it('exits 0 on main', () => {
+      expect(runStep5At(onMainTip)).toBe(0)
+    })
+  })
+
+  // W14: with the remote-tracking ref absent the step fails with a code that is neither 0 nor 1
+  // (git's own "not a valid ref", 128), so F2 reads it as a workflow defect, not as "off main".
+  describe('W14: the remote-tracking ref is absent', () => {
+    beforeAll(() => setup('update-ref', '-d', REMOTE_REF))
+    afterAll(() => setup('update-ref', REMOTE_REF, onMainTip))
+
+    it('exits neither 0 nor 1 with no other ref', () => {
+      const code = runStep5At(offMain)
+      expect(code).not.toBe(0)
+      expect(code).not.toBe(1)
+    })
+
+    it('exits neither 0 nor 1 with a tag refs/remotes/origin/main at HEAD', () => {
+      setup('update-ref', `refs/tags/${REMOTE_REF}`, offMain)
+      try {
+        const code = runStep5At(offMain)
+        expect(code).not.toBe(0)
+        expect(code).not.toBe(1)
+      } finally {
+        setup('update-ref', '-d', `refs/tags/${REMOTE_REF}`)
+      }
+    })
   })
 })

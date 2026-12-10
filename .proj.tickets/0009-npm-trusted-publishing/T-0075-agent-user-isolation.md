@@ -3,7 +3,7 @@ id: T-0075
 title: Keep npm sign-ins and the admin credential out of the agent's reach
 epic: 0009-npm-trusted-publishing
 status: pending
-blocked_by: []
+blocked_by: [T-0074]
 pending_reason: "Opened by epic 0009's close-out chain analysis (S-3, R-3). The user chose on 2026-11-14 to close the epic first and schedule this later, quoted: 「先結案，之後再排」."
 pending_evidence: "review/chain-analysis.md (S-3, R-3; V-1 and V-2 show 3.1.1 was not affected)."
 pending_on: 2026-11-14
@@ -34,7 +34,8 @@ S-3, R-3 and the wording that depends on them. T-0074 takes the SHA sources (S-1
 
 ## Deliverable
 
-Spec 0009 revision 3.2 (shared with T-0074) and the files it governs:
+Spec 0009 revision 3.3, on top of T-0074's revision 3.2, and the files it governs. Its decisions
+are numbered from D18 (revision 3.2 took D15–D17):
 
 - Every step that needs an npm sign-in (MN1's collaborator check, RP5 by CLI, F6) is done on
   npmjs.com or in a macOS account the agent does not run as; each release records `npm whoami`
@@ -48,7 +49,7 @@ Spec 0009 revision 3.2 (shared with T-0074) and the files it governs:
 
 ## Acceptance criteria
 
-To be written as rows in spec 0009 revision 3.2's `traceability.md` before stage 5. At least:
+To be written as rows in spec 0009 revision 3.3's `traceability.md` before stage 5. At least:
 
 - [ ] `release.md` puts every npm sign-in outside the agent's account and asks for the
   `npm whoami` check (R2 string checks).
@@ -69,9 +70,14 @@ epic 0009 收尾的串連分析發現：agent 跟你用同一個 macOS 帳號，
 - R-3 由你決定怎麼處理，寫進 spec。
 - tag 與 MN3 的說法改成實際情況。
 
-需要先修訂 spec 0009（revision 3.2，和 T-0074 共用），再走第 5～9 階段。
+要等 T-0074 落地（它是 revision 3.2，用掉 D15–D17）。這張票再把 spec 0009 修訂成 revision 3.3，決定從 D18 起編號，然後走第 5～9 階段。
 
 ## Comments
 - 2026-11-14, opened from the chain analysis (S-3, R-3, PC-4, V-6, V-8) at the user's choice to
   split by root cause. Not started. R-3 needs the user's decision before stage 2 of the revision.
 - 2026-11-14, set to `pending` at the user's choice to close the epic first (「先結案，之後再排」).
+- 2026-12-10, edited in T-0074's branch at the user's confirmation of that day (「都照建議」, quoted in
+  T-0074's Comments): `blocked_by: [T-0074]`; this ticket's revision is 3.3, on top of T-0074's
+  revision 3.2, with decisions from D18. The Deliverable, the acceptance criteria's heading and the
+  zh-TW section were changed to say so. Nothing else in this ticket was changed, and its status
+  stays `pending`.

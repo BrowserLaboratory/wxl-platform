@@ -1,6 +1,6 @@
 # Spec 0009: npm trusted publishing — CI stages create-wxl on npm and the upstream maintainer approves it
 
-Status: revision 3.1 (2026-11-13). Two rounds of adversarial review have run:
+Status: revision 3.2 (2026-12-10). Two rounds of adversarial review have run:
 
 - Round 1 found one P0, resolved in revision 2.
 - Round 2 found no P0 (`review/round-2.md`), so the stage 3 gate is met.
@@ -9,15 +9,18 @@ Revision 3 applies round 2's disposition (`review/disposition-2.md`) and the use
 Two rounds is the ceiling, so revision 3 is self-checked rather than reviewed again. Revision 3.1
 (2026-11-13) adds D11–D14 from the stage 7 reviews of T-0071 and T-0072, also self-checked: MN7 is
 two rulesets, F6 moves `latest` back first, the commit is always compared, and MN7 and MN2 come
-before any `v*` tag.
+before any `v*` tag. Revision 3.2 (2026-12-10) adds D15–D17 from the close-out chain analysis
+(`review/chain-analysis.md`, S-1 and S-2; ticket T-0074), confirmed by the user and self-checked:
+the release commit is read and compared only by its full 40-digit SHA, the comparisons before
+approval are the user's own, and each check against `main` names `refs/remotes/origin/main`.
 
 Derived from `traceability.md`, which holds:
 
-- the decisions (Q1–Q4, U1–U10, D1–D14) and the overridden contracts O1–O5;
+- the decisions (Q1–Q4, U1–U10, D1–D17) and the overridden contracts O1–O5;
 - the seams 0009-S1 to S5 and the vocabulary;
 - the new X9 (K1–K4, message XM), the workflow (W1–W8) and the manifest rules MR1–MR2;
 - the release procedure (RP0–RP7), the user's steps (MN1–MN7) and the failure table (F1–F7);
-- the trust boundaries B1–B3, the document rules R2 and DS1–DS3, and rows K, W, M, D and S8.
+- the trust boundaries B1–B3, the document rules R2 and DS1–DS3, and rows K, W, M, D, SH and S8.
 
 Stage 1 is recorded in two local research notes: `.proj.research/2026-11-11-trusted-publishing-stage1.md`
 and `.proj.research/2026-11-11-npm-trusted-publishing.md`.
@@ -104,7 +107,9 @@ it.
     2. Set up pnpm.
     3. Set up Node 24, without a package-manager cache.
     4. Install one exact npm 11 release at or above 11.15.0, the first with `npm stage publish`.
-    5. Check that the commit is an ancestor of `origin/main` (U7).
+    5. Check that the ref `refs/remotes/origin/main` exists and that the commit is an ancestor of
+       it, naming the ref in full so that no tag or branch called `origin/main` is consulted (U7,
+       D17).
     6. Install only create-wxl's runtime dependencies from its lockfile, without install scripts.
     7. Run the publish gate.
     8. Stage on npm.
@@ -133,16 +138,49 @@ it.
     In CI: the workflow tests.
   - **The release change.** It lands with its CHANGELOG entry from the release-note skill, which only
     writes the entry.
-  - **The tag.** The user confirms the tag name and the merge commit's SHA, which they read
-    themselves rather than confirming a value the agent proposes (D13). The agent checks the tag is
-    new, then pushes that single tag. It never uses `git push --tags`, overriding the user's general
-    rule in this repository, and it pushes one tag at a time.
+  - **The tag.** The user confirms the tag name and the merge commit's SHA, all 40 digits (D13,
+    D15).
+    - **Where the user reads it.** From a server-side source that gives the full value: the address
+      of the commit page that the merged pull request's commit link opens, or
+      `gh pr view <n> --json mergeCommit`. Not from the 7 digits a GitHub page displays, from
+      `git log`, or from a value the agent proposes.
+    - **The SHA message.** The user gives the SHA in one message that holds nothing else. The tag
+      name, and which source the user read, go in other messages.
+    - **What the agent accepts.** It removes space, tab, carriage return and line feed characters
+      from the two ends of the user's whole message, and nothing else. It accepts what remains only
+      if it is exactly 40 characters, each one of `0-9` or `a-f`. A message that also carries the
+      tag name, a label, an address, quotation marks or anything else is not accepted: the agent
+      stops and asks the user to read the SHA again and to send it alone, in a message of its own.
+    - **What the agent never does.** It never completes, shortens or re-cases a value, extracts one
+      from a longer text, resolves one from a ref or an abbreviation, or proposes one. It writes the
+      40 characters unchanged wherever a command names the commit.
+    - **The agent's checks, then the tag.** It checks that the SHA is on `main`, with the same
+      command as step 5 and the SHA in place of `HEAD` (D17), that both manifests at that SHA hold
+      the version, and that the tag is new. Then it creates the annotated tag at the SHA and pushes
+      that single tag. It never uses `git push --tags`, overriding the user's general rule in this
+      repository, and it pushes one tag at a time.
+    - **The record.** It quotes the SHA message whole, the user's message naming the source, and
+      each message the agent refused.
   - **CI.** It makes the GitHub Release and stages on npm. The agent replaces the release notes with
     the CHANGELOG entry.
-  - **The user's check and approval.** Exactly one staged entry; both runs succeeded, and the publish
-    run's commit equals the confirmed SHA (D13); every field npm shows matches the run and the
-    confirmed SHA, with at least one field compared or else the user decides. Then the user
-    approves.
+  - **The user's check and approval (D13, D16).** The user approves only if all of these hold:
+    - exactly one staged entry, for this version;
+    - both runs succeeded, and the publish run's commit equals the confirmed SHA in all 40 digits.
+      The user makes this comparison themselves, before approving, reading the run's commit from
+      the address of the commit page that the run page's commit link opens, or from
+      `gh run view <run-id> --json headSha`. The 7 digits the run page displays are not a
+      comparison;
+    - on the staged entry, the ref and the commit are always compared: the ref is the version's
+      tag, and the commit is the confirmed SHA in all 40 digits. Every other field npm shows is
+      compared as well, and a field that differs fails the check.
+
+    If npm shows no ref, or no commit in all 40 digits, the user does not approve and the version
+    is rejected, as the failure table says for a staged version that fails the check. The next
+    patch is not tagged until this comparison rule has been revised under a new decision.
+
+    The agent does not read the run's commit or the staged entry for the user, and nothing the
+    agent says counts as either comparison. The record quotes the user's report; the agent checks
+    that the confirmed SHA appears in it as each commit, and says so at once if one differs.
   - **The agent's verification, with bounded retries.** The registry, the provenance statement's
     contents, and a fresh `npm create wxl`.
   - **The user's one-time and per-release steps,** in order: two tag rulesets for `v*`, one
@@ -167,6 +205,12 @@ it.
     8 is AC-7.
   - It stays `review` until AC-7 holds, then becomes `done`. Close-out waits for it.
   - The npm pages' evidence is the user's report. A new open question, OQ-028, records that harness.
+  - **Later release tickets (revision 3.2).** A later release ticket is a ticket after this epic's
+    close that bumps the version and follows RP1–RP7. Its stage 8 is AC-9 (O3 (d)). Its PR merges
+    after its stages 6–7, and it stays `review` until AC-9 holds, then becomes `done` (O4). The
+    evidence rule above applies to it unchanged. Its record notes, for each tag it pushed, how
+    step 5 of `publish-npm.yml` concluded on GitHub's runner. `release.md` says the same where it
+    defines the release ticket.
 - **Other specs record the change (DS1–DS3).**
   - 0005 gains revision 2.4, covering X9, D4, the 0005-S2 seam, C42, C43, C45, the listing and the
     Seams note, plus its spec's sentences on X9, B2, CI, `main` and asking first. 0009's ids carry a
@@ -231,8 +275,11 @@ it.
 - **AC-4** `publish-npm.yml` satisfies W1–W8, verbatim where traceability says so: the triggers, one
   upstream-only job, permissions, concurrency, environment, pinned actions with their comments and
   exact inputs, npm 11.y ≥ 11.15 as step 4, exactly eight steps with their commands, none of the banned
-  strings or keys, and closed key sets. The upstream-only and rebrand-invariant tests cover it as W09
-  and W10 list, and the ancestry command behaves as W12 states. (W01–W10, W12)
+  strings or keys, closed key sets, and `origin/main` named only inside
+  `refs/remotes/origin/main`. The upstream-only and rebrand-invariant tests cover it as W09 and W10
+  list, and the ancestry command behaves as W12–W14 state: it tells a commit on `main` from one off
+  it, a tag or branch that shares the ref's name does not redirect it, and a missing ref is a
+  defect exit, never a pass. (W01–W10, W12–W14)
 - **AC-5** The manifest and its checks:
   - create-wxl's manifest has `repository` as MR1, in position, keys, values and the five lines, with
     the URL equal to the root manifest's; it otherwise still equals 0005's listing;
@@ -244,9 +291,13 @@ it.
 - **AC-6** Documents:
   - `release.md`, `AGENTS.md` and `CONTRIBUTE.md` meet every R2 line and string check, and
     `release.md` does not spell the upstream slug;
-  - each place DS1–DS3 names carries its change, naming 0009, judged at stage 6.
+  - each place DS1–DS3 names carries its change, naming 0009, judged at stage 6;
+  - `release.md` states one acceptance rule for the SHA message, one trim and one pattern, and that
+    rule, built from the file's own text, accepts and refuses the messages of SH01–SH05 and
+    SH08–SH10 as those rows state;
+  - RP2's commands, as `release.md` spells them, behave as SH06 and SH07 state.
 
-  (D01, D02)
+  (D01, D02, SH01–SH10)
 - **AC-7** Stage 8 of the release ticket (RP1–RP7, U4), met by the first `v<V>` that is approved and
   passes RP6:
   - its `publish-npm.yml` run, ancestry step and gate step conclude success, and `npm stage publish`
@@ -267,6 +318,19 @@ it.
   - the PR's CI passing the workflow tests.
 
   (S8-08)
+- **AC-9** Every release approved from revision 3.2 on is made by a later release ticket, judged at
+  that ticket's stage 8 (O3 (d)):
+  - its record quotes the SHA message whole; after the trim that text is 40 characters of `0-9a-f`
+    and equals the commit of the pushed tag; the record quotes the user naming the source they read
+    and every message the agent refused (S8-09);
+  - its record quotes the user's report of the run's commit, the staged entry's ref and the staged
+    entry's commit, compared before approval; both commits equal the SHA and the ref is the
+    version's tag (S8-10);
+  - each attempt that was not approved is recorded with its F-row and, for a rejection under D16,
+    with the case that held (S8-11);
+  - for each tag it pushed, the record gives how step 5 concluded on GitHub's runner (S8-12).
+
+  (S8-09–S8-12)
 
 ## Testing Decisions
 
@@ -274,7 +338,8 @@ it.
   - `checkPublish`'s thrown check and message (0009-S1);
   - the parsed workflow, its raw text and the ancestry command (0009-S2);
   - the manifest, the guard and the tracked paths (0009-S3);
-  - the release documents (0009-S5).
+  - the release documents, the acceptance rule they state and RP2's commands as they spell them
+    (0009-S5).
 - **0009-S1** extends 0005's publish tests (`create-wxl/test/publish.test.mjs`). The X1–X8 cases stay
   as they are, run with an `env` satisfying K1–K4. K11 is a static read. T-0068's branch has tests
   for X9's old causes; only their structure is reused.
@@ -287,8 +352,12 @@ it.
 - **0009-S3** extends `create-wxl/test/upstream-config.test.mjs` (0005's C45) and
   `tests/unit/scripts/upstream-guard.test.ts`.
 - **0009-S5** lives in `create-wxl/test/`, so it never enters a range. It follows 0005's U-items: line
-  checks on trimmed lines, and string checks after collapsing whitespace.
-- **0009-S4** runs only in the release ticket, with the user approving. Staging on npm is safe to try
+  checks on trimmed lines, and string checks after collapsing whitespace. Since revision 3.2 it also
+  builds the acceptance rule from `release.md`'s own text (the characters its trim sentence names
+  and its one `^…$` pattern) and applies it to whole messages, and it runs RP2's commands, taken
+  from the file, in a temporary git repository. The agent's own behaviour on a refused message has
+  no code seam; AC-9 judges it from the release record.
+- **0009-S4** runs only in the release ticket and in later release tickets, with the user approving. Staging on npm is safe to try
   for real: nothing is installable until approved, and a wrong staged version is rejected.
 
 ## Out of Scope

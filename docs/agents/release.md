@@ -5,10 +5,13 @@ This procedure applies upstream only: in the upstream repository (`UPSTREAM_SLUG
 `.github/workflows/publish-npm.yml`, but the workflow's job is skipped outside upstream and npm's
 trusted publisher names upstream only, so nothing here applies there.
 
-Spec: `.proj.specs/0009-npm-trusted-publishing/` (decisions D1–D14, U1–U10). Here "the user" is the
+Spec: `.proj.specs/0009-npm-trusted-publishing/` (decisions D1–D17, U1–U10). Here "the user" is the
 upstream maintainer, who controls the repository and the npm package. A release ticket is the epic
-or maintenance ticket that bumps the version; it follows the steps below in order. `<V>` is the
-root manifest's `version`, equal to create-wxl's.
+or maintenance ticket that bumps the version; it follows the steps below in order. A later release
+ticket is one after epic 0009's close. Three things hold for it: its stage 8 is AC-9; it is `review`
+from stage 6, stays `review` after its PR merges until AC-9 holds, and then becomes `done`; and its
+record notes, for each tag it pushed, how step 5 of `publish-npm.yml` concluded on GitHub's runner.
+`<V>` is the root manifest's `version`, equal to create-wxl's.
 
 ## How a release reaches npm
 
@@ -44,7 +47,7 @@ record three outputs in the ticket:
   root manifest's URL, directory `create-wxl`).
 - (b) `node scripts/check-publish.mjs` in `create-wxl/` exits 1 with `checkPublish failed: ` and a
   named check.
-- (c) The PR's CI run passes, including the workflow tests of the spec's W01–W12.
+- (c) The PR's CI run passes, including the workflow tests of the spec's W01–W14.
 
 If `node scripts/prepare-dist.mjs` was run as well, remove `create-wxl/dist/` and
 `create-wxl/LICENSE` afterwards.
@@ -53,40 +56,64 @@ RP1: Bump both versions (the root `package.json` and `create-wxl/package.json`, 
 the CHANGELOG entry generated with `/tw-emoji-release-note`. The skill only writes the entry; this
 step creates and pushes no tag. The change lands on `main` by squash merge.
 
-RP2: The user confirms two things: the tag name `v<V>`, and RP1's squash-merge commit SHA. The user
-reads that SHA themselves, on the merged pull request's page or from their own
-`git log origin/main`; they do not confirm a value the agent proposes (D13). Before the first tag,
-MN7, MN2 and MN1 have been reported in the release ticket, MN1 within its two days (D14). The agent
-then checks that the SHA is on `main` (`git merge-base --is-ancestor <SHA> origin/main` after
-`git fetch origin`) and that both manifests at that SHA hold `<V>` (`git show <SHA>:package.json`
-and `git show <SHA>:create-wxl/package.json`); if either fails, it stops and reports. Next it runs
-`git ls-remote --tags origin v<V>`; if it prints anything, the agent stops and reports and
-never force-pushes. Otherwise it creates an annotated tag with the message `WXL <V>` at that SHA and
-pushes it alone with `git push origin v<V>`. In this repository the agent must never `git push --tags`,
-whatever a general rule says (U8). One tag at a time: the next tag waits until the previous tag's
-`publish-npm.yml` run has ended.
+RP2: The user confirms two things: the tag name `v<V>`, and RP1's squash-merge commit SHA, all 40
+digits. The user reads the SHA themselves from a server-side source that gives the full value
+(D13, D15): the address of the commit page that the merged pull request's commit link opens, or
+`gh pr view <n> --json mergeCommit`. They do not read it from the 7 digits a GitHub page displays,
+from `git log`, or from a value the agent proposes. The user gives the SHA in the SHA message: one
+message that holds nothing else. The tag name, and which of the two sources the user read, are given
+in other messages. The agent removes space, tab, carriage return and line feed characters from the
+two ends of the user's whole message, and nothing else. It accepts what remains only if it is exactly
+40 characters, each one of `0-9` or `a-f` (`^[0-9a-f]{40}$`). A message that also carries the tag
+name, a label, an address, quotation marks or any other character is not accepted. When the agent
+does not accept a message, it stops and asks the user to read it again and to send the SHA alone, in
+a message of its own. The agent never obtains the SHA from anything but those 40 characters: it does
+not complete, shorten or re-case a value, extract one from a longer text, resolve one from a ref or
+an abbreviation, or propose one. It writes the 40 characters unchanged wherever a command names the
+commit. Before the first tag, MN7, MN2 and MN1 have been reported in the release ticket, MN1 within
+its two days (D14). After `git fetch origin`, the agent checks that the SHA is on `main` with
+`git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor <SHA> refs/remotes/origin/main`
+(D17) and that both manifests at it hold `<V>` (`git show <SHA>:package.json` and
+`git show <SHA>:create-wxl/package.json`), and stops otherwise. The agent then checks that
+`git ls-remote --tags origin v<V>` prints nothing; if it prints anything, it stops and reports, and
+never force-pushes. It creates the annotated tag with `git tag -a v<V> -m "WXL <V>" <SHA>` and
+pushes it alone with `git push origin v<V>`, never `git push --tags` (U8). One tag at a time: the
+next waits until the previous tag's `publish-npm.yml` run has ended. The release record quotes the
+SHA message whole, quotes the user's message naming the source they read, and quotes each message
+the agent refused, with the reason (S8-09).
 
-RP3: `release.yml` makes the GitHub Release. `publish-npm.yml` runs the ancestry guard and the
-publish gate, then `npm stage publish` stages create-wxl `<V>` on npm.
+RP3: `release.yml` makes the GitHub Release. `publish-npm.yml` runs the ancestry guard (step 5, which
+first requires `refs/remotes/origin/main` to exist) and the publish gate, then `npm stage publish` stages create-wxl `<V>` on npm.
 
 RP4: The agent replaces the GitHub Release's notes with the CHANGELOG entry, titled `WXL <V>`
 (OQ-019 stays open).
 
-RP5: The user approves with 2FA only if all of (a)–(d) hold and (c) compared at least one field.
+RP5: The user checks and approves with 2FA only if (a)–(d) hold.
 
-- (a) The package's Staged Packages tab on npmjs.com shows exactly one staged entry in all, for
-  `<V>`. Any other entry is rejected and recorded.
-- (b) `publish-npm.yml`'s run for `v<V>` concluded success, and the commit its GitHub Actions page
-  shows equals RP2's confirmed SHA (D13). GitHub always shows it, so this comparison is never
-  skipped.
-- (c) Each field the tab shows matches the run: repository = the upstream repository, workflow =
-  `publish-npm.yml`, ref = `refs/tags/v<V>`, commit = RP2's confirmed SHA, shasum = the one in the
-  run's log. The tab is preferred. `npm stage view <id>` in the user's own signed-in terminal also
-  works; sign out with `npm logout` afterwards, and never sign in to npm in a shell the agent can
-  use. If the tab shows no field that can be compared, the user decides and the record says so.
+- (a) The package's Staged Packages tab on npmjs.com shows exactly one staged entry in all, and it
+  is for `<V>`. Any other entry is rejected and recorded.
+- (b) `publish-npm.yml`'s run for `v<V>` concluded success, and the run's commit equals RP2's
+  confirmed SHA in all 40 digits (D13, D16). The user makes this comparison themselves, before
+  approving. The user reads the run's commit from a source that gives the full value: the address
+  of the commit page that the run page's commit link opens, or
+  `gh run view <run-id> --json headSha`. The 7 digits the run page displays are not a comparison.
+- (c) On the staged entry, as the tab or `npm stage view <id>` in the user's own signed-in terminal
+  shows it, the user always compares two fields (D16): ref = `refs/tags/v<V>`, and commit = RP2's
+  confirmed SHA in all 40 digits. A commit shown shortened counts only when npm also gives its full
+  value, and then the full value is the one compared. Every other field shown is compared as well:
+  repository = the upstream repository, workflow = `publish-npm.yml`, shasum = the one the user
+  reads in the run's log. A field that differs fails RP5. The tab is preferred;
+  `npm stage view <id>` works too: sign out with `npm logout` afterwards, and never sign in to npm in
+  a shell the agent can use. If npm shows no ref, or no commit in all 40 digits, for the entry, (c)
+  does not hold, the user does not approve, and the version fails RP5 (F3); the next patch is not
+  tagged until RP5 (c) has been revised under a new D-number.
 - (d) `release.yml`'s run for `v<V>` concluded success.
 
-The fields seen go into OQ-027.
+The agent does not read the run's commit or the staged entry for the user, and no statement by the
+agent counts as the comparison in (b) or (c). The fields seen go into OQ-027, whether or not the
+version is approved. The release record quotes the user's report of the run's commit and of the
+entry's ref and commit, as the user read them; the agent checks whether RP2's SHA appears in the
+quoted report as each of the two commits and says so at once if one differs (S8-10, S8-11).
 
 RP6: The agent checks three things, retrying a failed read up to three times, five minutes apart.
 
@@ -167,8 +194,8 @@ F5. Before a re-run, the user confirms that the Staged Packages tab shows no ent
 that the tag was never approved or rejected. Fix the cause (MN6 if expired), then re-run the job.
 
 F2: As F1, but the cause is in the commit: a gate check failing on its own data, or the ancestry
-step exiting non-zero (exit 1: not on `main`; any other code: the checkout lacked `origin/main`, a
-workflow defect). Do not re-run. A new code ticket fixes it, and the fix ships as the next patch.
+step exiting non-zero (exit 1: not on `main`; any other code: the checkout lacked
+`refs/remotes/origin/main`, a workflow defect). Do not re-run. A new code ticket fixes it, and the fix ships as the next patch.
 
 F3: The user rejects the staged version; that tag is never re-run; the next patch follows. If the
 entry looks unauthorised, the GitHub Release for that tag is deleted as well. The tag itself stays,
@@ -198,7 +225,8 @@ release for ADR-0009, which decides by tag.
 
 - Anyone holding the upstream maintainer's push credentials, the agent included, can push a `v*`
   tag at any commit; that commit's own workflow runs, guards and all. RP5 (b)'s comparison of the
-  run's commit with the SHA the user read in RP2 is what catches it.
+  run's commit with the SHA the user read in RP2, over all 40 digits, by the user, is what catches
+  it.
 - Any code the job runs can request an OIDC token: the actions, pnpm, Node, the npm CLI, create-wxl's
   runtime dependencies and the repository's code.
 - On a terminal, `npm publish --ignore-scripts`, `npm publish <tarball>` or `npm stage publish` may
