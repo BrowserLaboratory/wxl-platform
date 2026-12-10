@@ -419,3 +419,115 @@ describe('U100: line order in a moved run', () => {
     })
   })
 })
+
+describe('U8: the base form does not decide the move', () => {
+  const T = recordFor(FIXED_COMMIT, '3.1.0').upstream
+  const SEVEN = [
+    'R6: moved to the locale-folder layout: 5 paths',
+    'R6: "platform/challenge/s1/index.md" -> "platform/en/challenge/s1/index.md"',
+    'R6: "platform/challenge/s1/index.md" -> "platform/challenge/s1/challenge.yaml" (declaration)',
+    'R6: "platform/guide/a.md" -> "platform/en/guide/a.md"',
+    'R6: "platform/index.md" -> "platform/en/index.md"',
+    'R6: "platform/zh-TW/challenge/s1/index.md" (declaration removed)',
+    'R6: range.json records "primaryLocale": "en"',
+  ]
+  const cases = [
+    ['(a) no range.json, --from 3.0.0', undefined, ['upgrade', '--from', '3.0.0']],
+    ['(b) no range.json, --from <BASE_COMMIT>', undefined, ['upgrade', '--from', BASE_COMMIT]],
+    ['(c) range.json names 3.0.0, no --from', recordFor(BASE_COMMIT), undefined],
+  ]
+  for (const [title, rangeJson, argv] of cases) {
+    it(title, async () => {
+      const options = { range: LB, base: LB, target: NT }
+      if (rangeJson !== undefined) options.rangeJson = rangeJson
+      await withRun(options, argv ? { argv } : {}, async (fixture, result) => {
+        expect(result.exitCode).toBe(0)
+        expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual(SEVEN)
+        const text = await readFile(join(fixture.root, 'range.json'), 'utf8')
+        expect(text).toBe(JSON.stringify({ upstream: T, primaryLocale: 'en' }, null, 2) + '\n')
+        expect(Object.keys(JSON.parse(text))).toEqual(['upstream', 'primaryLocale'])
+        expect(Object.keys(JSON.parse(text)).at(-1)).toBe('primaryLocale')
+      })
+    })
+  }
+})
+
+describe('U3: teacher legacy (one stray page), B new, T new: not a crossing run', () => {
+  it('the stray page moves; the zh-TW brief of a declared slug is untouched; no primaryLocale; no crossing R4 line', async () => {
+    const BRIEF = '---\ntitle: 甲\nlayout: challenge\nnumber: 1\n---\n\n# 甲\n\n內文 1\n內文 2\n內文 3\n'
+    const range = { ...NT, 'platform/guide/mine.md': '# Mine\n', 'platform/zh-TW/challenge/s1/index.md': BRIEF }
+    await withRun({ range, base: NT, target: NT, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(await readFile(join(fixture.root, 'platform', 'en', 'guide', 'mine.md'), 'utf8')).toBe('# Mine\n')
+      await expect(readFile(join(fixture.root, 'platform', 'guide', 'mine.md'))).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual([
+        'R6: moved to the locale-folder layout: 1 paths',
+        'R6: "platform/guide/mine.md" -> "platform/en/guide/mine.md"',
+      ])
+      expect(result.stdoutLines.filter((l) => l.includes('(declaration)') || l.includes('(declaration removed)'))).toEqual([])
+      expect(result.stdout + result.stderr).not.toContain('UP-E14')
+      expect(result.stdoutLines.filter((l) => l.startsWith('R4: this upgrade moved'))).toEqual([])
+      expect(result.stdoutLines.filter((l) => l.startsWith('R4: run pnpm redirects:generate'))).toEqual([])
+      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(JSON.stringify(recordFor(FIXED_COMMIT, '3.1.0'), null, 2) + '\n')
+      expect(await readFile(join(fixture.root, 'platform', 'zh-TW', 'challenge', 's1', 'index.md'), 'utf8')).toBe(BRIEF)
+      const status = await verifyGit(['status', '--porcelain=v1', '--untracked-files=all'], { cwd: fixture.root, env: fixture.env })
+      expect(status.stdout).toBe(' D platform/guide/mine.md\n M range.json\n?? platform/en/guide/mine.md\n')
+    })
+  })
+})
+
+const S2_LEGACY = '---\ntitle: S2\nlayout: challenge\nnumber: 2\nbackend: flask\n---\nbody\n'
+
+describe('U9: a wrong --from naming a new-layout commit; the teacher wholly legacy', () => {
+  it('the move op content stands over NT; no primaryLocale; no crossing R4 line', async () => {
+    const range = { ...LB, 'platform/challenge/s2/index.md': S2_LEGACY }
+    await withRun({ range, base: NT, target: NT }, { argv: ['upgrade', '--from', BASE_COMMIT] }, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual([
+        'R6: moved to the locale-folder layout: 7 paths',
+        'R6: "platform/challenge/s1/index.md" -> "platform/en/challenge/s1/index.md"',
+        'R6: "platform/challenge/s1/index.md" -> "platform/challenge/s1/challenge.yaml" (declaration)',
+        'R6: "platform/challenge/s2/index.md" -> "platform/en/challenge/s2/index.md"',
+        'R6: "platform/challenge/s2/index.md" -> "platform/challenge/s2/challenge.yaml" (declaration)',
+        'R6: "platform/guide/a.md" -> "platform/en/guide/a.md"',
+        'R6: "platform/index.md" -> "platform/en/index.md"',
+        'R6: "platform/zh-TW/challenge/s1/index.md" (declaration removed)',
+      ])
+      expect(result.stdoutLines.filter((l) => l.startsWith('R4: this upgrade moved'))).toEqual([])
+      expect(result.stdoutLines.filter((l) => l.startsWith('R4: run pnpm redirects:generate'))).toEqual([])
+      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(JSON.stringify({ upstream: recordFor(FIXED_COMMIT, '3.1.0').upstream }, null, 2) + '\n')
+      const read = (path) => readFile(join(fixture.root, ...path.split('/')), 'utf8')
+      for (const path of [...EN3, 'platform/challenge/s1/challenge.yaml', 'platform/zh-TW/challenge/s1/index.md']) {
+        expect(await read(path), path).toBe(NT[path])
+      }
+      expect(await read('platform/challenge/s2/challenge.yaml')).toBe('number: 2\nbackend: flask\n')
+      expect(await read('platform/en/challenge/s2/index.md')).toBe('---\ntitle: S2\nlayout: challenge\n---\nbody\n')
+      for (const path of ['platform/index.md', 'platform/guide/a.md', 'platform/challenge/s1/index.md', 'platform/challenge/s2/index.md']) {
+        await expect(read(path)).rejects.toMatchObject({ code: 'ENOENT' })
+      }
+      await expect(read('platform/zh-TW/challenge/s2/index.md')).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(result.stdoutLines).toContain('R2: updated 0 added 0 deleted 0')
+    })
+  })
+})
+
+describe('U151: a new-layout range (P = zh-TW) with one stray legacy English brief', () => {
+  it('the brief moves and declares; no strip line; no primaryLocale', async () => {
+    await withRun({ range: { ...NT, 'platform/challenge/s2/index.md': S2_LEGACY }, base: NT, target: NT, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual([
+        'R6: moved to the locale-folder layout: 2 paths',
+        'R6: "platform/challenge/s2/index.md" -> "platform/en/challenge/s2/index.md"',
+        'R6: "platform/challenge/s2/index.md" -> "platform/challenge/s2/challenge.yaml" (declaration)',
+      ])
+      const read = (path) => readFile(join(fixture.root, ...path.split('/')), 'utf8')
+      expect(await read('platform/challenge/s2/challenge.yaml')).toBe('number: 2\nbackend: flask\n')
+      expect(await read('platform/en/challenge/s2/index.md')).toBe('---\ntitle: S2\nlayout: challenge\n---\nbody\n')
+      await expect(read('platform/challenge/s2/index.md')).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(await read('range.json')).toBe(JSON.stringify(recordFor(FIXED_COMMIT, '3.1.0'), null, 2) + '\n')
+      await expect(read('platform/zh-TW/challenge/s2/index.md')).rejects.toMatchObject({ code: 'ENOENT' })
+      const status = await verifyGit(['status', '--porcelain=v1', '--untracked-files=all'], { cwd: fixture.root, env: fixture.env })
+      expect(status.stdout).toBe(' D platform/challenge/s2/index.md\n M range.json\n?? platform/challenge/s2/challenge.yaml\n?? platform/en/challenge/s2/index.md\n')
+    })
+  })
+})
