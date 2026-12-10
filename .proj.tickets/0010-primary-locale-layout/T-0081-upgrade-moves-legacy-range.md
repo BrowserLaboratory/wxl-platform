@@ -601,3 +601,36 @@ Wave 6: the range.json record rows. Every case was green on its first run, becau
 - **U151** (1): new-layout range with one stray legacy English `s2` brief; three R6 lines, no strip line, `{upstream}` changed only, status as the plan. Mutations: M-A red; `planRangeMove` returning the empty plan unconditionally red on U151 and U3 (and many more).
 
 **Commands (from `create-wxl`).** `./node_modules/.bin/vitest run test/upgrade-move-record.test.mjs test/upgrade-move-when.test.mjs`: 2 files, 46 passed (record 2 + 13 = 15: U143, U94, U90 x6, U91, U92 x3, U140; when 25 + 6 = 31: U8 x3, U3, U9, U151; 19 new in all). `test/upgrade-record.test.mjs test/upgrade-ignored-record.test.mjs test/upgrade-failures.test.mjs`: 3 files, 23 passed, unchanged. Whole `./node_modules/.bin/vitest run`: Test Files 1 failed | 45 passed (46); Tests 1 failed | 1010 passed | 1 skipped (1012); the one failure is the known `run-git.test.mjs` win32 case. `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/` lists exactly `upgrade-aliases`, `upgrade-messages`, `upgrade-report`. No AC checkbox or status edited; nothing committed.
+
+### 2026-12-11 (executor, stage 5, wave 7)
+
+Wave 7 (UP-A16 in the run: U41, U40, U42, U46, U43, U44, U45, U48 run half). Not committed; AC checkboxes and status untouched.
+
+**Prefactor (row 0).** Added `create-wxl/test/fixtures/layout-move/selected-excerpts/en-index.md` (2550 bytes) and `zh-TW-index.md` (2254 bytes), from `git show v3.1.1:...`. In `upgrade-move-mismatch.test.mjs`: imports and file-local helpers `a16`, `r3`, `read` only; the U49 `it` body is untouched (`git diff` shows no removed line). Before any change: U49 and layout-move (U47 included) passed.
+
+**Red, then green.**
+
+| Row | Red failure line | Production change |
+|---|---|---|
+| U41 | `AssertionError: expected [] to deeply equal [ Array(1) ]` (R3 assertion) | `upgrade.mjs`: `attention` also carries `rangeMove.mismatches` as UP-A16 items (`path: brief`, `key`) |
+| U43 | `AssertionError: expected [ Array(1) ] to deeply equal []` (guard on `plan.mismatches` passed first) | filter out items whose brief and key are in `baseMove.mismatches` |
+| U44 | `AssertionError: expected [] to deeply equal [ Array(1) ]` | the filter also compares the pair (`deepEqual` on `enValue` and `value`); `deepEqual` exported from `layout-move.mjs`, imported in `upgrade.mjs` |
+
+**First-run greens, each with its mutation check (all reverted by copying the backup back).**
+
+- U40: green because LB's two briefs declare equal values (`mismatches` is `[]`). Mutation: UP-A16 items from `strip` ops instead of `mismatches` -> red `expected [ Array(1) ] to deeply equal []`.
+- U42: green after U41 (the transform already returns both). Mutations: (a) `filter(m => m.enValue !== undefined)` -> red `expected [ Array(1) ] to deeply equal [ …(2) ]`; (b) key comparator dropped in `sortAttention` -> red `expected [ …(2) ] to deeply equal [ …(2) ]`.
+- U46: green after U41. Mutation: only briefs under `/s1/` -> red `expected [] to deeply equal [ Array(1) ]`; repeated after U44's final filter, same red.
+- U45: green (the range holds no mismatch). Mutations: (a) items from `strip` ops -> red `expected [ …(2) ] to deeply equal []`; (b) also report `baseMove.mismatches` -> U43, U44, U45 and U49 red.
+- U48 run half (two cases: the plan's three-line order with the escape key, and the added UP-A12 case): green after U44. Mutations: (a) no key comparator -> red `expected [ …(3) ] to deeply equal [ …(3) ]` in both cases; (b) only briefs under `/s1/` -> red `expected [ Array(1) ] to deeply equal [ …(3) ]`; (c) raw `item.key` in `upgrade-report.mjs` -> red on the escape case (the expected line and the 0x1b assertion); (d) UP-A12 items first in `sortAttention` -> only the added case red.
+
+The addition (UP-A12 case, `.vitepress/config.mts` differing between B and T) is in; the parent may drop it. The escape key in the fixture is the YAML escape `"\e[31mk"` (parsed to ESC + `[31mk`).
+
+**Commands (from `create-wxl`).**
+
+- `./node_modules/.bin/vitest run test/upgrade-move-mismatch.test.mjs test/layout-move.test.mjs`: 2 files, 112 passed (mismatch file 10 cases).
+- `./node_modules/.bin/vitest run test/upgrade-*.test.mjs`: 23 files, 396 passed, 1 skipped.
+- `./node_modules/.bin/vitest run` (whole create-wxl suite): 45 files passed, 1 failed (the known `run-git.test.mjs` win32 case); 1019 passed, 1 failed, 1 skipped.
+- `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/`: upgrade-aliases, upgrade-messages, upgrade-report (unchanged set); added: the two fixtures.
+
+Files changed: `create-wxl/src/upgrade.mjs`, `create-wxl/src/layout-move.mjs` (export only), `create-wxl/test/upgrade-move-mismatch.test.mjs`, the two fixtures, this ticket.

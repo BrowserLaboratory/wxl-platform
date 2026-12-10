@@ -50,7 +50,7 @@ const TRANSLATION_BRIEF_RE = /^platform\/([^/]+)\/challenge\/([^/]+)\/index\.md$
 // `platform/challenge/index.md` is an ordinary page.
 const LEGACY_SINGLE_FILE_BRIEF_RE = /^platform\/challenge\/([^/]+)\.md$/
 
-function deepEqual(a, b) {
+export function deepEqual(a, b) {
   if (a === b) return true
   // Final review F3: the core schema's `.nan` parses to `NaN` (SC4/SC5, D110); `NaN === NaN` is
   // `false`, so without this, a well-formed brief whose value is `.nan` fails SC4's group/full

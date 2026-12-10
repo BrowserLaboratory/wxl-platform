@@ -12,7 +12,7 @@ import { planMerge, readIndex, MergeFileError, PlanningError } from './merge-pla
 import { toSlash, foldAsciiCase, tagReportPath } from './text.mjs'
 import { applyMerge } from './merge-apply.mjs'
 import { buildReport } from './upgrade-report.mjs'
-import { isLegacyPage, planLayoutMove } from './layout-move.mjs'
+import { deepEqual, isLegacyPage, planLayoutMove } from './layout-move.mjs'
 import { planRangeMove } from './layout-move-range.mjs'
 import { COMMIT_RE, VERSION_RE } from './patterns.mjs'
 import { parseGitVersion, isGitVersionOk, MINIMUM_GIT_VERSION } from './git-version.mjs'
@@ -666,7 +666,20 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       targetVersion: deps.source.version,
       targetCommit,
       ops: planResult.ops,
-      attention: planResult.attention,
+      // U-§4 step 8a: a declaration the range's translation brief carried differently (UP-A16),
+      // unless B's own briefs carried it differently already (7b keeps `baseMove.mismatches`).
+      attention: [
+        ...planResult.attention,
+        ...rangeMove.mismatches
+          // An "introduced" mismatch: the same brief, key and pair of values is B's own.
+          .filter(
+            (m) =>
+              !baseMove.mismatches.some(
+                (b) => b.brief === m.brief && b.key === m.key && deepEqual(b.enValue, m.enValue) && deepEqual(b.value, m.value),
+              ),
+          )
+          .map((m) => ({ code: 'UP-A16', path: m.brief, key: m.key })),
+      ],
       hasDeployWorkflow,
       t2,
       // D17: R1 marks a `--from <commit>` base as not checked against an upstream tag.
