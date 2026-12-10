@@ -1,9 +1,9 @@
 // T-0081, area U: the stops of step 7's moves (U-§4 steps 7a and 7b), run through
 // `run(['upgrade'], io, deps)`. Every expected line is a literal from U-§4's canonical sentences.
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import * as fsp from 'node:fs/promises'
-import { appendFile, mkdir, writeFile, readFile, rm, rename, symlink, readlink } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile, readFile, rm, rename, symlink, readlink, stat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { LB, NT, EN3, BASE_COMMIT, recordFor, withMoveRun, expectNW } from './helpers/move-fixtures.mjs'
 import { verifyGit } from './helpers/real-git.mjs'
@@ -12,6 +12,10 @@ import { makeTmpRoot } from './helpers/tmp.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { failAt, fsError } from './helpers/fail-at.mjs'
 import { jsonValue } from '../src/text.mjs'
+import { createSpawnGitRunner } from '../src/git-runner.mjs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { snapshotTree, withoutRootMtime } from './helpers/snapshot.mjs'
 
 const BASE_REMEDY =
   '; the base comes from --from <commit> or a commit that is not a release. Name a release with --from <version> and run upgrade again.'
@@ -28,6 +32,9 @@ const RANGE_SENTENCES = {
     '; it is ignored, so the restore commands could not undo moving it. Track it with git add -f, or delete it, commit, and run upgrade again.',
   submodule: () =>
     '; it is a submodule or inside one, which the restore commands cannot undo. Move its pages out of the submodule, commit, and run upgrade again.',
+  // Wave 9: typed from traceability.md U-§4 (1566).
+  alias: () =>
+    '; its name on disk differs from the name git tracks (letter case, Unicode form or a short name). Rename it with git mv to the tracked name, commit, and run upgrade again.',
   'new-ignored': () =>
     "; the range's rules ignore this new path. Remove the rule (in a .gitignore, .git/info/exclude or core.excludesFile), commit, and run upgrade again.",
   // `slug` / `name` arrive already escaped (E6: `jsonValue`'s escaping, without its two quotes).
@@ -40,6 +47,63 @@ const RANGE_SENTENCES = {
 }
 /** `E14(token, path, to?)`: one range-side line; `target-exists` names `to`. */
 const E14 = (token, path, to) => `${RANGE_HEAD} (${token}): ${jsonValue(path)}${RANGE_SENTENCES[token](to)}`
+
+// Wave 9 helpers (the plan's increment 0).
+
+/** A `prepare` that captures `fixture.root`, so an fs wrapper can match `join(root, 'platform', ...)`
+ * exactly and never B's copy under the temporary root, which ends in the same suffix. */
+function rootedFs() {
+  let root
+  return {
+    prepare: async (fixture) => {
+      root = fixture.root
+    },
+    root: () => root,
+    path: (...parts) => join(root, ...parts),
+  }
+}
+
+/** A `runGit` that delegates to the real runner except for the one `check-ignore` call whose last
+ * argument is `./<path>`: that call returns `answer` (a result object) or rejects with it (an Error). */
+function stubCheckIgnore(path, answer) {
+  const real = createSpawnGitRunner()
+  return vi.fn(async (args, opts) => {
+    if (args[0] === 'check-ignore' && args.at(-1) === `./${path}`) {
+      if (answer instanceof Error) throw answer
+      return answer
+    }
+    return real(args, opts)
+  })
+}
+
+/** Probes the temporary volume in a directory of its own (a copy of upgrade-aliases.test.mjs's probe,
+ * which that file does not export); only ENOENT means case-sensitive. */
+async function isCaseInsensitive() {
+  const dir = await makeTmpRoot('create-wxl-case-probe-')
+  try {
+    await writeFile(join(dir, 'CaseProbe.tmp'), 'x')
+    try {
+      await stat(join(dir, 'caseprobe.TMP'))
+      return true
+    } catch (err) {
+      if (err?.code === 'ENOENT') return false
+      throw err
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+/** Skips a case that needs a native `realpath` reporting the stored name (as upgrade-aliases.test.mjs). */
+const needCaseInsensitive = async (ctx) => {
+  if (!['darwin', 'win32'].includes(process.platform) || !(await isCaseInsensitive())) {
+    ctx.skip('P-9 relies on a native realpath reporting the stored name: macOS or Windows, on a case-insensitive file system only')
+  }
+}
+
+const gitIn = (fixture, args) => verifyGit(args, { cwd: fixture.root, env: fixture.env })
+
+const LR = { range: LB, base: LB, target: NT, rangeJson: recordFor(BASE_COMMIT) }
 
 /** The stop's shared assertions: the lines, exit 1, no UP-E09, NW, nothing staged. */
 async function expectRangeStop(result, fixture, before, lines) {
@@ -275,6 +339,30 @@ describe('U64: the stops in Traditional Chinese', () => {
         expectRangeStop(result, fixture, before, [
           'UP-E14：靶場 無法搬到語系資料夾版面（target-exists）："platform/guide/a.md"；"platform/en/guide/a.md" 已經存在。請把它搬走或刪除、commit 之後再執行 upgrade。',
         ]),
+    )
+  })
+
+  it('U61 case 1 with --lang zh-TW', async () => {
+    const r = rootedFs()
+    const prepare = async (fixture) => {
+      await r.prepare(fixture)
+      await exclude('platform/en/guide/a.md')(fixture)
+      await mkdir(join(fixture.root, 'platform', 'en', 'guide'), { recursive: true })
+      await writeFile(join(fixture.root, 'platform', 'en', 'guide', 'a.md'), '# ignored, untracked\n')
+    }
+    const fs = () => ({
+      ...fsp,
+      realpath: async (p, ...rest) =>
+        String(p) === r.path('platform', 'guide', 'a.md')
+          ? join(await fsp.realpath(r.root()), 'platform', 'Guide', 'a.md')
+          : fsp.realpath(p, ...rest),
+    })
+    await withMoveRun({ ...LR, prepare }, { argv: ['upgrade', '--lang', 'zh-TW'], fs }, (fixture, result, before) =>
+      expectRangeStop(result, fixture, before, [
+        'UP-E14：靶場 無法搬到語系資料夾版面（new-ignored）："platform/en/guide/a.md"；靶場的規則會忽略這個新路徑。請移除這條規則（在某個 .gitignore、.git/info/exclude 或 core.excludesFile 裡）、commit 之後再執行 upgrade。',
+        'UP-E14：靶場 無法搬到語系資料夾版面（alias）："platform/guide/a.md"；它在磁碟上的名稱和 git 追蹤的名稱不同（大小寫、Unicode 形式或短檔名）。請用 git mv 改成追蹤的名稱、commit 之後再執行 upgrade。',
+        'UP-E14：靶場 無法搬到語系資料夾版面（target-exists）："platform/guide/a.md"；"platform/en/guide/a.md" 已經存在。請把它搬走或刪除、commit 之後再執行 upgrade。',
+      ]),
     )
   })
 })
@@ -841,6 +929,399 @@ describe.skipIf(process.platform === 'win32')('U52: a dangling non-page link', (
         expect(result.stderr).not.toContain('UP-E14')
         expect(await readlink(join(fixture.root, link))).toBe(before)
         expect(r6Lines(result)).toEqual(R6_U1)
+      },
+    )
+  })
+})
+
+// Wave 9: RC3's name-on-disk test (U56, U55, U57), read errors (U62, U154), git failures (U63).
+describe('U56: realpath models through a wrapped deps.fs', () => {
+  /** An fs whose `realpath` answers `modelled(path, real)` for the paths it names, else the real one. */
+  const modelFs = (answer) => () => ({
+    ...fsp,
+    realpath: async (p, ...rest) => (await answer(String(p))) ?? fsp.realpath(p, ...rest),
+  })
+
+  it('(1) realpath of platform/guide/a.md -> <root>/platform/Guide/a.md', async () => {
+    const r = rootedFs()
+    const fs = modelFs(async (p) =>
+      p === r.path('platform', 'guide', 'a.md') ? join(await fsp.realpath(r.root()), 'platform', 'Guide', 'a.md') : undefined,
+    )
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs }, (fixture, result, before) =>
+      expectRangeStop(result, fixture, before, [E14('alias', 'platform/guide/a.md')]),
+    )
+  })
+
+  it('(3) realpath of platform -> <root>/PLATFO~1 (only that call)', async () => {
+    const r = rootedFs()
+    const fs = modelFs(async (p) => (p === r.path('platform') ? join(await fsp.realpath(r.root()), 'PLATFO~1') : undefined))
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs }, async (fixture, result, before) => {
+      await expectRangeStop(
+        result,
+        fixture,
+        before,
+        EN3.map((to) => E14('alias', to)),
+      )
+      expect(result.stderr).not.toContain('platform/challenge/s1/challenge.yaml')
+    })
+  })
+
+  it('(2) LR plus platform/café.md whose realpath returns the NFD form', async () => {
+    const PAGE = '# Café\n\nline 1\nline 2\n'
+    const fs = modelFs(async (p) => (p.normalize('NFC').endsWith('café.md') ? (await fsp.realpath(p)).normalize('NFD') : undefined))
+    await withMoveRun({ ...LR, range: { ...LB, 'platform/café.md': PAGE } }, { fs }, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).not.toContain('UP-E14')
+      expect(await readFile(join(fixture.root, 'platform', 'en', 'café.md'), 'utf8')).toBe(PAGE)
+      expect(await stat(join(fixture.root, 'platform', 'café.md')).catch((err) => err.code)).toBe('ENOENT')
+      expect(r6Lines(result)).toContain('R6: moved to the locale-folder layout: 6 paths')
+      expect(r6Lines(result)).toContain('R6: "platform/café.md" -> "platform/en/café.md"')
+    })
+  })
+})
+
+describe('U61: three failures at two paths; a failing transform runs no range check', () => {
+  it('(1) U50 case 2 fixture + realpath of platform/guide/a.md -> Guide', async () => {
+    const r = rootedFs()
+    const prepare = async (fixture) => {
+      await r.prepare(fixture)
+      await exclude('platform/en/guide/a.md')(fixture)
+      await mkdir(join(fixture.root, 'platform', 'en', 'guide'), { recursive: true })
+      await writeFile(join(fixture.root, 'platform', 'en', 'guide', 'a.md'), '# ignored, untracked\n')
+    }
+    const fs = () => ({
+      ...fsp,
+      realpath: async (p, ...rest) =>
+        String(p) === r.path('platform', 'guide', 'a.md')
+          ? join(await fsp.realpath(r.root()), 'platform', 'Guide', 'a.md')
+          : fsp.realpath(p, ...rest),
+    })
+    await withMoveRun({ ...LR, prepare }, { fs }, (fixture, result, before) =>
+      expectRangeStop(result, fixture, before, [
+        E14('new-ignored', 'platform/en/guide/a.md'),
+        E14('alias', 'platform/guide/a.md'),
+        E14('target-exists', 'platform/guide/a.md', 'platform/en/guide/a.md'),
+      ]),
+    )
+  })
+
+  it('(2) SC2-failing s1 brief + tracked platform/challenge/x.md + rule platform/en/ in a committed .gitignore', async () => {
+    const brief = LB['platform/challenge/s1/index.md'].replace('tags: [ a, b ]\n---\n', 'tags: [ a, b ]\n')
+    expect(brief).not.toBe(LB['platform/challenge/s1/index.md'])
+    const prepare = async (fixture) => {
+      await appendFile(join(fixture.root, '.gitignore'), 'platform/en/\n')
+      await fixture.commit('ignore platform/en')
+    }
+    await withMoveRun(
+      { ...LR, range: { ...LB, 'platform/challenge/s1/index.md': brief, 'platform/challenge/x.md': '# X\n' }, prepare },
+      {},
+      async (fixture, result, before) => {
+        await expectRangeStop(result, fixture, before, [
+          E14('frontmatter', 'platform/challenge/s1/index.md'),
+          E14('legacy-brief', 'platform/challenge/x.md', 'x'),
+        ])
+        expect(result.stderr).not.toContain('new-ignored')
+      },
+    )
+  })
+})
+
+describe('U55: letter case on disk', () => {
+  it('(2) LR plus an empty directory platform/EN/', async (ctx) => {
+    await needCaseInsensitive(ctx)
+    const prepare = (fixture) => mkdir(join(fixture.root, 'platform', 'EN'))
+    await withMoveRun({ ...LR, prepare }, {}, (fixture, result, before) =>
+      expectRangeStop(
+        result,
+        fixture,
+        before,
+        EN3.map((to) => E14('alias', to)),
+      ),
+    )
+  })
+
+  it('(1) the index holds platform/Guide/a.md while the disk holds platform/guide/a.md', async (ctx) => {
+    await needCaseInsensitive(ctx)
+    const prepare = async (fixture) => {
+      const blob = (await gitIn(fixture, ['rev-parse', 'HEAD:platform/guide/a.md'])).stdout.trim()
+      await gitIn(fixture, ['rm', '--cached', '-q', 'platform/guide/a.md'])
+      await gitIn(fixture, ['update-index', '--add', '--cacheinfo', `100644,${blob},platform/Guide/a.md`])
+      await gitIn(fixture, ['commit', '-q', '-m', 'track the page under another letter case'])
+      // The fixture's own claims: the index names the page with a capital G, the disk with a small g.
+      const listed = (await gitIn(fixture, ['ls-files'])).stdout.split('\n')
+      expect(listed).toContain('platform/Guide/a.md')
+      expect(listed).not.toContain('platform/guide/a.md')
+      expect(await readdir(join(fixture.root, 'platform'))).toContain('guide')
+      expect((await gitIn(fixture, ['status', '--porcelain=v1', '--untracked-files=all'])).stdout).toBe('')
+    }
+    await withMoveRun({ ...LR, prepare }, {}, async (fixture, result, before) => {
+      await expectRangeStop(result, fixture, before, [
+        E14('alias', 'platform/Guide/a.md'),
+        E14('alias', 'platform/en/Guide/a.md'),
+        E14('alias', 'platform/guide/a.md'),
+      ])
+      expect(result.stderr).not.toContain('(ignored)')
+    })
+  })
+})
+
+describe('U57: fold collision of two legacy pages', () => {
+  const FOUR = [
+    E14('alias', 'platform/Guide.md'),
+    E14('alias', 'platform/en/Guide.md'),
+    E14('alias', 'platform/en/guide.md'),
+    E14('alias', 'platform/guide.md'),
+  ]
+
+  it('LR plus tracked platform/Guide.md and platform/guide.md', async (ctx) => {
+    if (await isCaseInsensitive()) ctx.skip('needs a case-sensitive file system: two names differing only in case')
+    const range = { ...LB, 'platform/Guide.md': '# Big\n\nline 1\n', 'platform/guide.md': '# small\n\nline 1\n' }
+    await withMoveRun({ ...LR, range }, {}, (fixture, result, before) => expectRangeStop(result, fixture, before, FOUR))
+  })
+
+  it('(local model) both names in the index over one file on a case-insensitive file system', async (ctx) => {
+    await needCaseInsensitive(ctx)
+    const range = { ...LB, 'platform/guide.md': '# Guide\n\nline 1\n' }
+    const prepare = async (fixture) => {
+      const blob = (await gitIn(fixture, ['rev-parse', 'HEAD:platform/guide.md'])).stdout.trim()
+      await gitIn(fixture, ['update-index', '--add', '--cacheinfo', `100644,${blob},platform/Guide.md`])
+      await gitIn(fixture, ['commit', '-q', '-m', 'track the page under both letter cases'])
+      const listed = (await gitIn(fixture, ['ls-files'])).stdout.split('\n')
+      expect(listed).toContain('platform/Guide.md')
+      expect(listed).toContain('platform/guide.md')
+      expect((await gitIn(fixture, ['status', '--porcelain=v1', '--untracked-files=all'])).stdout).toBe('')
+    }
+    await withMoveRun({ ...LR, range, prepare }, {}, (fixture, result, before) => expectRangeStop(result, fixture, before, FOUR))
+  })
+})
+
+describe('U62: read errors are UP-E11', () => {
+  const PAGE = 'platform/guide/a.md'
+  const UP_E11 = `UP-E11: planning the merge failed at ${jsonValue(PAGE)}: "EACCES: permission denied"`
+
+  /** An fs whose `<method>` of the root's page rejects EACCES; every call is recorded. */
+  const rejectAt = (r, method) => () =>
+    recordingFs({
+      [method]: failAt(method, (_n, [p]) => String(p) === r.path(...PAGE.split('/')) && fsError('EACCES', 'EACCES: permission denied')),
+    }).fs
+
+  async function expectReadStop(result, fixture, before) {
+    expect(result.exitCode).toBe(1)
+    expect(result.stderrLines[0]).toBe(UP_E11)
+    expect(result.stderr).not.toContain('UP-E14')
+    await expectNW(before, fixture, result.tmpRoot)
+  }
+
+  it('(1) lstat of platform/guide/a.md rejects EACCES', async () => {
+    const r = rootedFs()
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs: rejectAt(r, 'lstat') }, (fixture, result, before) =>
+      expectReadStop(result, fixture, before),
+    )
+  })
+
+  it('(2) readFile of platform/guide/a.md rejects EACCES; the range also holds platform/challenge/x.md', async () => {
+    const r = rootedFs()
+    await withMoveRun(
+      { ...LR, range: { ...LB, 'platform/challenge/x.md': '# X\n' }, prepare: r.prepare },
+      { fs: rejectAt(r, 'readFile') },
+      (fixture, result, before) => expectReadStop(result, fixture, before),
+    )
+  })
+})
+
+describe('U154: reading only regular files (D139)', () => {
+  const PAGE = 'platform/guide/a.md'
+  const UP_E11_HEAD = `UP-E11: planning the merge failed at ${jsonValue(PAGE)}: `
+
+  /** An fs whose `lstat` of the root's page reports `kind` (the real stats, with the type predicates
+   * replaced); every `readFile` is recorded in `reads`. */
+  function kindFs(r, kind, reads) {
+    const is = { isFile: () => false, isFIFO: () => false, isSymbolicLink: () => false, isDirectory: () => false, ...kind }
+    return () =>
+      recordingFs({
+        lstat: async (p, ...rest) => {
+          const real = await fsp.lstat(p, ...rest)
+          return String(p) === r.path(...PAGE.split('/')) ? Object.assign(Object.create(real), is) : real
+        },
+        readFile: async (p, ...rest) => {
+          reads.push(String(p))
+          return fsp.readFile(p, ...rest)
+        },
+      }).fs
+  }
+
+  it('(b) lstat of platform/guide/a.md reports a FIFO', async () => {
+    const r = rootedFs()
+    const reads = []
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs: kindFs(r, { isFIFO: () => true }, reads) }, async (fixture, result, before) => {
+      expect(result.exitCode).toBe(1)
+      expect(result.stderrLines[0].slice(0, UP_E11_HEAD.length)).toBe(UP_E11_HEAD)
+      expect(result.stderr).not.toContain('UP-E14')
+      expect(reads).not.toContain(r.path(...PAGE.split('/')))
+      await expectNW(before, fixture, result.tmpRoot)
+    })
+  })
+
+  it('(d) (b) plus an SC2-failing s1 brief', async () => {
+    const r = rootedFs()
+    const reads = []
+    const brief = LB['platform/challenge/s1/index.md'].replace('tags: [ a, b ]\n---\n', 'tags: [ a, b ]\n')
+    expect(brief).not.toBe(LB['platform/challenge/s1/index.md'])
+    await withMoveRun(
+      { ...LR, range: { ...LB, 'platform/challenge/s1/index.md': brief }, prepare: r.prepare },
+      { fs: kindFs(r, { isFIFO: () => true }, reads) },
+      async (fixture, result, before) => {
+        expect(result.exitCode).toBe(1)
+        expect(result.stderrLines[0].slice(0, UP_E11_HEAD.length)).toBe(UP_E11_HEAD)
+        expect(result.stderr).not.toContain('UP-E14')
+        expect(result.stderr).not.toContain('frontmatter')
+        await expectNW(before, fixture, result.tmpRoot)
+      },
+    )
+  })
+
+  it('(a) lstat of platform/guide/a.md reports a symbolic link', async () => {
+    const r = rootedFs()
+    const reads = []
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs: kindFs(r, { isSymbolicLink: () => true }, reads) }, async (fixture, result, before) => {
+      await expectRangeStop(result, fixture, before, [E14('symlink', PAGE)])
+      expect(reads).not.toContain(r.path(...PAGE.split('/')))
+    })
+  })
+
+  it.skipIf(process.platform === 'win32')('(c) the tracked page replaced on disk by mkfifo', async () => {
+    const reads = []
+    const fs = () =>
+      recordingFs({
+        readFile: async (p, ...rest) => {
+          reads.push(String(p))
+          return fsp.readFile(p, ...rest)
+        },
+      }).fs
+    let porcelainBefore
+    const prepare = async (fixture) => {
+      await rm(join(fixture.root, ...PAGE.split('/')))
+      await promisify(execFile)('mkfifo', [join(fixture.root, ...PAGE.split('/'))])
+      porcelainBefore = (await gitIn(fixture, ['status', '--porcelain=v1', '--untracked-files=all'])).stdout
+      expect(porcelainBefore).not.toBe('')
+    }
+    const tree = async (root) =>
+      Object.fromEntries(Object.entries(withoutRootMtime(await snapshotTree(root))).filter(([k]) => k !== '.git' && !k.startsWith('.git/')))
+    await withMoveRun({ ...LR, prepare }, { fs }, async (fixture, result, before) => {
+      expect(result.stderrLines[0]).toBe('UP-E03: the range is not clean ("changes"); run git status to see what changed.')
+      expect(result.exitCode).toBe(1)
+      expect(reads).not.toContain(join(fixture.root, ...PAGE.split('/')))
+      // Nothing written (the matrix cell): the fixture itself is not clean, so NW's empty porcelain does not apply.
+      expect((await gitIn(fixture, ['status', '--porcelain=v1', '--untracked-files=all'])).stdout).toBe(porcelainBefore)
+      expect(await tree(fixture.root)).toEqual(before.tree)
+      expect((await gitIn(fixture, ['rev-parse', 'HEAD'])).stdout).toBe(before.head)
+      expect(await readFile(join(fixture.root, 'range.json')).catch(() => null)).toEqual(before.rangeJson)
+      expect((await readdir(result.tmpRoot)).filter((n) => n.startsWith('create-wxl-upgrade-'))).toEqual([])
+    })
+  })
+})
+
+describe('U63: git failures are CW-E14', () => {
+  const STUBBED = { code: 128, stdout: '', stderr: 'stubbed' }
+  const EIO = () => new Error('EIO: i/o error')
+  const failedWith = (path) => `CW-E14: an unexpected error happened: "git check-ignore -- ./${path} failed (exit code 128): stubbed".`
+  const rejectedWith = (path) => `CW-E14: an unexpected error happened: "git check-ignore -- ./${path} failed: EIO: i/o error".`
+  const lastArg = (result) => result.runGit.mock.calls.at(-1)[0].at(-1)
+
+  /** The run's shared assertions: the one line first, no range or read line, NW, and the failing call last. */
+  async function expectGitFailure(result, fixture, before, path, line) {
+    expect(result.exitCode).toBe(1)
+    expect(result.stderrLines[0]).toBe(line)
+    for (const code of ['UP-E14', 'UP-E09', 'UP-E11']) expect(result.stderr).not.toContain(code)
+    expect(lastArg(result)).toBe(`./${path}`)
+    await expectNW(before, fixture, result.tmpRoot)
+  }
+
+  const MINE = 'platform/guide/mine.md'
+  const MINE_TO = 'platform/en/guide/mine.md'
+  const mine = { ...LR, range: { ...LB, [MINE]: '# Mine\n' } }
+
+  it('(a) RC6: the call for a `to` returns exit code 128', async () => {
+    const runGit = stubCheckIgnore(MINE_TO, STUBBED)
+    await withMoveRun(mine, { runGit }, (fixture, result, before) => expectGitFailure(result, fixture, before, MINE_TO, failedWith(MINE_TO)))
+  })
+
+  it('(b) RC6: the call for a `to` rejects', async () => {
+    const runGit = stubCheckIgnore(MINE_TO, EIO())
+    await withMoveRun(mine, { runGit }, (fixture, result, before) => expectGitFailure(result, fixture, before, MINE_TO, rejectedWith(MINE_TO)))
+  })
+
+  it('(c) (a) plus an untracked ignored platform/a-notes.md, whose call came earlier and exited 0', async () => {
+    const NOTES = 'platform/a-notes.md'
+    const runGit = stubCheckIgnore(MINE_TO, STUBBED)
+    const prepare = async (fixture) => {
+      await exclude(NOTES)(fixture)
+      await untracked(fixture, NOTES)
+    }
+    await withMoveRun({ ...mine, prepare }, { runGit }, async (fixture, result, before) => {
+      await expectGitFailure(result, fixture, before, MINE_TO, failedWith(MINE_TO))
+      const calls = result.runGit.mock.calls
+      const earlier = calls.findIndex(([args]) => args[0] === 'check-ignore' && args.at(-1) === `./${NOTES}`)
+      expect(earlier).toBeGreaterThanOrEqual(0)
+      expect(earlier).toBeLessThan(calls.length - 1)
+      expect((await result.runGit.mock.results[earlier].value).code).toBe(0)
+    })
+  })
+
+  it('(d) the walk: the call for an untracked ignored platform/b-notes.md returns exit code 128', async () => {
+    const NOTES = 'platform/b-notes.md'
+    const runGit = stubCheckIgnore(NOTES, STUBBED)
+    const prepare = async (fixture) => {
+      await exclude(NOTES)(fixture)
+      await untracked(fixture, NOTES)
+    }
+    await withMoveRun({ ...LR, prepare }, { runGit }, (fixture, result, before) =>
+      expectGitFailure(result, fixture, before, NOTES, failedWith(NOTES)),
+    )
+  })
+
+  it('(e) the walk: the call for platform/b-notes.md rejects', async () => {
+    const NOTES = 'platform/b-notes.md'
+    const runGit = stubCheckIgnore(NOTES, EIO())
+    const prepare = async (fixture) => {
+      await exclude(NOTES)(fixture)
+      await untracked(fixture, NOTES)
+    }
+    await withMoveRun({ ...LR, prepare }, { runGit }, (fixture, result, before) =>
+      expectGitFailure(result, fixture, before, NOTES, rejectedWith(NOTES)),
+    )
+  })
+
+  it('(f) D125: U53 (4) fixture, the call for the zh-TW brief of s1 returns exit code 128', async () => {
+    const { 'platform/zh-TW/challenge/s1/index.md': ZH_S1, ...LB_NO_ZH } = LB
+    const ZH_BRIEF = 'platform/zh-TW/challenge/s1/index.md'
+    const runGit = stubCheckIgnore(ZH_BRIEF, STUBBED)
+    const prepare = async (fixture) => {
+      await exclude(ZH_BRIEF)(fixture)
+      await untracked(fixture, ZH_BRIEF, ZH_S1)
+    }
+    await withMoveRun({ ...LR, range: LB_NO_ZH, prepare }, { runGit }, (fixture, result, before) =>
+      expectGitFailure(result, fixture, before, ZH_BRIEF, failedWith(ZH_BRIEF)),
+    )
+  })
+})
+
+describe('U148: a failing side ends the run', () => {
+  it('a failing base and a failing range: only the base side prints', async () => {
+    const brief = LB['platform/challenge/s1/index.md'].replace('tags: [ a, b ]\n---\n', 'tags: [ a, b ]\n')
+    expect(brief).not.toBe(LB['platform/challenge/s1/index.md'])
+    const base = { ...LB, 'platform/zh-TW/challenge/x/index.md': '---\ntitle: 乙\nlayout: challenge\n---\n\n# 乙\n' }
+    await withMoveRun(
+      { range: { ...LB, 'platform/challenge/s1/index.md': brief }, base, target: NT, rangeJson: recordFor(BASE_COMMIT) },
+      { argv: FROM_BASE },
+      async (fixture, result, before) => {
+        expect(e14Lines(result)).toEqual([
+          'UP-E14: the base pristine range cannot be moved to the locale-folder layout (orphan-brief): "platform/zh-TW/challenge/x/index.md"' +
+            BASE_REMEDY,
+        ])
+        for (const line of result.stderrLines) expect(line).not.toContain('the range cannot')
+        expect(result.exitCode).toBe(1)
+        await expectNW(before, fixture, result.tmpRoot)
       },
     )
   })

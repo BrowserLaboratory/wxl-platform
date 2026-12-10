@@ -5,12 +5,13 @@
 import { join } from 'node:path'
 import { LOCALES, isExcluded, isLegacyPage, isPage, planLayoutMove } from './layout-move.mjs'
 import { isIgnoredPath } from './git-named.mjs'
-import { hasSymlinkInPath, isUnderSubmodule } from './merge-plan.mjs'
+import { PlanningError, hasNameAlias, hasSymlinkInPath, isUnderSubmodule, listFilesRecursive } from './merge-plan.mjs'
+import { SignalAbort } from './signals.mjs'
 
 /** `planRangeMove({ deps, guard, rangeRoot, tracked, submodulePaths })` -> `planLayoutMove`'s result
  * for the range, or `{ failures }`: discovery's failures together with 0010-S45's (E1) or with the
  * range checks' failures. */
-export async function planRangeMove({ deps, guard, rangeRoot, tracked, submodulePaths }) {
+export async function planRangeMove({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, tracked, submodulePaths }) {
   // The walk runs first: a walk failure is reported even when no tracked legacy page exists.
   const walked = await walkFailures({ deps, guard, rangeRoot, tracked })
   // U-§4 step 8: 0010-S45 runs only "if any" legacy page is tracked; with none, nothing is read.
@@ -28,21 +29,32 @@ export async function planRangeMove({ deps, guard, rangeRoot, tracked, submodule
       continue
     }
     // D102: the page's own `lstat` mode (its `& 0o777` is what step 9 sets on the destination).
-    const stat = await deps.fs.lstat(full)
+    const stat = await at(path, () => deps.fs.lstat(full))
     // D139: a page is read only after `lstat` reports a regular file. A link at the page path is
     // token `symlink`, not read and no op's `from` (E3 (a), E4); any other kind is wave 9's (U62).
     if (stat.isSymbolicLink()) {
       discovery.push({ token: 'symlink', path })
       continue
     }
-    if (!stat.isFile()) throw new Error(`not a regular file: ${path}`)
-    files.push({ path, bytes: await deps.fs.readFile(full), mode: stat.mode })
+    if (!stat.isFile()) throw new PlanningError(path, 'not a regular file')
+    files.push({ path, bytes: await at(path, () => deps.fs.readFile(full)), mode: stat.mode })
   }
   const plan = planLayoutMove({ files })
   // E1: the range checks run only when the transform returned move ops.
-  const checks = plan.failures === undefined ? await rangeChecks({ deps, guard, rangeRoot, ops: plan.ops, submodulePaths }) : []
+  const checks = plan.failures === undefined ? await rangeChecks({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, tracked, ops: plan.ops, submodulePaths }) : []
   const failures = [...discovery, ...(plan.failures ?? []), ...checks]
   return failures.length > 0 ? { failures } : plan
+}
+
+/** U62 (D142): a read or `lstat` error of 8a is a planning failure naming `path` (UP-E11); a signal and
+ * an error already of that kind pass through. A git failure is not run through here (it stays CW-E14). */
+async function at(path, fn) {
+  try {
+    return await fn()
+  } catch (err) {
+    if (err instanceof SignalAbort || err instanceof PlanningError) throw err
+    throw new PlanningError(path, err?.message ?? String(err))
+  }
 }
 
 /** Discovery's disk walk of `platform/` (`lstat`, never following a link), skipping excluded areas and
@@ -53,25 +65,28 @@ export async function planRangeMove({ deps, guard, rangeRoot, tracked, submodule
  * `.md`, or that `stat` reports as a directory -> token `symlink` (a dangling link is neither). */
 async function walkFailures({ deps, guard, rangeRoot, tracked }) {
   const failures = []
-  if (!(await deps.fs.readdir(rangeRoot)).includes('platform')) return failures
+  if (!(await at('platform', () => deps.fs.readdir(rangeRoot))).includes('platform')) return failures
   // RV2-16: the walk never descends a link, `platform` itself included (git tracks nothing beyond it).
-  if ((await deps.fs.lstat(join(rangeRoot, 'platform'))).isSymbolicLink()) return failures
+  if ((await at('platform', () => deps.fs.lstat(join(rangeRoot, 'platform')))).isSymbolicLink()) return failures
   const trackedSet = new Set(tracked)
   const walk = async (dir) => {
-    const names = (await deps.fs.readdir(join(rangeRoot, ...dir.split('/')))).sort()
+    const names = (await at(dir, () => deps.fs.readdir(join(rangeRoot, ...dir.split('/'))))).sort()
     for (const name of names) {
       const path = `${dir}/${name}`
       if (LOCALES.some((l) => path === `platform/${l}`)) continue
-      const stat = await deps.fs.lstat(join(rangeRoot, ...path.split('/')))
+      const stat = await at(path, () => deps.fs.lstat(join(rangeRoot, ...path.split('/'))))
       if (stat.isSymbolicLink()) {
         // A link is never followed and never asked git about (E3's call is for regular files).
-        if (!isExcluded(`${path}/`) && (path.endsWith('.md') || (await linksToDirectory(deps, rangeRoot, path)))) {
+        if (!isExcluded(`${path}/`) && (path.endsWith('.md') || (await at(path, () => linksToDirectory(deps, rangeRoot, path))))) {
           failures.push({ token: 'symlink', path })
         }
       } else if (stat.isDirectory()) {
         if (!isExcluded(`${path}/`)) await walk(path)
       } else if (stat.isFile() && isPage(path) && !trackedSet.has(path)) {
-        if (await isIgnoredPath(deps, guard, rangeRoot, path)) failures.push({ token: 'ignored', path })
+        // E3: ignored -> `ignored`; not ignored (step 4 left no untracked page that the range does not
+        // ignore) -> the page is tracked under another name on disk: `alias` (RC3's third clause).
+        const ignored = await isIgnoredPath(deps, guard, rangeRoot, path)
+        failures.push({ token: ignored ? 'ignored' : 'alias', path })
       }
     }
   }
@@ -91,11 +106,11 @@ async function translationBriefFailures({ deps, guard, rangeRoot, tracked }) {
       const path = `platform/${locale}/challenge/${slug}/index.md`
       if (trackedSet.has(path)) continue
       // E4: the link clause is final -- git cannot answer beyond a link, so no `check-ignore` call.
-      if (await hasSymlinkInPath(deps.fs, rangeRoot, path)) {
+      if (await at(path, () => hasSymlinkInPath(deps.fs, rangeRoot, path))) {
         failures.push({ token: 'symlink', path })
         continue
       }
-      if (!(await existsByLstat(deps, join(rangeRoot, ...path.split('/'))))) continue
+      if (!(await at(path, () => existsByLstat(deps, join(rangeRoot, ...path.split('/')))))) continue
       if (await isIgnoredPath(deps, guard, rangeRoot, path)) failures.push({ token: 'ignored', path })
     }
   }
@@ -121,13 +136,13 @@ function gitlinkFailures(submodulePaths) {
 }
 
 /** Range checks RC1-RC6 (traceability.md U-§4, E4/E5), one pass over the plan's paths. */
-async function rangeChecks({ deps, guard, rangeRoot, ops, submodulePaths }) {
+async function rangeChecks({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, tracked, ops, submodulePaths }) {
   const failures = []
   // RC1 first and final (E4): a path it fails gets its one `symlink` line and no other check.
   const linked = new Set()
   const paths = new Set(ops.flatMap((op) => (op.kind === 'strip' ? [op.path] : [op.from, op.to])))
   for (const path of [...paths].sort()) {
-    if (await hasSymlinkInPath(deps.fs, rangeRoot, path)) {
+    if (await at(path, () => hasSymlinkInPath(deps.fs, rangeRoot, path))) {
       linked.add(path)
       failures.push({ token: 'symlink', path })
     } else if (isUnderSubmodule(path, submodulePaths)) {
@@ -135,17 +150,42 @@ async function rangeChecks({ deps, guard, rangeRoot, ops, submodulePaths }) {
       failures.push({ token: 'submodule', path })
     }
   }
+  // RC3 for every path RC1 did not fail: P-9's name-on-disk test, then P-4's fold collision against
+  // tracked, B' (`baseDir`), T (`targetDir`) and every `to` (a linked path stays a member of that set).
+  const folded = paths.size > 0 ? await foldedGroups({ deps, baseDir, targetDir, tracked, ops }) : new Map()
+  for (const path of [...paths].sort()) {
+    if (linked.has(path)) continue
+    const collides = [...(folded.get(path.normalize('NFC').toLowerCase()) ?? [])].some((other) => other !== path)
+    if (collides || (await hasNameAlias(deps.fs, rangeRoot, realRangeRoot, path))) failures.push({ token: 'alias', path })
+  }
   for (const op of ops) {
     if (op.kind === 'strip' || linked.has(op.to)) continue
     // RC6: every `to` and declaration file; the line names the `to` (E5).
     if (await isIgnoredPath(deps, guard, rangeRoot, op.to)) failures.push({ token: 'new-ignored', path: op.to })
     // RC5: the destination exists by `lstat` (any kind), or a parent inside the range exists and is
     // not a directory; the line names the `from`, then the `to`.
-    if (await destinationBlocked(deps, rangeRoot, op.to)) {
+    if (await at(op.to, () => destinationBlocked(deps, rangeRoot, op.to))) {
       failures.push({ token: 'target-exists', path: op.from, to: op.to })
     }
   }
   return failures
+}
+
+/** P-4's groups: every path of tracked, B', T and every `to`, keyed by its NFC-normalised, case-folded form. */
+async function foldedGroups({ deps, baseDir, targetDir, tracked, ops }) {
+  const all = new Set([
+    ...tracked,
+    ...(await listFilesRecursive(deps.fs, baseDir)),
+    ...(await listFilesRecursive(deps.fs, targetDir)),
+    ...ops.filter((op) => op.kind !== 'strip').map((op) => op.to),
+  ])
+  const groups = new Map()
+  for (const path of all) {
+    const key = path.normalize('NFC').toLowerCase()
+    if (!groups.has(key)) groups.set(key, new Set())
+    groups.get(key).add(path)
+  }
+  return groups
 }
 
 /** RC5's two clauses: `to` exists by `lstat`, or the first parent (from `platform` down) that exists

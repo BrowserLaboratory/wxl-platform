@@ -695,3 +695,54 @@ Four P0 findings, two causes; both judged right, reproduced red first. Not commi
 - **Cause 1: area roots.** The walk's link branch and `gitlinkFailures` (`create-wxl/src/layout-move-range.mjs`) tested `isExcluded(path)` without the trailing slash; the directory branch tests `isExcluded(`${path}/`)`. Cases added to `U144` in `test/upgrade-move-stops.test.mjs`: (5) a gitlink at `platform/public`, `platform/shared`, `platform/challenge/s1/src` (exit 0, no UP-E14, index entry still `160000`, R6 = U1); (6) a link to a directory at the same three roots (exit 0, `readlink` unchanged, R6 = U1). The s1/src cases use LB without `src/app.py` so the path is free. Red: (5) `UP-E14 ... (submodule): "platform/public"` (and `shared`, `s1/src`); (6) `UP-E14 ... (symlink): "platform/public"` (and `shared`, `s1/src`). Green after `isExcluded(`${path}/`)` in both places.
 - **Cause 2: `platform` is a link.** `walkFailures` now `lstat`s `platform` and returns without descending when it is a link (RV2-16). Case (7): `platform` renamed to `docs-p`, replaced by a tracked link, committed; expects exit 0, no CW-E14/UP-E14, the one R6 count line `0 paths`, link unchanged. Red: `CW-E14 ... check-ignore -- ./platform/challenge/s1/index.md failed (exit code 128): ... beyond a symbolic link`. (My first expectation of no R6 line was wrong; the no-move report prints the 0-paths count line, as `upgrade-move-merge.test.mjs:25` does.)
 - No existing test body edited. Commands, from `create-wxl/`: `./node_modules/.bin/vitest run test/upgrade-move-stops.test.mjs -t "U144"` (red 7 before, green after); `./node_modules/.bin/vitest run` -> 1063 passed, 1 failed (the known win32 `git.exe` case).
+
+### 2026-12-11 (parent, decision on wave 9's plan needs_user: U154 (c) and NW; 依使用者授權核准)
+
+- Question (wave 9's planner): the plan asks for NW "in each" case of U154, and the plan's NW convention needs
+  `git status --porcelain=v1 --untracked-files=all` to be empty. In case (c) the fixture itself replaces a tracked page
+  with a FIFO, so the porcelain cannot be empty: that state is why the expected stop is UP-E03.
+- Decision, following the planner's recommendation, under the user's standing authorization (quoted above), listed to
+  the user: in U154 (c) "nothing written" is asserted as the matrix cell means it ("nothing written in each",
+  traceability's U154): the porcelain output equals its value before the run, `snapshotTree` of the range is equal
+  before and after, HEAD and `range.json`'s bytes are unchanged, and no `create-wxl-upgrade-` entry is under the
+  temporary root. It is a file-local check in `upgrade-move-stops.test.mjs` for this one case; `expectNW` is unchanged
+  and every other case keeps the plan's NW. No spec text changes.
+
+### 2026-12-11 (executor, stage 5, wave 9)
+
+Wave 9 (RC3, U62 read errors, U154, U63, U148) done, red then green per row. Not committed. All new cases are in
+`create-wxl/test/upgrade-move-stops.test.mjs`, added after the existing cases (imports, file-local helpers `rootedFs`,
+`stubCheckIgnore`, `isCaseInsensitive`, `needCaseInsensitive`, `gitIn`, `LR`, and the `alias` sentence typed from
+`traceability.md:1566` in `RANGE_SENTENCES`); no existing `it` body was edited, and `git diff f44a364 --name-only
+--diff-filter=M -- create-wxl/test/` still names only upgrade-aliases, upgrade-messages, upgrade-report. Production:
+`layout-move-range.mjs` (RC3, the walk's `alias`, `at()`), `merge-plan.mjs` (exports `hasNameAlias`,
+`listFilesRecursive`), `upgrade.mjs` (new arguments, the UP-E11 catch around `planRangeMove`).
+
+| Row | Result and red failure line |
+|---|---|
+| 0 | Baseline 87 passed, 1 skipped (stops, aliases, preconditions) before and after the helpers. |
+| 1 U56 (1) | Red: `AssertionError: expected [] to deeply equal [ Array(1) ]`. Green with RC3's P-9 clause in `rangeChecks` (`planRangeMove` gains `realRangeRoot`). |
+| 2 U56 (3) | First-run green: `hasNameAlias` walks to the deepest existing proper ancestor, so each `to` under `platform/en` is judged by `platform`'s realpath, and the declaration file (ancestor `platform/challenge/s1`, not modelled) gets no line. Mutation (RC3 skips paths that do not exist by `lstat`): `expected [] to deeply equal [ …(3) ]`, reverted. |
+| 3 U56 (2) | First-run green: `hasNameAlias` compares NFC-normalised. Mutation (both `.normalize('NFC')` dropped): `expected 1 to be +0` (exit code), reverted. |
+| 4 U61 (1) | First-run green after row 1 (`writeUpE14Lines` sorts). Mutations: path comparator dropped -> red; token term inverted (`b - a`) -> red; both reverted. |
+| 5 U64 (U61 half) | First-run green (zh-TW table from wave 1). Mutation (zh-TW `UP-E14` -> `upE14('en', …)`): red, reverted. |
+| 6 U61 (2) | First-run green (E1 landed in wave 8). The plan's mutation (drop `plan.failures` from the returned list) stays GREEN: `return failures.length > 0 ? { failures } : plan` hands back the plan, which carries the failures; and `ops: plan.ops ?? []` stays green too, since with no ops no range check yields a line. The mutation that does redden: drop `plan.failures` and return `{ legacy: false, ops: [], mismatches: [] }` when `failures` is empty -> `expected [] to deeply equal [ …(2) ]`, reverted. E1 is structural here. |
+| 7 U55 (2) | Runs on this machine (darwin, APFS case-insensitive). First-run green after row 1. Mutation (existing-path-only, as row 2): `expected [] to deeply equal [ …(3) ]`, reverted. |
+| 8 U55 (1) | Red twice. (a) `expected [ Array(1) ] to deeply equal [ …(3) ]` (the `from`'s P-9 only); green after the walk change (an untracked regular page that `isIgnoredPath` answers false for is `alias`, still one call). (b) `expected [ …(2) ] to deeply equal [ …(3) ]` (the `platform/en/Guide/a.md` line missing); green after RC3's P-4 clause (`foldedGroups` of tracked, B′, T, every `to`; listing only when ops exist; `planRangeMove` gains `baseDir`, `targetDir`). Mutation after green (tracked left out of the set): stays green, as the plan says; that gap is U57's. |
+| 9 U57 | The plan case is skipped here: `↓ … needs a case-sensitive file system: two names differing only in case` (runs on CI's ubuntu legs; its red cannot be observed here). The companion '(local model) both names in the index over one file …' runs here and is green on first run (git status clean for that fixture, asserted in `prepare`). Mutation tracked left out of the set: `expected [ …(3) ] to deeply equal [ …(4) ]` (`platform/guide.md` loses its line). Mutation every `to` left out: `expected [ …(2) ] to deeply equal [ …(4) ]`. Both reverted. The plan case's own mutations are untested here (CI only). |
+| 10 U62 (lstat) | Red: `expected 'CW-E14: an unexpected error happened: "EACCES: permission denied".' to be 'UP-E11: planning the merge failed at …'`. Green with `at(path, fn)` on the walk's `lstat` and the `try/catch` around `planRangeMove` in `upgrade.mjs` (PlanningError -> UP-E11, cleanup, 1; anything else rethrown). |
+| 11 U62 (readFile) | Same red line. Green with `at()` on the read loop's `lstat` and `readFile`. Refactor after green: `at()` around the remaining fs calls of 8a (walk `readdir`/`lstat` of `platform`, `stat` of a link, D125's `hasSymlinkInPath` and `existsByLstat`, RC1's `hasSymlinkInPath`, RC5's `destinationBlocked`), which the Codes sentence requires. No row pins them; unpinned: those calls, and `listFilesRecursive` of B′ and T in RC3's set (a read error there is a raw error, CW-E14, not UP-E11). |
+| 12 U154 (b) | Red: `expected false to be true` (first line was `CW-E14 … "not a regular file: platform/guide/a.md"`); the assertion was then changed to compare the first line's head, same condition. Green with `throw new PlanningError(path, 'not a regular file')`. |
+| 13 U154 (d) | First-run green (the throw precedes `planLayoutMove`). Mutation (record the page, continue, throw after the transform's failures): red, reverted. |
+| 14 U154 (a) | First-run green (D139's link half, wave 8). Mutation (remove the read loop's `isSymbolicLink` branch): red, reverted. |
+| 15 U154 (c) | First-run green (0006 step 4). Asserts the parent's decision (porcelain equal to its pre-run value and not empty, tree snapshot, HEAD, `range.json`, no `create-wxl-upgrade-` entry; `expectNW` not used) and no readFile of the page. Mutation (`if (false)` for step 4's `changes` return): `Received: "UP-E11: planning the merge failed at "platform/guide/a.md": "not a regular file""`, reverted. |
+| 16 U63 (a)–(f) | All six first-run green (the three call sites let `isIgnoredPath`'s error reach `runUpgrade`'s catch). Mutations, `.catch(() => true)` per site, each reverted: walk site -> (d), (e) red; D125 site -> (f) red; RC6 site -> (a), (b), (c) red. |
+| 17 U148 | First-run green (7b returns before step 8). Mutation (remove 7b's `return 1`): red, reverted. |
+| 18 regression | No new case. E4 pin: RC3 run on linked paths too -> U51 (4) and (4b) red `expected [ …(6) ] to deeply equal [ …(3) ]`, reverted. U51, U153, U54, U68 (b), `clean check` all unchanged and green. |
+
+Commands, from `create-wxl/`: `./node_modules/.bin/vitest run test/upgrade-move-stops.test.mjs` -> 73 passed, 1 skipped
+(was 51; 22 new passing, U57's plan case skipped); `… test/upgrade-aliases.test.mjs test/upgrade-preconditions.test.mjs`
+-> 36 passed, 1 skipped (87 + 1 skipped for the three files with the stops file's old cases, as baseline);
+`./node_modules/.bin/vitest run` -> 1085 passed, 1 failed (the known win32 `git.exe` case), 2 skipped. Surface: create-wxl's
+vitest suite with real git on a case-insensitive APFS; the letter-case and fold-collision rows' CI-only half (U57's plan
+case) was not run here. Disk before the full suite: 41 GiB free.

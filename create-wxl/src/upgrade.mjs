@@ -577,7 +577,25 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   guard.throwIfRaised()
   const { tracked, submodulePaths } = await readIndex({ deps, guard, rangeRoot: deps.cwd })
   // U-§4 step 8a: the teacher's own range, moved with the same transform as B.
-  const rangeMove = await planRangeMove({ deps, guard, rangeRoot: deps.cwd, tracked, submodulePaths })
+  let rangeMove
+  try {
+    rangeMove = await planRangeMove({
+      deps,
+      guard,
+      rangeRoot: deps.cwd,
+      realRangeRoot: realCwd,
+      baseDir: baseTmpDir,
+      targetDir: targetTmpDir,
+      tracked,
+      submodulePaths,
+    })
+  } catch (err) {
+    // U62 (D142): a read or `lstat` error of 8a ends the run at once with UP-E11, no UP-E14 line.
+    if (!(err instanceof PlanningError)) throw err
+    io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail }) + '\n')
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
   if (rangeMove.failures !== undefined) {
     writeUpE14Lines(io, t2, 'range', rangeMove.failures)
     await cleanupTmpDirs(deps, tmpDirs)

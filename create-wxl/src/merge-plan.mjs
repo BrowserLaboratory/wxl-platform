@@ -88,7 +88,7 @@ function eq(a, b, forceBinary) {
 
 /** Manual `/`-joins (not `node:path.join`), matching `git ls-files -z`'s own output and the
  * archive's own `rest` strings -- Windows-neutral by construction. */
-async function listFilesRecursive(fs, dir) {
+export async function listFilesRecursive(fs, dir) {
   const result = []
   async function walk(current, rel) {
     const names = await fs.readdir(current, { withFileTypes: true })
@@ -155,7 +155,7 @@ export async function hasSymlinkInPath(fs, rangeRoot, path) {
  * An `lstat` error other than ENOENT/ENOTDIR, or a `realpath` rejection, is a planning failure
  * naming `path` (UP-E11). This catches what P-4 cannot see: a Windows 8.3 short name, HFS+
  * ignorable code points, or letter case in a parent directory that B, T and tracked do not name. */
-async function hasNameAlias(fs, rangeRoot, realRangeRoot, path) {
+export async function hasNameAlias(fs, rangeRoot, realRangeRoot, path) {
   const parts = path.split('/')
   const lstatOk = async (rel) => {
     try {
