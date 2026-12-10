@@ -391,6 +391,10 @@ export async function readIndex({ deps, guard, rangeRoot }) {
  * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
  * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
  * created merge-inputs directory's path, or `undefined` when no path reached M12.
+ *
+ * T-0081 (D94): step 8a (the move plan and RC1-RC6, `upgrade.mjs`) runs before this. `baseDir`
+ * holds B' (B with its own move applied, 7b); where a move op writes a path, o at that path is
+ * the op's content, o' -- the merge reads B' and o'. The pre-checks still read the disk.
  */
 export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion, tracked, submodulePaths, moveOps = [] }) {
   const [baseFiles, targetFiles] = await settleAll([listFilesRecursive(deps.fs, baseDir), listFilesRecursive(deps.fs, targetDir)])
@@ -532,6 +536,9 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
         // M5 (traceability.md "Merge table"): "new files take t's executable bit; existing ones
         // keep their mode" -- only a brand-new path (M5-added) ever needs t's own mode here; an
         // existing one's mode is preserved by `merge-apply.mjs` regardless of which row wrote it.
+        // T-0081 (D102): a move destination is not new here (o' exists, so `existedBefore` is true);
+        // it takes its source's mode bits through the move op (`merge-apply.mjs`). Any other new
+        // file still takes t's executable bit.
         if (!existedBefore) {
           const targetStat = await deps.fs.stat(join(targetDir, ...path.split('/')))
           op.newFileExecutable = (targetStat.mode & 0o111) !== 0

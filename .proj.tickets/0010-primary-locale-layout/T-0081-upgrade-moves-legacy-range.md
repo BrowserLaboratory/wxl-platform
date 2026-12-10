@@ -784,3 +784,43 @@ upgrade-messages, upgrade-report; `--diff-filter=DRT` is empty.
   test/upgrade-signals.test.mjs test/upgrade-failures.test.mjs` -> 17 passed (same as baseline); whole `./node_modules/.bin/vitest
   run` -> 1088 passed, 1 failed (the known win32 `git.exe` case), 2 skipped. Surface: create-wxl vitest with real git on APFS, no
   browser. Root suite is the parent's step. Disk before: 40 GiB free.
+
+### 2026-12-11 (executor, stage 5, wave 11)
+
+Wave 11: docs and comments (U135, U137, contract reading row). Baseline re-measured at d13f061 before any edit: glossary +
+sentence-map 344 passed; `prose-audit` on README.md `0 blocking, 8 advisory`, PASS; `grep -c '從舊版面的上游版本升級' GLOSSARY.md` 0;
+README upgrade sections held no `R6`/`UP-A16`/`PL-E08`. Surface: scratch scripts (outside the repo, scratchpad), vitest, prose
+audit; no browser, and no vitest case added (the plan's seam is a stage 6 grep/reading).
+
+- U135 case 1 (GLOSSARY 設定紀錄), red: scratch `glossary-check.py` printed `FAIL rec(1) sentence`, `FAIL rec(2) literal`,
+  `FAIL rec(3) old gone` ((4) passed, as it should). Change: GLOSSARY.md one sentence replaced by the plan's text. Green: all
+  PASS. Mutation (drop 「而搬家」): `FAIL rec(1)`, `FAIL rec(2)`; restored.
+- U135 case 2 (GLOSSARY 搬家), red: `FAIL move sentence`. Change: one sentence appended to the definition line. Green: all PASS;
+  glossary + sentence-map 344 passed (count unchanged).
+- U137 English and Traditional Chinese (README.en.md, README.md), red: scratch `readme-check.py` nine-item checklist per
+  language, 18 of 18 `FAIL` (all items absent). Change: one paragraph and five bullets in each upgrade section, same position,
+  sentence for sentence. Green: 18 of 18 PASS; `grep '^#\+ '` of both READMEs identical before and after (30 headings each);
+  pointer literals "Moving to the locale folders" / 「搬到語系資料夾」 match the existing headings; prose audit README.md
+  `0 blocking, 8 advisory` (same as baseline), PASS; glossary + sentence-map 344 passed.
+- Contract reading row: five comments edited (comment lines only, `git diff -- create-wxl/src` has no non-comment `+`/`-` line):
+  planMerge JSDoc (D94, B'/o'), M5 comment (D102), merge-apply header (D105 move/declare/strip paths), buildRangeJson
+  (`appendPrimaryLocale`), messages.mjs UP-A1-UP-A16 / UP-A16 key in R3. (f) `upgrade.mjs` step 7 comment already at its Now
+  column, left. No test red for a comment (plan: reading row).
+- Wave end: create-wxl `vitest run` -> 1088 passed, 1 failed (the known win32 `git.exe` case), 2 skipped, as wave 10. Diffs against
+  f44a364: `--diff-filter=M -- create-wxl/test/` = upgrade-aliases, upgrade-messages, upgrade-report; `--diff-filter=DRT` empty;
+  `--diff-filter=A` = the seven upgrade-move-*.test.mjs, helpers/move-fixtures.mjs and the two selected-excerpts fixtures. This
+  wave touched no file under create-wxl/test/. Files changed: GLOSSARY.md, README.md, README.en.md, create-wxl/src/{merge-plan,
+  merge-apply,messages}.mjs, this ticket. Nothing committed.
+
+### 2026-12-11 (executor, stage 5, wave 11, fix round)
+
+Two P0 findings on U137 (README contradicts D104/R16 and D106); both judged right, documentation-only, no test added (the row's check is
+the nine-item reading checklist, which cannot see a contradiction).
+- Finding 1 (UP-A16 only when introduced, D104/R16, U43, B4): README.en.md upgrade paragraph now says "newly differs" and that a
+  difference already in the upstream version the range started from "is dropped without a line"; README.md says the same
+  (「這次才和英文說明頁不同時」「起點的上游版本就已經不同的，不列這一行」).
+- Finding 2 (D106, U72/U74/U76/U80): both READMEs now say the move itself (the old path) is not counted as updated, added or deleted,
+  and a page at the new path that upstream also changed or deleted is counted as usual.
+- Red: `grep -c "they are not counted as updated\|它們不算進" README.en.md README.md` was 1 and 1 before the edit; Green: 0 and 0 now.
+  `readme-check.py` 18 of 18 PASS (unchanged); `grep -c '^#\+ '` 30 and 30; `python3 scripts/prose-audit/run.py README.md README.en.md`
+  PASS, 0 blocking. Files: README.md, README.en.md, this ticket. Nothing committed.

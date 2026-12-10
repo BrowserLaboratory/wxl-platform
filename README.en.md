@@ -221,6 +221,14 @@ sides changed get conflict markers; paths it cannot settle keep your version and
 attention items in the report. It never commits and never touches ignored files; the report ends
 with the restore command, which undoes the whole upgrade if you run it before making other changes.
 
+The upgrade also moves a range that is still on the old layout to the locale folders. It decides by the range's files, never by a version number: when at least one page sits outside every locale folder, it moves each such page into `platform/en/`, writes each English brief's challenge declaration into `platform/challenge/<slug>/challenge.yaml`, removes those keys from the translation briefs, and then merges upstream's changes at the new paths. The report lists every move under R6; the move itself (the old path) is not counted as an updated, added or deleted file, while a page at the new path that upstream also changed or deleted is counted as usual. Where a translation brief's declaration newly differs from the English brief's, the report lists UP-A16 with the brief and the key, and `challenge.yaml` holds the English brief's value; a difference the translation brief already has in the upstream version you started from is dropped without a line.
+
+- A range already at the target's version is not upgraded, so it is not moved even when it holds old-layout pages; the build names those pages with PL-E08, and you move them as "Moving to the locale folders" below describes.
+- When the upgrade is from an old-layout upstream release, the report's R4 adds two lines: UP-A12 is expected, so rerun `pnpm fork:init` as it says; and run `pnpm redirects:generate`, since `_redirects` follows the range's primary locale.
+- `range.json` gains `"primaryLocale": "en"` only when three things hold: the upgrade is from an old-layout upstream release, the range itself was on the old layout and was moved, and `range.json` has no `primaryLocale` yet. R6 says so when it is recorded.
+- A `primaryLocale` already recorded is kept. When it names another locale, each challenge the range has only in English needs a brief in that locale before `pnpm challenge:validate` and the pre-commit hook accept it.
+- A range moved by an upgrade that is not from an old-layout release (a new-layout range that still held an old-layout page) keeps its primary locale, `zh-TW` when none is recorded, so an English brief the move takes in also needs a brief in that locale.
+
 It needs git 2.26 or later and a clean working tree. A range made with 3.0.0 has no
 `range:upgrade` script yet; for its first upgrade, run:
 

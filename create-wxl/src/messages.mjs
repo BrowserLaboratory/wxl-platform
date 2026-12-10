@@ -299,9 +299,9 @@ export const en = {
   'UP-E08': ({ tag, remedies }) =>
     `UP-E08: the tag ${jsonValue(tag)}'s archive comment is not 40 lowercase hexadecimal characters; the commit the tag names could not be read.` +
     (remedies ? ` ${recordedBaseRemediesText('en', 'unchecked')}` : ''),
-  // T-0027 increment 1 (traceability.md "Codes", attention items UP-A1-UP-A12): a fixed
-  // description per code, never per-instance (the path itself is printed by R3, next to the
-  // code, not inside this text) -- so every one of these takes no fields at all, trivially safe
+  // T-0027 increment 1 (traceability.md "Codes", attention items UP-A1-UP-A16; T-0081 added
+  // UP-A16): a fixed description per code, never per-instance (report R3 prints the path
+  // next to the code, and for UP-A16 also the key, not inside this text) -- so every one of these takes no fields at all, trivially safe
   // under `language.test.mjs`'s shared `ARGS` object: a function that never destructures anything
   // can never throw on a missing field.
   'UP-A1': () => `UP-A1: a conflict was written, marked with three labels (range, the base version, the target version).`,

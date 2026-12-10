@@ -10,7 +10,8 @@
 // first. T-0027 increment 11 (U28): `guard` is checked after every successful operation (delete
 // or write) -- traceability.md "Codes" UP-E09: a signal already raised there stops the loop
 // before the next operation starts and before `range.json` is ever rewritten, reported as
-// `{ ok: false, signal }`.
+// `{ ok: false, signal }`. T-0081 (D105): deletions include every move op's `from`; writes
+// include every `move` and `declare` op's `to` and every `strip` op's `path`; then `range.json`.
 
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
@@ -36,7 +37,9 @@ function tempPathFor(rangeRoot, path) {
 /** `range.json` after the plan (traceability.md "`range.json` after the plan", T-0027 increment
  * 8): read the current file (or start from `{}`), replace `upstream`'s value with `upstream`
  * (keeping every other top-level key and the order of keys -- `upstream` keeps its own position,
- * or is first when added), two-space indent, one trailing LF. */
+ * or is first when added), two-space indent, one trailing LF. T-0081 (D105): when
+ * `appendPrimaryLocale` is true (a crossing run, the range was moved, no own `primaryLocale` key),
+ * `primaryLocale: "en"` is also appended as the last key. */
 function buildRangeJson(current, upstream, appendPrimaryLocale = false) {
   if (Object.prototype.hasOwnProperty.call(current, 'upstream')) {
     const next = {}
