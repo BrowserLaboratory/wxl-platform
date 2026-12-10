@@ -2,7 +2,7 @@
 id: T-0081
 title: The upgrade moves a legacy-layout range
 epic: 0010-primary-locale-layout
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -57,22 +57,22 @@ undone exactly by the restore commands; every stop happens before anything is wr
 
 ## Acceptance criteria
 
-- [ ] U1–U10, U13, U151: when the move happens, for each layout of the teacher's range, B and T;
+- [x] U1–U10, U13, U151: when the move happens, for each layout of the teacher's range, B and T;
   UP-I01 and the version stops before any move; `target-layout` (AC-44, AC-47, AC-49, AC-51; U11 is
   T-0076's)
-- [ ] U32: moved and declared files' modes (AC-48)
-- [ ] U40–U46, U48, U49: UP-A16 exactly for introduced mismatches, sorted and escaped (AC-46,
+- [x] U32: moved and declared files' modes (AC-48)
+- [x] U40–U46, U48, U49: UP-A16 exactly for introduced mismatches, sorted and escaped (AC-46,
   AC-50; U47 is T-0076's)
-- [ ] U50–U63, U144, U148, U153, U154: every UP-E14 stop of the range and base sides, UP-E11 and
+- [x] U50–U63, U144, U148, U153, U154: every UP-E14 stop of the range and base sides, UP-E11 and
   CW-E14 instead where a read or git command fails, excluded areas untouched (AC-47; U12, U25,
   U27–U29 are T-0076's)
-- [ ] U70–U85, U149: P-2 and 0006 M5–M12 at the destinations, 0006 U17's branches unchanged (AC-48)
-- [ ] U90–U94, U140, U143: `range.json` after a crossing and a non-crossing run (AC-49)
-- [ ] U64, U100–U108, U138: report R6, report R2 without moves, the R4 crossing lines, both
+- [x] U70–U85, U149: P-2 and 0006 M5–M12 at the destinations, 0006 U17's branches unchanged (AC-48)
+- [x] U90–U94, U140, U143: `range.json` after a crossing and a non-crossing run (AC-49)
+- [x] U64, U100–U108, U138: report R6, report R2 without moves, the R4 crossing lines, both
   languages, `UP_ARGS` (AC-50)
-- [ ] U110, U111: UP-A12 in a crossing run, none from the old home page (AC-51, which this ticket
+- [x] U110, U111: UP-A12 in a crossing run, none from the old home page (AC-51, which this ticket
   closes; U112–U116, U145, U152 are T-0077's)
-- [ ] U120–U124: the restore commands and signals after a moved run (AC-52)
+- [x] U120–U124: the restore commands and signals after a moved run (AC-52)
 - [ ] U135, U137: the GLOSSARY's 設定紀錄 and 搬家 state D105's three conditions; the READMEs'
   upgrade section (AC-54)
 - [ ] B88, B89: OQ-024 closed and the release-note input, at the epic's close-out (AC-10, which this
@@ -824,3 +824,87 @@ the nine-item reading checklist, which cannot see a contradiction).
 - Red: `grep -c "they are not counted as updated\|它們不算進" README.en.md README.md` was 1 and 1 before the edit; Green: 0 and 0 now.
   `readme-check.py` 18 of 18 PASS (unchanged); `grep -c '^#\+ '` 30 and 30; `python3 scripts/prose-audit/run.py README.md README.en.md`
   PASS, 0 blocking. Files: README.md, README.en.md, this ticket. Nothing committed.
+
+### 2026-12-11 (suite step, stage 5 full checks)
+
+Head `0ef1e72`, worktree `.claude/worktrees/t0081`, darwin (APFS, case-insensitive). Surface: create-wxl's vitest with real git, the root vitest, a
+`WXL_SMOKE_PAGES=1` build with the site-smoke Playwright run (Chromium), the prose audit and the project verifier; no Browser panel session.
+Each command ran once, in this order. `git status --porcelain` was empty before the first command and is empty after the last one (before this entry).
+
+| # | Command (from the worktree root unless noted) | Exit | Result |
+|---|---|---|---|
+| 1 | `df -h /System/Volumes/Data` | 0 | 40 GiB available (228 GiB, 80% used); no disk-full result in any later step |
+| 2 | `cd create-wxl && ./node_modules/.bin/vitest run` | 1 (not captured: the output went through `tail`; vitest exits 1 on a failed test) | 46 files: 45 passed, 1 failed; 1091 tests: 1088 passed, 1 failed, 2 skipped. The one failure is the known environment failure `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable" (`result.code` is `null`), also on `main`; the file is not in this branch's diff |
+| 3 | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run` | 0 | 155 files passed (155); 7505 tests passed (7505). Same counts as T-0080's close. The log ends with a `connect ECONNREFUSED 127.0.0.1:3000` stack from a child process and a wasm-mutation notice; neither failed a test |
+| 4 | `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build` | 0 | build complete (the `eval` warning of `php-wasm` is the existing one) |
+| 5 | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test:smoke` | 0 | 122 passed, no failure, no flake, no rerun |
+| 6 | `python3 scripts/prose-audit/run.py README.md README.en.md` | 0 | `1 files scanned`; README.md `0 blocking, 8 advisory` (the same 8 advisories as wave 11's baseline); verdict PASS. The script did not scan `README.en.md` (it audits the Traditional Chinese files only) |
+| 6b | `python3 scripts/prose-audit/run.py GLOSSARY.md` (the branch's other changed page; `git diff --name-only f44a364..HEAD` names GLOSSARY.md, README.md, README.en.md and no `platform/` page) | 0 | `No markdown files to audit; skipping.` |
+| 7 | `python3 scripts/verify-project.py` | 0 | PASS: shared instructions, 42 skills across Claude/Codex trees, invocation policies, helper assets and native role configs (static checks only) |
+
+The known failure was the only failure. No test failed in a file this branch did not change except that one, so no single-file rerun was needed.
+
+#### Coverage report (hard rule 2, at the close of this ticket's stage 5)
+
+Commands: the six steps above, and per file, from `create-wxl/`: `./node_modules/.bin/vitest run --reporter=verbose test/<file>.test.mjs`
+for each of the ten files below (one run each, in the same session). The ten file totals add up to 254 tests
+(11+16+25+10+15+40+5+74+31+27), of which 252 passed and 2 skipped; the other 36 files of step 2 hold the remaining 837 of its 1091
+(836 passed and the 1 known failure). Row ids follow "Test plan (stage 5)". The plan labels
+almost every run row 0010-S44; the table splits them by the module each file exercises: S44 `upgrade.mjs` step 7-9 and the move run,
+S45 `layout-move.mjs` / `layout-move-range.mjs` (the transform and the range checks), S46 `upgrade-report.mjs` and report text, S47 `messages.mjs`.
+Per-file counts: `upgrade-aliases` 11 (10 passed, 1 skipped), `upgrade-messages` 16, `upgrade-move-merge` 25, `upgrade-move-mismatch` 10,
+`upgrade-move-record` 15, `upgrade-move-report` 40, `upgrade-move-restore` 5, `upgrade-move-stops` 74 (73 passed, 1 skipped),
+`upgrade-move-when` 31, `upgrade-report` 27.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0010-S44 when the move happens (U1-U10, U13, U151; U100, U110, U111, U123, U124, U60 cases 1-5) | `create-wxl/test/upgrade-move-when.test.mjs`, 31 tests in the file (includes the "fixtures guard (no row)" case) | not measured (no coverage provider installed) | AC-44, AC-47, AC-49, AC-51 | none |
+| 0010-S44 modes, plan, merge and apply (U32, U70-U85, U102, U149, U83) | `upgrade-move-merge.test.mjs`, 25 | not measured | AC-48 | the file's U32 cases are skipped on win32 and as root (they ran here as non-root on darwin) |
+| 0010-S44 `range.json` (U90-U94, U140, U143) | `upgrade-move-record.test.mjs`, 15 | not measured | AC-49 | none |
+| 0010-S44 restore and signals (U120-U122) | `upgrade-move-restore.test.mjs`, 5 | not measured | AC-52 | none here for U123 and U124, which sit in `upgrade-move-when` and `upgrade-move-stops` |
+| 0010-S45 mismatches (U40-U46, U48 run, U49) | `upgrade-move-mismatch.test.mjs`, 10 | not measured | AC-46, AC-50 | none |
+| 0010-S45 range checks and stops (U50-U63, U144, U148, U153, U154, U64 halves; E1, E3, E4) | `upgrade-move-stops.test.mjs`, 74 (73 passed, 1 skipped) | not measured | AC-47, AC-50 | skipped on this machine: U57 "fold collision of two legacy pages" plan case (`LR plus tracked platform/Guide.md and platform/guide.md`, reason "needs a case-sensitive file system: two names differing only in case"); it runs on CI's ubuntu legs, its red was never observed here. U55 ran here (APFS is case-insensitive). The call sites wave 9 lists as unpinned by any row: the `at()` wrapping of the walk's `readdir`/`lstat` of `platform`, `stat` of a link, D125's `hasSymlinkInPath` and `existsByLstat`, RC1's `hasSymlinkInPath`, RC5's `destinationBlocked`, and `listFilesRecursive` of B' and T in RC3's set (a read error there is a raw error, CW-E14, not UP-E11) |
+| 0010-S44 / 0010-S45 aliases (U68, existing; the file gained the contract edits only) | `upgrade-aliases.test.mjs`, 11 (10 passed, 1 skipped) | not measured | AC-47 | skipped: U68 (c) "(c, Windows only) a real 8.3 short name GITIGN~1 for .gitignore" (reason "Windows only: a real 8.3 short name"); the Windows legs of CI's `fork-init-cross-os` run it |
+| 0010-S46 report (U48 unit, U101, U103, U104 unit, U107, U138, U105 cases) | `upgrade-move-report.test.mjs`, 40 | not measured | AC-50 | none |
+| 0010-S46 contract (U108) | `upgrade-report.test.mjs`, 27 (existing cases; only the "24 codes" list and its title edited) | not measured | AC-50 | none |
+| 0010-S47 messages (U105 tables, U106 `UP_ARGS`) | `upgrade-messages.test.mjs`, 16 (existing cases; `UP_ARGS` gained `UP-E14`, `UP-A16`) | not measured | AC-50 | none |
+| Existing `upgrade-*.test.mjs` cases unchanged (contract row 1) | the other create-wxl files, green in step 2 (1088 passed) | not measured | AC-44-AC-52 | the one known environment failure in `run-git.test.mjs`, not touched by this branch |
+| Nothing outside create-wxl regresses (contract row 3) | root `pnpm test --run`, 155 files, 7505 passed | not measured | AC-23 | none |
+| U135 GLOSSARY 設定紀錄 and 搬家; U137 the READMEs' upgrade section; contract reading row | no unit (wave 11 scratch checks; `tests/unit/site/glossary.test.ts` and its sentence map green inside step 3); prose audit PASS | not measured | AC-54, AC-10 | stage 6 grep and reading; `README.en.md` is not scanned by the prose audit |
+| V-U1-V-U5 and the V-B rerun | no unit | not measured | AC-60 | stage 8 |
+| B88 (OQ-024 closed), B89 (release-note input) | no unit | not measured | AC-54, AC-10 (criterion 10 and 11) | close-out, after stage 8 |
+
+### 2026-12-11 (parent, close of stage 5)
+
+- Waves 0–11 are implemented and committed (`5efa624` … `0ef1e72`), each through the orchestrator: an increment plan,
+  red → green by the executor, two independent Opus 5.5 checkers on a frozen rubric, at most one fix round, the
+  create-wxl suite, then the commit. No wave carried a P0 or P1 forward: waves 2, 3, 4, 8 and 11 had 4, 1, 2, 5 and 2
+  after the first check and none after their fix round; the others had none. 78 P2 were left for stage 6. Two planner
+  questions were decided by the parent under the standing authorization and are recorded above (E6; U154 (c)).
+- Full checks on `0ef1e72` (the suite step's entry above): create-wxl 1088 passed, 2 skipped, 1 failed (the known
+  `run-git` case that also fails on `main` on this machine); root `pnpm test --run` 155 files, 7505 passed; a UTC smoke
+  build and `pnpm test:smoke` 122 passed; prose-audit and `verify-project.py` pass.
+- An independent Opus 5.5 reviewer read every acceptance criterion against the tests. Checked on its evidence: the nine
+  unit and run criteria (U1–U10/U13/U151; U32; U40–U46/U48/U49; U50–U63/U144/U148/U153/U154; U70–U85/U149;
+  U90–U94/U140/U143; U64/U100–U108/U138; U110/U111; U120–U124). Left open: U135 and U137 and the contract row's
+  comment half (stage 6 reading), V-U1–V-U5 (stage 8), B88 and B89 (close-out). Status set to `review`.
+- Not observed on this machine: U57's plan case needs a case-sensitive file system and first runs on CI's ubuntu legs
+  when the branch is pushed; only its local-model companion ran here. U32 skips on win32 and as root by design.
+- The reviewer's corrections to the coverage table above, to be applied in the stage 6 fix round (the counts
+  themselves add up: 254 = 252 passed + 2 skipped over the ten upgrade files):
+  - The counts check out. My verbose rerun of the ten files gives aliases 10+1 skipped, messages 16, move-merge 25, move-mismatch 10, move-record 15, move-report 40, move-restore 5, move-stops 73+1 skipped, move-when 31, report 27: 254 tests = 252 passed + 2 skipped, matching the table. 1091 − 254 = 837 for the other 36 files (836 passed + 1 known failure), also consistent.
+  - The when row (upgrade-move-when, 31) lists U123 and U60 cases 1-5, but neither is in that file. U60 (1)–(5) and its fix-round cases are in upgrade-move-stops.test.mjs, and U123 (1)/(2) is in upgrade-move-restore.test.mjs.
+  - The restore row says 'U120-U122' with 5 tests and that U123 and U124 'sit in upgrade-move-when and upgrade-move-stops'. In fact 2 of the restore file's 5 tests are U123 (1) and (2). U124 is spread over when (U10) and stops (U60, U50 case 1) through expectNW.
+  - AC column of the when row: AC-44, AC-47, AC-49, AC-51. Traceability maps U100 to AC-50 and U123/U124 to AC-52, so AC-50 and AC-52 are missing; U60 is AC-47.
+  - AC column of the merge row: AC-48 only. Traceability maps U102 to AC-50 and U82 to AC-52 as well, so AC-50 and AC-52 are missing.
+  - AC column of the record row: AC-49 only. Traceability maps U94 to AC-52 as well, so AC-52 is missing.
+  - The U135/U137 row says 'AC-54, AC-10'. Traceability maps U135 and U137 to AC-54 only; AC-10 is B84–B90.
+  - The B88/B89 row says 'AC-54, AC-10'. Traceability's AC-10 is B84–B90 and AC-54 is U135, U137 only, so AC-54 is wrong there. The suite step had already flagged this as unverified.
+  - The root-suite row cites AC-23. In this spec AC-23 is the WXL_SMOKE_PAGES smoke-fixture criterion (area L: L34–L39, L47). The plan's root-suite contract row names no AC.
+  - The 'V-U1-V-U5 and the V-B rerun' row cites only AC-60. Traceability maps V-B1–V-B6 to AC-55, so AC-55 is missing for the V-B rerun.
+  - The aliases row cites AC-47. U68 and U69 are 0006 rows; this file's 0010 role is the Overridden-contracts U69 fixture row, which has no AC in 0010's traceability.
+  - The messages row says '(U105 tables, U106 UP_ARGS)'. The U105 equality cases live in upgrade-move-report.test.mjs; upgrade-messages only gained the UP_ARGS entries (U106).
+  - The table relabels the mismatch and stops rows as 0010-S45, and the report as S46/S47. The plan labels those run rows 0010-S44 (U48 S44/S46). The table states this re-split, but it no longer matches the plan's seam column.
+  - Every plan seam is present: S44/S45/S46/S47 run and unit rows, existing tests, root suite, the stage 6 contract reading (folded into the U135/U137 row), stage 8 and close-out.
+  - Skipped rows: U57's plan case (case-sensitive FS) and U68 (c) (Windows 8.3) are named correctly. The U32 win32/root skip is noted. Other platform-conditional skips are not named, for example the symbolic-link cases of U51, U153 and U144 on win32, and U55 on case-sensitive CI legs. They ran here, but on other platforms they skip.
+  - The plan has no rows for three cases that the table counts in the file totals without naming: 'M6 at a stripped brief (addition, D94)' in merge, '8a (fix round): a range with no legacy page reads no page' in when, and 'U90 case 5 / U92 (fix round)' (four cases) in when, while the record row claims U90–U94 only in upgrade-move-record.
