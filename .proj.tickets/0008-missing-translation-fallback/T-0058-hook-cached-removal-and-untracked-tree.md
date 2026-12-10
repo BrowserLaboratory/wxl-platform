@@ -2,12 +2,8 @@
 id: T-0058
 title: The pre-commit hook handles a cached-only removal and names an untracked tree
 epic: 0008-missing-translation-fallback
-status: pending
+status: done
 blocked_by: []
-pending_reason: "The first two found while testing T-0056 (stage 5), the third read from the code in its stage 7 security review (S-5); recorded for the user as predating that ticket and raised again as N-4 by 0008's chain analysis. Opened as pending under the user's standing instruction of 2026-11-06; the user confirmed on 2026-11-06 that it stays pending until they schedule it."
-pending_evidence: "T-0056's coverage report, 'Found while testing, outside this ticket', with reproductions; review/security-T-0056.md S-5 and S-6 (= stage 6 Spec F8); review/chain-analysis.md N-4 and C-10. The stash code is not in T-0056's diff; the untracked-directory listing predates it (T-0056 coverage report); W4's echo was reworded in T-0056's stage 6 and printed the directory name as it is before that too (S-5)."
-pending_on: 2026-11-06
-revisit_when: "When T-0078 lands."
 ---
 
 ## Context
@@ -36,9 +32,9 @@ untracked; W4 shows a directory name with control characters escaped.
 
 ## Acceptance criteria
 
-- [ ] A commit staging only `git rm -r --cached` of a challenge's Traditional Chinese directory exits 0 and stages a `_redirects` whose `/zh/c/NNN` and `/zh-TW/c/NNN` rules point at the English page, with a `pre-commit-sh.test.ts` case
-- [ ] With W3 triggered (W4 prints only beside it), W4 names the tree when no file under it is tracked, for both locale trees, with a case each
-- [ ] W4 prints control characters in a directory name escaped, with a case
+- [x] A commit staging only `git rm -r --cached` of a challenge's Traditional Chinese directory exits 0 and stages a `_redirects` whose `/zh/c/NNN` and `/zh-TW/c/NNN` rules point at the English page, with a `pre-commit-sh.test.ts` case
+- [x] With W3 triggered (W4 prints only beside it), W4 names the tree when no file under it is tracked, for both locale trees, with a case each
+- [x] W4 prints control characters in a directory name escaped, with a case
 
 ## 給使用者（zh-TW）
 
@@ -54,3 +50,13 @@ layout switch (T-0077) changes `scripts/pre-commit.sh`, which meets the old `rev
 item 2 the common case. Its scope is now **T-0078** (`.proj.tickets/0010-primary-locale-layout/`),
 approved with stage 4's breakdown under the user's standing authorization of 2026-11-15.
 `revisit_when` is rewritten to "When T-0078 lands"; the ticket stays `pending` until then.
+
+### 2026-12-10 — landed with T-0078
+
+The `revisit_when` "When T-0078 lands" fired: T-0078 (epic 0010, D72, row S50) took this ticket whole and landed on
+`main` as `7a4d6da` (squash of PR #99) on 2026-12-10. The three acceptance criteria are met in the new layout by
+T-0078's S50 criteria (checked in its ticket): the cached-only removal exits 0 and re-targets that locale's rules at the
+primary-locale page (D58; the old wording names the English page because English was the only primary then); W4 names
+each untracked brief under a wholly untracked locale folder, for both locale trees; W4 and W6 print control characters
+in a directory name escaped. Evidence: T-0078's coverage report and `review/stage8-T-0078.md`. Status set to `done`; the
+`pending_*` and `revisit_when` fields are removed, as for T-0059.

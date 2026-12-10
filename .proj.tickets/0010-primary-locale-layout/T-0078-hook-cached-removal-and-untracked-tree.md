@@ -2,8 +2,8 @@
 id: T-0078
 title: The hook handles a cached-only removal and names an untracked tree
 epic: 0010-primary-locale-layout
-status: review
-blocked_by: [T-0077]
+status: done
+blocked_by: []
 ---
 
 ## Context
@@ -55,7 +55,7 @@ without its quotes).
 - [x] The hook's other refusals and outcomes are unchanged: every T-0077 case of
   `pre-commit-sh.test.ts` passes unchanged
 - [x] V-S1–V-S7 (AC-58), as below
-- [ ] After landing, T-0058's Comments name this ticket's merge (its `revisit_when` fires)
+- [x] After landing, T-0058's Comments name this ticket's merge (its `revisit_when` fires)
 
 ## Stage 8
 
@@ -414,3 +414,11 @@ executors listed 24 deviations and evidence gaps; the parent's disposition of ea
 parent's own instruction for a never-pushed throwaway clone). Two extra observations of this ticket's own behaviour on
 a real range also held: a cached-only removal commits with exit 0 and re-targets `_redirects`; a wholly untracked
 locale folder gets one W4b line per brief. The AC-58 criterion is checked.
+
+### 2026-12-10 (parent, landing)
+
+Landed on `main` as `7a4d6da` (squash of PR #99, merged by the parent under the user's standing authorization on
+2026-12-10T12:08:41Z). PR #99's head `fde504e` passed all 10 checks (`gh pr checks 99`); `main`'s tree at `7a4d6da`
+equals `fde504e`'s (`git diff --stat fde504e 7a4d6da` prints nothing). T-0058's Comments name this merge (its
+`revisit_when` fired) and that ticket is `done`. Status set to `done`. Stage 8's fixture branches and F-3 are deleted
+after this record (the user's approval of 2026-12-09).
