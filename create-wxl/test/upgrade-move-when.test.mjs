@@ -1,6 +1,21 @@
 import { describe, it, expect } from 'vitest'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { planLayoutMove } from '../src/layout-move.mjs'
-import { LB, NT, EN3 } from './helpers/move-fixtures.mjs'
+import {
+  LB,
+  NT,
+  EN3,
+  BASE_COMMIT,
+  FIXED_COMMIT,
+  recordFor,
+  buildMoveFixture,
+  runMoveUpgrade,
+  captureBefore,
+  expectNW,
+  cleanupMoveFixture,
+} from './helpers/move-fixtures.mjs'
+import { verifyGit } from './helpers/real-git.mjs'
 
 describe('fixtures guard (no row)', () => {
   it("planLayoutMove(LB)'s ops applied to LB give NT's platform/ files byte for byte", () => {
@@ -44,5 +59,179 @@ describe('fixtures guard (no row)', () => {
       .sort()
     expect(EN3).toEqual(enTos)
     for (const op of result.ops.filter((o) => o.kind === 'move')) expect(op.mode).toBe(0o100644)
+  })
+})
+
+/** Runs one upgrade against a fresh fixture and always cleans it up. `check(fixture, result, before)`
+ * holds the case's assertions. */
+async function withRun(fixtureOptions, runOptions, check) {
+  const fixture = await buildMoveFixture(fixtureOptions)
+  let tmpRoot
+  try {
+    const before = await captureBefore(fixture)
+    const result = await runMoveUpgrade(fixture, runOptions)
+    tmpRoot = result.tmpRoot
+    await check(fixture, result, before)
+  } finally {
+    await cleanupMoveFixture(fixture, tmpRoot)
+  }
+}
+
+async function expectLegacyPagesEqualLB(fixture) {
+  for (const path of ['platform/index.md', 'platform/guide/a.md', 'platform/challenge/s1/index.md']) {
+    expect(await readFile(join(fixture.root, ...path.split('/')), 'utf8'), path).toBe(LB[path])
+  }
+}
+
+describe('U5/U6: UP-I01 at step 6 on a legacy range (D92)', () => {
+  const upI01 = (commit) => `UP-I01: nothing to do; the range is already at version "3.1.0" (commit "${commit}").\n`
+
+  it('U5: range.json version 3.1.0 = target version, commit BASE_COMMIT, no CREATE_WXL_COMMIT -> UP-I01, no download, nothing written', async () => {
+    await withRun(
+      { range: LB, base: LB, target: NT, rangeJson: recordFor(BASE_COMMIT, '3.1.0') },
+      {},
+      async (fixture, result, before) => {
+        expect(result.fetchArchive).not.toHaveBeenCalled()
+        expect(result.stdout).toBe(upI01(BASE_COMMIT))
+        expect(result.exitCode).toBe(0)
+        await expectNW(before, fixture, result.tmpRoot)
+        await expectLegacyPagesEqualLB(fixture)
+      },
+    )
+  })
+
+  it('U6 (range.json): upstream.commit = FIXED_COMMIT -> UP-I01, no download, nothing written', async () => {
+    await withRun(
+      { range: LB, base: LB, target: NT, rangeJson: recordFor(FIXED_COMMIT, '3.1.0') },
+      {},
+      async (fixture, result, before) => {
+        expect(result.fetchArchive).not.toHaveBeenCalled()
+        expect(result.stdout).toBe(upI01(FIXED_COMMIT))
+        expect(result.exitCode).toBe(0)
+        await expectNW(before, fixture, result.tmpRoot)
+        await expectLegacyPagesEqualLB(fixture)
+      },
+    )
+  })
+
+  it('U6 (--from): LR without range.json, --from <FIXED_COMMIT> -> UP-I01, no download, nothing written', async () => {
+    await withRun({ range: LB, base: LB, target: NT }, { argv: ['upgrade', '--from', FIXED_COMMIT] }, async (fixture, result, before) => {
+      expect(result.fetchArchive).not.toHaveBeenCalled()
+      expect(result.stdout).toBe(upI01(FIXED_COMMIT))
+      expect(result.exitCode).toBe(0)
+      await expectNW(before, fixture, result.tmpRoot)
+      await expectLegacyPagesEqualLB(fixture)
+    })
+  })
+})
+
+describe('U7: step 7 repeated checks end the run before 7a', () => {
+  const cases = [
+    {
+      version: '3.1.0',
+      check(result) {
+        expect(result.stdout).toBe(`UP-I01: nothing to do; the range is already at version "3.1.0" (commit "${BASE_COMMIT}").\n`)
+        expect(result.exitCode).toBe(0)
+      },
+    },
+    {
+      version: '3.2.0',
+      check(result) {
+        expect(result.stderr).toContain(
+          `UP-E07: the range's base version "3.2.0" is higher than the target version "3.1.0"; downgrading is not supported.`,
+        )
+        expect(result.exitCode).toBe(1)
+      },
+    },
+    {
+      version: '2.9.9',
+      check(result) {
+        expect(result.stderr.startsWith('UP-E10')).toBe(true)
+        expect(result.exitCode).toBe(1)
+      },
+    },
+  ]
+  for (const { version, check } of cases) {
+    it(`archive package.json version ${version}: ends at step 7's repeated checks, both archives downloaded, nothing written`, async () => {
+      await withRun(
+        { range: LB, base: LB, target: LB, basePackageVersion: version },
+        { argv: ['upgrade', '--from', BASE_COMMIT] },
+        async (fixture, result, before) => {
+          check(result)
+          expect(result.fetchArchive.mock.calls.length).toBe(2)
+          await expectNW(before, fixture, result.tmpRoot)
+          expect(result.stdout + result.stderr).not.toContain('UP-E14')
+        },
+      )
+    })
+  }
+})
+
+describe('U4: no move when the range, B and T are all in the new layout', () => {
+  it('U4: B = T = range = NT -> no R6 line; R1-R5 as 0006 prints them', async () => {
+    await withRun({ range: NT, base: NT, target: NT, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.some((l) => l.startsWith('R6:'))).toBe(false)
+      const ids = result.stdoutLines.map((l) => /^(R\d):/.exec(l)?.[1]).filter((id) => id !== undefined)
+      expect(ids.filter((id, i) => id !== ids[i - 1])).toEqual(['R1', 'R2', 'R4', 'R5'])
+      expect(result.stdoutLines).toContain('R2: updated 0 added 0 deleted 0')
+      const status = await verifyGit(['status', '--porcelain'], { cwd: fixture.root, env: fixture.env })
+      expect(status.stdout).toBe(' M range.json\n')
+      expect(result.stderr).not.toContain('UP-E14')
+    })
+  })
+})
+
+describe('U13: pages are not the cause of UP-A12', () => {
+  const VITEPRESS = {
+    '.vitepress/config.mts': 'export default {}\n',
+    '.vitepress/challenge/shortLink.ts': 'export const x = 1\n',
+  }
+  it('case 1: B = T = range = NT plus equal .vitepress files -> no R6 line, no UP-A12 on any R3 line', async () => {
+    const tree = { ...NT, ...VITEPRESS }
+    await withRun({ range: tree, base: tree, target: tree, rangeJson: recordFor(BASE_COMMIT) }, {}, async (_fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.some((l) => l.startsWith('R6:'))).toBe(false)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R3:') && l.includes('UP-A12'))).toEqual([])
+    })
+  })
+
+  it("case 2: only T's .vitepress/config.mts differs -> exactly one UP-A12 line, still no R6 line", async () => {
+    const tree = { ...NT, ...VITEPRESS }
+    const target = { ...tree, '.vitepress/config.mts': 'export default { changed: true }\n' }
+    await withRun({ range: tree, base: tree, target, rangeJson: recordFor(BASE_COMMIT) }, {}, async (_fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.some((l) => l.startsWith('R6:'))).toBe(false)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R3:') && l.includes('UP-A12')).length).toBe(1)
+    })
+  })
+})
+
+describe('U10: a legacy target stops at 7a (D100)', () => {
+  const LEGACY_COMMIT = 'a'.repeat(40)
+  const E14 =
+    'UP-E14: the target cannot be moved to the locale-folder layout (target-layout): "platform/challenge/s1/index.md"; ' +
+    'the target is in the old layout and this create-wxl upgrades only to the locale-folder layout. Unset CREATE_WXL_COMMIT.'
+  const combos = [
+    ['B legacy, teacher legacy', LB, LB],
+    ['B legacy, teacher new', LB, NT],
+    ['B new, teacher legacy', NT, LB],
+    ['B new, teacher new', NT, NT],
+  ]
+  it.each(combos)('%s: one UP-E14 line, CW-W04 before it, exit 1, nothing written, no temporary directory', async (_name, base, range) => {
+    await withRun(
+      { range, base, target: LB, rangeJson: recordFor(BASE_COMMIT) },
+      { env: { CREATE_WXL_COMMIT: LEGACY_COMMIT } },
+      async (fixture, result, before) => {
+        const e14Lines = result.stderrLines.filter((l) => l.startsWith('UP-E14'))
+        expect(e14Lines).toEqual([E14])
+        const warnAt = result.stderrLines.findIndex((l) => l.startsWith('CW-W04'))
+        expect(warnAt).toBeGreaterThanOrEqual(0)
+        expect(warnAt).toBeLessThan(result.stderrLines.indexOf(E14))
+        expect(result.stderr).not.toContain('UP-E09')
+        expect(result.exitCode).toBe(1)
+        await expectNW(before, fixture, result.tmpRoot)
+      },
+    )
   })
 })
