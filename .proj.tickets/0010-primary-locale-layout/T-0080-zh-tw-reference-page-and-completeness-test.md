@@ -2,7 +2,7 @@
 id: T-0080
 title: The Traditional Chinese reference page and the completeness test
 epic: 0010-primary-locale-layout
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -549,3 +549,14 @@ each is disposed in `review/stage8-T-0080.md`, "parent 的處置", none needs a 
 stage 8 recipes go to the epic close-out. The extra gate for the new rule passed: no off-origin `Location` for the
 S61 input shapes under `/zh-TW/reference/`. The V-B criterion (AC-55, AC-61) is checked; VL1–VL9 (AC-57) ran in full
 again here, as T8 asks of area L's last ticket.
+
+### 2026-12-10 (parent, landing)
+
+Landed on `main` as `d6656e2` (squash of PR #101, merged by the parent under the user's standing authorization on
+2026-12-10T15:36:29Z). PR #101's head `6186866` passed all 10 checks (`gh pr checks 101`); `main`'s tree at `d6656e2`
+equals `6186866`'s (`git diff --stat 6186866 d6656e2` prints nothing). Status set to `done`. After landing, under the
+user's approval of 2026-12-10 (「三件都同意」): `stage8/T-0080` and `stage8/T-0080-en` are deleted on `origin` and
+locally (`git ls-remote origin 'refs/heads/stage8/*'` prints nothing). The temporary range
+`CXPhoenix/wxl-e2e-0010-t0080` is NOT yet deleted: the parent's `gh` token lacks the `delete_repo` scope
+(`gh repo delete` answered "This API operation needs the \"delete_repo\" scope"), so the user deletes it, with
+`wxl-e2e-0010-t0078` and `wxl-e2e-0010-t0079`, or grants the scope.
