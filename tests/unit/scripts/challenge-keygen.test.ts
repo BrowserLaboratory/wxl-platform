@@ -29,7 +29,7 @@ import {
 import { extractCustomSection } from '../../../.vitepress/theme/composables/useWasmLoader'
 import { readPrimaryLocale } from '../../../.vitepress/primary-locale'
 import { parseDocument } from 'yaml'
-import { upstreamOnlySkipReason, readManifest, isGitWorkTree, hasRootRangeJson } from '../../__helpers__/upstreamDecision'
+import { upstreamOnlySkipReason, upstreamOnlyTitle, readManifest, isGitWorkTree, hasRootRangeJson } from '../../__helpers__/upstreamDecision'
 
 // ─── XOR masks matching Rust key_derive.rs compile-time constants ────────────
 const MASK_A = new Uint8Array([
@@ -1810,7 +1810,7 @@ const upstreamSkip = upstreamOnlySkipReason(
   hasRootRangeJson(LIVE_ROOT),
 )
 describe.skipIf(upstreamSkip !== undefined)(
-  `challenge-keygen --force over upstream's four challenges (Y55, upstream only)${upstreamSkip ? ` [skipped: ${upstreamSkip}]` : ''}`,
+  upstreamOnlyTitle(`challenge-keygen --force over upstream's four challenges (Y55, upstream only)`, upstreamSkip),
   () => {
   let copy: string
   beforeAll(() => {

@@ -9,6 +9,7 @@ import { classifySourcePath } from '../../../.vitepress/source-layout'
 import { readPrimaryLocale } from '../../../.vitepress/primary-locale'
 import {
   upstreamOnlySkipReason,
+  upstreamOnlyTitle,
   readManifest,
   isGitWorkTree,
   hasRootRangeJson,
@@ -278,7 +279,7 @@ if (REAL_SKIP === undefined) {
 
 const PRIMARY = readPrimaryLocale(join(ROOT, 'range.json'))
 
-describe.skipIf(REAL_SKIP !== undefined)('0010-S49: the compared tree equals the transform of the base tag', () => {
+describe.skipIf(REAL_SKIP !== undefined)(upstreamOnlyTitle('0010-S49: the compared tree equals the transform of the base tag', REAL_SKIP), () => {
   it(`the base tag ${BASE_TAG} is in the checkout`, () => {
     if (baseTagError) throw baseTagError
   })

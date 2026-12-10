@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { briefFaults, generateRedirects, indexSlugs, indexTrees, writeRedirects, type BriefFault, type IndexTrees } from '../../../scripts/generate-redirects'
 import { SiteLayoutError } from '../../../.vitepress/layout-error'
-import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason } from '../../__helpers__/upstreamDecision'
+import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 import { challengePagePath } from '../../../.vitepress/challenge/shortLink'
 import { LOCALES, type Locale } from '../../../.vitepress/locales'
 import { parsePrimaryLocale } from '../../../.vitepress/primary-locale'
@@ -498,9 +498,8 @@ describe('_redirects rule set', () => {
   })
 
   // D124/D149: the real tree's own challenge, so it holds on the upstream tree only.
-  it.skipIf(
-    upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT)),
-  )('gives challenge 001, door-is-open, the four rules the spec writes out (S-§4.1)', () => {
+  const C001_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+  it.skipIf(C001_SKIP !== undefined)(upstreamOnlyTitle('gives challenge 001, door-is-open, the four rules the spec writes out (S-§4.1)', C001_SKIP), () => {
     expect(parseRules().filter((r) => r.from.endsWith('/c/001'))).toEqual([
       { from: '/c/001', to: '/challenge/door-is-open/', status: 302 },
       { from: '/en/c/001', to: '/en/challenge/door-is-open/', status: 302 },
@@ -510,14 +509,14 @@ describe('_redirects rule set', () => {
   })
 
   // D124/D149: the real tree's own folders, so it holds on the upstream tree only.
-  it.skipIf(
-    upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT)),
-  )('gives the old-address section the rules the spec writes out (S-§4.1, D154)', () => {
+  const OLD_ADDRESS_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+  it.skipIf(OLD_ADDRESS_SKIP !== undefined)(upstreamOnlyTitle('gives the old-address section the rules the spec writes out (S-§4.1, D154)', OLD_ADDRESS_SKIP), () => {
     expect(parseRules().filter(isOldAddress)).toEqual([
       { from: '/zh-TW/', to: '/', status: 302 },
       { from: '/zh-TW/challenge/*', to: '/challenge/:splat', status: 302 },
       { from: '/zh-TW/challenges', to: '/challenges', status: 302 },
       { from: '/zh-TW/guide/*', to: '/guide/:splat', status: 302 },
+      { from: '/zh-TW/reference/*', to: '/reference/:splat', status: 302 },
     ])
   })
 

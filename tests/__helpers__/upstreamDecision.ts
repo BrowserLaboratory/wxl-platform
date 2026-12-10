@@ -80,3 +80,10 @@ export function upstreamOnlySkipReason(
     ? 'not upstream: this tree has its own range.json (a range)'
     : 'not upstream: this tree is not the upstream repository (a fork)'
 }
+
+/** D124/B93/AC-61. The title of a vitest D124 declaration with the decision's reason appended, so a
+ *  skipped row shows why under `--reporter=verbose`: `<title> [skipped: <reason>]`, or `title`
+ *  unchanged on upstream. Imports nothing from vitest: Playwright specs import this module too. */
+export function upstreamOnlyTitle(title: string, reason: string | undefined): string {
+  return reason === undefined ? title : `${title} [skipped: ${reason}]`
+}

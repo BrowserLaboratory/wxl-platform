@@ -9,6 +9,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { validateChallenge, discoverChallenges } from '../scripts/challenge-validate'
 import {
   upstreamOnlySkipReason,
+  upstreamOnlyTitle,
   readManifest,
   isGitWorkTree,
   hasRootRangeJson,
@@ -304,7 +305,7 @@ describe('validateChallenge', () => {
     hasRootRangeJson(REPO_ROOT),
   )
   describe.skipIf(upstreamSkip !== undefined)(
-    `Y1 (validate half)${upstreamSkip ? ` [skipped: ${upstreamSkip}]` : ''}`,
+    upstreamOnlyTitle('Y1 (validate half)', upstreamSkip),
     () => {
       it.each(['door-is-open', 'just-a-preview', 'selected-excerpts', 'staff-only'])(
         '%s passes every check on the real tree (read only)',

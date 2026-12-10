@@ -73,3 +73,4 @@
 /zh-TW/challenge/*  /challenge/:splat                 302
 /zh-TW/challenges   /challenges                       302
 /zh-TW/guide/*      /guide/:splat                     302
+/zh-TW/reference/*  /reference/:splat                 302
