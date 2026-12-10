@@ -558,3 +558,27 @@ Two P0 findings fixed, both red then green. No existing `it`/`test` body edited;
 - **Step 8a read gate (U-§4 step 8 "if any", D139).** Red: `8a (fix round)` (new-layout range, tracked dangling link `platform/en/link.md`, B = T = NT): `AssertionError: expected 1 to be +0` (exit code; CW-E14 from `readFile` ENOENT). Green after `planRangeMove` returns `{ legacy: false, ops: [], mismatches: [] }` with no I/O when no tracked path is a legacy page (`isLegacyPage`), and, for the pages it does read, throws before `readFile` when `lstat` is not a regular file (the `symlink` failure rows stay wave 9's). The test asserts exit 0, no CW-E14, no `readFile` of any path under `platform/` (recorded through `recordingFs` override), and no R6 line (not crossing, no move). Mutation check: gate line removed, the case red again (`Tests 1 failed | 24 passed (25)`), restored.
 
 **Commands (from `create-wxl`).** `./node_modules/.bin/vitest run test/upgrade-move-when.test.mjs` (25 passed); whole `./node_modules/.bin/vitest run`: Test Files 1 failed | 45 passed (46); Tests 1 failed | 976 passed | 1 skipped (978), the one failure the known win32 `run-git.test.mjs` case. Files: `src/merge-apply.mjs`, `src/layout-move-range.mjs`, `test/upgrade-move-when.test.mjs`, this ticket.
+
+### 2026-12-11 (executor, stage 5, wave 5)
+
+Head b5729f3. Not committed; no AC checkbox or status edit. Production: only `create-wxl/src/merge-apply.mjs` (`applyMerge`). Tests: new describes appended to `create-wxl/test/upgrade-move-merge.test.mjs` (imports grew; no existing `it` body edited). The ten measured-green rows and the two reds are below.
+
+**Production change (D94).** `applyMerge` builds the set of move/declare `to` paths; a merge `delete` at one of them is left out of the disk deletion list (the destination is not on disk yet); every merge `delete` drops the move op's write at its path (`writeMap.delete(op.path)`), before merge writes replace content. A strip path's unlink stays (it is tracked on disk). `merge-plan.mjs`, `upgrade.mjs`, `upgrade-report.mjs` untouched.
+
+**Red rows.**
+- **U76.** Red: `AssertionError: expected 1 to be +0` (exit code; UP-E09 "applying the plan failed at platform/en/guide/a.md ... ENOENT unlink"). Green after the narrow change (`to` paths only).
+- **Addition (M6 at a stripped brief, D94; the parent may drop the describe).** Red: `AssertionError: promise resolved "Stats{ dev: 16777233, …(13) }" instead of rejecting`; still red after U76's narrow change (same line); green after widening to every merge delete.
+
+**First-run greens, each with its mutation (all reverted from scratchpad backups; `git status` shows only merge-apply.mjs and the test file).**
+- **U70 (2), U73 (2), U75 (2), U77, U84 (2), U85 (R2 line).** Why green: wave 4's o' from the move op. Mutation A (`o = await readFileOrNull(...)` at merge-plan.mjs `movedContent` line): U70 (2) red `expected '# Upstream\n' to be '# Mine\n'`; U73 (2) `expected [ Array(1) ] to deeply equal []` (UP-A5 line); U75 (2) `expected [ Array(1) ] to deeply equal [ Array(1) ]` (UP-A5 instead of UP-A2); U77 `expected [] to deeply equal [ Array(1) ]`; U84 (2) red on the bytes (CRLF kept); U85 `expected 'R1: ...' to match /^R2: updated 3 added 1 deleted 1$/m`.
+- **U74, U75 (1), U79.** Mutation B (merge write at a moved path does not replace: `if (moved === undefined) writeMap.set(...)`): U74 red `expected '# Challenges\n\nimport ./shared/chall…' to be '...import ../shared/chal…'`; U75 (1) `expected [] to have a length of 1 but got +0`; U79 red on the bytes (no `hint: x`).
+- **U77 second check.** M8 also pushing a `delete` op: red `Error: ENOENT: no such file or directory, open '.../platform/en/guide/a.md'` (the move write is dropped, destination absent).
+- **U78.** `if (baseMove.legacy) {` to `if (false) {` (upgrade.mjs): red `promise resolved "Stats{ ... }" instead of rejecting` (destination written).
+- **U80.** Delete the `else if (op.kind === 'strip')` line (merge-plan.mjs): red on the brief bytes (declaration keys stay).
+- **U82.** `planRangeMove` returns `failures` when `platform/en` exists: red `expected 1 to be +0`. Wave 8's RC5 must keep this case green.
+- **U84 (1).** Fold CRLF to LF in `planRangeMove`'s read: red `expected Buffer[ 35, 32, 65, 10, ... ] to deeply equal Buffer[ 35, 32, 65, 13, 10, ... ]`.
+- **U85 on-disk M6.** `m6-upstream-removed.txt` ReadOptional null assertion stays green under the new branch (the exclusion applies only to move/declare `to` paths).
+
+**Plan note.** U79's R3 list is not asserted whole (wave 7 adds UP-A16 there). U82 creates `platform/en/` and `notes.local` after the commit, so the fixture's own tree snapshot in `captureBefore` includes them.
+
+**Commands (from `create-wxl`).** `./node_modules/.bin/vitest run test/upgrade-move-merge.test.mjs`: 25 passed (10 before + 15 new: U76, addition, U70 (2), U73 (2), U74, U75 x2, U77, U78, U79, U80, U82, U84 x2, U85). `test/upgrade-move-merge.test.mjs test/upgrade-merge.test.mjs test/upgrade-links.test.mjs test/upgrade-ignored.test.mjs test/upgrade-submodule.test.mjs`: 5 files, 63 passed, no edit to the older four. Whole `./node_modules/.bin/vitest run`: Test Files 1 failed | 45 passed (46); Tests 1 failed | 991 passed | 1 skipped (993); the one failure is the known `run-git.test.mjs` win32 case. `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/` lists exactly `upgrade-aliases`, `upgrade-messages`, `upgrade-report`. The header comment of merge-apply.mjs is wave 11's reading row.

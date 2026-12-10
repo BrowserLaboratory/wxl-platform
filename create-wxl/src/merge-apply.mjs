@@ -106,9 +106,15 @@ async function writeRangeJson(deps, guard, rangeRoot, upstream, appendPrimaryLoc
  * path -- never reached when a delete/write already failed or a signal already stopped the loop,
  * so an incomplete apply is never recorded as done (U24's deferred sub-case). */
 export async function applyMerge({ deps, guard, rangeRoot, ops, moveOps = [], appendPrimaryLocale = false, upstream }) {
+  // D94: a merge delete at a path a move op writes (0006 M6 at a destination) drops that write;
+  // the destination is not on disk yet, so no unlink is issued for it.
+  const moveTargets = new Set(moveOps.filter((op) => op.kind === 'move' || op.kind === 'declare').map((op) => op.to))
   // One sorted list: every move op's `from` plus the merge's own deletions (U-§4 step 9).
   const deletes = [
-    ...new Set([...moveOps.filter((op) => op.kind === 'move').map((op) => op.from), ...ops.filter((op) => op.action === 'delete').map((op) => op.path)]),
+    ...new Set([
+      ...moveOps.filter((op) => op.kind === 'move').map((op) => op.from),
+      ...ops.filter((op) => op.action === 'delete' && !moveTargets.has(op.path)).map((op) => op.path),
+    ]),
   ]
     .sort((a, b) => (a < b ? -1 : 1))
     .map((path) => ({ path }))
@@ -119,6 +125,11 @@ export async function applyMerge({ deps, guard, rangeRoot, ops, moveOps = [], ap
     if (op.kind === 'move' || op.kind === 'declare') writeMap.set(op.to, { path: op.to, content: op.content, ...(op.kind === 'move' ? { mode: op.mode & 0o777 } : {}) })
     // A stripped brief is an existing file: the loop's `lstat` + `chmod` keeps its mode.
     if (op.kind === 'strip') writeMap.set(op.path, { path: op.path, content: op.content, existedBefore: true })
+  }
+  for (const op of ops) {
+    // Any merge delete replaces a move op's write at its path (a stripped brief too); only a
+    // strip path is on disk, so its unlink stays.
+    if (op.action === 'delete') writeMap.delete(op.path)
   }
   // A merge write at a path a move op writes replaces the content only ("a merge write's content
   // wins"); the move write's own mode handling stays.
