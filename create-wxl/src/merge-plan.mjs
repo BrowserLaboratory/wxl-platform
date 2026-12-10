@@ -355,23 +355,15 @@ async function settleAll(promises) {
 }
 
 /**
- * `planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion })` ->
- * (`realRangeRoot`: the range root's native realpath as step 3 resolved it, for P-9) ->
- * `{ ops, attention, mergeDir }`. `ops` is sorted by path, each `{ path, action: 'delete' |
- * 'write', content?, existedBefore?, report? }` (`report`, when present, is the UP-A code this op
- * also carries in `attention` -- used by the report stage to exclude an M10/M12-conflict write
- * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
- * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
- * created merge-inputs directory's path, or `undefined` when no path reached M12.
+ * `readIndex({ deps, guard, rangeRoot })` -> `{ tracked, submodulePaths }`: 0006's two index calls,
+ * made once per run (T-0081 8a shares the tracked list with `planMerge`).
  */
-export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion }) {
+export async function readIndex({ deps, guard, rangeRoot }) {
   // D10 (traceability.md "Pre-checks" P-8): a SEPARATE `git ls-files -s -z` call, kept apart from
-  // the plain `ls-files -z` call below (which lists only the TRACKED PATHS, not their index mode)
+  // the plain `ls-files -z` call (which lists only the TRACKED PATHS, not their index mode)
   // -- a gitlink is also a tracked path, so it is in BOTH results; only this one can tell it apart
   // from an ordinary file.
-  const [baseFiles, targetFiles, trackedResult, submoduleResult] = await settleAll([
-    listFilesRecursive(deps.fs, baseDir),
-    listFilesRecursive(deps.fs, targetDir),
+  const [trackedResult, submoduleResult] = await settleAll([
     // D19 (T-0062): a `runGit` rejection of either names the command in CW-E14.
     runGitNamed(deps, guard, ['ls-files', '-z'], { cwd: rangeRoot, env: buildGitEnv(deps.env) }, 'ls-files -z'),
     runGitNamed(deps, guard, ['ls-files', '-s', '-z'], { cwd: rangeRoot, env: buildGitEnv(deps.env) }, 'ls-files -s -z'),
@@ -383,9 +375,32 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
   if (submoduleResult.code !== 0) {
     throw new Error(`git ls-files -s -z failed (exit code ${submoduleResult.code}): ${submoduleResult.stderr}`)
   }
-  const tracked = trackedResult.stdout.split('\0').filter((entry) => entry !== '')
+  return {
+    tracked: trackedResult.stdout.split('\0').filter((entry) => entry !== ''),
+    submodulePaths: parseSubmodulePaths(submoduleResult.stdout),
+  }
+}
+
+/**
+ * `planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion, tracked,
+ * submodulePaths, moveOps })` (`tracked`/`submodulePaths` from `readIndex`; `moveOps` the range move's ops) ->
+ * (`realRangeRoot`: the range root's native realpath as step 3 resolved it, for P-9) ->
+ * `{ ops, attention, mergeDir }`. `ops` is sorted by path, each `{ path, action: 'delete' |
+ * 'write', content?, existedBefore?, report? }` (`report`, when present, is the UP-A code this op
+ * also carries in `attention` -- used by the report stage to exclude an M10/M12-conflict write
+ * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
+ * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
+ * created merge-inputs directory's path, or `undefined` when no path reached M12.
+ */
+export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion, tracked, submodulePaths, moveOps = [] }) {
+  const [baseFiles, targetFiles] = await settleAll([listFilesRecursive(deps.fs, baseDir), listFilesRecursive(deps.fs, targetDir)])
+  guard.throwIfRaised()
   const trackedSet = new Set(tracked)
-  const submodulePaths = parseSubmodulePaths(submoduleResult.stdout)
+  const movedContent = new Map()
+  for (const op of moveOps) {
+    if (op.kind === 'move' || op.kind === 'declare') movedContent.set(op.to, op.content)
+    else if (op.kind === 'strip') movedContent.set(op.path, op.content)
+  }
   // T-0027 increment 13 fix (U53): B and T are the pristine ranges listFilesRecursive already
   // listed, above -- `b`/`t` exist at `path` only when that EXACT (case-sensitive) string is one
   // of those listed names. Reading by joining `path` onto `baseDir`/`targetDir` and letting the
@@ -502,7 +517,8 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
       // socket, a device) would crash or stall the whole run instead of being left untouched.
       let o
       try {
-        o = await readFileOrNull(deps.fs, join(rangeRoot, ...path.split('/')))
+        // o' (U-§1, D94): a path the move writes reads as the move's own bytes, not the disk's.
+        o = movedContent.has(path) ? movedContent.get(path) : await readFileOrNull(deps.fs, join(rangeRoot, ...path.split('/')))
       } catch (err) {
         throw new PlanningError(path, err.message)
       }

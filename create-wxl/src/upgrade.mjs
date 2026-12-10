@@ -8,11 +8,12 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import { buildGitEnv } from './git-env.mjs'
 import { SignalAbort } from './signals.mjs'
 import { runGitNamed, isIgnoredPath } from './git-named.mjs'
-import { planMerge, MergeFileError, PlanningError } from './merge-plan.mjs'
+import { planMerge, readIndex, MergeFileError, PlanningError } from './merge-plan.mjs'
 import { toSlash, foldAsciiCase, tagReportPath } from './text.mjs'
 import { applyMerge } from './merge-apply.mjs'
 import { buildReport } from './upgrade-report.mjs'
 import { isLegacyPage, planLayoutMove } from './layout-move.mjs'
+import { planRangeMove } from './layout-move-range.mjs'
 import { COMMIT_RE, VERSION_RE } from './patterns.mjs'
 import { parseGitVersion, isGitVersionOk, MINIMUM_GIT_VERSION } from './git-version.mjs'
 import {
@@ -574,9 +575,17 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   // lazily -- removed and the report printed.
   deps.checkpoint('step-8')
   guard.throwIfRaised()
+  const { tracked, submodulePaths } = await readIndex({ deps, guard, rangeRoot: deps.cwd })
+  // U-§4 step 8a: the teacher's own range, moved with the same transform as B.
+  const rangeMove = await planRangeMove({ deps, rangeRoot: deps.cwd, tracked })
+  // The stop rows for a failed move are waves 8-9; until then the run ends CW-E14, nothing written.
+  if (rangeMove.failures !== undefined) throw new Error('the range could not be moved to the locale-folder layout')
   let planResult
   try {
     planResult = await planMerge({
+      tracked,
+      submodulePaths,
+      moveOps: rangeMove.ops,
       deps,
       guard,
       rangeRoot: deps.cwd,
@@ -613,6 +622,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
     guard,
     rangeRoot: deps.cwd,
     ops: planResult.ops,
+    moveOps: rangeMove.ops,
+    appendPrimaryLocale: baseMove.legacy && rangeMove.legacy,
     upstream: { repository: deps.source.repository, version: deps.source.version, commit: targetCommit },
   })
   if (!applyResult.ok) {
@@ -662,6 +673,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       baseUnchecked: parsed.from !== undefined && COMMIT_RE.test(parsed.from),
       // T-0081 (U-§1): a crossing run is a run in which B was in the legacy layout.
       crossing: baseMove.legacy,
+      moveOps: rangeMove.ops,
+      primaryLocaleWritten: applyResult.primaryLocaleWritten === true,
     }),
   )
   guard.throwIfRaised()

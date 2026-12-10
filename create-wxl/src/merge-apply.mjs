@@ -37,7 +37,7 @@ function tempPathFor(rangeRoot, path) {
  * 8): read the current file (or start from `{}`), replace `upstream`'s value with `upstream`
  * (keeping every other top-level key and the order of keys -- `upstream` keeps its own position,
  * or is first when added), two-space indent, one trailing LF. */
-function buildRangeJson(current, upstream) {
+function buildRangeJson(current, upstream, appendPrimaryLocale = false) {
   if (Object.prototype.hasOwnProperty.call(current, 'upstream')) {
     const next = {}
     // R-6 (T-0063): define each key as the object's own, as `JSON.parse` did -- a plain assignment
@@ -50,9 +50,10 @@ function buildRangeJson(current, upstream) {
         configurable: true,
       })
     }
+    if (appendPrimaryLocale) next.primaryLocale = 'en'
     return next
   }
-  return { upstream, ...current }
+  return { upstream, ...current, ...(appendPrimaryLocale ? { primaryLocale: 'en' } : {}) }
 }
 
 /** `range.json`'s own write (the last of step 9) goes through the
@@ -61,8 +62,9 @@ function buildRangeJson(current, upstream) {
  * be partially changed exactly the same way, and needs the same `UP-E09` + restore commands,
  * not `CW-E14`. Returns `{ ok: true }`, or `{ ok: false, path: 'range.json', detail }` / `{ ok:
  * false, signal }`, mirroring the write loop's own return shape. */
-async function writeRangeJson(deps, guard, rangeRoot, upstream) {
+async function writeRangeJson(deps, guard, rangeRoot, upstream, appendPrimaryLocale) {
   const { dest: path, tmp } = tempPathFor(rangeRoot, 'range.json')
+  let appended = false
   try {
     let current = {}
     try {
@@ -70,7 +72,9 @@ async function writeRangeJson(deps, guard, rangeRoot, upstream) {
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err
     }
-    await deps.fs.writeFile(tmp, JSON.stringify(buildRangeJson(current, upstream), null, 2) + '\n', { flag: 'wx' })
+    // D105 / B3: appended only when `primaryLocale` is not an own key (any value counts as recorded).
+    appended = appendPrimaryLocale && !Object.prototype.hasOwnProperty.call(current, 'primaryLocale')
+    await deps.fs.writeFile(tmp, JSON.stringify(buildRangeJson(current, upstream, appended), null, 2) + '\n', { flag: 'wx' })
     if (guard.isRaised()) {
       try {
         await deps.fs.unlink(tmp)
@@ -89,7 +93,7 @@ async function writeRangeJson(deps, guard, rangeRoot, upstream) {
     return { ok: false, path: 'range.json', detail: err.message }
   }
   if (guard.isRaised()) return { ok: false, signal: guard.raised() }
-  return { ok: true }
+  return appended ? { ok: true, primaryLocaleWritten: true } : { ok: true }
 }
 
 /** `applyMerge({ deps, guard, rangeRoot, ops, upstream })` -> `{ ok: true }` on success, or
@@ -101,9 +105,29 @@ async function writeRangeJson(deps, guard, rangeRoot, upstream) {
  * commit }` of the target, written last (after every deletion/write), the same write-then-rename
  * path -- never reached when a delete/write already failed or a signal already stopped the loop,
  * so an incomplete apply is never recorded as done (U24's deferred sub-case). */
-export async function applyMerge({ deps, guard, rangeRoot, ops, upstream }) {
-  const deletes = ops.filter((op) => op.action === 'delete').sort((a, b) => (a.path < b.path ? -1 : 1))
-  const writes = ops.filter((op) => op.action === 'write').sort((a, b) => (a.path < b.path ? -1 : 1))
+export async function applyMerge({ deps, guard, rangeRoot, ops, moveOps = [], appendPrimaryLocale = false, upstream }) {
+  // One sorted list: every move op's `from` plus the merge's own deletions (U-§4 step 9).
+  const deletes = [
+    ...new Set([...moveOps.filter((op) => op.kind === 'move').map((op) => op.from), ...ops.filter((op) => op.action === 'delete').map((op) => op.path)]),
+  ]
+    .sort((a, b) => (a < b ? -1 : 1))
+    .map((path) => ({ path }))
+  // T-0081 (U-§4 step 9): one write list keyed by path -- the move ops' writes first, then the
+  // merge's -- sorted once, so no path is ever written twice.
+  const writeMap = new Map()
+  for (const op of moveOps) {
+    if (op.kind === 'move' || op.kind === 'declare') writeMap.set(op.to, { path: op.to, content: op.content, ...(op.kind === 'move' ? { mode: op.mode & 0o777 } : {}) })
+    // A stripped brief is an existing file: the loop's `lstat` + `chmod` keeps its mode.
+    if (op.kind === 'strip') writeMap.set(op.path, { path: op.path, content: op.content, existedBefore: true })
+  }
+  // A merge write at a path a move op writes replaces the content only ("a merge write's content
+  // wins"); the move write's own mode handling stays.
+  for (const op of ops) {
+    if (op.action !== 'write') continue
+    const moved = writeMap.get(op.path)
+    writeMap.set(op.path, moved === undefined ? op : { ...moved, content: op.content })
+  }
+  const writes = [...writeMap.values()].sort((a, b) => (a.path < b.path ? -1 : 1))
 
   for (const op of deletes) {
     const { dest } = tempPathFor(rangeRoot, op.path)
@@ -139,6 +163,7 @@ export async function applyMerge({ deps, guard, rangeRoot, ops, upstream }) {
       if (!op.existedBefore && op.newFileExecutable) writeOptions.mode = 0o755
       await deps.fs.writeFile(tmp, op.content, writeOptions)
       if (existingMode !== undefined) await deps.fs.chmod(tmp, existingMode)
+      else if (op.mode !== undefined) await deps.fs.chmod(tmp, op.mode)
       await deps.fs.rename(tmp, dest)
     } catch (err) {
       // The half-written temp file never survives a failed write.
@@ -152,5 +177,5 @@ export async function applyMerge({ deps, guard, rangeRoot, ops, upstream }) {
     if (guard.isRaised()) return { ok: false, signal: guard.raised() }
   }
 
-  return await writeRangeJson(deps, guard, rangeRoot, upstream)
+  return await writeRangeJson(deps, guard, rangeRoot, upstream, appendPrimaryLocale)
 }

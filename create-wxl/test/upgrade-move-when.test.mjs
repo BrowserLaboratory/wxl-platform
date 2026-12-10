@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { readFile } from 'node:fs/promises'
+import { readFile, symlink } from 'node:fs/promises'
+import * as fsp from 'node:fs/promises'
 import { join } from 'node:path'
 import { planLayoutMove } from '../src/layout-move.mjs'
 import {
@@ -16,6 +17,7 @@ import {
   cleanupMoveFixture,
 } from './helpers/move-fixtures.mjs'
 import { verifyGit } from './helpers/real-git.mjs'
+import { recordingFs } from './helpers/fs-recorder.mjs'
 
 describe('fixtures guard (no row)', () => {
   it("planLayoutMove(LB)'s ops applied to LB give NT's platform/ files byte for byte", () => {
@@ -313,5 +315,107 @@ describe('U2: teacher new, B legacy, T new: only B is moved', () => {
         await expectOnlyRangeJsonChanged(fixture, result, { ...targetRecord, primaryLocale: 'zh-TW' }, ['upstream', 'primaryLocale'])
       },
     )
+  })
+})
+
+describe('U1 / U104 (run half): teacher legacy, B legacy, T new -> both moved', () => {
+  const R6_LINES = [
+    'R6: moved to the locale-folder layout: 5 paths',
+    'R6: "platform/challenge/s1/index.md" -> "platform/en/challenge/s1/index.md"',
+    'R6: "platform/challenge/s1/index.md" -> "platform/challenge/s1/challenge.yaml" (declaration)',
+    'R6: "platform/guide/a.md" -> "platform/en/guide/a.md"',
+    'R6: "platform/index.md" -> "platform/en/index.md"',
+    'R6: "platform/zh-TW/challenge/s1/index.md" (declaration removed)',
+    'R6: range.json records "primaryLocale": "en"',
+  ]
+
+  it('U1: LR, LB, NT -> both moved; R6 lists the five paths and the primary-locale line', async () => {
+    await withRun({ range: LB, base: LB, target: NT, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result, before) => {
+      expect(result.exitCode).toBe(0)
+      for (const path of [...EN3, 'platform/challenge/s1/challenge.yaml']) {
+        expect(await readFile(join(fixture.root, ...path.split('/')), 'utf8'), path).toBe(NT[path])
+      }
+      for (const path of ['platform/index.md', 'platform/guide/a.md', 'platform/challenge/s1/index.md']) {
+        await expect(readFile(join(fixture.root, ...path.split('/')))).rejects.toMatchObject({ code: 'ENOENT' })
+      }
+      expect(await readFile(join(fixture.root, 'platform', 'challenge', 's1', 'src', 'app.py'), 'utf8')).toBe(LB['platform/challenge/s1/src/app.py'])
+      expect(result.stdoutLines.slice(-7)).toEqual(R6_LINES)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual(R6_LINES)
+      expect(result.stdoutLines).toContain('R2: updated 0 added 0 deleted 0')
+      expect((await verifyGit(['diff', '--cached', '--name-only'], { cwd: fixture.root, env: fixture.env })).stdout).toBe('')
+      expect((await verifyGit(['rev-parse', 'HEAD'], { cwd: fixture.root, env: fixture.env })).stdout).toBe(before.head)
+      expect(result.leftovers).toEqual([])
+    })
+  })
+})
+
+describe('U90 case 5 / U92 (fix round): a recorded primaryLocale is never overwritten (D105, B3)', () => {
+  const targetUpstream = recordFor(FIXED_COMMIT, '3.1.0').upstream
+  const CASES = [
+    ['"zh-TW"', 'zh-TW'],
+    ['null', null],
+    ['"fr"', 'fr'],
+    ['{}', {}],
+  ]
+  for (const [label, value] of CASES) {
+    it(`U1's run with "primaryLocale": ${label} recorded -> value kept, key order kept, no R6 primary-locale line`, async () => {
+      const rangeJson = { primaryLocale: value, upstream: recordFor(BASE_COMMIT).upstream }
+      await withRun({ range: LB, base: LB, target: NT, rangeJson }, {}, async (fixture, result) => {
+        expect(result.exitCode).toBe(0)
+        const bytes = await readFile(join(fixture.root, 'range.json'), 'utf8')
+        expect(bytes).toBe(JSON.stringify({ primaryLocale: value, upstream: targetUpstream }, null, 2) + '\n')
+        expect(Object.keys(JSON.parse(bytes))).toEqual(['primaryLocale', 'upstream'])
+        expect(result.stdoutLines.filter((l) => l.startsWith('R6: range.json records'))).toEqual([])
+        expect(result.stdoutLines.filter((l) => l.startsWith('R6:')).length).toBe(6)
+      })
+    })
+  }
+})
+
+describe('8a (fix round): a range with no legacy page reads no page (U-§4 step 8 "if any", D139)', () => {
+  it('a new-layout range with a tracked dangling link platform/en/link.md -> exit 0, no readFile of any platform/ page, no R6 move line', async () => {
+    const fixture = await buildMoveFixture({ range: NT, base: NT, target: NT, rangeJson: recordFor(BASE_COMMIT) })
+    let tmpRoot
+    try {
+      await symlink('nowhere.md', join(fixture.root, 'platform', 'en', 'link.md'))
+      await fixture.commit('a link page')
+      const reads = []
+      const { fs } = recordingFs({
+        readFile: async (...args) => {
+          reads.push(String(args[0]))
+          return fsp.readFile(...args)
+        },
+      })
+      const result = await runMoveUpgrade(fixture, { fs })
+      tmpRoot = result.tmpRoot
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).not.toContain('CW-E14')
+      expect(reads.filter((path) => path.startsWith(join(fixture.root, 'platform')))).toEqual([])
+      expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual([]) // not crossing, no move: no R6 block (buildR6Lines)
+    } finally {
+      await cleanupMoveFixture(fixture, tmpRoot)
+    }
+  })
+})
+
+describe('U100: line order in a moved run', () => {
+  it("U100: U1's run with one conflict -> ids in order R1, R2, R3, R4, R5, R6; the count equals the R6 path lines", async () => {
+    const base = { ...LB, 'notes.txt': 'l1\nbase\nl3\n' }
+    const range = { ...LB, 'notes.txt': 'l1\nteacher\nl3\n' }
+    const target = { ...NT, 'notes.txt': 'l1\nupstream\nl3\n' }
+    await withRun({ range, base, target, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result) => {
+      expect(result.exitCode).toBe(0)
+      for (const line of result.stdoutLines) expect(line).toMatch(/^R[1-6]: /)
+      const ids = result.stdoutLines.map((l) => l.slice(0, 2)).filter((id, i, all) => i === 0 || id !== all[i - 1])
+      expect(ids).toEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'])
+      const r3 = result.stdoutLines.filter((l) => l.startsWith('R3:'))
+      expect(r3).toHaveLength(1)
+      expect(r3[0]).toContain('UP-A1')
+      expect(r3[0]).toContain('"notes.txt"')
+      const r6 = result.stdoutLines.filter((l) => l.startsWith('R6:'))
+      expect(r6[0]).toBe('R6: moved to the locale-folder layout: 5 paths')
+      expect(r6.at(-1)).toBe('R6: range.json records "primaryLocale": "en"')
+      expect(r6.length - 2).toBe(5)
+    })
   })
 })

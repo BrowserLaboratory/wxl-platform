@@ -24,7 +24,7 @@ function isExcluded(path) {
   return false
 }
 
-function isPage(path) {
+export function isPage(path) {
   return path.startsWith('platform/') && path.endsWith('.md') && !isExcluded(path)
 }
 
