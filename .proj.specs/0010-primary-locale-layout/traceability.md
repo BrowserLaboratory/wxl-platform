@@ -1376,8 +1376,8 @@ declare function planLayoutMove(input: { files: readonly TreeFile[] }):
 ```
 
 `files` holds every regular file of the tree under `platform/` that the caller read: on B, every
-file of the extracted archive; on the teacher's range, every tracked path under `platform/` and every
-file the 8a walk found, read from disk by path. Whether a path is tracked, ignored, a link or a
+file of the extracted archive; on the teacher's range, every tracked path under `platform/` that 8a read
+from disk by path (D139). Whether a path is tracked, ignored, a link or a
 gitlink is not the transform's input: 8a's range checks (RC1–RC6) decide that. Example:
 `{ files: [{ path: 'platform/guide/a.md', bytes: <"# A\n">, mode: 0o100644 }] }` →
 `{ legacy: true, ops: [{ kind: 'move', from: 'platform/guide/a.md', to: 'platform/en/guide/a.md', content: <"# A\n">, mode: 0o100644 }], mismatches: [] }`.
@@ -1531,6 +1531,16 @@ Token order for sorting several failures at one path: `target-layout`, `legacy-b
 `orphan-brief`, `frontmatter`, `symlink`, `submodule`, `alias`, `ignored`, `target-exists`,
 `new-ignored`.
 
+#### Erratum, revision 2.9 (E1–E5)
+
+| Id | Clarification |
+|---|---|
+| E1 | RC1–RC6 run only when 0010-S45 returned move ops. When 0010-S45 returns failures, 8a prints the discovery failures (walk, gitlinks, D125, and D139's `symlink` for a page it does not read; **Draft 3**) and 0010-S45's failures, and runs no range check |
+| E2 | Lines are one per (path, token) on every side. When one `from` has several failing destinations, its `target-exists` line names the first `to` in UTF-16 order |
+| E3 | A page the walk finds untracked is token `ignored` when `git check-ignore -q --no-index -- ./<path>` reports it ignored (RC4's condition) and token `alias` when it does not (RC3's third clause); the walk makes that one call for each such page. It is not a move op's `from` and has no `to`. **Draft 3:** (a) So it is not an input of 0010-S45: in the paragraph under the transform's signature (`traceability.md:1378-1381`), "on the teacher's range, every tracked path under `platform/` and every file the 8a walk found, read from disk by path" becomes "on the teacher's range, every tracked path under `platform/` that 8a read from disk by path (D139)". (b) Every `from` and every stripped translation brief is therefore a tracked path, so on a move op's path RC4 and RC3's third clause are never true and make no git call; their conditions are evaluated where an untracked page is met: by the walk (this row) and by D125 (a translation brief path). (c) The CW-E14 sentence (`traceability.md:1541-1542`) becomes: "CW-E14 also covers every `git check-ignore` call 8a makes (the walk's call on an untracked page, D125's call on a translation brief path, and RC6's call on a `to` or a declaration file) exiting outside 0–1 or rejected by `runGit` (0006 D19)." |
+| E4 | **RC1 is final for a path (Draft 3 completes draft 2's "RC1 is evaluated first").** RC1 is evaluated first, on every path of the move plan. A path RC1 fails gets its one `symlink` line and no other range check is evaluated for it: not RC2; not RC3 (no `lstat` or `realpath` name-on-disk test of the path or of its deepest existing proper ancestor, and no fold-collision line for it); not RC5 (neither the `lstat` clause nor the parent clause); not RC6 (no `git check-ignore` call). The path stays a member of the sets other paths are compared with (RC3's P-4 clause, RC5's "is tracked"). Discovery follows the same rule: when D125's link clause holds for a brief path, its `ignored` clause is not evaluated and no `git check-ignore` call is made for that path. A tracked legacy page D139 does not read (a symbolic link at the page path or above it inside the range) is not an input of 0010-S45 (E3 (a)), so it is no op's `from` and its destination is not checked; its `symlink` line is D139's, the same (path, token) RC1 would print for it |
+| E5 | Every UP-E14 line names the path that was checked: a `to` or a declaration file for RC1–RC3 and RC6 on it; `target-exists` names the `from`, then the `to`. U57's cell reads "both legacy pages and both destinations (four lines)" |
+
 #### Codes added
 
 | Code | Condition | Message also names |
@@ -1538,8 +1548,9 @@ Token order for sorting several failures at one path: `target-layout`, `legacy-b
 | UP-E14 | a stop of D96 (one line per failure; exit 1; nothing written in the range; temporary directories removed) | the side, the token, the path (and the destination for `target-exists`), and the token's remedy below |
 | UP-A16 | an introduced mismatch | report R3 prints the translation brief's path and the key, both escaped |
 
-UP-E11's condition also covers a read or `lstat` error of 8a. CW-E14 also covers the new
-`git check-ignore` calls of RC3, RC4 and RC6 exiting outside 0–1 or rejected by `runGit` (0006 D19).
+UP-E11's condition also covers a read or `lstat` error of 8a. CW-E14 also covers every `git check-ignore`
+call 8a makes (the walk's call on an untracked page, D125's call on a translation brief path, and RC6's call
+on a `to` or a declaration file) exiting outside 0–1 or rejected by `runGit` (0006 D19).
 
 #### Canonical sentences (compared by equality; `<…>` is `jsonValue` of the value)
 
@@ -2524,7 +2535,7 @@ U63: exit 1, CW-E14 naming the git command, no UP-E14, nothing written.
 | U54 | gitlink `platform/ext` (clean submodule); gitlink `platform/en` | `submodule` (range) | AC-47 | run |
 | U55 | on a case-insensitive file system: tracked `platform/Guide/a.md` while the directory on disk is `platform/guide`; directory `platform/EN/` on disk before the run | `alias` (range) | AC-47 | run (on a case-insensitive file system only, skipped elsewhere with the reason; executed by the `fork-init-cross-os` job's `macos-latest` and `windows-latest` legs, which run `pnpm --dir create-wxl test`) |
 | U56 | wrapped `deps.fs`: `realpath` of a tracked legacy page `platform/guide/a.md` returning `<root>/platform/Guide/a.md` (a letter-case model); `realpath` returning its NFD form (no stop, as 0006 U69); `realpath` of `platform` (the deepest existing ancestor of every destination) returning `<root>/PLATFO~1` (an 8.3 model) | `alias` (range) / none / `alias` (range) | AC-47 | run |
-| U57 | tracked `platform/Guide.md` and `platform/guide.md` both legacy (fold collision of their destinations) | `alias` (range), both paths | AC-47 | run |
+| U57 | tracked `platform/Guide.md` and `platform/guide.md` both legacy (fold collision of their destinations) | `alias` (range), both legacy pages and both destinations (four lines) | AC-47 | run |
 | U58 | rule `platform/en/` in `.gitignore`; rule `*.yaml`; rule in `core.excludesFile` only | `new-ignored` (range) | AC-47 | run |
 | U59 | teacher's brief fails SC2; teacher's orphan zh-TW brief (no English brief, slug not declared); teacher's `platform/challenge/x.md` | `frontmatter` / `orphan-brief` / `legacy-brief` (range) | AC-47 | run |
 | U60 | B (from `--from <commit>`) with an unsplittable brief / an orphan / a single-file brief / both `platform/x.md` and `platform/en/x.md` | same tokens, side `base`, at step 7; each line equals the head followed only by the base remedy (the orphan case is U-§4's example, byte for byte) | AC-47 | run |
@@ -3609,3 +3620,16 @@ text itself (D154) is unchanged. L38 is not edited. The D124 unit declarations n
 title through `upstreamOnlyTitle` (`tests/__helpers__/upstreamDecision.ts`), because vitest shows a skip reason only
 from the title; D124's rule, decided by `upstreamOnlySkipReason`, is unchanged. Approved with the T-0080 test plan
 under the standing authorization quoted in that ticket's Comments.
+
+## Revision 2.9 (2026-12-10, T-0081 stage 5)
+
+Wording only; no new decision, no row added or removed. U-§4 gains the subsection "Erratum, revision 2.9
+(E1–E5)": E1 (range checks run only when 0010-S45 returned move ops), E2 (one line per path and token; the
+first `to` in UTF-16 order for `target-exists`), E3 (a page the walk finds untracked is `ignored` or `alias`
+and is no move op's `from`), E4 (RC1 is final for a path) and E5 (every UP-E14 line names the path checked).
+Three passages are edited in place: the paragraph under the transform's signature (`files` holds the tracked
+paths 8a read from disk by path, D139; E3 (a)), the CW-E14 sentence (every `git check-ignore` call 8a makes;
+E3 (c)) and matrix row U57 (both legacy pages and both destinations, four lines; E5). Step 8's "range checks
+... on every path a move op deletes or writes" and Discovery's "A regular file that is a page and not tracked
+is ignored ...: token `ignored`" are not reworded; read them with this note (E1, E3). Approved with the T-0081
+test plan under the standing authorization quoted in that ticket's Comments (2026-12-10 entry).
