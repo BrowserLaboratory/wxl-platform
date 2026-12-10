@@ -213,6 +213,9 @@ describe('every UP-* message starts with its own code', () => {
     'UP-E13': {},
     // T-0062 (P-9, D12): added at the increment that adds the code (U68).
     'UP-A15': {},
+    // T-0081 (U105, U106): added at the increment that adds the code.
+    'UP-E14': { side: 'range', token: 'target-exists', path: 'platform/a.md', to: 'platform/en/a.md' },
+    'UP-A16': {},
   }
 
   it('every UP-* id is present in both tables and its text starts with its own code', () => {

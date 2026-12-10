@@ -401,7 +401,7 @@ describe('report text (U26)', () => {
     }
   })
 
-  it('every one of the 24 codes (E01-E11, I01, A1-A12) exists in both message tables, each starting with its own code', () => {
+  it('every one of the 31 codes (E01-E14, I01, A1-A16) exists in both message tables, each starting with its own code', () => {
     const codes = [
       'UP-E01',
       'UP-E02',
@@ -414,6 +414,9 @@ describe('report text (U26)', () => {
       'UP-E09',
       'UP-E10',
       'UP-E11',
+      'UP-E12',
+      'UP-E13',
+      'UP-E14',
       'UP-I01',
       'UP-A1',
       'UP-A2',
@@ -427,6 +430,10 @@ describe('report text (U26)', () => {
       'UP-A10',
       'UP-A11',
       'UP-A12',
+      'UP-A13',
+      'UP-A14',
+      'UP-A15',
+      'UP-A16',
     ]
     for (const code of codes) {
       expect(en[code]).toBeTypeOf('function')

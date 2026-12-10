@@ -207,6 +207,63 @@ function recordedBaseRemediesText(lang, reason) {
   )
 }
 
+/** UP-E14 (T-0081, traceability.md U-§4 "Canonical sentences"): the side word and the token's
+ * sentence per language. A side or token missing from a table renders as '' (never throws). */
+const UP_E14_SIDE_WORD = {
+  en: { range: 'range', base: 'base pristine range', target: 'target' },
+  'zh-TW': { range: '靶場', base: 'base 原廠靶場', target: 'target' },
+}
+/** U-§4 E6: the slug (printed with jsonValue's escaping and without its quotes) of a translation brief path (platform/<locale>/challenge/<slug>/index.md) and
+ * the name of a legacy brief path (platform/challenge/<name>.md). */
+const inPath = (value) => jsonValue(value).slice(1, -1)
+const briefSlug = (path) => inPath(String(path).split('/')[3] ?? '')
+const legacyName = (path) => inPath((String(path).split('/')[2] ?? '').replace(/\.md$/, ''))
+
+// Side base: the token's sentence asks for an edit and a commit, which a downloaded base archive
+// cannot take, so only this remedy follows the head. `<commit>` and `<version>` are literal text.
+const UP_E14_BASE_REMEDY = {
+  en: `; the base comes from --from <commit> or a commit that is not a release. Name a release with --from <version> and run upgrade again.`,
+  'zh-TW': `；base 來自 --from <commit> 或不是發布版的 commit。請用 --from <version> 指定一個發布版，再執行 upgrade。`,
+}
+const UP_E14_SENTENCE = {
+  en: {
+    'target-layout': () => `; the target is in the old layout and this create-wxl upgrades only to the locale-folder layout. Unset CREATE_WXL_COMMIT.`,
+    'orphan-brief': ({ path }) =>
+      `; this translation brief has no English brief at platform/challenge/${briefSlug(path)}/index.md and no platform/challenge/${briefSlug(path)}/challenge.yaml. Add the English brief or delete the translation, commit, and run upgrade again.`,
+    'legacy-brief': ({ path }) =>
+      `; this is the old single-file brief. Move it with git mv to platform/challenge/${legacyName(path)}/index.md, commit, and run upgrade again.`,
+    'frontmatter': () => `; its front matter cannot be split line by line into challenge.yaml. Start each top-level key on its own line at column 0, without anchors or aliases between keys, commit, and run upgrade again.`,
+    'new-ignored': () => `; the range's rules ignore this new path. Remove the rule (in a .gitignore, .git/info/exclude or core.excludesFile), commit, and run upgrade again.`,
+    'alias': () => `; its name on disk differs from the name git tracks (letter case, Unicode form or a short name). Rename it with git mv to the tracked name, commit, and run upgrade again.`,
+    'submodule': () => `; it is a submodule or inside one, which the restore commands cannot undo. Move its pages out of the submodule, commit, and run upgrade again.`,
+    'ignored': () => `; it is ignored, so the restore commands could not undo moving it. Track it with git add -f, or delete it, commit, and run upgrade again.`,
+    'symlink': () => `; a symbolic link is in the way. Replace it with the files it points to, or remove it, commit, and run upgrade again.`,
+    'target-exists': ({ to }) => `; ${jsonValue(to)} already exists. Move or delete it, commit, and run upgrade again.`,
+  },
+  'zh-TW': {
+    'target-layout': () => `；target 是舊版面，這個 create-wxl 只能升級到語系資料夾版面。請取消 CREATE_WXL_COMMIT。`,
+    'orphan-brief': ({ path }) =>
+      `；這份翻譯說明頁沒有對應的英文說明頁 platform/challenge/${briefSlug(path)}/index.md，也沒有 platform/challenge/${briefSlug(path)}/challenge.yaml。請補上英文說明頁或刪除這份翻譯、commit 之後再執行 upgrade。`,
+    'legacy-brief': ({ path }) =>
+      `；這是舊的單檔說明頁。請用 git mv 搬到 platform/challenge/${legacyName(path)}/index.md、commit 之後再執行 upgrade。`,
+    'frontmatter': () => `；它的前置資料無法逐行拆成 challenge.yaml。請讓每個頂層鍵從第 0 欄自成一行、鍵與鍵之間不用錨點或別名，commit 之後再執行 upgrade。`,
+    'new-ignored': () => `；靶場的規則會忽略這個新路徑。請移除這條規則（在某個 .gitignore、.git/info/exclude 或 core.excludesFile 裡）、commit 之後再執行 upgrade。`,
+    'alias': () => `；它在磁碟上的名稱和 git 追蹤的名稱不同（大小寫、Unicode 形式或短檔名）。請用 git mv 改成追蹤的名稱、commit 之後再執行 upgrade。`,
+    'submodule': () => `；它是子模組或在子模組裡，還原指令無法復原。請把頁面移出子模組、commit 之後再執行 upgrade。`,
+    'ignored': () => `；它被忽略，還原指令無法撤銷對它的搬移。請用 git add -f 納入追蹤或刪除它、commit 之後再執行 upgrade。`,
+    'symlink': () => `；路上有符號連結。請換成它指向的檔案或移除它、commit 之後再執行 upgrade。`,
+    'target-exists': ({ to }) => `；${jsonValue(to)} 已經存在。請把它搬走或刪除、commit 之後再執行 upgrade。`,
+  },
+}
+
+function upE14(lang, { side, token, path, to }) {
+  const sideWord = UP_E14_SIDE_WORD[lang][side] ?? ''
+  const sentence = side === 'base' ? UP_E14_BASE_REMEDY[lang] : (UP_E14_SENTENCE[lang][token]?.({ path, to }) ?? '')
+  return lang === 'zh-TW'
+    ? `UP-E14：${sideWord} 無法搬到語系資料夾版面（${token}）：${jsonValue(path)}${sentence}`
+    : `UP-E14: the ${sideWord} cannot be moved to the locale-folder layout (${token}): ${jsonValue(path)}${sentence}`
+}
+
 export const en = {
   'UP-E01': ({ path }) =>
     `UP-E01: ${jsonValue(path)} is not the top level of a git work tree; run upgrade in the range's own root.`,
@@ -291,6 +348,11 @@ export const en = {
   // P-9 (D12, T-0062).
   'UP-A15': () =>
     `UP-A15: the path's name on disk differs from upstream's (a short name, ignored characters, or letter case, in the path or a parent); it was left untouched.`,
+  // T-0081 (U105): an introduced mismatch; takes no fields.
+  'UP-A16': () =>
+    `UP-A16: a translation brief's declaration differed from the English brief's; challenge.yaml holds the English brief's value, or no value where the English brief had none.`,
+  // T-0081 (U105): a move stop of D96.
+  'UP-E14': (fields) => upE14('en', fields),
   // T-0027 increment 10 (traceability.md "Codes" UP-E09): a write failed, or a signal arrived,
   // during step 9 (apply); names the path and the file-system error, or (for a signal) the signal
   // name, plus the restore commands as one line in D14's order (`restoreCommandLine`: `git checkout
@@ -455,6 +517,8 @@ export const zhTW = {
   'UP-A13': () => `UP-A13: 上游改了一個忽略規則檔；維持不動，讓忽略的檔案與還原指令都安全。請自行手動合併忽略規則。`,
   'UP-A14': () => `UP-A14: 這個路徑是子模組本身或在子模組裡面；維持不動，因為還原指令無法復原子模組內部的變更。`,
   'UP-A15': () => `UP-A15: 這個路徑在磁碟上的實際名稱和上游的不同（短檔名、檔案系統會略過的字元或大小寫，在路徑本身或父目錄）；維持不動。`,
+  'UP-A16': () => `UP-A16: 翻譯說明頁的題目宣告和英文說明頁不同；challenge.yaml 採用英文說明頁的值，英文說明頁沒有的鍵就不寫。`,
+  'UP-E14': (fields) => upE14('zh-TW', fields),
   'UP-E09': ({ path, signal, detail }) =>
     `UP-E09：` +
     (signal !== undefined ? `收到訊號（${jsonValue(signal)}）後停止套用合併結果` : `套用合併結果時在 ${jsonValue(path)} 失敗：${jsonValue(detail)}`) +

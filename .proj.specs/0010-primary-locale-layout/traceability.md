@@ -1531,7 +1531,7 @@ Token order for sorting several failures at one path: `target-layout`, `legacy-b
 `orphan-brief`, `frontmatter`, `symlink`, `submodule`, `alias`, `ignored`, `target-exists`,
 `new-ignored`.
 
-#### Erratum, revision 2.9 (E1–E5)
+#### Erratum, revision 2.9 (E1–E6)
 
 | Id | Clarification |
 |---|---|
@@ -1540,6 +1540,7 @@ Token order for sorting several failures at one path: `target-layout`, `legacy-b
 | E3 | A page the walk finds untracked is token `ignored` when `git check-ignore -q --no-index -- ./<path>` reports it ignored (RC4's condition) and token `alias` when it does not (RC3's third clause); the walk makes that one call for each such page. It is not a move op's `from` and has no `to`. **Draft 3:** (a) So it is not an input of 0010-S45: in the paragraph under the transform's signature (`traceability.md:1378-1381`), "on the teacher's range, every tracked path under `platform/` and every file the 8a walk found, read from disk by path" becomes "on the teacher's range, every tracked path under `platform/` that 8a read from disk by path (D139)". (b) Every `from` and every stripped translation brief is therefore a tracked path, so on a move op's path RC4 and RC3's third clause are never true and make no git call; their conditions are evaluated where an untracked page is met: by the walk (this row) and by D125 (a translation brief path). (c) The CW-E14 sentence (`traceability.md:1541-1542`) becomes: "CW-E14 also covers every `git check-ignore` call 8a makes (the walk's call on an untracked page, D125's call on a translation brief path, and RC6's call on a `to` or a declaration file) exiting outside 0–1 or rejected by `runGit` (0006 D19)." |
 | E4 | **RC1 is final for a path (Draft 3 completes draft 2's "RC1 is evaluated first").** RC1 is evaluated first, on every path of the move plan. A path RC1 fails gets its one `symlink` line and no other range check is evaluated for it: not RC2; not RC3 (no `lstat` or `realpath` name-on-disk test of the path or of its deepest existing proper ancestor, and no fold-collision line for it); not RC5 (neither the `lstat` clause nor the parent clause); not RC6 (no `git check-ignore` call). The path stays a member of the sets other paths are compared with (RC3's P-4 clause, RC5's "is tracked"). Discovery follows the same rule: when D125's link clause holds for a brief path, its `ignored` clause is not evaluated and no `git check-ignore` call is made for that path. A tracked legacy page D139 does not read (a symbolic link at the page path or above it inside the range) is not an input of 0010-S45 (E3 (a)), so it is no op's `from` and its destination is not checked; its `symlink` line is D139's, the same (path, token) RC1 would print for it |
 | E5 | Every UP-E14 line names the path that was checked: a `to` or a declaration file for RC1–RC3 and RC6 on it; `target-exists` names the `from`, then the `to`. U57's cell reads "both legacy pages and both destinations (four lines)" |
+| E6 | Where `<slug>` or `<name>` stands inside a longer path in a canonical sentence (`platform/challenge/<slug>/index.md`, `platform/challenge/<slug>/challenge.yaml`, `platform/challenge/<name>/index.md`), it is printed with `jsonValue`'s escaping and without its two quotes, so an ordinary slug prints as the sentence is written here and a control character never reaches the terminal raw. A value that stands alone, such as the path after the token, keeps its quotes |
 
 #### Codes added
 
@@ -3624,9 +3625,10 @@ under the standing authorization quoted in that ticket's Comments.
 ## Revision 2.9 (2026-12-10, T-0081 stage 5)
 
 Wording only; no new decision, no row added or removed. U-§4 gains the subsection "Erratum, revision 2.9
-(E1–E5)": E1 (range checks run only when 0010-S45 returned move ops), E2 (one line per path and token; the
+(E1–E6)": E1 (range checks run only when 0010-S45 returned move ops), E2 (one line per path and token; the
 first `to` in UTF-16 order for `target-exists`), E3 (a page the walk finds untracked is `ignored` or `alias`
-and is no move op's `from`), E4 (RC1 is final for a path) and E5 (every UP-E14 line names the path checked).
+and is no move op's `from`), E4 (RC1 is final for a path), E5 (every UP-E14 line names the path checked) and E6 (a slug or name inside a
+longer path in a canonical sentence is printed escaped, without quotes).
 Three passages are edited in place: the paragraph under the transform's signature (`files` holds the tracked
 paths 8a read from disk by path, D139; E3 (a)), the CW-E14 sentence (every `git check-ignore` call 8a makes;
 E3 (c)) and matrix row U57 (both legacy pages and both destinations, four lines; E5). Step 8's "range checks
