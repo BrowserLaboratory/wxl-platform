@@ -4,7 +4,7 @@
 // rule failures (CW-E10), setup questions (S1-S6's prompts, reasons and summary lines, CW-E05,
 // CW-E06, CW-E12, CW-E15), git steps (CW-W01-W03), "Next steps" lines (N1-N8), and the failure
 // and signal paths (CW-E09, CW-E11, CW-E14, CW-W05). Every UP-* text (0006's upgrade path:
-// UP-E01-E13, UP-I01, UP-A1-A15) likewise begins with its code, in both tables
+// UP-E01-E14, UP-I01, UP-A1-A16) likewise begins with its code, in both tables
 // (`upgrade-messages.test.mjs` checks the whole UP-* set).
 
 import { jsonValue, posixCommand, posixQuoteWord, formatDirectoryArg, hasControlChar, jsonStringifyEscaped } from './text.mjs'
@@ -299,9 +299,10 @@ export const en = {
   'UP-E08': ({ tag, remedies }) =>
     `UP-E08: the tag ${jsonValue(tag)}'s archive comment is not 40 lowercase hexadecimal characters; the commit the tag names could not be read.` +
     (remedies ? ` ${recordedBaseRemediesText('en', 'unchecked')}` : ''),
-  // T-0027 increment 1 (traceability.md "Codes", attention items UP-A1-UP-A16; T-0081 added
-  // UP-A16): a fixed description per code, never per-instance (report R3 prints the path
-  // next to the code, and for UP-A16 also the key, not inside this text) -- so every one of these takes no fields at all, trivially safe
+  // traceability.md "Codes", attention items: UP-A1-UP-A12 from T-0027 increment 1, UP-A13-UP-A15
+  // from later tickets (each with its own comment below), UP-A16 from T-0081: a fixed description
+  // per code, never per-instance (report R3 prints the path next to the code, and for UP-A16 also
+  // the key, not inside this text) -- so every one of these takes no fields at all, trivially safe
   // under `language.test.mjs`'s shared `ARGS` object: a function that never destructures anything
   // can never throw on a missing field.
   'UP-A1': () => `UP-A1: a conflict was written, marked with three labels (range, the base version, the target version).`,
@@ -368,12 +369,18 @@ export const en = {
   // not read in full (traceability.md's own wording for this code; no code path exercises that
   // last clause -- see the ticket's coverage report). Nothing is written in the range before
   // step 9, so there is nothing to restore (unlike UP-E09).
-  // `detail` is the underlying error's own text (a read error of o/b/t, or a `runGit` rejection
-  // for `merge-file`) -- absent for `MergeFileError` (U57's own "exited outside 0-127" case),
-  // which keeps its fixed wording instead.
-  'UP-E11': ({ path, detail }) =>
+  // Three cases. `detail` is the underlying error's own text (a read error of o/b/t, or a `runGit`
+  // rejection for `merge-file`). `reason` is a fixed reason id given instead of an error text:
+  // `'not-regular-file'` is D139's non-regular kind (a tracked page of the teacher's range that is
+  // neither a file nor a link). With neither, `MergeFileError` (U57's own "exited outside 0-127"
+  // case) keeps its fixed wording.
+  'UP-E11': ({ path, detail, reason }) =>
     `UP-E11: planning the merge failed at ${jsonValue(path)}: ` +
-    (detail !== undefined ? jsonValue(detail) : `git merge-file did not finish normally.`),
+    (reason === 'not-regular-file'
+      ? `not a regular file.`
+      : detail !== undefined
+        ? jsonValue(detail)
+        : `git merge-file did not finish normally.`),
   // J6, D11, D18 (T-0061): the base read from range.json is not the commit upstream's tag names.
   'UP-E12': ({ version, recordedCommit, tagCommit }) =>
     `UP-E12: range.json records version ${jsonValue(version)} with commit ${jsonValue(recordedCommit)}, ` +
@@ -523,8 +530,9 @@ export const zhTW = {
     `UP-E09：` +
     (signal !== undefined ? `收到訊號（${jsonValue(signal)}）後停止套用合併結果` : `套用合併結果時在 ${jsonValue(path)} 失敗：${jsonValue(detail)}`) +
     `；靶場可能已經被部分改動。請執行 ${restoreCommandLine()} 還原到 HEAD。`,
-  'UP-E11': ({ path, detail }) =>
-    `UP-E11：規劃合併時在 ${jsonValue(path)} 失敗：` + (detail !== undefined ? jsonValue(detail) : `git merge-file 沒有正常結束。`),
+  'UP-E11': ({ path, detail, reason }) =>
+    `UP-E11：規劃合併時在 ${jsonValue(path)} 失敗：` +
+    (reason === 'not-regular-file' ? `不是一般檔案。` : detail !== undefined ? jsonValue(detail) : `git merge-file 沒有正常結束。`),
   'UP-E12': ({ version, recordedCommit, tagCommit }) =>
     `UP-E12：range.json 記錄的版本是 ${jsonValue(version)}、commit 是 ${jsonValue(recordedCommit)}，` +
     `但上游的 tag ${jsonValue(`v${version}`)} 指向 commit ${jsonValue(tagCommit)}，所以記錄的 base 不是上游的發布版。` +

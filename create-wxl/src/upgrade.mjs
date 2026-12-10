@@ -1,8 +1,11 @@
 // The upgrade path (0006-S1, traceability.md "Step order"): `run.mjs` dispatches here once
-// `parseArgvStrict` reports `mode === 'upgrade'` (Command grammar). Step 7 ends by building both
-// pristine ranges (base, then target); step 8 plans the merge (merge-plan.mjs), step 9 applies
-// it (merge-apply.mjs), and step 10 removes the run's temporary directories and prints the
-// report (upgrade-report.mjs).
+// `parseArgvStrict` reports `mode === 'upgrade'` (Command grammar). Step 7 builds both
+// pristine ranges (base, then target) and ends with 7a and 7b (U-§4 "Step order, amended"): in 7a a
+// target in the legacy layout is UP-E14 `target-layout`; in 7b B's move is applied inside B's
+// temporary directory (B'). Step 8 first plans the teacher's range move and runs RC1-RC6 (8a,
+// layout-move-range.mjs), then plans the merge on B', T and o' (merge-plan.mjs, D94); step 9
+// applies both (merge-apply.mjs); step 10 removes the run's temporary directories and prints the
+// report, now including R6 (upgrade-report.mjs).
 
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { buildGitEnv } from './git-env.mjs'
@@ -388,8 +391,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   // message and own cleanup.
   // T-0081: step 7 ends with 7a (a target still in the old layout is UP-E14, `target-layout`) and
   // 7b (B's own move into B', applied inside B's temporary directory; a base that cannot be moved
-  // is UP-E14 on the base side, a write failure there is CW-E09). Both come after the repeated
-  // checks above and before step 8.
+  // is UP-E14 on the base side, a write failure there is CW-E09). Both run after both pristine ranges
+  // are built (below: after the repeated checks and both `applyPristine` calls) and before step 8.
   const baseRef = baseFromRecord ? `refs/tags/v${baseVersion}` : (baseCommit ?? `refs/tags/v${baseVersion}`)
   const baseDownload = await downloadArchive({
     io,
@@ -545,12 +548,15 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     try {
       for (const from of fromPaths) {
+        // A signal raised meanwhile stops before the next operation (`SignalAbort`, rethrown below).
+        guard.throwIfRaised()
         const full = join(baseTmpDir, ...from.split('/'))
         await deps.fs.unlink(full).catch((err) => {
           throw tagReportPath(err, full)
         })
       }
       for (const { path, content, mode } of writes) {
+        guard.throwIfRaised()
         const full = join(baseTmpDir, ...path.split('/'))
         try {
           await deps.fs.mkdir(dirname(full), { recursive: true })
@@ -592,7 +598,7 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   } catch (err) {
     // U62 (D142): a read or `lstat` error of 8a ends the run at once with UP-E11, no UP-E14 line.
     if (!(err instanceof PlanningError)) throw err
-    io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail }) + '\n')
+    io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail, reason: err.reason }) + '\n')
     await cleanupTmpDirs(deps, tmpDirs)
     return 1
   }
@@ -626,9 +632,10 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
     // T-0027 increment 18 (U57): `git merge-file` exited outside 0-127 -- planning failed, so
     // nothing from step 9 ever runs; UP-E11 names the path.
     // `PlanningError` is the same planning failure, with the underlying error's own text
-    // (`err.detail`) added -- a read error of o/b/t, or a `runGit` rejection for `merge-file`.
+    // (`err.detail`) added -- a read error of o/b/t, or a `runGit` rejection for `merge-file` -- or,
+    // as the third case, D139's non-regular kind given as a reason (`err.reason`), not as an error text.
     if (err instanceof MergeFileError || err instanceof PlanningError) {
-      io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail }) + '\n')
+      io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail, reason: err.reason }) + '\n')
       await cleanupTmpDirs(deps, tmpDirs)
       return 1
     }

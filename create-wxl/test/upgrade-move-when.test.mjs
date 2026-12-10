@@ -373,7 +373,8 @@ describe('U90 case 5 / U92 (fix round): a recorded primaryLocale is never overwr
 })
 
 describe('8a (fix round): a range with no legacy page reads no page (U-§4 step 8 "if any", D139)', () => {
-  it('a new-layout range with a tracked dangling link platform/en/link.md -> exit 0, no readFile of any platform/ page, no R6 move line', async () => {
+  // Needs a symbolic link: skipped on Windows.
+  it.skipIf(process.platform === 'win32')('a new-layout range with a tracked dangling link platform/en/link.md -> exit 0, no readFile of any platform/ page, no R6 move line', async () => {
     const fixture = await buildMoveFixture({ range: NT, base: NT, target: NT, rangeJson: recordFor(BASE_COMMIT) })
     let tmpRoot
     try {

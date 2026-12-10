@@ -143,7 +143,8 @@ describe('UP-E14 and UP-A16 texts (U105)', () => {
 })
 
 describe('R3 with UP-A16 (U48)', () => {
-  const A16 = en['UP-A16']()
+  const A16 =
+    "UP-A16: a translation brief's declaration differed from the English brief's; challenge.yaml holds the English brief's value, or no value where the English brief had none."
   it('sorted by path, then key; the key printed escaped', () => {
     const attention = [
       { code: 'UP-A16', path: 'platform/zh-TW/challenge/s1/index.md', key: 'number' },
@@ -168,7 +169,9 @@ describe('R3 with UP-A16 (U48)', () => {
       { code: 'UP-A16', path: 'platform/zh-TW/challenge/mine/index.md', key: 'tags' },
     ]
     const r3 = withPrefix(linesOf(report('en', { attention })), 'R3:')
-    expect(r3[r3.length - 1]).toBe('R3: ' + en['UP-A12']())
+    expect(r3[r3.length - 1]).toBe(
+      "R3: UP-A12: upstream changed files pnpm fork:init writes. After resolving every attention item, rerun pnpm fork:init with the range's original arguments; for a range with a deploy workflow, this also refreshes it.",
+    )
   })
 })
 

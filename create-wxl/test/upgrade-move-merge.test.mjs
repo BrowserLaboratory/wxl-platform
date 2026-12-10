@@ -190,11 +190,13 @@ describe.skipIf(skipModes)('U32: modes (skipped on win32 and as root: no per-fil
   })
 
   it("U32 (2): T changes platform/en/guide/a.md (T's file 0644) -> the destination is still 0755", async () => {
-    await withModes(NT72, async (fixture, result) => {
+    await withModes(NT72, async (fixture, result, before) => {
       expect(result.exitCode).toBe(0)
       expect(await readFile(join(fixture.root, 'platform', 'en', 'guide', 'a.md'), 'utf8')).toBe(T72)
       expect(await modeOf(fixture, 'platform', 'en', 'guide', 'a.md')).toBe(0o755)
       expect(await modeOf(fixture, 'platform', 'zh-TW', 'challenge', 's1', 'index.md')).toBe(0o600)
+      expect((await rootVerify(fixture, ['rev-parse', 'HEAD'])).stdout).toBe(before.head)
+      expect((await rootVerify(fixture, ['diff', '--cached', '--name-only'])).stdout).toBe('')
     })
   })
 })

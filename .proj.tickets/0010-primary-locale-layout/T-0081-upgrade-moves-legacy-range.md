@@ -40,8 +40,8 @@ this epic (R31).
 crossing run that moves the teacher's range), D106, D109, D120, D125, D139, D142; and the base-side
 UP-E14 lines without the token's sentence (U-§4, from the self-check).
 
-Spec: `spec.en.md` revision 2, AC-44, AC-46–AC-52, AC-54, AC-60, and AC-10's close-out rows;
-`traceability.md` revision 2, D91–D112, D120, D125, D139, D142, constraint T4, U-§1, U-§4 (step
+Spec: `spec.en.md` revision 2 (amended through traceability revision 2.9), AC-44, AC-46–AC-52, AC-54, AC-60, and AC-10's close-out rows;
+`traceability.md` revision 2.9 (erratum E1-E6 in U-§4), D91–D112, D120, D125, D139, D142, constraint T4, U-§1, U-§4 (step
 order, discovery, split and range checks, codes, canonical sentences, report, `range.json`),
 "Overridden contracts › Area U", "Trust boundaries › Area U", "Stage 8 plan › Area U"; 0006's
 traceability for the rows it amends.
@@ -73,12 +73,12 @@ undone exactly by the restore commands; every stop happens before anything is wr
 - [x] U110, U111: UP-A12 in a crossing run, none from the old home page (AC-51, which this ticket
   closes; U112–U116, U145, U152 are T-0077's)
 - [x] U120–U124: the restore commands and signals after a moved run (AC-52)
-- [ ] U135, U137: the GLOSSARY's 設定紀錄 and 搬家 state D105's three conditions; the READMEs'
+- [x] U135, U137: the GLOSSARY's 設定紀錄 and 搬家 state D105's three conditions; the READMEs'
   upgrade section (AC-54)
 - [ ] B88, B89: OQ-024 closed and the release-note input, at the epic's close-out (AC-10, which this
   ticket closes; B84–B87 and B90 are T-0077's)
 - [ ] V-U1–V-U5 (AC-60), as below
-- [ ] "Overridden contracts › Area U", except the `ANCHOR_PATHS` and `PLATFORM_HOME_RELS` rows
+- [x] "Overridden contracts › Area U", except the `ANCHOR_PATHS` and `PLATFORM_HOME_RELS` rows
   (T-0077's), change only as stated; every existing `upgrade-*.test.mjs` case passes unchanged
   except the fixtures of 0006 U21, 0006 U24 and 0006 U69 that the table names
 
@@ -96,11 +96,11 @@ branch needs the user's approval first; the temporary ranges are deleted afterwa
 
 ## 給使用者（zh-TW）
 
-T-0077 之後上游已是新版面，還在舊版面的靶場建置不起來。這張票讓 `pnpm range:upgrade` 替老師搬家（T4）：看檔案判斷老師的靶場與上游舊版是不是舊版面；把上游舊版先搬成新版面再做三方合併；把老師的英文頁面移進 `platform/en/`、從英文說明頁抽出題目宣告寫成 `challenge.yaml`、刪掉翻譯說明頁裡的宣告欄位；只有三個條件都成立時才在設定紀錄記下主語系 `en`：從舊版面的上游版本升級、老師的靶場還在舊版面而真的搬了家、而且設定紀錄還沒記主語系；報告多一段 R6 列出所有搬家，翻譯與英文宣告不一致時列 UP-A16；遇到無法安全搬家的情況，在寫入任何檔案之前以 UP-E14 停下。還原指令與訊號處理維持 0006 的保證。GLOSSARY 的設定紀錄與搬家兩句、README 的升級段落也在這張票改；它是這個 epic 票號最大的一張票，所以也帶 epic 收尾的 OQ-024 結案與 release note 素材；如果有別張票比它晚合併，這兩列就移到那張票。帶著這兩列的票如果比 T-0080 晚合併，它就是建置區最後一張票，第 8 階段要再把 V-B1–V-B7 全部跑一次。第 8 階段用已發布的 `create-wxl@3.0.0` 建一個帶老師自己題目的靶場，再用這張票推上去的 commit 打包升級，另外測兩個沒有 `range.json` 的 fork；推分支前會先問你。要確認的決策：D96、D100、D102、D105、D106、D109、D120、D125、D139、D142。
+T-0077 之後上游已是新版面，還在舊版面的靶場建置不起來。這張票讓 `pnpm range:upgrade` 替老師搬家（T4）：看檔案判斷老師的靶場與上游舊版是不是舊版面；把上游舊版先搬成新版面再做三方合併；把老師的英文頁面移進 `platform/en/`、從英文說明頁抽出題目宣告寫成 `challenge.yaml`、刪掉翻譯說明頁裡的宣告欄位；只有三個條件都成立時才在設定紀錄記下主語系 `en`：從舊版面的上游版本升級、老師的靶場還在舊版面而真的搬了家、而且設定紀錄還沒記主語系；報告多一段 R6 列出所有搬家，翻譯與英文宣告不一致時列 UP-A16；遇到無法安全搬家的情況，在寫入任何檔案之前以 UP-E14 停下。還原指令與訊號處理維持 0006 的保證。GLOSSARY 的設定紀錄與搬家兩句、README 的升級段落也在這張票改；它是這個 epic 票號最大的一張票，所以也帶 epic 收尾的 OQ-024 結案與 release note 素材；如果有別張票比它晚合併，這兩列就移到那張票。帶著這兩列的票如果比 T-0080 晚合併，它就是建置區最後一張票，第 8 階段要再把 V-B1–V-B7 全部跑一次。第 8 階段用已發布的 `create-wxl@3.0.0` 建一個帶老師自己題目的靶場，再用這張票推上去的 commit 打包升級，另外測兩個沒有 `range.json` 的 fork；推分支前會先問你。要確認的決策：D96、D100、D102、D105、D106、D109、D120、D125、D139、D142，以及 base 側的 UP-E14 行不附 token 的說明句（U-§4）。依 erratum 2.9（E1、E4）：靶場同時有內容問題與路徑問題時，第一次升級只列出內容問題，修好後再跑一次才看得到路徑問題；路徑上有符號連結時，同一路徑的其他問題也要等連結移除後的下一次才會列出。
 
 ## Test plan (stage 5)
 
-Approved (2026-12-10): draft 3, under the user's standing authorization, after the user confirmed erratum 2.9 in person twice (see Comments). Drafted against `main` at `e3f4cd6` (T-0076–T-0079 landed) and T-0080's branch head `2aaaf12` (`traceability.md` revision 2.8 there; every `traceability.md` line number below is that head's). Columns follow `docs/agents/workflow.md` stage 5; conventions as in T-0077's plan. One line per claimed row (84 area U rows, B88, B89), then the contract rows, then stage 8 (V-U1–V-U5). Area U run rows live in create-wxl's own vitest suite (`create-wxl/vitest.config.mjs`, `test/**/*.test.mjs`). Draft 2 resolved the review's P0/P1 findings; draft 3 resolves the recheck's two P1 (E3, E4, U51, U63). What each draft changed is listed at the end.
+Approved (2026-12-10): draft 3, under the user's standing authorization, E1-E5 as draft 2 stated them confirmed by the user in chat on 2026-12-10 (「都照建議」); to draft 3's added sentences the user's reply was 「痛一」, which the parent read as 「同意」 and told the user so in its next message; no correction received by 2026-12-11 (see Comments, 2026-12-10). Drafted against `main` at `e3f4cd6` (T-0076–T-0079 landed) and T-0080's branch head `2aaaf12` (`traceability.md` revision 2.8 there; every `traceability.md` line number below is that head's). Columns follow `docs/agents/workflow.md` stage 5; conventions as in T-0077's plan. One line per claimed row (84 area U rows, B88, B89), then the contract rows, then stage 8 (V-U1–V-U5). Area U run rows live in create-wxl's own vitest suite (`create-wxl/vitest.config.mjs`, `test/**/*.test.mjs`). Draft 2 resolved the review's P0/P1 findings; draft 3 resolves the recheck's two P1 (E3, E4, U51, U63). What each draft changed is listed at the end.
 
 ### Entry conditions
 
@@ -109,7 +109,7 @@ Approved (2026-12-10): draft 3, under the user's standing authorization, after t
 - `pnpm --dir create-wxl install --frozen-lockfile && pnpm --dir create-wxl test` needs Node >= 22.13 (this machine: v22.22.3). Baseline on `e3f4cd6`, this machine: `npx vitest run test/run-git.test.mjs` in `create-wxl/` gives 29 passed, 1 failed: "on win32, finds git.exe through a case-insensitive Path variable" (`test/run-git.test.mjs:682`, `result.code` is `null`), environmental. "Green" below means the create-wxl suite with exactly that one failure and no other; the baseline is re-measured on the `main` the branch is cut from.
 - The full suites are run by the parent's suite step, one at a time, after a disk-space check (the T-0077 run hit `ENOSPC`).
 
-### Erratum 2.9 (proposed text for `traceability.md` U-§4)
+### Erratum 2.9 (as proposed; applied as `traceability.md` U-§4 "Erratum, revision 2.9 (E1–E6)", E6 added 2026-12-11)
 
 | Id | Clarification | Why it is needed (evidence) | Checked against |
 |---|---|---|---|
@@ -159,7 +159,7 @@ Approved (2026-12-10): draft 3, under the user's standing authorization, after t
 - New helper `create-wxl/test/helpers/move-fixtures.mjs` (no existing helper edited). **LB** (legacy B, the matrix's tree, bytes fixed here): `platform/index.md` = `# Home\n\nline A\nline B\nline C\n`; `platform/guide/a.md` = `# A\n\nline 1\nline 2\nline 3\nline 4\nline 5\n`; `platform/challenge/s1/index.md` = `---\ntitle: S1\nlayout: challenge\nnumber: 1\nbackend: flask\ntags: [ a, b ]\n---\n\n# S1\n\nbody 1\nbody 2\nbody 3\n`; `platform/challenge/s1/src/app.py` = `print('s1')\n`; `platform/zh-TW/challenge/s1/index.md` = `---\ntitle: 甲\nlayout: challenge\nnumber: 1\nbackend: flask\ntags: [ a, b ]\n---\n\n# 甲\n\n內文 1\n內文 2\n內文 3\n`; all over `PRISTINE_FIXTURE`. **NT** (new T) is written by hand, not derived: `platform/en/index.md`, `platform/en/guide/a.md` (bytes as LB's), `platform/en/challenge/s1/index.md` = `---\ntitle: S1\nlayout: challenge\n---\n` + body, `platform/challenge/s1/challenge.yaml` = `number: 1\nbackend: flask\ntags: [ a, b ]\n`, `platform/challenge/s1/src/app.py`, `platform/zh-TW/challenge/s1/index.md` = `---\ntitle: 甲\nlayout: challenge\n---\n` + body. One guard case (no row) asserts that applying `planLayoutMove(LB)`'s ops to LB gives NT's `platform/` files byte for byte. **LR** (legacy teacher) is LB committed in a `makeRangeRepo` repository (o ≡ b) with `range.json` `{"upstream":{repository, version: "3.0.0", commit: BASE_COMMIT}}` unless a row says otherwise. Target version `3.1.0`, target commit `FIXED_COMMIT`, as `upgrade-record.test.mjs` does.
 - LR's three destinations under `platform/en/`, in UTF-16 order, are **EN3** = `"platform/en/challenge/s1/index.md"`, `"platform/en/guide/a.md"`, `"platform/en/index.md"`.
 - **NW** ("nothing written") is the matrix's definition: `git status --porcelain=v1 --untracked-files=all` empty (apart from what the fixture itself left ignored), every tracked file equal to `HEAD` (`snapshotTree` before and after), `range.json` bytes unchanged, no `create-wxl-upgrade-` entry under `tmpRoot`.
-- Every expected stderr and stdout line is a literal in the test, written in full from U-§4's canonical sentences; none is built by calling `messages.mjs`. `E14(side, token, path)` below stands for that full line, for example `UP-E14: the range cannot be moved to the locale-folder layout (target-exists): "platform/guide/a.md"; "platform/en/guide/a.md" already exists. Move or delete it, commit, and run upgrade again.` The path a line names follows E5; lines are sorted by path (UTF-16), then by U-§4's token order (D96).
+- Every expected stderr and stdout line is a literal in the test, written in full from U-§4's canonical sentences; none is built by calling `messages.mjs`. `E14(side, token, path)` below stands for that full line, for example `UP-E14: the range cannot be moved to the locale-folder layout (target-exists): "platform/guide/a.md"; "platform/en/guide/a.md" already exists. Move or delete it, commit, and run upgrade again.` The path a line names follows E5; lines are sorted by path (UTF-16), then by U-§4's token order (D96). (Stage 6 note: U85 is the one exception. Its row replays upgrade-merge.test.mjs U17 verbatim, so its six 0006 R3 lines and the UP-A12 line are built from `en` and `jsonValue` as U17 builds them. They are 0006 sentences, not U-§4 sentences.)
 - New test files (existing `upgrade-*.test.mjs` cases stay as they are, see the contract rows): `upgrade-move-report.test.mjs` (unit), `upgrade-move-when.test.mjs`, `upgrade-move-merge.test.mjs`, `upgrade-move-record.test.mjs`, `upgrade-move-mismatch.test.mjs`, `upgrade-move-stops.test.mjs`, `upgrade-move-restore.test.mjs`, all under `create-wxl/test/`. Production seams: `messages.mjs` (`UP-E14`, `UP-A16`), `upgrade-report.mjs` (`buildReport` + `moveOps`, `primaryLocaleWritten`, `crossing`), `merge-plan.mjs` (`planMerge` reading o′), `merge-apply.mjs` (`applyMerge` with move ops, D102 modes, D105's append), `upgrade.mjs` (7a, 7b, 8a), and one new module for 8a's discovery and RC1–RC6 (`src/layout-move-range.mjs`, name at `/tdd`; `package.json` `files` ships `src` whole). Run rows are observed only through `run(['upgrade', …], io, deps)`.
 - Symbolic-link, FIFO and mode cases are skipped on `win32` (and modes as root) with the reason, as `helpers/snapshot.mjs` `skipModes` does. A link fixture points at a tracked file or directory outside `platform/` (`docs-x/`, `docs-en/`, `docs-zh/`), so the range is clean at step 4; each row states what the target holds.
 
@@ -353,7 +353,7 @@ V-U1–V-U5 also observe T-0077's S51, S52, A12, A16 and B84. Each group is run 
 
 ### Open items
 
-1. **Erratum 2.9 (E1–E5 above).** E1–E5 as draft 2 stated them were approved by the user in chat on 2026-12-10 (「都照建議」). Draft 3 adds sentences the user has not seen: E1 names D139's `symlink` among the discovery failures; E3 (a)–(c) amend the transform-input paragraph (`traceability.md:1378-1381`) and the CW-E14 sentence (`:1541-1542`) and state where RC4 and RC3's third clause fire; E4 makes an RC1 failure final for its path, applies the same to D125's link clause, and says a link page is no op's `from`. Each was checked against D96, D125, D139, D142 and RC1–RC6 (the table's last column). Proposed: the user approves these sentences with the plan table. E1's cost stands: a teacher with both a content failure and a range failure needs two runs; E4 adds the same kind of cost for a second failure at a path behind a link.
+1. **Erratum 2.9 (E1–E5 above).** E1–E5 as draft 2 stated them were approved by the user in chat on 2026-12-10 (「都照建議」). Draft 3 adds sentences the user has not seen: E1 names D139's `symlink` among the discovery failures; E3 (a)–(c) amend the transform-input paragraph (`traceability.md:1378-1381`) and the CW-E14 sentence (`:1541-1542`) and state where RC4 and RC3's third clause fire; E4 makes an RC1 failure final for its path, applies the same to D125's link clause, and says a link page is no op's `from`. Each was checked against D96, D125, D139, D142 and RC1–RC6 (the table's last column). The user's reply to these sentences was 「痛一」, read by the parent as 「同意」 and told to the user; no correction received by 2026-12-11. E1's cost stands: a teacher with both a content failure and a range failure needs two runs; E4 adds the same kind of cost for a second failure at a path behind a link.
 2. **U68 (b) and the disk walk.** `upgrade-aliases.test.mjs:137` tracks `Platform/teacher.md` on a case-insensitive file system and must stay exit 0 with UP-A15. Proposed: the walk enumerates names with `readdir` from the range root and compares them literally, so a directory stored as `Platform` is not walked; this is what "Trust boundaries › Area U" B4 states. U55 case 1 is consistent with it: there the directory is stored as `platform`. No spec change.
 3. **GLOSSARY wording.** Neither of U135's quoted sentences is on `main`, and 設定紀錄 says 「主語系目前由老師自己記進去」. Proposed: 設定紀錄 gains U135's sentence verbatim and its older clause becomes 「其他情況的主語系由老師自己記進去」; 搬家 gains 「從舊版面的上游版本升級而搬家、而且還沒記主語系的靶場，升級會把主語系記成英文」. Shown to the user in the stage 6 review.
 4. **VM10 clauses of U9, U151 and U140.** The create-wxl suite cannot run `challenge:validate`. Proposed: the run rows assert the resulting tree, and the VM10 consequence is cited from Y31 (`tests/challenge-validate.test.ts:679-710`) and S76 (b) in the coverage table.
@@ -394,6 +394,95 @@ V-U1–V-U5 also observe T-0077's S51, S52, A12, A16 and B84. Each group is run 
 | U54 case 2 | The submodule holds only `kept.txt`; RC5 and RC6 pass | `upgrade-submodule.test.mjs:36-46`; `git check-ignore` exit 1 measured | No: the array is unchanged; the fixture detail was missing |
 | T-0080 facts | Head `2aaaf12`, still revision 2.8; `diff main --stat` names 22 files; cited line numbers moved by one | `git -C .claude/worktrees/t0080 rev-parse --short HEAD`; `git diff main --stat` | Yes: draft 2 said `3ed2be8` and 24 files |
 | Waves 8 and 9 | D125 and U153 move to wave 8; wave 9 re-runs U51 and U153 | U51 case 5 and U53 case 4 (wave 8) need D125 | Yes: draft 2 added D125 in wave 9, after rows that need it |
+
+## Stage 6 review
+
+Reviewed on 2026-12-11 with the project `code-review` skill. Full findings:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0081.md`; one disposition per finding:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0081-disposition.md`.
+
+**Surface.** Committed layer, base and merge-base `f44a364`, HEAD `128bfaf` (branch
+`tickets/T-0081/upgrade-moves-legacy-range`), three captured diffs (source, tests, docs and records); this ticket file
+excluded as the record. Entry: `status: review`. Acceptance criteria are not ticked by this section; the parent ticks
+U135 and U137 and the contract row after reading the check.
+
+**Method.** `harness-reviewer` (Opus 5.5, high), read-only, Read/Glob/Grep only. Standards was split by file group
+(G1 source, G2 tests, G3 docs and records) and Spec by requirement area (A, B, C, D). Every finding was classed by the
+fixed rule stated at the top of the disposition file (the same as T-0077's to T-0080's). One fix round followed (a
+behaviour batch, a tests batch, a docs batch); a checker then read only the fixed items.
+
+**Counts.** 116 findings: Standards 71 (0 high, 9 medium, 62 low), Spec 45 (0 high, 4 medium, 41 low). Dispositions:
+46 fixed in this ticket, 40 quality-only cleanup not taken, 21 not a defect, 1 decided under the standing
+authorization (B-02), 8 another ticket or step (G3-11, G3-19, A-3, A-4, A-9, B-05, B-11, C-5).
+
+**The worst issue on each axis.** Standards, G3-02: the README's pointer for a range already at the target version
+sent a new-layout range to the manual steps whose step 7 writes `"primaryLocale": "en"`, which would change its root
+locale. Spec, B-04: on macOS a tracked page stored on disk with an NFD name was read by the 8a walk as untracked and
+stopped the run with `alias`, although AC-47 says an NFD name causes no stop.
+
+**What was fixed in behaviour (each red first, then green).**
+
+- G1-01: the UP-E11 line for a page that is not a regular file no longer ends in an English detail
+  (`PlanningError` carries a reason, both message tables render it).
+- G1-11: 7b calls `guard.throwIfRaised()` before each `unlink` and each mkdir/writeFile pair, so after a signal no
+  new file-system operation starts (0005's rule, inherited by 0006).
+- G1-13, B-03, C1 (one defect): a page whose parent inside the range is a link is token `symlink` and is not read
+  (D139, E4); U154 (e).
+- B-01: a declaration file beside a tracked legacy English brief that is a link or a gitlink is left out of the
+  transform's `files`, so it no longer prints the wrong token or hides other failures; U50 (6), with the paragraph under
+  the transform's signature and the revision 2.9 note updated.
+- B-04: a page tracked as NFC and stored as NFD no longer stops a run on macOS; U56 (2b), darwin only.
+- B-07: a read error of RC3's two listings is UP-E11 and not CW-E14; U62 (3).
+
+Test-only and comment-only fixes (G2-01, G2-02, G2-04, G2-06, the G1 and Spec comment items) and the docs fixes
+(GLOSSARY, both READMEs, traceability, this ticket's records) are in the disposition file and in the three fix-round
+Comments entries.
+
+**Stage 6 reading of U135, U137 and the contract row's comment half** (Spec group D's findings and the fixes; the
+reviewer ran no tests):
+
+- U135: GLOSSARY.md's 設定紀錄 entry holds D105's sentence word for word and the old 「主語系目前由老師自己記進去」 is
+  gone; the 搬家 entry holds one sentence naming 「從舊版面的上游版本升級」, 「搬家」 and 「還沒記主語系」; neither entry
+  says every moved range records `en`. The four U135 greps print 1, 1, 0, 1 and the glossary and sentence-map run is
+  `351 passed (351)` (command in the docs fix-round Comment). The new **locale-folder layout** entry (G2-13) carries one
+  point still open (below).
+- U137: all nine items are in README.md and README.en.md, and the headings the pointer names exist. The reading found
+  four wording defects (D-1 the crossing condition covers `--from <commit>` too, D-2 the primaryLocale sentence, D-3
+  not a defect, D-4 the declaration keys removed from translation briefs) and the docs batch fixed D-1, D-2 and D-4;
+  G3-01, G3-02, G3-03 and G3-05 were fixed with them. The U137 literal-by-literal table is in the docs fix-round
+  Comment; one row of it is open (G3-16, below).
+- The contract row's comment half: the `planMerge` JSDoc, the M5 comment, the merge-apply.mjs header, the step 7
+  comment, `buildRangeJson`'s comment and the comment above 'UP-A1' were found to match their 'Now' column, except
+  four places the reading named (D-6 and A-5 the step 7 comment, D-7 and C-3 the `applyMerge` JSDoc and header, D-8 a
+  changed D10 comment that stage 6 rejects, D-11 the UP-A1 comment); all were fixed. The call-site RC5 comment in
+  layout-move-range.mjs is not a contract row and is open (below).
+
+**Open after the checker (listed to the user, none closed).** No P0 and six P1: (1) B-06 with G1-12, the RC5 call-site
+comment contradicts B-01's code; (2) G3-17 with B-07, the coverage table's stops row still says a read error of
+`listFilesRecursive` is a raw CW-E14; (3) B-01's docs half with G3-13 and G3-14, the revision 2.9 note credits B-01's
+stage 6 exception to the stage 5 approvals; (4) G2-13, the `_新造詞_` declaration coins a term without an instruction
+and its history sentence is false; (5) G3-22, the keep-or-drop Comment is the executor's draft and the list is yet to
+be shown to the user; (6) G3-16, the U137 table row for a non-crossing move lists a line the grep does not give. P2
+items and the full text are in the disposition file's "After the checker".
+
+## Stage 7 security review
+
+Reviewed on 2026-12-11 with the project `security-review` skill (`.claude/skills/security-review/SKILL.md`). Report:
+`.proj.specs/0010-primary-locale-layout/review/security-T-0081.md` (zh-TW).
+
+- Surface: base `f44a364`, HEAD `128bfaf`; the committed layer is the whole review. The stage 6 fix round's `src/`
+  changes (C1's parent-link check, B-04, B-07, G1-11, G1-01) were not re-read by a stage 7 reviewer.
+- Method: one candidate reviewer listed 15 candidates (C1 to C15) without judging them; each candidate then went to an
+  independent false-positive judgement. All `harness-reviewer`, read-only (Read, Glob, Grep); nothing was executed.
+- Result: **0 confirmed, 15 rejected as false positives.** The runtime surface is 8a's range planning, 7b's move of the
+  base, step 9's deletions and writes and the `range.json` append; every input is the teacher's own range or an upstream
+  archive, and every output goes through `jsonValue`.
+- Residuals handled elsewhere (not stage 7 defects): C1 is a real spec deviation (D139, E4) and was fixed in stage 6
+  (G1-13, B-03); C5 (a recursive YAML alias ends as CW-E14, not UP-E14 `frontmatter`) is a candidate ticket for the
+  epic close-out; C2 and C9 (partial writes) are undone by the restore commands by design, and C2's file/directory
+  prefix conflict goes to OPEN-QUESTIONS; C3, C4 and C12 are file-system limits inherited from 0006's P-9 and B1, B4;
+  C11 (links on Windows with `core.symlinks=false`) is a scope decision for the close-out.
+- This is not a claim that the whole project is secure.
 
 ## Comments
 
@@ -521,7 +610,7 @@ Rows done: U110, U111, U2 (cases 1 and 2), R6 count line with 0 at the `buildRep
 - **Side effect accepted.** The D120 redirects line now prints in every crossing run; no existing `upgrade-*` case has a legacy B, so none changed.
 - **Commands (from `create-wxl`).** The six `upgrade-move-*` files: Test Files 6 passed, Tests 64 passed. `test/upgrade-report.test.mjs test/upgrade-signals.test.mjs`: 2 files, 34 passed (unchanged). Whole `./node_modules/.bin/vitest run`: Test Files 1 failed | 45 passed (46); Tests 1 failed | 960 passed | 1 skipped (962); the one failure is the known `run-git.test.mjs` win32 case (948 + 12 new). `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/` lists exactly `upgrade-aliases`, `upgrade-messages`, `upgrade-report` (the files that earlier waves edited). Not committed; no AC checkbox or status edit.
 
-### (executor, stage 5, wave 3, fix round)
+### 2026-12-11 (executor, stage 5, wave 3, fix round)
 
 - **P1 on U2 (cases 1 and 2): accepted.** Verified by mutation that both cases stayed green without 7b, because an unmoved B only shows as one UP-A12 R3 line (and the R4 crossing line), which `expectOnlyRangeJsonChanged` did not assert.
 - **Change.** One line added in `expectOnlyRangeJsonChanged` in `create-wxl/test/upgrade-move-when.test.mjs`: `expect(result.stdoutLines.filter((l) => l.startsWith('R3:'))).toEqual([])`. No production change.
@@ -846,33 +935,37 @@ The known failure was the only failure. No test failed in a file this branch did
 
 #### Coverage report (hard rule 2, at the close of this ticket's stage 5)
 
-Commands: the six steps above, and per file, from `create-wxl/`: `./node_modules/.bin/vitest run --reporter=verbose test/<file>.test.mjs`
-for each of the ten files below (one run each, in the same session). The ten file totals add up to 254 tests
-(11+16+25+10+15+40+5+74+31+27), of which 252 passed and 2 skipped; the other 36 files of step 2 hold the remaining 837 of its 1091
-(836 passed and the 1 known failure). Row ids follow "Test plan (stage 5)". The plan labels
-almost every run row 0010-S44; the table splits them by the module each file exercises: S44 `upgrade.mjs` step 7-9 and the move run,
-S45 `layout-move.mjs` / `layout-move-range.mjs` (the transform and the range checks), S46 `upgrade-report.mjs` and report text, S47 `messages.mjs`.
-Per-file counts: `upgrade-aliases` 11 (10 passed, 1 skipped), `upgrade-messages` 16, `upgrade-move-merge` 25, `upgrade-move-mismatch` 10,
-`upgrade-move-record` 15, `upgrade-move-report` 40, `upgrade-move-restore` 5, `upgrade-move-stops` 74 (73 passed, 1 skipped),
-`upgrade-move-when` 31, `upgrade-report` 27.
+Commands: the six steps above (measured at the close of stage 5), and per file, re-measured on 2026-12-11 after the stage 6 fix
+rounds, from `create-wxl/`: `for f in upgrade-aliases upgrade-messages upgrade-move-merge upgrade-move-mismatch upgrade-move-record
+upgrade-move-report upgrade-move-restore upgrade-move-stops upgrade-move-when upgrade-report upgrade-signals; do
+./node_modules/.bin/vitest run --reporter=verbose test/$f.test.mjs; done` (one run each, in the same session). The eleven file totals
+add up to 268 tests (11+17+25+10+15+40+5+79+31+27+8), of which 266 passed and 2 skipped (the stops file's U57 plan case and the
+aliases file's U68 (c)); on darwin the other skips below do not apply. The 837 of step 2's 1091 that lie in other files were measured
+at stage 5 and are not re-measured here. Row ids follow "Test plan (stage 5)". Seam labels are the plan's: 0010-S44 for the run rows (U48 is S44 for its run and S46 for its unit), 0010-S46 for report units, 0010-S47 for `UP_ARGS`.
+Per-file counts: `upgrade-aliases` 11 (10 passed, 1 skipped), `upgrade-messages` 17, `upgrade-move-merge` 25, `upgrade-move-mismatch` 10,
+`upgrade-move-record` 15, `upgrade-move-report` 40, `upgrade-move-restore` 5, `upgrade-move-stops` 79 (78 passed, 1 skipped),
+`upgrade-move-when` 31, `upgrade-report` 27, `upgrade-signals` 8.
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| 0010-S44 when the move happens (U1-U10, U13, U151; U100, U110, U111, U123, U124, U60 cases 1-5) | `create-wxl/test/upgrade-move-when.test.mjs`, 31 tests in the file (includes the "fixtures guard (no row)" case) | not measured (no coverage provider installed) | AC-44, AC-47, AC-49, AC-51 | none |
-| 0010-S44 modes, plan, merge and apply (U32, U70-U85, U102, U149, U83) | `upgrade-move-merge.test.mjs`, 25 | not measured | AC-48 | the file's U32 cases are skipped on win32 and as root (they ran here as non-root on darwin) |
-| 0010-S44 `range.json` (U90-U94, U140, U143) | `upgrade-move-record.test.mjs`, 15 | not measured | AC-49 | none |
-| 0010-S44 restore and signals (U120-U122) | `upgrade-move-restore.test.mjs`, 5 | not measured | AC-52 | none here for U123 and U124, which sit in `upgrade-move-when` and `upgrade-move-stops` |
-| 0010-S45 mismatches (U40-U46, U48 run, U49) | `upgrade-move-mismatch.test.mjs`, 10 | not measured | AC-46, AC-50 | none |
-| 0010-S45 range checks and stops (U50-U63, U144, U148, U153, U154, U64 halves; E1, E3, E4) | `upgrade-move-stops.test.mjs`, 74 (73 passed, 1 skipped) | not measured | AC-47, AC-50 | skipped on this machine: U57 "fold collision of two legacy pages" plan case (`LR plus tracked platform/Guide.md and platform/guide.md`, reason "needs a case-sensitive file system: two names differing only in case"); it runs on CI's ubuntu legs, its red was never observed here. U55 ran here (APFS is case-insensitive). The call sites wave 9 lists as unpinned by any row: the `at()` wrapping of the walk's `readdir`/`lstat` of `platform`, `stat` of a link, D125's `hasSymlinkInPath` and `existsByLstat`, RC1's `hasSymlinkInPath`, RC5's `destinationBlocked`, and `listFilesRecursive` of B' and T in RC3's set (a read error there is a raw error, CW-E14, not UP-E11) |
-| 0010-S44 / 0010-S45 aliases (U68, existing; the file gained the contract edits only) | `upgrade-aliases.test.mjs`, 11 (10 passed, 1 skipped) | not measured | AC-47 | skipped: U68 (c) "(c, Windows only) a real 8.3 short name GITIGN~1 for .gitignore" (reason "Windows only: a real 8.3 short name"); the Windows legs of CI's `fork-init-cross-os` run it |
-| 0010-S46 report (U48 unit, U101, U103, U104 unit, U107, U138, U105 cases) | `upgrade-move-report.test.mjs`, 40 | not measured | AC-50 | none |
+| 0010-S44 when the move happens (U1-U10, U13, U151; U90/U92 fix-round cases, U100, U104, U110, U111) | `create-wxl/test/upgrade-move-when.test.mjs`, 31 tests in the file (includes the "fixtures guard (no row)" case) | not measured (no coverage provider installed) | AC-44, AC-49, AC-50, AC-51, AC-52 (U124 via U10) | VM10 and the hook clause are cited, not run here: Y31 at `tests/challenge-validate.test.ts:680` (the comment naming Y31; its `describe('Y31'` is at :681) and S76 (b) at `tests/pre-commit-sh.test.ts:1914`, both at f44a364, unchanged on this branch (open item 4). U5 and U6 passed before the implementation by design: they pin D92's order (step 6 ends the run before any move) and fail only if the move runs before step 6. Skipped on win32 (ran here on darwin): the 8a (fix round) tracked dangling link case (`upgrade-move-when.test.mjs:377`). Cases with no plan row: '8a (fix round): a range with no legacy page reads no page' and 'U90 case 5 / U92 (fix round)' |
+| 0010-S44 modes, plan, merge and apply (U32, U70-U85, U102, U149, U83) | `upgrade-move-merge.test.mjs`, 25 | not measured | AC-48, AC-50, AC-52 | the file's U32 cases are skipped on win32 and as root (they ran here as non-root on darwin). Case with no plan row: 'M6 at a stripped brief' (addition, D94) |
+| 0010-S44 `range.json` (U90-U94, U140, U143) | `upgrade-move-record.test.mjs`, 15 | not measured | AC-49, AC-52 | VM10 and the hook clause are cited, not run here: Y31 at `tests/challenge-validate.test.ts:680` (the comment naming Y31; its `describe('Y31'` is at :681) and S76 (b) at `tests/pre-commit-sh.test.ts:1914`, both at f44a364, unchanged on this branch (open item 4) |
+| 0010-S44 restore and signals (U120-U123 (U123 (1), (2) here); U124 spread over when (U10) and stops (U60, U50 case 1)) | `upgrade-move-restore.test.mjs`, 5 | not measured | AC-52 | none |
+| 0010-S44 mismatches (U40-U46, U48 run, U49) | `upgrade-move-mismatch.test.mjs`, 10 | not measured | AC-46, AC-50 | none |
+| 0010-S44 range checks and stops (U50-U63, U60 cases 1-5 and fix-round cases, U144, U148, U153, U154, U64 halves; E1, E3, E4) | `upgrade-move-stops.test.mjs`, 79 (78 passed, 1 skipped); stage 6 fix round "behaviour" added U154 (b) zh-TW, U154 (e) (D139's parent clause: `lstat` of `platform/guide` reports a link), U50 (6), U56 (2b), U62 (3) (the 74 of stage 5 plus these five), see Comments | not measured | AC-47, AC-50 | skipped on this machine: U57 "fold collision of two legacy pages" plan case (`LR plus tracked platform/Guide.md and platform/guide.md`, reason "needs a case-sensitive file system: two names differing only in case"); it runs on CI's ubuntu legs, its red was never observed here. U55 ran here (APFS is case-insensitive) and skips on case-sensitive legs. U56 (2b) (:987) is skipped off darwin and also when `core.precomposeunicode` is off (it ran here on darwin). Skipped on win32 (they ran here on darwin; `skipIf` lines of the file at this commit): U50 (6) :333, U59's (E6) ESC case :409, the U51 describe :494, U144 (3) :700, (3b) :704, the `.each` :763 and (7) :793, U153's 'links (non-Windows)' :890, U52 :929 and U154 (c) :1284. The call sites wave 9 lists as unpinned by any row: the `at()` wrapping of the walk's `readdir`/`lstat` of `platform`, `stat` of a link, D125's `hasSymlinkInPath` and `existsByLstat`, RC1's `hasSymlinkInPath`, and RC5's `destinationBlocked`. Covered since stage 6: B-07 wrapped the `listFilesRecursive` listings of B' and T in RC3's set with `at()`, and U62 (3) pins UP-E11 for them |
+| 0010-S44 / 0010-S45 aliases (U68, existing; the file gained the contract edits only) | `upgrade-aliases.test.mjs`, 11 (10 passed, 1 skipped) | not measured | none (Overridden contracts, U69 fixture row) | skipped: U68 (c) "(c, Windows only) a real 8.3 short name GITIGN~1 for .gitignore" (reason "Windows only: a real 8.3 short name"); the Windows legs of CI's `fork-init-cross-os` run it |
+| 0010-S46 report (U48 unit, U101, U103, U104 unit, U105 equality cases, U107, U138) | `upgrade-move-report.test.mjs`, 40 | not measured | AC-50 | none |
 | 0010-S46 contract (U108) | `upgrade-report.test.mjs`, 27 (existing cases; only the "24 codes" list and its title edited) | not measured | AC-50 | none |
-| 0010-S47 messages (U105 tables, U106 `UP_ARGS`) | `upgrade-messages.test.mjs`, 16 (existing cases; `UP_ARGS` gained `UP-E14`, `UP-A16`) | not measured | AC-50 | none |
+| 0010-S47 messages (U106 `UP_ARGS`) | `upgrade-messages.test.mjs`, 17 (existing cases; `UP_ARGS` gained `UP-E14`, `UP-A16`; the count includes the case the stage 6 fix round added) | not measured | AC-50 | none |
+| 0010-S44 signals (U28 existing; stage 6 fix round added "SIGINT during step 7b's move of the base (T-0081)", G1-11) | `upgrade-signals.test.mjs`, 8 | not measured | AC-52 | none |
 | Existing `upgrade-*.test.mjs` cases unchanged (contract row 1) | the other create-wxl files, green in step 2 (1088 passed) | not measured | AC-44-AC-52 | the one known environment failure in `run-git.test.mjs`, not touched by this branch |
-| Nothing outside create-wxl regresses (contract row 3) | root `pnpm test --run`, 155 files, 7505 passed | not measured | AC-23 | none |
-| U135 GLOSSARY 設定紀錄 and 搬家; U137 the READMEs' upgrade section; contract reading row | no unit (wave 11 scratch checks; `tests/unit/site/glossary.test.ts` and its sentence map green inside step 3); prose audit PASS | not measured | AC-54, AC-10 | stage 6 grep and reading; `README.en.md` is not scanned by the prose audit |
-| V-U1-V-U5 and the V-B rerun | no unit | not measured | AC-60 | stage 8 |
-| B88 (OQ-024 closed), B89 (release-note input) | no unit | not measured | AC-54, AC-10 (criterion 10 and 11) | close-out, after stage 8 |
+| Nothing outside create-wxl regresses (contract row 3) | root `pnpm test --run`, 155 files, 7505 passed | not measured | none (contract row) | none |
+| U135 GLOSSARY 設定紀錄 and 搬家; U137 the READMEs' upgrade section; contract reading row | no unit (wave 11 scratch checks; `tests/unit/site/glossary.test.ts` and its sentence map green inside step 3); prose audit PASS | not measured | AC-54 | stage 6 grep and reading; `README.en.md` is not scanned by the prose audit |
+| V-U1-V-U5 and the V-B rerun | no unit | not measured | AC-60, AC-55 (V-B rerun) | stage 8 |
+| B88 (OQ-024 closed), B89 (release-note input) | no unit | not measured | AC-10 | close-out, after stage 8 |
+
+Corrected in stage 6 (2026-12-11) per the parent's close-of-stage-5 entry.
 
 ### 2026-12-11 (parent, close of stage 5)
 
@@ -908,3 +1001,166 @@ Per-file counts: `upgrade-aliases` 11 (10 passed, 1 skipped), `upgrade-messages`
   - Every plan seam is present: S44/S45/S46/S47 run and unit rows, existing tests, root suite, the stage 6 contract reading (folded into the U135/U137 row), stage 8 and close-out.
   - Skipped rows: U57's plan case (case-sensitive FS) and U68 (c) (Windows 8.3) are named correctly. The U32 win32/root skip is noted. Other platform-conditional skips are not named, for example the symbolic-link cases of U51, U153 and U144 on win32, and U55 on case-sensitive CI legs. They ran here, but on other platforms they skip.
   - The plan has no rows for three cases that the table counts in the file totals without naming: 'M6 at a stripped brief (addition, D94)' in merge, '8a (fix round): a range with no legacy page reads no page' in when, and 'U90 case 5 / U92 (fix round)' (four cases) in when, while the record row claims U90–U94 only in upgrade-move-record.
+
+### 2026-12-11 (executor, stage 6 fix round, behaviour)
+
+Items G1-01, G1-02, G1-03, G1-04, G1-05, G1-06, G1-07, G1-11, G1-12, G1-13, A-5, D-6, D-7, D-8, D-11, B-01, B-03, B-04, B-06, B-07, C-3, C1. Not committed. Commands run from `create-wxl/` with `./node_modules/.bin/vitest run <file>`.
+
+Red then green (each red line recorded before the change):
+
+| Item | Test | Red line at HEAD | Green |
+|---|---|---|---|
+| G1-01 | `upgrade-move-stops.test.mjs` U154 (b) en, tightened to the full line; U154 (b) zh-TW (new); `upgrade-messages.test.mjs` "UP-E11 with reason not-regular-file ..." (new, both languages) | zh-TW: `Received: "UP-E11：規劃合併時在 "platform/guide/a.md" 失敗："not a regular file""`; en: `... failed at "platform/guide/a.md": "not a regular file"` | `PlanningError(path, detail, reason)`, `err.reason` passed in the 8a and 8b catches, both UP-E11 entries render `not-regular-file` first |
+| C1, B-03, G1-13 | U154 (e), wrapped `lstat` of `<root>/platform/guide` reports a link, `readFile` recorded | `AssertionError: expected [ …(12) ] to not include '/private/var/folders/…'` (the page was read before RC1) | `hasSymlinkInPath` before the page's `lstat`, no read |
+| B-01 | U50 (6), tracked link `platform/challenge/s1/challenge.yaml` to `docs-x/s1.yaml` (skipped on win32: committing a link needs a privilege there) | mutation check (the new `slug !== undefined &&` clause disabled by `false &&`): test red, `- Expected + Received`, reverted; the file's own diff shows the clause back | declaration file left out of `files` when linked or gitlinked beside a tracked legacy English brief |
+| B-04 | U56 (2b), NFD page committed, skipped unless darwin and the index holds the NFC name | `expect(result.exitCode).toBe(0)`: `Expected 0, Received 1` (one `alias` line naming the NFD path) | `trackedByNfc` map plus the `dev`/`ino` test in `walkFailures` |
+| B-07 | U62 (3), `readdir` of B' with `withFileTypes` rejects EACCES after `step-8` | `Received: "CW-E14: an unexpected error happened: "EACCES: permission denied"."` | `at(baseDir, ...)` and `at(targetDir, ...)` around both listings |
+| G1-11 | `upgrade-signals.test.mjs` "SIGINT during step 7b's move of the base (T-0081)" | `AssertionError: expected [ …(12) ] to deeply equal []` (12 unlink, mkdir and writeFile calls after the signal) | `guard.throwIfRaised()` before each unlink and each mkdir/writeFile pair in 7b |
+
+Comment-only, no test: G1-02 (`grep -n 'UP-E01-E14, UP-I01, UP-A1-A16' create-wxl/src/messages.mjs` finds line 7), G1-03 and A-5 (`upgrade-report.mjs` header and `buildR4Lines` JSDoc, order checked against `buildR4Lines`), G1-04, D-7, G1-07 and C-3 (`merge-apply.mjs`), G1-05, G1-12 and B-06 (`layout-move-range.mjs`), G1-06, A-5 (3) and D-6 (`upgrade.mjs`), D-8 (`git diff f44a364 -- create-wxl/src/merge-plan.mjs` shows no `ls-files` comment line any more; the `readIndex` JSDoc stays), D-11 (`messages.mjs`).
+
+Records: traceability.md, the paragraph under the transform's signature and the revision 2.9 note now say that every other tracked path under `platform/` is listed by path only and name the linked or gitlinked declaration-file exception (B-01); the coverage report's U154 row names case (e) as D139's parent clause.
+
+Deviations from the instructions (not new decisions):
+
+- G1-13 says to assert exactly `[E14('symlink', PAGE)]` for U154 (e). The walk also reports the linked folder, so the test asserts `[E14('symlink', 'platform/guide'), E14('symlink', PAGE)]`, the order B-03 names (UTF-16 path order); C1 asks for the lines derived from the fixture. Only `platform/guide/a.md` is tracked under that folder in LR.
+- B-01's optional gitlink test was not added; its code path (`submodulePaths.has(path)`) has no test of its own.
+
+Whole `create-wxl` suite after the batch: `./node_modules/.bin/vitest run` -> 1 failed, 1095 passed, 2 skipped (1098); the one failure is the known environment failure `run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable". `upgrade-move-stops.test.mjs` alone: 78 passed, 1 skipped (79). `prose-audit` not run: no README or `platform/` page changed.
+
+### 2026-12-11 (executor, stage 6 fix round, tests)
+
+Test-only batch; no `src/` change remains (each mutation was reverted and the file compared byte for byte with its backup).
+
+- G2-01: `test/upgrade-move-when.test.mjs`, the 8a "tracked dangling link" case, is now `it.skipIf(process.platform === 'win32')` with `// Needs a symbolic link: skipped on Windows.` above it. Proof: `cd create-wxl && ./node_modules/.bin/vitest run test/upgrade-move-when.test.mjs` -> 31 passed (0 skipped on darwin). Mutation: `src/layout-move-range.mjs` line 20 set to `const trackedLegacy = true` -> `1 failed | 30 passed (31)`, the 8a case red; reverted. Docs batch: add this case to the coverage table's list of platform-conditional skips (G3).
+- G2-02: reason comments added above 8 skipIf lines in `test/upgrade-move-stops.test.mjs` (U51, (3), (3b), (6) `.each`, (7), 'links (non-Windows)', U52 with `// Needs a symbolic link: skipped on Windows.`; U154 (c) with `// mkfifo is POSIX-only: skipped on Windows.`). No condition or title changed; `git diff -U0` shows only added comment lines for these. The line numbers in the instruction were 11 lower than the file's (the earlier batches moved them); the matching lines were found by their `skipIf`. E6 and U32 untouched.
+- G2-04: `test/upgrade-move-report.test.mjs` U48 uses literal `A16` and a literal `R3: UP-A12: ...` line, typed from the U-§4 text. Mutation: one word of en `UP-A16` in `src/messages.mjs` -> `2 failed | 38 passed (40)` (U105 'UP-A16, en and zh-TW' and U48 'sorted by path, then key'); one word of en `UP-A12` -> `1 failed | 39 passed (40)` ('UP-A12 stays last'). Both reverted.
+- G2-06: `test/upgrade-move-merge.test.mjs` U32 (2) now takes `before` and asserts HEAD unchanged and an empty `diff --cached --name-only`. Mutation: `git add platform/en/guide/a.md` at the top of the callback -> U32 (2) red with `expected 'platform/en/guide/a.md\n' to be ''`; reverted.
+
+Proof after the batch: `./node_modules/.bin/vitest run test/upgrade-move-when.test.mjs test/upgrade-move-merge.test.mjs test/upgrade-move-stops.test.mjs test/upgrade-move-report.test.mjs` -> 4 files passed, 174 passed | 1 skipped (175). `prose-audit` not run: no README or `platform/` page changed.
+
+### 2026-12-11 (executor, stage 6 fix round, docs)
+
+Items G2-03, G2-13, G3-01, G3-02, G3-03, G3-05, G3-10, G3-12, G3-13, G3-14, G3-15, G3-16, G3-17, G3-18, G3-21, G3-23, D-1, D-2, D-4, B-12; G3-22 is the parent's entry below. Not committed. No `src/` or test file touched, so no red line and no mutation check apply.
+
+- G2-03: the stage 6 note is appended to the Conventions bullet ("Every expected stderr and stdout line is a literal"). Proof: `grep -n "en\['" create-wxl/test/upgrade-move-merge.test.mjs` finds lines 544-551 in the working tree (542-549 at HEAD `128bfaf`; the tests batch added two lines above them): `UP-A2`, `UP-A1`, `UP-A5`, `UP-A3`, `UP-A4`, `UP-A6` and `UP-A12`, which are U85's replay of U17. The other `en['...']` hits are in `upgrade-move-report.test.mjs` (lines 22, 81, 112, 118, 121, 128, 137) and call the message function as the function under test, so none is an expected value. Deviation recorded, as G2-03 asks: U85 builds six 0006 R3 lines and the UP-A12 line from `en` and `jsonValue`.
+- G2-13: GLOSSARY.md gained, directly after **legacy layout（舊版面）** and before **layout move（搬家）**, the entry below. The glossary test was red with the entry as instructed (`locale-folder layout（語系資料夾版面） ... breaks the corpus rule: the Traditional Chinese term 「語系資料夾版面」 occurs nowhere in this project's own Chinese prose and the entry carries no 新造詞 declaration`; 330 passed, 1 failed), because the term occurs only in message strings and tests, not in the corpus the test reads. I added the glossary's own declaration line, in the form the other coined entries use, and nothing else; then `pnpm exec vitest run tests/unit/site/glossary.test.ts` -> 331 passed (331). This is a deviation from "no new decision": see needs_user in the executor's report.
+  - Entry as written: `**locale-folder layout（語系資料夾版面）**:` / 「每個頁面都放在某個語系資料夾裡的靶場內容排法，和舊版面相對；搬家就是把靶場從舊版面換成語系資料夾版面。」 / `_新造詞_: 本表新立。此前只出現在升級與驗證的訊息字串和變更紀錄裡，對外文件沒有這個詞。`
+- G3-01, G3-02, G3-03, G3-05, D-1, D-2, D-4: README.md and README.en.md edited as instructed. Notes: G3-05's ":228 (twice)" is one occurrence in `README.en.md` (`grep -n 'upstream release' README.en.md` now finds only :207, :218, :239, the older loose uses); G3-01 already wrote "version" at :227. D-1's two code lines: `create-wxl/src/upgrade.mjs:654` is `appendPrimaryLocale: baseMove.legacy && rangeMove.legacy,` and `:716` is `crossing: baseMove.legacy,` (the instruction's :647 and :709 are the same two lines at an earlier numbering); both depend on B's and the range's content only. Proof: `grep -c 'R4 多兩行' README.md` -> 0; `grep -c 'R4 adds two lines' README.en.md` -> 0; `grep -c 'old-layout upstream release\|old-layout release' README.en.md` -> 0; `python3 scripts/prose-audit/run.py README.md GLOSSARY.md` -> `1 files scanned`, `README.md: 0 blocking, 8 advisory`, verdict PASS (the script scans README.md only; README.en.md is not scanned). Read against D91, D92, D105, D106, D120 (traceability.md:150, :151, :164, :165, :179), U9 and U151 (:2478, :2483 before this batch).
+- G3-10, B-12 (one edit): U63's first cell and the Revision 2.9 note edited in `traceability.md` ("Four passages", the row added to the list). B-12's own cell text ("RC4/RC6 ... E3 (c)") and G3-10's differ; G3-10's is used, whose E3 reference is "E3 (b), (c)" in the cell and "E3 (b)" in the note, as the instruction states. Proof: `grep -n '^| U63 ' .proj.specs/0010-primary-locale-layout/traceability.md | grep -c RC4` -> 0; `grep -c '^| D1[0-9][0-9] ' .proj.specs/0010-primary-locale-layout/traceability.md` -> 55.
+- G3-12, G3-13, G3-14: erratum table and Revision 2.9 note edited as instructed. Proof: `sed -n '/^#### Erratum, revision 2.9/,/^#### Codes added/p' .proj.specs/0010-primary-locale-layout/traceability.md | grep -c 'Draft\|traceability.md:'` -> 0.
+- G3-15, G3-23: the ticket's plan header, open item 1, spec line, erratum heading and zh-TW section edited as instructed; the plan table's body is untouched.
+- G3-17, G3-18: the coverage table is corrected in place (see the line under it). Counts: see the coverage report's per-file counts, re-measured after this round (stops 79, messages 17, signals 8). Citations checked: `sed -n 680,681p tests/challenge-validate.test.ts` shows the comment `// Y31: the primary brief is missing (VM10) ...` at :680 and `describe('Y31', () => {` at :681 (the instruction's "`describe('Y31'` at 680" is one line off; both lines are cited); `sed -n 1914p tests/pre-commit-sh.test.ts` shows the title `S76 (b): the zh-TW fixture with %s in the working tree: an en-only new challenge is refused with VM10 ...`; `git diff --stat f44a364 HEAD -- tests/challenge-validate.test.ts tests/pre-commit-sh.test.ts` prints nothing. The `skipIf` lines the instruction cites (:398, :482, :687 ...) are at :333, :409, :494, :700, :704, :763, :793, :890, :929, :1284 in the file now (`grep -n skipIf create-wxl/test/upgrade-move-stops.test.mjs`); the table cites the current lines. Per file ids: `grep -o 'U[0-9]\{1,3\}' create-wxl/test/upgrade-move-when.test.mjs | sort -u` -> U1-U10, U13, U90, U92, U100, U104, U110, U111, U151; `upgrade-move-restore.test.mjs` -> U17, U85, U120-U123. The when file also skips its 8a dangling-link case on win32 (the tests batch's G2-01); the table names it. Per-file counts, rerun once each: when 31 passed; stops 78 passed, 1 skipped (79); merge 25 passed. The table's stops row keeps its "74 (73 passed, 1 skipped)" count, the fix-round total 79 stays in the row.
+- G3-21: corrections to earlier wave entries (the wave entries are not rewritten). Wave 7 (:609): the fixtures come from `git show v3.1.1:platform/challenge/selected-excerpts/index.md` (2550 bytes) and `git show v3.1.1:platform/zh-TW/challenge/selected-excerpts/index.md` (2254 bytes); `git show v3.1.1:<path> | cmp - create-wxl/test/fixtures/layout-move/selected-excerpts/en-index.md` and `.../zh-TW-index.md` both print nothing (identical); `wc -c` of the two fixtures is 2550 and 2254. Wave 6 (:597): `tests/challenge-validate.test.ts:680-711` at f44a364 (file unchanged on the branch; the plan's :679-710 is one line earlier because :679 is blank). Wave 9 (:716): `traceability.md:1566` at cdf9623 (`git show cdf9623:.proj.specs/0010-primary-locale-layout/traceability.md | sed -n 1566p` prints the `alias` canonical row). Wave 3 fix round heading (:524): date 2026-12-11 (`git log -1 --format='%h %ci' 44f3984` -> `44f3984 2026-12-11 01:11:31 +0800`); the heading now reads `### 2026-12-11 (executor, stage 5, wave 3, fix round)`.
+
+G3-16: wave 11's `glossary-check.py` and `readme-check.py` results are not reproducible: the scripts are not in the repository. Commands that are, run on the working tree at `128bfaf` with this batch's uncommitted edits:
+
+1. Glossary baseline: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/sentence-map.test.ts` -> `Test Files  2 passed (2)`, `Tests  351 passed (351)`. The instruction's expected figure is 344 at `128bfaf`; this batch adds the G2-13 entry (the glossary test alone went 330 -> 331 with it), and I did not re-measure the unedited baseline because the rules forbid stashing or checking out.
+2. U135 (each `grep -c` on GLOSSARY.md): `'從舊版面的上游版本升級而搬家、而且還沒有記主語系的靶場，會記成英文'` = 1; `'其他情況的主語系由老師自己記進去'` = 1; `'主語系目前由老師自己記進去'` = 0; `'從舊版面的上游版本升級而搬家、而且還沒記主語系的靶場，升級會把主語系記成英文'` = 1.
+3. U137, `grep -n -F -- '<literal>' README.md` / `README.en.md`. Line numbers are those of the working tree at the stage 6 fix round and are fixed by the commit that follows this entry. The parent ran each row's command again on 2026-12-11; the only hit that differed from the first record is the last row's README.md hit at 265 (that line holds no `zh-TW` literal now); the last row's line 219 reads `…主語系維持不變，沒有記的話就是 `zh-TW`…`:
+
+| Plan item | zh-TW literal: lines in README.md | English literal: lines in README.en.md |
+|---|---|---|
+| move decided by content (D91) | `看的是靶場的檔案，不看版本號`: 217 | `decides by the range`: 224 |
+| R6 | `R6`: 217, 221 | `R6`: 224, 228 |
+| UP-A16 | `UP-A16`: 217 | `UP-A16`: 224 |
+| D92's sentence and PL-E08 | `PL-E08`: 219, 285 | `PL-E08`: 226, 294 |
+| R4 redirects line (D120) | `redirects:generate`: 161, 220, 249, 333, 339 | `redirects:generate`: 161, 227, 258, 342, 348 |
+| R4 UP-A12 line (D106) | `UP-A12`: 220 | `UP-A12`: 227 |
+| pointer | `搬到語系資料夾`: 219, 257 | `Moving to the locale folders`: 226, 266 |
+| `en` recorded only when the range was legacy (D105) | `"primaryLocale": "en"`: 221, 267 | `"primaryLocale": "en"`: 228, 276 |
+| other primary locale needs a brief (U140) | `補上那個語系的說明頁`: 222, 223 | `needs a brief in that locale`: 229, 230 |
+| a non-crossing move keeps the primary locale (U9, U151) | ``zh-TW` ``: 219, 223, 237, 238, 252 (219: `…主語系維持不變，沒有記的話就是 `zh-TW`…`) | ``zh-TW` when none``: 226, 230 |
+
+### 2026-12-11 (parent, stage 6 keep or drop)
+
+The parent's dispositions, under the user's standing authorization (quoted above), by the rule that an executor's implementation decision or an added case is kept when it pins a rule the spec already states and changes no plan row; listed to the user in chat on 2026-12-11.
+
+| Item (entry, line at `128bfaf`) | Rule it pins | Disposition |
+|---|---|---|
+| Wave 2 decisions (:495) (1): the 7b strip write mode 0o644, a move 0o755 only when `op.mode & 0o111`, a declare 0o644 | D102 | keep |
+| Wave 2 decisions (:495) (2): an unlink failure tagged like a write failure | CW-E09 names the B′ source | keep |
+| Wave 2 fix round's two base-side sort/dedupe cases (:505) | D96, E2 | keep |
+| Wave 3's 'R6 count line of a crossing run with no move op' describe (:516) | D106, U2 | keep |
+| Wave 5's 'M6 at a stripped brief' describe (:570) | D94 | keep |
+| Wave 7's UP-A12 `.vitepress/config.mts` case (:627) | D107, U59 | keep |
+| Wave 8's U144 (3b) `platform/.x.md` (:676) | B4 exclusions | keep |
+| The when-file's '8a (fix round): a range with no legacy page reads no page' and 'U90 case 5 / U92 (fix round)' cases (:910) | U-§4 step 8 "if any", D139; D105, B3 | keep |
+| GLOSSARY entry locale-folder layout（語系資料夾版面）, added in stage 6 for G2-13 | the term the upgrade's UP-E14 sentences print (U-§4 canonical sentences); AGENTS.md: update GLOSSARY in the change that adds a term | keep |
+
+### 2026-12-11 (executor, stage 6 fix round, records)
+
+Files only; no `src/` or test file touched, so no red line and no mutation check apply. Not committed. Written:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0081.md` (the 116 findings verbatim, by group, with counts),
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0081-disposition.md` (the fixed rule, counts, one row per
+finding, one row per security candidate, "After the checker"), `.proj.specs/0010-primary-locale-layout/review/security-T-0081.md`
+(zh-TW), and this ticket's "Stage 6 review" and "Stage 7 security review" sections. Sources: the review JSON in the
+session scratchpad, the triage, the three fix reports and the check, all as given by the parent; the outcome texts
+come from those, not from re-running the checks.
+
+Commands and results (run in the worktree):
+
+- `grep -c '^#### ' .proj.specs/0010-primary-locale-layout/review/code-review-T-0081.md` -> `116`.
+- Row count of the disposition file by its first table cell and fifth column (a short script, not kept): review rows
+  116 = 46 fixed in this ticket + 40 quality-only cleanup + 21 not a defect + 8 another ticket or step + 1 decided
+  under the standing authorization; security candidate rows 15 = 8 not a defect + 4 another ticket or step + 2
+  quality-only cleanup + 1 fixed in this ticket. These match the counts in the disposition file and in "Stage 6 review".
+- The six P1 items the checker left are listed in the disposition file's "After the checker" and again in "Stage 6
+  review"; none is closed by this batch. Their evidence commands: `sed -n 31,41p` and `sed -n 190,193p
+  create-wxl/src/layout-move-range.mjs` (item 1), `git grep -l 語系資料夾版面` (item 4), `grep -n -F '`zh-TW`' README.md`
+  (item 6; the checker's result 219 223 237 238 252).
+- Acceptance criteria are not ticked here.
+
+### 2026-12-11 (parent, stage 6 and 7 dispositions; 依使用者授權核准)
+
+The dispositions of the 116 stage 6 findings and the 15 stage 7 candidates were made by the parent session under the
+user's standing authorization (2026-11-17) by the fixed rule written at the top of
+`code-review-T-0081-disposition.md` ((a) behaviour or message differs from a row, (b) a test or tool fails or asserts
+the wrong thing, (c) an approved plan row is not covered or cannot fail, (d) a shipped document, message or comment is
+false or contradicts its row, (e) a documented standard is breached; smells, duplication, naming and hardening beyond
+a row are quality-only cleanup). Counts: 46 fixed in this ticket, 40 quality-only cleanup not taken, 21 not a defect,
+1 decided under the standing authorization, 8 another ticket or step; security: 0 confirmed, 15 false positives.
+
+Decided by the parent, not by a rule alone:
+
+- B-02: accepted as E1's stated cost. A tracked destination page makes the transform return `target-exists`, and E1 then
+  runs no range check, so the teacher may need one more run to see a second kind of failure. No code or test change.
+- The 「痛一」 record: the plan header says that E1-E5 as draft 2 stated them were confirmed by the user in chat on
+  2026-12-10 (「都照建議」) and that to draft 3's added sentences the user's reply was 「痛一」, which the parent read as
+  「同意」 and told the user so in the next message; no correction was received by 2026-12-11. That is what the record says
+  and no more (G3-15). The reading is the parent's, stays listed here, and the user may still correct it.
+- G1-13, B-03 and security C1 are one defect and class as a spec deviation, fixed in stage 6 (not a security finding).
+  The expected lines of U154 (e) follow B-03 and C1, `[E14('symlink','platform/guide'), E14('symlink', PAGE)]`, because
+  the walk also reports the linked folder; G1-13's single line was not used. The checker found this correct and asks the parent to confirm the reading.
+- C5 (recursive YAML alias, CW-E14 instead of UP-E14 `frontmatter`) is a candidate ticket; C2's prefix conflict, B-05,
+  C-5, C11, A-3, A-4 and A-9 go to OPEN-QUESTIONS or the epic close-out; B-11 is checked at the PR's CI.
+
+Not decided here, and listed plainly: the six P1 items of the checker (disposition file, "After the checker"). In
+particular G2-13 (whether to coin 語系資料夾版面 with a `_新造詞_` declaration) and G3-22 (the keep-or-drop list above
+this entry, which every row recommends keeping) need the user, and this entry does not claim the list was shown to the
+user. Every item in this entry is to be listed to the user before the stage closes.
+
+### 2026-12-11 (parent, after the stage 6 fix check: six P1 closed by the parent; 依使用者授權核准)
+
+The checker left six P1, all in comments, documents and records; the parent closed each directly, one fix round only. Nothing is committed. No behaviour or test assertion changed.
+
+1. B-06 and G1-05 (`create-wxl/src/layout-move-range.mjs`): the RC5 call-site comment now says that RC1 is final for a path (E4), that every tracked `to` is the transform's input so "is tracked" is decided by the transform's `target-exists`, except a declaration file that is a symbolic link, lies under a linked parent inside the range, or is a gitlink path (8a leaves it out of `files`, B-01; RC1 or the gitlink check reports it), and that RC5 therefore tests `lstat` and parents only. The `planRangeMove` JSDoc is a parameter list and a separate "Returns" sentence naming the three shapes the code returns: `{ failures }`, `{ legacy: false, ops: [], mismatches: [] }` and `{ legacy: true, ops, mismatches }` (checked at the `return` lines of `planRangeMove` and `layout-move.mjs:315, 415, 418`). Proof: `node --check create-wxl/src/layout-move-range.mjs` -> ok.
+2. Coverage report: the stops row moves `listFilesRecursive` of B' and T from "unpinned" to covered (B-07; U62 (3) pins UP-E11); U56 (2b) (darwin only, also skipped when `core.precomposeunicode` is off) is in the skip list; the when file's 8a dangling-link case (:377, win32) was already named and is kept; a `upgrade-signals` row (8 tests, including the new 7b SIGINT case) is added; "Counts unchanged" in the docs fix-round entry is replaced by the measured counts. Command, from `create-wxl/`, one run per file: `./node_modules/.bin/vitest run --reporter=verbose test/<file>.test.mjs`. Results: aliases 10 passed | 1 skipped (11); messages 17; merge 25; mismatch 10; record 15; report 40; restore 5; stops 78 passed | 1 skipped (79); when 31; upgrade-report 27; signals 8. Total of the eleven files: 268, 266 passed, 2 skipped. Whole suite `./node_modules/.bin/vitest run` -> `Test Files  1 failed | 45 passed (46)`, `Tests  1 failed | 1095 passed | 2 skipped (1098)`; the one failure is the known `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable".
+3. Traceability, Revision 2.9: the heading names stages 5 and 6; the note gains its own dated sentence for the parent's disposition of B-01 (stage 6, 2026-12-11, listed to the user, wording only, no new D-number); the transform-input paragraph now says a declaration file that "is a symbolic link, lies under a linked parent inside the range, or is a gitlink path" (the code: `submodulePaths.has(path)` or `hasSymlinkInPath(...)`, which is true for a link at the path or at a parent inside the range), reported by RC1 (final, E4) or the gitlink check; the U63 citation reads "E3 (b), (c)".
+4. GLOSSARY.md: the `_新造詞_` line of locale-folder layout（語系資料夾版面）is replaced as instructed. The executor's earlier quotation of the entry in the docs fix-round entry is a record of what was written then and is not rewritten. `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/sentence-map.test.ts` -> `Test Files  2 passed (2)`, `Tests  351 passed (351)`. `python3 scripts/prose-audit/run.py README.md README.en.md` -> `1 files scanned`, `README.md: 0 blocking, 8 advisory`, `verdict: PASS (exit 0)` (README.en.md is not scanned).
+5. The keep-or-drop entry: its first paragraph is the parent's rule and authorization sentence; every "keep (recommended)" is "keep" (8 cells); one row added for the GLOSSARY entry (keep).
+6. G3-16: every U137 row's `grep -n -F -- '<literal>' README.md` / `README.en.md` was run again in the worktree. All hits equal the table except the last row's README.md cell, where 265 no longer holds the literal (now 219, 223, 237, 238, 252). The line-number sentence is replaced as instructed.
+7. `.proj.specs/0010-primary-locale-layout/review/code-review-T-0081-disposition.md`: "After the checker" is replaced by a short statement of the six P1 and the parent's closing, with the P2 left as quality-only: U62 (3) does not pin which listing fails, the gitlink branch of B-01 has no test of its own, comment widths.
+
+Two readings the parent confirms:
+
+- U154 (e) expects two `symlink` lines, `platform/guide` (the walk's) then the page. The instructions conflicted; the run prints both, per E4 and the walk rule.
+- The new UP-E11 detail texts "not a regular file." / 「不是一般檔案。」 are message wording under U154/D139's "UP-E11 naming the path"; no spec row changes.
+
+### 2026-12-11 (parent, stage 6 reading closed)
+
+U135, U137 and the contract row's comment half are checked on the stage 6 reading: spec group D's reviewer read the
+GLOSSARY entries, both READMEs' upgrade sections and each comment the contract row names against its "Now" column; its
+findings D-1, D-2, D-4 (documents) and A-5, D-6, D-7, D-8, D-11, G1-02–G1-07, C-3 (comments) were fixed in the fix
+round and re-read by the checker, whose remaining P1 on these (B-06's call-site comment) the parent closed above.
+`tests/unit/site/glossary.test.ts` and `sentence-map.test.ts`: 351 passed after the last edit.

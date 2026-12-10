@@ -27,11 +27,14 @@ export class MergeFileError extends Error {
  * planning failure naming `path` and carrying `detail` (the underlying error's own message) --
  * unlike `MergeFileError`, which never has a `detail` (its own fixed text already says enough). */
 export class PlanningError extends Error {
-  constructor(path, detail) {
-    super(`step 8 planning failed at ${path}: ${detail}`)
+  /** `reason` (optional, T-0081 D139): a fixed reason id given instead of an error text; today only
+   * `'not-regular-file'` (a tracked page that `lstat` reports as neither a file nor a link). */
+  constructor(path, detail, reason) {
+    super(`step 8 planning failed at ${path}: ${detail ?? reason}`)
     this.name = 'PlanningError'
     this.path = path
     this.detail = detail
+    this.reason = reason
   }
 }
 
@@ -360,7 +363,7 @@ async function settleAll(promises) {
  */
 export async function readIndex({ deps, guard, rangeRoot }) {
   // D10 (traceability.md "Pre-checks" P-8): a SEPARATE `git ls-files -s -z` call, kept apart from
-  // the plain `ls-files -z` call (which lists only the TRACKED PATHS, not their index mode)
+  // the plain `ls-files -z` call below (which lists only the TRACKED PATHS, not their index mode)
   // -- a gitlink is also a tracked path, so it is in BOTH results; only this one can tell it apart
   // from an ordinary file.
   const [trackedResult, submoduleResult] = await settleAll([

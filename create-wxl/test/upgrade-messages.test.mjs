@@ -233,6 +233,13 @@ describe('every UP-* message starts with its own code', () => {
       }
     }
   })
+
+  // G1-01: D139's non-regular kind is given as a reason, not as an error text.
+  it('UP-E11 with reason not-regular-file renders its own sentence in en and zh-TW', () => {
+    const args = { path: 'platform/guide/a.md', reason: 'not-regular-file' }
+    expect(en['UP-E11'](args)).toBe('UP-E11: planning the merge failed at "platform/guide/a.md": not a regular file.')
+    expect(zhTW['UP-E11'](args)).toBe('UP-E11：規劃合併時在 "platform/guide/a.md" 失敗：不是一般檔案。')
+  })
 })
 
 describe('UP-E09 wording: the path/detail branch and the signal branch', () => {

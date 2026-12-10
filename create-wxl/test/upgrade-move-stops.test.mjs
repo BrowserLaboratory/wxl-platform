@@ -328,6 +328,17 @@ describe('U50: a destination exists', () => {
       (fixture, result, before) => expectRangeStop(result, fixture, before, [S1_DECL_LINE]),
     )
   })
+
+  // B-01. Skipped on win32: a committed symbolic link needs a privilege or developer mode there.
+  it.skipIf(process.platform === 'win32')('(6) platform/challenge/s1/challenge.yaml a tracked link to docs-x/s1.yaml', async () => {
+    const prepare = withLinks({
+      files: { 'docs-x/s1.yaml': 'number: 9\n' },
+      links: { 'platform/challenge/s1/challenge.yaml': '../../../docs-x/s1.yaml' },
+    })
+    await withMoveRun({ ...LR, prepare }, {}, (fixture, result, before) =>
+      expectRangeStop(result, fixture, before, [E14('symlink', 'platform/challenge/s1/challenge.yaml')]),
+    )
+  })
 })
 
 describe('U64: the stops in Traditional Chinese', () => {
@@ -479,6 +490,7 @@ const withLinks = ({ files = {}, links = {} }) => async (fixture) => {
 const checkIgnoreCalls = (result, prefix) =>
   result.runGit.mock.calls.filter(([args]) => args[0] === 'check-ignore' && String(args.at(-1)).startsWith(prefix))
 
+// Needs a symbolic link: skipped on Windows.
 describe.skipIf(process.platform === 'win32')('U51: symbolic links', () => {
   const KEEP = { 'docs-en/keep.txt': 'kept\n' }
 
@@ -684,9 +696,11 @@ describe('U144: excluded areas cause no stop', () => {
     )
   }
 
+  // Needs a symbolic link: skipped on Windows.
   it.skipIf(process.platform === 'win32')('(3) a link platform/shared/x.md', excludedLink('platform/shared/x.md'))
   // Added beside (3): the directory skip alone keeps `platform/shared/` out of the walk, so only a
   // link whose own name is excluded exercises the walk's link branch.
+  // Needs a symbolic link: skipped on Windows.
   it.skipIf(process.platform === 'win32')('(3b) a link platform/.x.md', excludedLink('platform/.x.md'))
 
   it('(1) untracked ignored platform/.draft.md', unchangedIgnored('platform/.draft.md', 'platform/.draft.md'))
@@ -745,6 +759,7 @@ describe('U144: excluded areas cause no stop', () => {
     )
   })
 
+  // Needs a symbolic link: skipped on Windows.
   it.skipIf(process.platform === 'win32').each(['platform/public', 'platform/shared', 'platform/challenge/s1/src'])(
     '(6) a link to a directory at the area root %s',
     async (linkPath) => {
@@ -774,6 +789,7 @@ describe('U144: excluded areas cause no stop', () => {
 
   // RV2-16: the walk does not descend a link, `platform` itself included. The range has no tracked
   // `platform/` path, so there is no move and no stop.
+  // Needs a symbolic link: skipped on Windows.
   it.skipIf(process.platform === 'win32')('(7) platform is a tracked link to a directory', async () => {
     const prepare = async (fixture) => {
       await rename(join(fixture.root, 'platform'), join(fixture.root, 'docs-p'))
@@ -870,6 +886,7 @@ describe('U153: translation briefs the transform cannot see (D125)', () => {
     )
   })
 
+  // Needs a symbolic link: skipped on Windows.
   describe.skipIf(process.platform === 'win32')('links (non-Windows)', () => {
     const noZhCheckIgnore = (result) => expect(checkIgnoreCalls(result, './platform/zh-TW/')).toEqual([])
     const stop = async (range, prepare, lines) =>
@@ -908,6 +925,7 @@ describe('U153: translation briefs the transform cannot see (D125)', () => {
   })
 })
 
+// Needs a symbolic link: skipped on Windows.
 describe.skipIf(process.platform === 'win32')('U52: a dangling non-page link', () => {
   it('LR + tracked dangling link platform/x.png: exit 0, the link kept, no UP-E14, R6 is U1\'s lines', async () => {
     const link = join('platform', 'x.png')
@@ -963,6 +981,18 @@ describe('U56: realpath models through a wrapped deps.fs', () => {
         EN3.map((to) => E14('alias', to)),
       )
       expect(result.stderr).not.toContain('platform/challenge/s1/challenge.yaml')
+    })
+  })
+
+  it('(2b) LR plus a page committed under an NFD name (macOS precomposes it to NFC in the index)', async (ctx) => {
+    if (process.platform !== 'darwin') ctx.skip('git precomposes Unicode names only on macOS')
+    const PAGE = '# Caf\u00e9\n\nline 1\nline 2\n'
+    await withMoveRun({ ...LR, range: { ...LB, 'platform/café.md': PAGE } }, {}, async (fixture, result) => {
+      const tracked = (await gitIn(fixture, ['ls-files', '-z'])).stdout.split('\0')
+      if (!tracked.includes('platform/café.md')) ctx.skip('core.precomposeunicode is off: the index holds the NFD name')
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).not.toContain('UP-E14')
+      expect(r6Lines(result)).toContain('R6: "platform/café.md" -> "platform/en/café.md"')
     })
   })
 
@@ -1127,6 +1157,31 @@ describe('U62: read errors are UP-E11', () => {
       (fixture, result, before) => expectReadStop(result, fixture, before),
     )
   })
+
+  it("(3) RC3's listing of the base temporary directory B' rejects EACCES", async () => {
+    const r = rootedFs()
+    let atStep8 = false
+    let failed
+    const fs = () =>
+      recordingFs({
+        readdir: failAt('readdir', (_n, [p, opts]) => {
+          if (!atStep8 || failed !== undefined || !opts?.withFileTypes || String(p).startsWith(r.root())) return undefined
+          failed = String(p)
+          return fsError('EACCES', 'EACCES: permission denied')
+        }),
+      }).fs
+    const checkpoint = (name) => {
+      if (name === 'step-8') atStep8 = true
+    }
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs, checkpoint }, async (fixture, result, before) => {
+      expect(failed).toBeDefined()
+      expect(result.exitCode).toBe(1)
+      expect(result.stderrLines[0]).toBe(`UP-E11: planning the merge failed at ${jsonValue(failed)}: "EACCES: permission denied"`)
+      expect(result.stderr).not.toContain('UP-E14')
+      expect(result.stderr).not.toContain('CW-E14')
+      await expectNW(before, fixture, result.tmpRoot)
+    })
+  })
 })
 
 describe('U154: reading only regular files (D139)', () => {
@@ -1155,11 +1210,25 @@ describe('U154: reading only regular files (D139)', () => {
     const reads = []
     await withMoveRun({ ...LR, prepare: r.prepare }, { fs: kindFs(r, { isFIFO: () => true }, reads) }, async (fixture, result, before) => {
       expect(result.exitCode).toBe(1)
-      expect(result.stderrLines[0].slice(0, UP_E11_HEAD.length)).toBe(UP_E11_HEAD)
+      expect(result.stderrLines[0]).toBe(`UP-E11: planning the merge failed at ${jsonValue(PAGE)}: not a regular file.`)
       expect(result.stderr).not.toContain('UP-E14')
       expect(reads).not.toContain(r.path(...PAGE.split('/')))
       await expectNW(before, fixture, result.tmpRoot)
     })
+  })
+
+  it('(b) in zh-TW the FIFO line says 不是一般檔案', async () => {
+    const r = rootedFs()
+    const reads = []
+    await withMoveRun(
+      { ...LR, prepare: r.prepare },
+      { argv: ['upgrade', '--lang', 'zh-TW'], fs: kindFs(r, { isFIFO: () => true }, reads) },
+      async (fixture, result, before) => {
+        expect(result.exitCode).toBe(1)
+        expect(result.stderrLines[0]).toBe('UP-E11：規劃合併時在 "platform/guide/a.md" 失敗：不是一般檔案。')
+        await expectNW(before, fixture, result.tmpRoot)
+      },
+    )
   })
 
   it('(d) (b) plus an SC2-failing s1 brief', async () => {
@@ -1189,6 +1258,29 @@ describe('U154: reading only regular files (D139)', () => {
     })
   })
 
+  it("(e) lstat of the page's parent platform/guide reports a symbolic link", async () => {
+    const r = rootedFs()
+    const reads = []
+    // Only `lstat` is wrapped: `stat` stays real, so the walk's `linksToDirectory` sees a directory.
+    const fs = () =>
+      recordingFs({
+        lstat: async (p, ...rest) => {
+          const real = await fsp.lstat(p, ...rest)
+          return String(p) === r.path('platform', 'guide') ? Object.assign(Object.create(real), { isSymbolicLink: () => true }) : real
+        },
+        readFile: async (p, ...rest) => {
+          reads.push(String(p))
+          return fsp.readFile(p, ...rest)
+        },
+      }).fs
+    await withMoveRun({ ...LR, prepare: r.prepare }, { fs }, async (fixture, result, before) => {
+      // The walk's own line for the linked folder, then D139's line for the page below it.
+      await expectRangeStop(result, fixture, before, [E14('symlink', 'platform/guide'), E14('symlink', PAGE)])
+      expect(reads).not.toContain(r.path(...PAGE.split('/')))
+    })
+  })
+
+  // mkfifo is POSIX-only: skipped on Windows.
   it.skipIf(process.platform === 'win32')('(c) the tracked page replaced on disk by mkfifo', async () => {
     const reads = []
     const fs = () =>

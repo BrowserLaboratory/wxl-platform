@@ -1,10 +1,13 @@
-// Step 10 (traceability.md "Step order" row 10, "Report"): prints R1-R5, one per line, each
-// starting with its own id, in the run's language (`t2`). R3 renders each attention item through the
-// language table's own UP-A* text. R2 lists every path M6 deleted after the counts (D16). R4
-// (traceability.md "Report" R4) is a fixed body of next-steps advice plus three conditional bullets:
-// D16's `|||||||` line only when R3 holds UP-A1, `pnpm install` only when the run wrote
-// `package.json` or `pnpm-lock.yaml`, and the deploy-tag push only for a range with
-// `.github/workflows/deploy.yml`.
+// Step 10 (traceability.md "Step order" row 10, "Report"): prints R1-R5, then R6 in a moved run
+// (T-0081, U-§4 "Report, amended", D106; in a crossing run whose range was not moved, only the
+// count line with 0), one per line, each starting with its own id, in the run's language (`t2`).
+// R3 renders each attention item through the language table's own UP-A* text. R2 lists every path
+// M6 deleted after the counts (D16). R4 (traceability.md "Report" R4) is a fixed body of next-steps
+// advice plus five conditional lines, in print order: D16's `|||||||` line (R3 holds UP-A1); the
+// crossing line (a crossing run whose R3 holds UP-A12, U103); `pnpm install` (the run wrote
+// `package.json` or `pnpm-lock.yaml`); the redirects line (every crossing run, directly before
+// `R4: build and test`, D120, U138); and the deploy-tag push (`.github/workflows/deploy.yml`
+// exists).
 
 import { jsonValue, posixCommand } from './text.mjs'
 
@@ -52,10 +55,12 @@ function wroteDependencyFile(ops) {
   return ops.some((op) => op.action === 'write' && (op.path === 'package.json' || op.path === 'pnpm-lock.yaml'))
 }
 
-/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus three conditional
- * bullets (D16's `|||||||` line, `pnpm install`, the `v*` tag), each its own `R4:` line (mirrors
- * R3's own one-line-per-item convention). T-0081 (U103): a crossing run whose R3 holds UP-A12 also
- * gets the crossing line, after D16's line and before `pnpm install`. */
+/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus five conditional
+ * bullets in print order, each its own `R4:` line (mirrors R3's own one-line-per-item convention):
+ * D16's `|||||||` line (R3 holds UP-A1); the crossing line (a crossing run whose R3 holds UP-A12,
+ * U103); `pnpm install` (the run wrote `package.json` or `pnpm-lock.yaml`); the redirects line
+ * (every crossing run, directly before `R4: build and test`, D120, U138); the `v*` tag push
+ * (`.github/workflows/deploy.yml` exists). */
 function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = false }) {
   const zh = lang2 === 'zh-TW'
   const lines = [
