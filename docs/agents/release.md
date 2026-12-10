@@ -8,9 +8,12 @@ trusted publisher names upstream only, so nothing here applies there.
 Spec: `.proj.specs/0009-npm-trusted-publishing/` (decisions D1–D17, U1–U10). Here "the user" is the
 upstream maintainer, who controls the repository and the npm package. A release ticket is the epic
 or maintenance ticket that bumps the version; it follows the steps below in order. A later release
-ticket is one after epic 0009's close. Three things hold for it: its stage 8 is AC-9; it is `review`
-from stage 6, stays `review` after its PR merges until AC-9 holds, and then becomes `done`; and its
-record notes, for each tag it pushed, how step 5 of `publish-npm.yml` concluded on GitHub's runner.
+ticket is one after epic 0009's close. Four things hold for it: its stage 8 is AC-9; its PR merges
+after its stages 6–7, and the evidence rule of stage 8 (the user's report for the npm pages)
+applies to it unchanged; it is `review` from stage 6, stays `review` after its PR merges until
+AC-9 holds, and then becomes `done`; and its record notes, for each tag it pushed, how step 5 of
+`publish-npm.yml` concluded on GitHub's runner, with the step's exit code where it did not succeed
+(S8-12). RP2 and RP5 name the rest of what the record holds for AC-9 (S8-09 to S8-11).
 `<V>` is the root manifest's `version`, equal to create-wxl's.
 
 ## How a release reaches npm
@@ -77,13 +80,16 @@ its two days (D14). After `git fetch origin`, the agent checks that the SHA is o
 `git show <SHA>:create-wxl/package.json`), and stops otherwise. The agent then checks that
 `git ls-remote --tags origin v<V>` prints nothing; if it prints anything, it stops and reports, and
 never force-pushes. It creates the annotated tag with `git tag -a v<V> -m "WXL <V>" <SHA>` and
-pushes it alone with `git push origin v<V>`, never `git push --tags` (U8). One tag at a time: the
-next waits until the previous tag's `publish-npm.yml` run has ended. The release record quotes the
-SHA message whole, quotes the user's message naming the source they read, and quotes each message
-the agent refused, with the reason (S8-09).
+pushes it alone with `git push origin v<V>`. In this repository the agent must never
+`git push --tags`, whatever a general rule says (U8). One tag at a time: the next waits until the
+previous tag's `publish-npm.yml` run has ended. The release record holds four things (S8-09): the SHA
+message, quoted whole and unedited in a code block; the output of
+`git rev-parse refs/tags/v<V>^{commit}`, which is the same string as the SHA message after the trim;
+the user's message naming the source they read, quoted; and each message the agent refused as a SHA
+message, quoted whole with the reason, or the words "none refused".
 
-RP3: `release.yml` makes the GitHub Release. `publish-npm.yml` runs the ancestry guard (step 5, which
-first requires `refs/remotes/origin/main` to exist) and the publish gate, then `npm stage publish` stages create-wxl `<V>` on npm.
+RP3: `release.yml` makes the GitHub Release. `publish-npm.yml` runs the ancestry guard and the
+publish gate, then `npm stage publish` stages create-wxl `<V>` on npm.
 
 RP4: The agent replaces the GitHub Release's notes with the CHANGELOG entry, titled `WXL <V>`
 (OQ-019 stays open).
@@ -111,9 +117,15 @@ RP5: The user checks and approves with 2FA only if (a)–(d) hold.
 
 The agent does not read the run's commit or the staged entry for the user, and no statement by the
 agent counts as the comparison in (b) or (c). The fields seen go into OQ-027, whether or not the
-version is approved. The release record quotes the user's report of the run's commit and of the
-entry's ref and commit, as the user read them; the agent checks whether RP2's SHA appears in the
-quoted report as each of the two commits and says so at once if one differs (S8-10, S8-11).
+version is approved. The release record quotes the user's report with three values as the user read
+them: the run's commit (40 digits) and its source, the staged entry's ref, and the staged entry's
+commit (40 digits). The report says the user compared them before approving, and any other field
+shown is listed for OQ-027. The agent checks whether RP2's SHA appears in the quoted report as each
+of the two commits, and that the ref is `refs/tags/v<V>`, and says so at once if one differs
+(S8-10). The record gives the F-row of every attempt that was not approved. For F3 under (c) it says
+which case held: (1) no ref shown; (2) no commit shown; (3) the commit shown only shortened; (4) a
+field differed, with both values. After (1) to (3) the fields shown go into OQ-027 and the next tag
+waits for RP5 (c)'s revision (S8-11).
 
 RP6: The agent checks three things, retrying a failed read up to three times, five minutes apart.
 
@@ -195,7 +207,8 @@ that the tag was never approved or rejected. Fix the cause (MN6 if expired), the
 
 F2: As F1, but the cause is in the commit: a gate check failing on its own data, or the ancestry
 step exiting non-zero (exit 1: not on `main`; any other code: the checkout lacked
-`refs/remotes/origin/main`, a workflow defect). Do not re-run. A new code ticket fixes it, and the fix ships as the next patch.
+`refs/remotes/origin/main`, a workflow defect). Do not re-run. A new code ticket fixes it, and the
+fix ships as the next patch.
 
 F3: The user rejects the staged version; that tag is never re-run; the next patch follows. If the
 entry looks unauthorised, the GitHub Release for that tag is deleted as well. The tag itself stays,

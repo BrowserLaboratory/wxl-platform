@@ -22,7 +22,7 @@ found that the agent and the user run as the same macOS account and share the ch
   reach. After T-0073, `npm whoami` in the agent's shell printed `cxphoenix` (V-8): MN1's sign-in
   was still valid there. MN3's actual option refuses only "bypass 2fa tokens", not a session.
 - **R-3.** B1 lists the agent as an adversary, while the threat model excludes "anyone with admin
-  rights on the repository" (`spec.en.md:206-207`); the agent holds that admin right (it pushed
+  rights on the repository" (`spec.en.md:251-252`, measured at revision 3.2); the agent holds that admin right (it pushed
   `v3.1.1` under a ruleset whose only bypass is admin). PC-4 follows: that credential can disable
   the no-bypass ruleset and move a release tag, while D11 and `CHANGELOG.md:23` say tags cannot be
   moved or deleted.
@@ -43,6 +43,11 @@ are numbered from D18 (revision 3.2 took D15–D17):
 - R-3 decided by the user and written into B1 and the threat model: for example, the agent works
   with a credential without admin and the user pushes the tag, or admin stays with the agent and
   the spec says what that leaves unprotected.
+- Whether the `gh` read path stays in the agent's reach on the shared account, decided and written
+  into the spec: revision 3.2's self-check row for D15 and B4 (`traceability.md:427`) hands this over,
+  and `review/security-T-0074.md`'s candidates C1 (a `gh` or `npm` shim, or config the agent can
+  rewrite, that feeds the user's CLI reads) and C2 (the agent supplying the way to a source: a PR
+  number, run id, page address or `gh` command) are its evidence.
 - D11 and the documents no longer say a tag cannot be moved: only disabling a ruleset can, and the
   audit log keeps it. MN3, traceability and R2 use npm's actual label.
 - `release.md`, `release-docs.test.mjs` and `CHANGELOG.md`'s wording follow.
@@ -54,6 +59,9 @@ To be written as rows in spec 0009 revision 3.3's `traceability.md` before stage
 - [ ] `release.md` puts every npm sign-in outside the agent's account and asks for the
   `npm whoami` check (R2 string checks).
 - [ ] B1 and the threat model no longer contradict each other about the agent's admin credential.
+- [ ] The `gh` read path of RP2 and RP5 is kept, restricted or removed on the shared account, with
+  the decision written into the spec and `release.md`, and `review/security-T-0074.md`'s candidates
+  C1 and C2 answered by it (revision 3.2's self-check row for D15 and B4 hands this over).
 - [ ] MN3's label in `release.md`, traceability and R2 is npm's actual label.
 
 ## 給使用者（zh-TW）

@@ -4,10 +4,6 @@ title: Read and compare the release commit only by its full SHA and full ref nam
 epic: 0009-npm-trusted-publishing
 status: review
 blocked_by: []
-pending_reason: "Opened by epic 0009's close-out chain analysis (S-1, S-2). The user chose on 2026-11-14 to close the epic first and schedule this later, quoted: 「先結案，之後再排」."
-pending_evidence: "review/chain-analysis.md (S-1, S-2; V-1 and V-2 show 3.1.1 was not affected)."
-pending_on: 2026-11-14
-revisit_when: "Before the next create-wxl release (the next v* tag): the chain stays open until this lands, so RP2 must not start while this ticket is pending."
 ---
 
 ## Context
@@ -38,12 +34,15 @@ compared by its full 40-digit SHA, from a server-side source, and every check ag
 `refs/remotes/origin/main`:
 
 - RP2: the user reads the SHA from the merged pull request's commit link (full value) or
-  `gh pr view <n> --json mergeCommit`; the agent accepts only 40 hex digits and resolves nothing by
-  a short prefix.
+  `gh pr view <n> --json mergeCommit`, and gives it in a message of its own (D15's SHA message); the
+  agent trims only space, tab, CR and LF at the two ends, accepts exactly 40 hex digits and resolves
+  nothing by a short prefix.
 - RP5 (b): the user compares the run's commit themselves, all 40 digits. RP5 (c): ref and commit
   are always compared; "at least one field" no longer suffices.
-- W6, W12 and the agent's RP2 check: `git merge-base --is-ancestor HEAD refs/remotes/origin/main`
-  (and `<SHA>` for the agent), with the W12 test covering a same-named tag.
+- W6, W12 and the agent's RP2 check (D17): step 5 is
+  `git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor HEAD refs/remotes/origin/main`
+  (`<SHA>` in place of `HEAD` for the agent), with the W13 tests covering same-named tags and a
+  branch and the W14 tests covering a missing remote-tracking ref.
 - `docs/agents/release.md`, `release-docs.test.mjs` (R2) and the workflow tests follow.
 
 ## Acceptance criteria
@@ -73,7 +72,7 @@ the next release's record is AC-9, which the next later release ticket carries (
   off `main` makes the ancestry step fail".)
 - [x] W14: with `refs/remotes/origin/main` absent, the step exits with a code that is neither 0 nor
   1, also when a tag named `refs/remotes/origin/main` points at HEAD.
-- [x] D01: `release.md` holds R2's seventeen revision 3.2 strings, exactly one `^…$` code span,
+- [x] D01: `release.md` holds R2's twenty-five revision 3.2 strings, exactly one `^…$` code span,
   ` characters from the two ends` exactly once, and none of the excluded strings. (The criterion the
   ticket opened with: "RP2 and RP5 in `release.md` name the full SHA, its server-side source, and
   the user as the one who compares".)
@@ -111,12 +110,12 @@ characters and `v<V>` for a concrete tag such as `v3.2.1`.
 | TP-03 | 0009-S2, temporary repository | The ancestry step, run as the workflow spells it (each ` && ` part in turn, stopping at the first non-zero exit), still tells on-`main` from off-`main` | WF, W12 | AC-4 (W12) | the ref's own commit → 0; an ancestor → 0; off `main` → 1 |
 | TP-04 | 0009-S2, temporary repository | A same-named ref does not redirect the step | WF, W13 | AC-4 (W13) | lightweight tag, annotated tag, branch named `origin/main`; tag `refs/remotes/origin/main`; each at X → 1 at X, 0 on `main` |
 | TP-05 | 0009-S2, temporary repository | A missing remote-tracking ref is a defect exit, never a pass | WF, W14 | AC-4 (W14) | ref absent alone; ref absent with tag `refs/remotes/origin/main` at HEAD; both → not 0, not 1 |
-| TP-06 | 0009-S5, the stated rule | The rule `release.md` states accepts one form only. The rule is built from the file: the pattern is its one `^…$` code span; no pattern literal in the test | RD, SH table | AC-6 (SH01–SH05) | 40 lower-case hex → accepted unchanged; 7, 12, 39, 41, 64 digits; upper case; one upper-case letter; one `g`; inner space; inner line feed; `0x` prefix; commit URL; `HEAD`, `main`, `v<V>`; empty → refused. No `^…$` span, or more than one, fails |
+| TP-06 | 0009-S5, the stated rule | The rule `release.md` states accepts one form only. The rule is built only from the file: the pattern is its one `^…$` code span; the test's literal is used only to check R2's required span, never to judge a message | RD, SH table | AC-6 (SH01–SH05) | 40 lower-case hex → accepted unchanged; 7, 12, 39, 41, 64 digits; upper case; one upper-case letter; one `g`; inner space; inner line feed; `0x` prefix; commit URL; `HEAD`, `main`, `v<V>`; empty → refused. No `^…$` span, or more than one, fails |
 | TP-07 | 0009-S5, the stated rule | The trim is the one `release.md` states: the characters are the names its trim sentence lists, mapped through the test's fixed table (space, tab, carriage return, line feed); `String.prototype.trim` is not used | RD, SH08, SH09 | AC-6 (SH08, SH09) | leading/trailing space, tab, LF, CRLF, mixed → accepted as the bare 40; `"…"`, `'…'`, backticks, one-sided quote, `「…」`, U+3000 → refused. A listed name outside the table, or no trim sentence, fails |
 | TP-08 | 0009-S5, the stated rule | The whole message is judged: a message that carries the SHA and anything else is refused, nothing is taken out of it | RD, SH10 | AC-6 (SH10) | `v<V> and <40>`; `<40> for v<V>`; `SHA: <40>`; the commit page's whole address; two lines (`<40>`, then `v<V>`); `<40> <40>`; `{"mergeCommit":{"oid":"<40>"}}` → each refused |
 | TP-09 | 0009-S5, temporary repository | RP2's commands, as `release.md` spells them, follow the 40 digits, not a tag named like them | RD, SH06; the command strings are found in the file's text, `<SHA>` and `<V>` substituted | AC-6 (SH06) | tags named after the 7-digit prefix and after all 40 digits, both at X: both `git show` commands print A's manifests; the created tag's commit is A; ancestry 0 for A, 1 for X |
-| TP-10 | 0009-S5, temporary repository | RP2's ancestry command ignores same-named refs | RD, SH07 | AC-6 (SH07) | the four refs of W13 present; 0 for A, 1 for X |
-| TP-11 | 0009-S5, `release.md` text | RP2 and RP5 name the full SHA, its sources, the SHA message, RP2's commands, the user as the one who compares and the two required fields; the trim sentence is pinned; the later release ticket's stage 8, statuses and step 5 note are stated | RD, string checks | AC-6 (D01) | each of R2's seventeen revision 3.2 strings after whitespace collapse; the eight existing strings still present |
+| TP-10 | 0009-S5, temporary repository | RP2's ancestry command ignores same-named refs | RD, SH07 | AC-6 (SH07) | the same-named refs of W13 present, one at a time and then together (the lightweight and the annotated tag `origin/main` are one ref, so three refs); 0 for A, 1 for X |
+| TP-11 | 0009-S5, `release.md` text | RP2 and RP5 name the full SHA, its sources, the SHA message, RP2's commands, the user as the one who compares and the two required fields; the trim sentence is pinned; the later release ticket's stage 8, statuses and step 5 note are stated | RD, string checks | AC-6 (D01) | each of R2's twenty-five revision 3.2 strings after whitespace collapse; the eight existing strings still present |
 | TP-12 | 0009-S5, `release.md` text | The withdrawn wording is gone, and no second pattern or second trim is stated | RD | AC-6 (D01) | `git log origin/main`; `at least one field`; a short `origin/main`; a second `^…$` code span, or a different one; ` characters from the two ends` twice or outside the trim sentence → each fails |
 | TP-13 | 0009-S4, the next release's record | Not run in T-0074: S8-09–S8-12 are judged at the next later release ticket's stage 8 | that ticket | AC-9 | carried by that ticket (O3 (d)) |
 
@@ -151,15 +150,90 @@ epic 0009 收尾的串連分析，找到兩條跨越 B1 的串連（S-1、S-2，
 
 spec 0009 已在 2026-12-10 修訂為 revision 3.2（D15–D17，你當天確認），接著走第 5～9 階段。
 
+## Stage 6 review
+
+Reviewed on 2026-12-10 with the project `code-review` skill. Full findings:
+`.proj.specs/0009-npm-trusted-publishing/review/code-review-T-0074.md`; one disposition per finding:
+`.proj.specs/0009-npm-trusted-publishing/review/code-review-T-0074-disposition.md`.
+
+**Surface.** Committed layer, base and merge-base `e3f4cd63094d81f4cf120e773675e254e418ad31`, HEAD `76ccb7b` (branch
+`tickets/T-0074/unambiguous-sha-sources`): one commit, one captured diff; this ticket file excluded as the record.
+The fix round below is in the worktree and not committed.
+
+**Method.** `harness-reviewer` (Opus 5.5, high), read-only, Read/Glob/Grep only, one axis each (Standards, Spec).
+Every finding was classed by the fixed rule stated at the top of the disposition file (the same as T-0077's). One fix
+round followed; a checker then read only the fixed items.
+
+**Counts.** 36 findings: Standards 20 (0 high, 2 medium, 18 low), Spec 16 (0 high, 2 medium, 14 low). Dispositions:
+24 fixed in this ticket, 2 put to the user in person (STD-01, SPEC-12), 5 decided under the standing authorization
+(STD-03, STD-10, STD-11, STD-12, STD-13), 5 quality-only cleanup not taken (SMELL-02 to SMELL-06).
+
+**The worst issue on each axis.** Standards, STD-02: the coverage report's counts did not match the test files and its
+own totals disagreed. Spec, SPEC-01: RP2 had lost the sentence that overrides the user's general rule on
+`git push --tags` (U8).
+
+**What was fixed.** `release.md` (RP2's `git push --tags` sentence, S8-09 to S8-12 named, the prose half of the
+acceptance rule pinned, the RP3 addition removed, lines rewrapped); R2 and the TP-11 test for the added strings (red
+first: 7 of 8 new string cases failed on the committed `release.md`); `bash -e -c` cases for W12 to W14; a leading-CRLF
+case, an all-refs-at-once case and a single-match finder in `release-docs.test.mjs`; headers and one comment; the
+`join` import; "checks whether" and B1 in `spec.en.md` with the zh-TW mirror (`synced_from_sha` equals
+`git hash-object` of `spec.en.md`); OQ-027's note; T-0075's `gh` read-path item and line reference; this ticket's
+coverage recount, commands, Deliverable and pending history.
+
+**Open after the checker (listed to the user).** One P1 stays open: SPEC-06. The prose half of the acceptance rule is
+pinned as a substring, so widening the prose to also allow `A-F` keeps R2 and the test green while prose and pattern
+disagree (the checker's scratch copy: 117 passed). Two further P1 items were about missing files and are closed by
+saving `code-review-T-0074.md`, the disposition file and `security-T-0074.md` in `review/`. Eight P2 items are
+recorded in the disposition file's "After the checker".
+
+**Documents, read at stage 6.** The reading found: `traceability.md` says "Status: revision 3.2 (2026-12-10)";
+`git hash-object .proj.specs/0009-npm-trusted-publishing/spec.en.md` prints `f414a22c5337ac0ca270b619db59428df2c01ec6`,
+the value of `spec.zh-TW.md`'s `synced_from_sha`; `OPEN-QUESTIONS.md:1110` carries OQ-027's dated note ("no ref, or no
+commit in all 40 digits"); T-0075 says `blocked_by: [T-0074]` and revision 3.3. The criterion is **not checked**: the
+checker left a P1 (SPEC-06) open on these documents (`release.md` and R2 in `traceability.md`).
+
+## Stage 7 security review
+
+Reviewed on 2026-12-10 with the project `security-review` skill (`.claude/skills/security-review/SKILL.md`). Report:
+`.proj.specs/0009-npm-trusted-publishing/review/security-T-0074.md` (zh-TW).
+
+- Surface: base `e3f4cd6`, HEAD `76ccb7b`; the committed layer is the whole review.
+- Method: one candidate reviewer listed 11 candidates (C1 to C11) without judging them; each candidate then went to its
+  own independent reviewer for false-positive validation. All `harness-reviewer`, read-only; nothing was executed.
+- Result: **0 confirmed, 11 rejected as false positives.** Most of the underlying behaviours are real but are not new in
+  this change (base's RP2 and RP5 had the same gaps and this change narrows them), cross no trust boundary, or fall
+  under the method's exclusions. The first stage's high and medium ratings all came down to low or none.
+- Residuals, not closed (a section of the report): C1, C2 and C8 (the `gh` read path and the run and PR identity sit
+  on the account the agent shares with the user, so a compromised agent can still shape what the user reads; this is
+  T-0075's subject, and T-0075 now carries a hand-over item); C3, C4 and C7 (wording hardening candidates: the user
+  compares against their own RP2 reading over all 40 digits, and the agent's "matches" is never the comparison); C10
+  (the publish gate's `ls-remote` tail match can be made to fail repeatedly, a denial of a release, recorded for the
+  chain analysis). The user has not yet said whether the next release may start before T-0075.
+- This is not a claim that the whole project is secure.
+
 ## Comments
 - 2026-11-14, opened from the chain analysis (S-1, S-2, V-3–V-6) at the user's choice to split by
   root cause. Not started.
 - 2026-11-14, set to `pending` at the user's choice to close the epic first (「先結案，之後再排」).
 
+### Pending history
+
+The ticket is no longer pending, so its `pending_*` and `revisit_when` fields left the frontmatter
+(`docs/agents/issue-tracker.md:87-95` asks for them only while `status: pending`). Their values:
+
+- `pending_reason`: "Opened by epic 0009's close-out chain analysis (S-1, S-2). The user chose on
+  2026-11-14 to close the epic first and schedule this later, quoted: 「先結案，之後再排」."
+- `pending_evidence`: "review/chain-analysis.md (S-1, S-2; V-1 and V-2 show 3.1.1 was not
+  affected)."
+- `pending_on`: 2026-11-14.
+- `revisit_when`: "Before the next create-wxl release (the next v* tag): the chain stays open until
+  this lands, so RP2 must not start while this ticket is pending." The condition still holds in
+  substance: RP2 does not start before this ticket is `done`.
+
 ### 2026-12-10 (parent; the user's confirmation of revision 3.2's decisions, in person)
 
-- Scheduled now because the next `v*` tag is planned after epic 0010's T-0080 and T-0081 (`revisit_when`). The
-  `pending_*` fields stay as history; status is `processing`.
+- Scheduled now because the next `v*` tag is planned after epic 0010's T-0080 and T-0081 (`revisit_when`, see
+  "Pending history"); status is `processing`.
 - The parent drafted spec 0009 revision 3.2 (two independent Opus 5.5 reviewers, one revision round, re-check) and gave
   the user a decision summary on 2026-12-10 for each new decision, with the cost of each:
   - **D15**: the release commit is named only by its full 40-digit SHA; at RP2 the user reads it from a server-side
@@ -272,39 +346,49 @@ Failures, none in a file this ticket changed:
   Cause: this worktree has no `.vitepress/wasm` (build output, not tracked), so the layout tests fail with
   `Failed to resolve import "../../wasm/virtual-fs/virtual_fs.js"` and keygen with
   `Template WASM not found … Run pnpm wasm:build first`. Environment, not this change: the same five
-  files, run in the main checkout (branch `main`, which has the built WASM), pass, 224 of 224.
+  files, run in the main checkout (branch `main`, commit `e3f4cd63094d81f4cf120e773675e254e418ad31`,
+  which has the built WASM), pass, 224 of 224. Reproduce, in the main checkout:
+  `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/layouts/ChallengeLayout.test.ts tests/unit/layouts/ChallengeLayout-tools-pyodide.test.ts tests/unit/layouts/ChallengeLayout-whitebox-source.test.ts tests/unit/layouts/ChallengeLayout-legacy-module.test.ts tests/unit/scripts/challenge-keygen.test.ts`
+  (the 2026-12-10 fix pass did not re-run it).
 - `create-wxl`, 1 test: `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path
   variable" (`expected 1 to be 0`). The known environment failure of this machine, also on `main`.
 - Changed test files, run alone: `tests/unit/workflows/publish-npm.test.ts` 40 passed (root command);
   `create-wxl/test/release-docs.test.mjs` 106 passed (`npx vitest run` inside `create-wxl/`, since
   `pnpm --dir create-wxl vitest` finds no bin).
 
-#### Coverage report (hard rule 2, at the close of this ticket's stage 5)
+#### Coverage report (hard rule 2, at the close of this ticket's stage 5; recounted in the fix pass)
 
-Counts are from running each changed test file (verbose reporter) and grouping test names.
+Recounted after the stage 6 fixes (2026-12-10) from the `--reporter=verbose` output of both files, counting each
+test by the `describe` it sits in, not by a substring of its name. The first version of this table was wrong
+(for example "16 W12 tests", "15 W14-named tests", "SH07 4"). Commands:
+`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run --reporter=verbose tests/unit/workflows/publish-npm.test.ts`
+(root; 48 passed) and `./node_modules/.bin/vitest run --reporter=verbose test/release-docs.test.mjs` inside
+`create-wxl/` (117 passed).
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| 0009-S2, parsed workflow: step 5 verbatim, raw text names `origin/main` only inside `refs/remotes/origin/main` (TP-01, TP-02) | WF: 2 W6 tests | not measured (no coverage provider installed) | AC-4 (W06) | none |
-| 0009-S2, temporary repository: ancestry step on/off `main` (TP-03) | WF: 16 W12 tests | not measured (no coverage provider installed) | AC-4 (W12) | none |
-| 0009-S2, temporary repository: same-named ref does not redirect (TP-04) | WF: 8 W13 tests | not measured (no coverage provider installed) | AC-4 (W13) | none |
-| 0009-S2, temporary repository: missing remote-tracking ref is a defect exit (TP-05) | WF: 15 W14-named tests | not measured (no coverage provider installed) | AC-4 (W14) | none |
-| 0009-S5, the stated rule: pattern (TP-06) | RD: 16 tests (SH01 1, SH02 3, SH03 2, SH04 2, SH05 8) | not measured (no coverage provider installed) | AC-6 (SH01-SH05) | none |
-| 0009-S5, the stated rule: trim (TP-07) | RD: 20 tests (SH08 9, SH09 7, 4 build-from-file guards) | not measured (no coverage provider installed) | AC-6 (SH08, SH09) | none |
-| 0009-S5, the stated rule: whole message (TP-08) | RD: 7 tests (SH10) | not measured (no coverage provider installed) | AC-6 (SH10) | none |
-| 0009-S5, temporary repository: RP2's commands (TP-09, TP-10) | RD: 5 tests (SH06 1, SH07 4) | not measured (no coverage provider installed) | AC-6 (SH06, SH07) | none |
-| 0009-S5, `release.md` text: R2's revision 3.2 strings (TP-11) | RD: 17 tests | not measured (no coverage provider installed) | AC-6 (D01) | none |
-| 0009-S5, `release.md` text: withdrawn wording gone, one rule, one trim (TP-12) | RD: 5 tests | not measured (no coverage provider installed) | AC-6 (D01) | none |
+| 0009-S2, parsed workflow: step 5 verbatim, raw text names `origin/main` only inside `refs/remotes/origin/main` (TP-01, TP-02) | WF: 2 (both named W6) | not measured (no coverage provider installed) | AC-4 (W06) | none |
+| 0009-S2, temporary repository: ancestry step on/off `main` (TP-03) | WF: 6 (3 split on ` && `, 3 through `bash -e -c`) | not measured (no coverage provider installed) | AC-4 (W12) | none |
+| 0009-S2, temporary repository: same-named ref does not redirect (TP-04) | WF: 12 (8 split: 4 refs × 2; 4 through `bash -e -c`) | not measured (no coverage provider installed) | AC-4 (W13) | none |
+| 0009-S2, temporary repository: missing remote-tracking ref is a defect exit (TP-05) | WF: 3 (2 split, 1 through `bash -e -c`) | not measured (no coverage provider installed) | AC-4 (W14) | none |
+| 0009-S5, the stated rule: pattern (TP-06) | RD: 17 (SH01 1, SH02 3, SH03 2, SH04 2, SH05 9) | not measured (no coverage provider installed) | AC-6 (SH01-SH05) | none |
+| 0009-S5, the stated rule: trim (TP-07) | RD: 22 (SH08 10, SH09 7, 5 guards: vertical tab and form feed, `tab` dropped, a name outside the table, no `^…$` span, widened pattern) | not measured (no coverage provider installed) | AC-6 (SH08, SH09) | none |
+| 0009-S5, the stated rule: whole message (TP-08) | RD: 7 (SH10) | not measured (no coverage provider installed) | AC-6 (SH10) | none |
+| 0009-S5, temporary repository: RP2's commands (TP-09, TP-10) | RD: 7 (SH06 1, SH07 4 one ref at a time, SH07 1 with every same-named ref at once, 1 finder guard: no span or two spans with one prefix fails) | not measured (no coverage provider installed) | AC-6 (SH06, SH07) | none |
+| 0009-S5, `release.md` text: R2's revision 3.2 strings (TP-11) | RD: 25 (17 from stage 5, 8 added in the fix pass) | not measured (no coverage provider installed) | AC-6 (D01) | none |
+| 0009-S5, `release.md` text: withdrawn wording gone, one rule, one trim (TP-12) | RD: 5 | not measured (no coverage provider installed) | AC-6 (D01) | none |
 | 0009-S4, the next release's record (TP-13) | none in this ticket | not measured (no coverage provider installed) | AC-9 (S8-09-S8-12) | Not covered here by design: S8-09-S8-12 are judged at the next later release ticket's stage 8 (O3 (d)). The agent's own behaviour on a refused message has no code seam (S8-09). Step 5 first runs on GitHub's runner at the next tag (S8-12). |
 
-Totals: `publish-npm.test.ts` 40 tests (the W-prefixed rows above are by name; the rest are the unchanged W1-W11
-cases); `release-docs.test.mjs` 106 tests (the rows above plus 43 existing line and string checks). Both
-suites pass. AC-8 (S8-08, RP0) is a terminal and PR-CI check at stage 8, not run here.
+Totals: `publish-npm.test.ts` 48 = 25 unchanged W1-W8 cases + 2 + 6 + 12 + 3 (the rows above); `release-docs.test.mjs`
+117 = 34 existing (23 line checks, 9 string checks, 2 link checks) + 17 + 22 + 7 + 7 + 25 + 5. Both suites
+pass. AC-8 (S8-08, RP0) is a terminal and PR-CI check at stage 8, not run here.
 
 ### 2026-12-10 (parent, close of stage 5)
 
 - Stage 5 done: TP-01–TP-12 red → green by the executor; two independent Opus 5.5 reviewers (the revision itself;
-  plan-row coverage and correctness) found no P0 or P1 (15 P2, left for stage 6); no fix round was needed. Status set
+  plan-row coverage and correctness) found no P0 or P1 (15 P2, left for stage 6); no fix round was needed. Those
+  reviewers' findings were not saved as files; stage 6's reports under
+  `.proj.specs/0009-npm-trusted-publishing/review/` supersede them. Status set
   to `review`; W06, W12–W14, D01 and the SH rows are checked. "Documents, read at stage 6" and S8-08 stay open.
 - The suite step's root run failed 142 tests in five files only because this worktree had no `.vitepress/wasm` yet
   (the same cause as in T-0078's first run). After copying the build output in, the parent re-ran
@@ -316,4 +400,98 @@ suites pass. AC-8 (S8-08, RP0) is a terminal and PR-CI check at stage 8, not run
   name and the source go in other messages (D15's "SHA message", no new D-number).
 - The runner: `actions/checkout` with `fetch-depth: 0` fetches every branch, so `refs/remotes/origin/main` exists there
   (the old step's `origin/main` resolved in the 3.1.1 run for the same reason); the new step first runs on GitHub's
-  runner at the next tag (S8-12).
+  runner at the next tag (S8-12). Evidence, from the one `publish-npm.yml` run there is (3.1.1):
+  `gh run list --workflow publish-npm.yml -R BrowserLaboratory/wxl-platform --limit 5 --json databaseId,headBranch,conclusion,createdAt`
+  prints one run, `43432514515`, branch `v3.1.1`, `success`, 2026-11-13T13:18:19Z. `gh run view 43432514515 -R BrowserLaboratory/wxl-platform --log`
+  shows, in "Checkout the tag with full history", ` * [new branch]      main       -> origin/main` (the fetch of
+  `+refs/heads/*:refs/remotes/orig…`), and in "Check the tagged commit is on main" the step `git merge-base --is-ancestor HEAD origin/main`
+  run with `shell: /usr/bin/bash -e {0}`, followed by the next step starting. The log does not show D17's
+  `git show-ref --verify refs/remotes/origin/main` (that command never ran on a runner) and prints no exit code
+  for the step; that the ref exists there is inferred from the fetch line and from the step succeeding.
+
+### 2026-12-10 (stage 6 fix pass, wording and records only; no new decision)
+
+Dispositions of stage 6's findings (STD-*, SMELL-*, SPEC-*), "fixed in this ticket". Nothing committed.
+
+- `release.md`: RP2 again says the agent must never `git push --tags`, whatever a general rule says (U8; SPEC-01);
+  RP2 names S8-09's four items, RP5 names S8-10 and S8-11's F3 cases, and the release-ticket definition says the PR
+  merges after stages 6–7 and the evidence rule applies (SPEC-05, SPEC-08); the RP3 addition nobody asked for is gone
+  and the changed lines are rewrapped (SPEC-10). R2 pins eight more strings (SPEC-01, -05, -06, -08), so it lists
+  twenty-five. Red first: with `release.md` as committed, 7 of the 8 new string cases fail
+  (`./node_modules/.bin/vitest run test/release-docs.test.mjs` in `create-wxl/`: 7 failed, 110 passed); the eighth
+  (the prose half of the acceptance rule) was already present, so its mutation check is `40 characters, each` →
+  `41 characters, each`: 1 failed, 116 passed.
+- Tests: `publish-npm.test.ts` gains W12–W14 cases through `bash -e -c` (SPEC-13); mutation check: step 5 and the test's
+  `STEP5` with `HEAD origin/main` in place of `HEAD refs/remotes/origin/main` fail 7 cases, among them W13's three
+  `exits 1 at X` cases and the three bash W13 cases for a tag or branch (`pnpm vitest run
+  tests/unit/workflows/publish-npm.test.ts`: 7 failed, 41 passed). `release-docs.test.mjs` gains a leading-CRLF case
+  (SH08), all same-named refs at once (SH07), a finder that fails on none or two code spans with one prefix
+  (mutation: a second `git tag -a v<V>` span appended to `release.md` → `found 2`), `join` imported directly, and
+  corrected headers and comment (SPEC-14, -16, STD-08, -09, SMELL-01).
+- Spec: `spec.en.md` says "checks whether" and B1 names the user's own comparison over all 40 digits; `spec.zh-TW.md`
+  mirrors B1 and `synced_from_sha` equals `git hash-object` of `spec.en.md` (SPEC-07, -09); OQ-027's note says "no ref,
+  or no commit in all 40 digits" (SPEC-03); `traceability.md` follows in RP2, RP5, the later-release paragraph, R2
+  and D01. T-0075 carries the `gh` read-path item and the corrected line reference (SPEC-02, -11).
+- This ticket: the coverage report is recounted, the reproducing commands and the runner evidence are added, the
+  Deliverable follows D17, and the `pending_*` fields moved to "Pending history" (STD-02, -04, -05, -06).
+- Gap: T-0075 cites `review/security-T-0074.md` (candidates C1, C2), which is not in `review/` yet; the parent saves
+  stage 7's report there.
+
+### 2026-12-10 (parent, stage 6 and 7 dispositions; 依使用者授權核准)
+
+- The dispositions in `code-review-T-0074-disposition.md` and the stage 7 judgements in `security-T-0074.md` were made
+  by the parent under the user's standing authorization (as in the epic's other tickets; scope "this ticket's
+  stages 5-9") and are listed to the user. The rule is T-0077's fixed rule
+  (a) to (e). No new D-number was added; nothing D15, D16 or D17 require was changed.
+- Decided under the standing authorization: STD-03 (coverage stays "not measured", as in earlier tickets); STD-10
+  ("later release ticket" and "SHA message" are procedure terms of spec 0009's own vocabulary, not domain terms for
+  `GLOSSARY.md`); STD-11 (the two definitions of "release ticket" predate this ticket; noted for T-0075's revision
+  3.3); STD-12 (K12's short name describes the checkout shape, outside D17's two checks); STD-13 (revision 3.2 was
+  reviewed as 3.1 was: a ticket-scoped revision with two reviewers, one revision round and a re-check, not a stage 3
+  round). Quality-only cleanup, not this ticket: SMELL-02 to SMELL-06.
+- Fix-round commands and results (this worktree, uncommitted; the executor's report):
+  - `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/workflows/publish-npm.test.ts`: 1 file passed, 48 tests passed.
+  - `./node_modules/.bin/vitest run test/release-docs.test.mjs` (in `create-wxl/`): 1 file passed, 117 tests passed.
+  - `python3 scripts/verify-project.py`: PASS.
+  - `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run`: exit 0; 154 files passed, 7476 tests passed.
+  - `pnpm --dir create-wxl test`: exit 1; 38 files passed, 1 failed; 972 passed, 1 failed, 1 skipped. The one failure is the known win32 `git.exe` case-insensitive Path test in `test/run-git.test.mjs`, which also fails on `main` on this machine.
+  - Red check: `release.md` at HEAD with the new `release-docs` test: 7 failed (the new string cases), 110 passed.
+  - Mutation: step 5 and `STEP5` with `HEAD origin/main` in place of `HEAD refs/remotes/origin/main`: 7 failed, 41 passed (W6 raw-text, 3 split W13, 3 bash W13).
+  - Mutation: `40 characters, each` changed to `41 characters, each` in `release.md`: 1 failed, 116 passed.
+  - `gh run list --workflow publish-npm.yml -R BrowserLaboratory/wxl-platform --limit 5 --json databaseId,headBranch,conclusion,createdAt`: one run, `43432514515`, `v3.1.1`, success, 2026-11-13T13:18:19Z.
+  - `git hash-object .proj.specs/0009-npm-trusted-publishing/spec.en.md`: `f414a22c5337ac0ca270b619db59428df2c01ec6`, equal to `spec.zh-TW.md`'s `synced_from_sha` (re-read in this step).
+- The checker (reading only the fixed items) left one P1 open, SPEC-06, and eight P2 items; they are in the
+  disposition file's "After the checker" and in "Stage 6 review" above. The "Documents, read at stage 6" criterion
+  stays unchecked because of it. Two further checker P1 items (the missing `security-T-0074.md` cited by T-0075, and the
+  missing stage 6 reports this ticket cites) are closed by saving those files in this step.
+- **Open question to the user: the SHA message (STD-01, SPEC-12).** The rule that, at RP2, the SHA arrives in a message
+  of its own that holds nothing else, that anything else in that message makes the agent refuse it, and that the tag
+  name and the source go in other messages, was written into D15 after the user's 「都照建議」 and was told to the user
+  twice on 2026-12-10 as information, not put as a decision. `docs/agents/workflow.md` asks that a new or changed spec
+  decision be confirmed before it is implemented, even under the standing authorization. The parent asks the user to
+  confirm the rule (or change it) before the pull request merges, and records the answer here. The same question covers
+  D16's sentence that the next patch waits for RP5 (c)'s revision. Not decided by the parent; until answered, the rule
+  stays as written.
+
+### 2026-12-10 (parent, after the stage 6 fix check: three P1 closed; stage 8 RP0 (a) and (b))
+
+- The fix check left three P1 (one fix round only, so the parent closed them directly, under the user's standing
+  authorization, listed to the user):
+  - SPEC-06: the prose half was pinned as a substring, so widening the prose alone still passed. The pinned string is
+    now the prose and the pattern together, `exactly 40 characters, each one of \`0-9\` or \`a-f\`
+    (\`^[0-9a-f]{40}$\`)`, in R2 and in `release-docs.test.mjs`. Commands, in `create-wxl/`:
+    `./node_modules/.bin/vitest run test/release-docs.test.mjs` → 117 passed; with
+    `sed -i '' '70s/or \`a-f\` (/or \`a-f\` or \`A-F\` (/' ../docs/agents/release.md` (prose widened) → 1 failed,
+    116 passed; with the pattern on the same line widened to `^[0-9a-fA-F]{40}$` → 7 failed, 110 passed; restored →
+    117 passed.
+  - SPEC-02 and STD-04 pointed at review files that did not exist yet: `review/code-review-T-0074.md`,
+    `review/code-review-T-0074-disposition.md` and `review/security-T-0074.md` are now in this change (the record
+    step ran after the check).
+  - From the check's P2: traceability's AC-9 self-check row no longer says "three statements".
+- Stage 8, S8-08 (RP0), on this branch after `pnpm --dir create-wxl install --frozen-lockfile`, in `create-wxl/`:
+  - (a) `npm pkg get repository` → `{ "type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git",
+    "directory": "create-wxl" }`.
+  - (b) `node scripts/check-publish.mjs` → `checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`, exit 1.
+  - (c) the PR's CI: recorded when it has run.
+- Open, the user's own answer needed before the PR merges: the "SHA message" rule (STD-01, SPEC-12), asked in chat
+  on 2026-12-10.

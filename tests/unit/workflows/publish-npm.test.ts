@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { parse } from 'yaml'
 
-// Spec 0009 D3, "The workflow" (W1-W8) and W12 (0009-S2): publish-npm.yml is the only place that
+// Spec 0009 D3, "The workflow" (W1-W8) and W12-W14 (0009-S2; D17): publish-npm.yml is the only place that
 // publishes create-wxl. Its shape is fixed key by key, so a later edit that adds a token, a cache,
 // a direct publish or another trigger fails here instead of reaching npm. The expected values are
 // transcribed from traceability.md, except the action pins and their version comments, which are
@@ -168,22 +168,22 @@ describe('publish-npm.yml (spec 0009 W1-W8)', () => {
   })
 })
 
-// W12-W14: the ancestry step, run exactly as the workflow spells it (each ` && ` part in turn,
-// stopping at the first non-zero exit, as the shell does), in a temporary repository whose
-// `refs/remotes/origin/main` is a remote-tracking ref (as `actions/checkout` with `fetch-depth: 0`
-// leaves it). Revision 3.2 (D17): W13 adds same-named refs, W14 a missing remote-tracking ref.
+// W12-W14: the ancestry step, run exactly as the workflow spells it, twice over: each ` && ` part in
+// turn, stopping at the first non-zero exit, and the whole string through `bash -e -c` as GitHub
+// does. Both run in a temporary repository whose `refs/remotes/origin/main` is a remote-tracking
+// ref (as `actions/checkout` with `fetch-depth: 0` leaves it). Revision 3.2 (D17): W13 adds
+// same-named refs, W14 a missing remote-tracking ref.
 describe('publish-npm.yml ancestry step (spec 0009 W12-W14)', () => {
   const REMOTE_REF = 'refs/remotes/origin/main'
   let dir: string
   let home: string
-  const git = (...args: string[]) => {
-    // The real environment minus anything that could point git elsewhere, with a throwaway home.
+  // The real environment minus anything that could point git elsewhere, with a throwaway home.
+  const gitEnv = () => {
     const { GIT_DIR: _d, GIT_INDEX_FILE: _i, GIT_WORK_TREE: _w, ...rest } = process.env
-    const r = spawnSync('git', args, {
-      cwd: dir,
-      encoding: 'utf8',
-      env: { ...rest, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' },
-    })
+    return { ...rest, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1' }
+  }
+  const git = (...args: string[]) => {
+    const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: gitEnv() })
     return { code: r.status, stdout: (r.stdout ?? '').trim(), stderr: r.stderr ?? '' }
   }
   const setup = (...args: string[]) => {
@@ -233,6 +233,16 @@ describe('publish-npm.yml ancestry step (spec 0009 W12-W14)', () => {
     return 0
   }
 
+  // The same step as GitHub runs it: the whole `run` string through `bash -e` (the default shell of
+  // a `run` step on Linux), so `&&` and the exit code are bash's. Skipped where bash is absent.
+  const bashPresent = spawnSync('bash', ['-c', 'exit 0']).status === 0
+  function runStep5ThroughBashAt(commitSha: string): number {
+    setup('checkout', '-q', '--detach', commitSha)
+    const run = steps()[4].run
+    expect(run).toBe(STEP5)
+    return spawnSync('bash', ['-e', '-c', run!], { cwd: dir, encoding: 'utf8', env: gitEnv() }).status as number
+  }
+
   it.each([
     ["the remote-tracking ref's own commit", () => onMainTip, 0],
     ['an ancestor of the remote-tracking ref', () => onMainOld, 0],
@@ -273,6 +283,37 @@ describe('publish-npm.yml ancestry step (spec 0009 W12-W14)', () => {
     })
     it('exits 0 on main', () => {
       expect(runStep5At(onMainTip)).toBe(0)
+    })
+  })
+
+  describe.skipIf(!bashPresent)('W12-W14 through bash -e -c, as GitHub runs the step', () => {
+    it.each([
+      ["W12: the remote-tracking ref's own commit", () => onMainTip, 0],
+      ['W12: an ancestor of the remote-tracking ref', () => onMainOld, 0],
+      ['W12: a commit not on main', () => offMain, 1],
+    ] as const)('%s', (_label, shaOf, code) => {
+      expect(runStep5ThroughBashAt(shaOf())).toBe(code)
+    })
+
+    it.each(SAME_NAMED)('W13: with %s at X, exits 1 at X and 0 on main', (_label, create, remove) => {
+      create()
+      try {
+        expect(runStep5ThroughBashAt(offMain)).toBe(1)
+        expect(runStep5ThroughBashAt(onMainTip)).toBe(0)
+      } finally {
+        remove()
+      }
+    })
+
+    it('W14: with the remote-tracking ref absent, exits neither 0 nor 1', () => {
+      setup('update-ref', '-d', REMOTE_REF)
+      try {
+        const code = runStep5ThroughBashAt(offMain)
+        expect(code).not.toBe(0)
+        expect(code).not.toBe(1)
+      } finally {
+        setup('update-ref', REMOTE_REF, onMainTip)
+      }
     })
   })
 

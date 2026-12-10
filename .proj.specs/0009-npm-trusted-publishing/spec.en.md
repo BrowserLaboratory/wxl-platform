@@ -180,7 +180,7 @@ it.
 
     The agent does not read the run's commit or the staged entry for the user, and nothing the
     agent says counts as either comparison. The record quotes the user's report; the agent checks
-    that the confirmed SHA appears in it as each commit, and says so at once if one differs.
+    whether the confirmed SHA appears in it as each commit, and says so at once if one differs.
   - **The agent's verification, with bounded retries.** The registry, the provenance statement's
     contents, and a fresh `npm create wxl`.
   - **The user's one-time and per-release steps,** in order: two tag rulesets for `v*`, one
@@ -230,7 +230,8 @@ it.
     publish.
   - **Does not protect against a tag at any commit.** Anyone holding the upstream maintainer's push
     credentials, the agent included, can push a `v*` tag at any commit, and that commit's own workflow
-    runs, guards and all. The commit comparison against the confirmed SHA is what catches this.
+    runs, guards and all. The user's own comparison, over all 40 digits, of the run's commit and the staged entry's
+    commit with the confirmed SHA (D16) is what catches this.
   - **Does not protect against code in the job.** Any code the job runs can request an OIDC token:
     the actions, pnpm, Node, the npm CLI, create-wxl's runtime dependencies and the repository's code.
     Installing without devDependencies or scripts removes only those two.

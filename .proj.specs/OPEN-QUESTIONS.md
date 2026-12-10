@@ -1107,7 +1107,7 @@ the fields the tab shows, and RP5 is then decided.
 
 **2026-12-10, T-0074 (spec 0009 revision 3.2, D16).** RP5 (c) no longer asks for "at least one field".
 Since D16, the staged entry's ref (`refs/tags/v<V>`) and its commit (all 40 digits) are both
-must-compare fields. A page that shows neither, or shows no commit in all 40 digits, is rejected by F3
+must-compare fields. A page that shows no ref, or no commit in all 40 digits, is rejected by F3
 and the next patch waits for RP5 (c)'s revision. What the tab shows is still unknown: the question
 stays open, and the next release's RP5 still fills in the fields the user saw.
 

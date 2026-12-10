@@ -2,7 +2,10 @@
 // `docs/agents/release.md` and linked from `AGENTS.md` and `CONTRIBUTE.md`. Line checks run on
 // lines trimmed and stripped of one leading `| ` or `- `; string checks run after collapsing
 // whitespace runs to one space. This file lives in `create-wxl/test/`, so it never enters a range,
-// and it never spells the upstream repository slug: it imports `UPSTREAM_SLUG`.
+// and it never spells the upstream repository slug: it imports `UPSTREAM_SLUG`. Revision 3.2 adds
+// the SH rule (SH01-SH05, SH08-SH10: an acceptance rule built from the file's own text, then run
+// against messages) and SH06 and SH07 (RP2's commands as the file spells them, run in temporary
+// git repositories), and pins the strings of R2's revision 3.2 list.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { readFile } from 'node:fs/promises'
@@ -10,8 +13,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { join as pathJoin } from 'node:path'
-const join = pathJoin
+import { join } from 'node:path'
 import { UPSTREAM_SLUG } from '../../scripts/fork-init.ts'
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -97,8 +99,9 @@ describe('the release document is linked (0009 R2 other files)', () => {
 // ---- Revision 3.2 (D15-D17): TP-06 to TP-12 -------------------------------------------------
 // The rule the agent applies to the SHA message is built from `release.md`'s own text (seam
 // 0009-S5): the pattern is the file's one code span that starts with `^` and ends with `$`, and
-// the trim removes the characters named in the file's trim sentence. The test holds no pattern
-// literal and no trim of its own; only a fixed table from a name to a character.
+// the trim removes the characters named in the file's trim sentence. The rule is built only from the
+// file: the literal below is used only to check R2's required span, never to judge a message; the
+// test has no trim of its own, only a fixed table from a name to a character.
 
 const RELEASE = 'docs/agents/release.md'
 const TRIM_NAMES = new Map([
@@ -199,6 +202,7 @@ describe('the trim release.md states (0009 SH08, SH09, TP-07)', () => {
     ['a trailing line feed', `${SHA}\n`],
     ['a leading line feed', `\n${SHA}`],
     ['a trailing carriage return and line feed', `${SHA}\r\n`],
+    ['a leading carriage return and line feed', `\r\n${SHA}`],
     ['both ends', ` ${SHA} `],
     ['several at both ends', ` \t\r\n ${SHA}\r\n\t `],
   ])('SH08: accepts %s as the bare 40 digits', (_label, message) => {
@@ -267,6 +271,13 @@ describe('the whole message is judged (0009 SH10, TP-08)', () => {
   })
 })
 
+/** The one code span that starts with `prefix`; fails on none and on more than one. */
+function findOne(spans, prefix) {
+  const hits = spans.filter((span) => span.startsWith(prefix))
+  if (hits.length !== 1) throw new Error(`expected one code span starting with ${prefix}, found ${hits.length}`)
+  return hits[0]
+}
+
 // RP2's commands, as release.md spells them: each is the code span of the file that starts with
 // the given text, with `<SHA>` and `<V>` replaced. Run in a temporary repository.
 describe("RP2's commands as release.md spells them (0009 SH06, SH07, TP-09, TP-10)", () => {
@@ -301,11 +312,7 @@ describe("RP2's commands as release.md spells them (0009 SH06, SH07, TP-09, TP-1
 
   beforeAll(async () => {
     const spans = codeSpans(collapse(await read(RELEASE)))
-    const find = (prefix) => {
-      const hits = spans.filter((span) => span.startsWith(prefix))
-      if (hits.length === 0) throw new Error(`release.md has no code span starting with ${prefix}`)
-      return hits[0]
-    }
+    const find = (prefix) => findOne(spans, prefix)
     cmd = {
       ancestry: find('git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor <SHA>'),
       showRoot: find('git show <SHA>:package.json'),
@@ -352,6 +359,29 @@ describe("RP2's commands as release.md spells them (0009 SH06, SH07, TP-09, TP-1
       ok(remove)
     }
   })
+
+  // The lightweight and the annotated tag `origin/main` are the same ref, refs/tags/origin/main,
+  // so W13's four situations are three refs; here all three exist at X at once.
+  it('SH07: with every same-named ref at X at once, the ancestry command still says 0 for A and 1 for X', () => {
+    ok(`git tag -a -m x origin/main ${X}`)
+    ok(`git update-ref refs/heads/origin/main ${X}`)
+    ok(`git update-ref refs/tags/refs/remotes/origin/main ${X}`)
+    try {
+      expect(sh(fill(cmd.ancestry, A)).code).toBe(0)
+      expect(sh(fill(cmd.ancestry, X)).code).toBe(1)
+    } finally {
+      ok('git tag -d origin/main')
+      ok('git update-ref -d refs/heads/origin/main')
+      ok('git update-ref -d refs/tags/refs/remotes/origin/main')
+    }
+  })
+
+  it('the finder fails on no span and on two spans with the same prefix', () => {
+    const spans = ['git tag -a v<V> -m "WXL <V>" <SHA>', 'git tag -a v<V> -m "other" <SHA>', 'git show <SHA>:package.json']
+    expect(() => findOne(spans, 'git tag -a v<V>')).toThrow(/found 2/)
+    expect(() => findOne(spans, 'git nothing')).toThrow(/found 0/)
+    expect(findOne(spans, 'git show <SHA>:package.json')).toBe(spans[2])
+  })
 })
 
 describe('docs/agents/release.md (0009 R2 revision 3.2 strings, TP-11)', () => {
@@ -373,6 +403,15 @@ describe('docs/agents/release.md (0009 R2 revision 3.2 strings, TP-11)', () => {
     'its stage 8 is AC-9',
     'until AC-9 holds',
     'how step 5 of `publish-npm.yml` concluded',
+    'whatever a general rule says',
+    // The prose and the pattern are pinned as one string, so a file that widens either half alone fails.
+    'exactly 40 characters, each one of `0-9` or `a-f` (`^[0-9a-f]{40}$`)',
+    'after its stages 6–7',
+    'applies to it unchanged',
+    'git rev-parse refs/tags/v<V>^{commit}',
+    'or the words "none refused"',
+    'which case held',
+    'The report says the user compared them before approving',
   ])('contains %s', async (needle) => {
     expect(collapse(await read(RELEASE))).toContain(needle)
   })

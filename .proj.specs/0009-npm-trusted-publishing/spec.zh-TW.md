@@ -1,6 +1,6 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: d7140230b4f00240f3c812e581f88bc5aa60db9a
+synced_from_sha: f414a22c5337ac0ca270b619db59428df2c01ec6
 ---
 
 # Spec 0009：npm trusted publishing——由 CI 把 create-wxl 送進 npm 的 staged，上游核准後才上架
@@ -145,7 +145,7 @@ synced_from_sha: d7140230b4f00240f3c812e581f88bc5aa60db9a
 
 - **B1：npm 與上游的 Actions job 之間，經由 OIDC。**
   - **保護的事**：只有上游的 `publish-npm.yml`，在 environment `npm` 裡、從上游建立的 `v*` tag 部署時，才能把 create-wxl 送進 staged，而且只能送進 staged。上游把 staged entry 和 run、和自己確認過的 SHA 比對之後，用 2FA 核准，版本才能被安裝。token 撤銷並被拒絕之後，外洩的 token 也無法發布。
-  - **不保護：在任意 commit 上打 tag。** 任何持有上游 push 憑證的人（包括 agent）都能在任意 commit 上推 `v*` tag，而執行的會是那個 commit 自己的 workflow，guard 也一樣。能抓到這種情況的，是拿 commit 和確認過的 SHA 比對。
+  - **不保護：在任意 commit 上打 tag。** 任何持有上游 push 憑證的人（包括 agent）都能在任意 commit 上推 `v*` tag，而執行的會是那個 commit 自己的 workflow，guard 也一樣。能抓到這種情況的，是使用者本人把 run 的 commit 與 staged entry 的 commit，以 40 碼全部和確認過的 SHA 比對（D16）。
   - **不保護：job 裡的程式碼。** job 裡執行的任何程式碼都能要求 OIDC token，包括各個 action、pnpm、Node、npm CLI、create-wxl 的 runtime 相依套件，以及 repository 本身的程式碼。不裝 devDependencies、不跑 script，只排除了這兩類。
   - **接受的殘餘風險**：上游仍然可以用互動式 2FA 直接發布。
 - **B2：上游自己的電腦與 npm 之間。**
