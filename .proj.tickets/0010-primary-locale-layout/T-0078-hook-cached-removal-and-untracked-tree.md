@@ -354,3 +354,12 @@ the saved file back, and `pnpm vitest run tests/pre-commit-sh.test.ts tests/unit
     `-t "cached-only|other states"` → 16 failed, 2 passed.
 - P2 from the check, also closed: the "Red today" count above is corrected to 4 failed, 2 passed (the check re-ran
   it); traceability's D140 row and B-T2 row (the two passages item 11 did not cite) are brought in line with revision 2.7.
+
+### 2026-12-09 (parent, full checks after the rebase onto T-0079)
+
+T-0079 landed on `main` as `cf00fbd` (#97) while this ticket was in stage 6, so the branch was rebased onto it without
+conflicts (HEAD `90860f7` at the time). Full checks on that HEAD, run once, sequentially, in this worktree:
+`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run` → 154 files, 7457
+passed, exit 0; `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build` exit 0, then `pnpm test:smoke` (same prefix) → 120 passed;
+`pnpm --dir create-wxl install --frozen-lockfile && pnpm --dir create-wxl test` → 890 passed, 1 skipped (Windows only).
+`main` then gained only ticket records (`ad26d76`, #98); the branch is rebased onto it before the push.
