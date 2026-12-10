@@ -577,9 +577,12 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   guard.throwIfRaised()
   const { tracked, submodulePaths } = await readIndex({ deps, guard, rangeRoot: deps.cwd })
   // U-§4 step 8a: the teacher's own range, moved with the same transform as B.
-  const rangeMove = await planRangeMove({ deps, rangeRoot: deps.cwd, tracked })
-  // The stop rows for a failed move are waves 8-9; until then the run ends CW-E14, nothing written.
-  if (rangeMove.failures !== undefined) throw new Error('the range could not be moved to the locale-folder layout')
+  const rangeMove = await planRangeMove({ deps, guard, rangeRoot: deps.cwd, tracked, submodulePaths })
+  if (rangeMove.failures !== undefined) {
+    writeUpE14Lines(io, t2, 'range', rangeMove.failures)
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
   let planResult
   try {
     planResult = await planMerge({

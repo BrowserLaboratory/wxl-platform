@@ -634,3 +634,64 @@ The addition (UP-A12 case, `.vitepress/config.mts` differing between B and T) is
 - `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/`: upgrade-aliases, upgrade-messages, upgrade-report (unchanged set); added: the two fixtures.
 
 Files changed: `create-wxl/src/upgrade.mjs`, `create-wxl/src/layout-move.mjs` (export only), `create-wxl/test/upgrade-move-mismatch.test.mjs`, the two fixtures, this ticket.
+
+### 2026-12-11 (executor, stage 5, wave 8)
+
+Wave 8 (UP-E14 range-side stops: U50, U51, U53, U54, U58, U59, U144, U153, U52, and U64's U50 half). Not committed; AC checkboxes and status untouched. No `messages.mjs` change.
+
+**Prefactor (row 0).** `hasSymlinkInPath` and `isUnderSubmodule` (`merge-plan.mjs`) and `isExcluded` (`layout-move.mjs`) are exported; `withMoveRun` takes `fixtureOptions.prepare(fixture)`, called after `buildMoveFixture` and before `captureBefore`; `upgrade-move-stops.test.mjs` gets file-local helpers (`E14`, `RANGE_SENTENCES`, `expectRangeStop`, `exclude`, `withLinks`, `withSubmodule`, `untracked`, `R6_U1`) and no existing `it` body is edited. Before: the 12 files of the plan gave 255 passed, 1 skipped; the eight existing stops cases stayed green after.
+
+**Red, then green.**
+
+| Row | Red failure line | Production change |
+|---|---|---|
+| U50 (1) (+U124 8a half) | `AssertionError: expected [] to deeply equal [ Array(1) ]` (stderr was CW-E14) | `upgrade.mjs`: failures -> `writeUpE14Lines(io, t2, 'range', ...)`, `cleanupTmpDirs`, `return 1` |
+| U58 (2) | `expected [] to deeply equal [ Array(1) ]` | `layout-move-range.mjs`: `rangeChecks`, RC6 on every `move`/`declare` `to` (`guard` and `submodulePaths` passed in) |
+| U50 (2) | `expected [ Array(1) ] to deeply equal [ …(2) ]` | RC5 `lstat` clause |
+| U50 (3) | `expected [] to deeply equal [ …(3) ]` | RC5 parent clause (`destinationBlocked`) |
+| U51 (4) | `expected [] to deeply equal [ …(3) ]` | RC1 first and final (`hasSymlinkInPath` on every op path; RC5 and RC6 skipped for it) |
+| U54 (2) | `expected [] to deeply equal [ …(3) ]` | RC2 after RC1, not final |
+| U54 (1) | `expected [] to deeply equal [ Array(1) ]` | `gitlinkFailures` scan (skips `isExcluded` and locale folder paths) |
+| U53 (1) | `expected [] to deeply equal [ Array(1) ]` | `walkFailures`: `lstat` walk of `platform/`, regular untracked page + `isIgnoredPath` -> `ignored`; `platform` must be listed by `readdir` literally |
+| U53 (5) | `expected [] to deeply equal [ Array(1) ]` | walk moved before the no-legacy gate; with no tracked legacy page only the discovery failures are returned and nothing is read |
+| U53 (4) | `expected [] to deeply equal [ Array(1) ]` | `translationBriefFailures` (D125) `ignored` clause |
+| U51 (5) | `expected [] to deeply equal [ Array(1) ]` (CW-E14 from the 128 of `check-ignore`) | D125 link clause first and final |
+| U51 (3) | `expected [] to deeply equal [ Array(1) ]` | walk: link named `*.md` -> `symlink`, no git call |
+| U51 (1) | `expected [] to deeply equal [ Array(1) ]` | D139 link half in the read loop: `symlink`, not read, not handed to the transform |
+| U51 (2) | `expected [] to deeply equal [ Array(1) ]` | walk: a link that `stat` reports as a directory -> `symlink`; `ENOENT`, `ELOOP`, `ENOTDIR` mean neither |
+
+**First-run greens, each with its mutation check (all reverted from backups in the scratchpad).**
+
+- U64 (U50 half, zh-TW): green (table from wave 1). Mutation: zh-TW `UP-E14` -> `upE14('en', …)` -> red on the line.
+- U50 (4): green. Mutation: `declare` ops skipped in the transform's `target-exists` loop -> red `expected [] to deeply equal [ Array(1) ]`. U50 (5): green. Mutation: `if (key === last) continue` removed -> red `expected [ …(2) ] to deeply equal [ Array(1) ]`. U124 half: mutation dropping `cleanupTmpDirs` -> red `expected [ 'create-wxl-upgrade-…' ] to deeply equal []` (U50 (1)).
+- U59 (1), (2), (3), E6: green. Mutations: side `'base'` -> 8 cases red (U50 (1), (4), (5), U64, U59 (1)-(3), E6); drop the `orphan-brief` push -> U59 (2), E6 red; drop the `legacy-brief` push -> U59 (3) red; `briefSlug` raw -> E6 red.
+- U58 (1), (3): green. Mutation: RC6 only on `declare` ops -> (1) and (3) red `expected [] to deeply equal [ …(3) ]` / `[ Array(1) ]`, (2) stays green.
+- U51 (4b): green. Mutation: RC1 skips only RC6 -> (4) and (4b) both red with six lines (my RC5 parent clause counts the link as a non-directory, so (4) too reddens; the pin that RC5 is not evaluated holds, the plan's "(4) stays green" does not).
+- U144 (4): green. Mutations: drop `isExcluded` from the gitlink scan -> red (UP-E14 `submodule` line); scan skipping only `platform/en/` -> U54 (2) red `expected [ …(4) ] to deeply equal [ …(3) ]`.
+- U53 (2), (3): green. Mutation: the walk never pushes `ignored` -> (1), (2), (3) red.
+- U144 (1), (2): green. Mutation: walk tests `endsWith('.md')` and does not skip excluded directories -> both red (an `ignored` line appears).
+- U153 (a): green. Mutation: D125's `ignored` clause removed -> U53 (4) and U153 (a) red.
+- U153 (b), (c), (d): green. Mutations: link clause not final -> (b), (c), (d) and U51 (5) red; link test only on `platform/<L>` -> (c) red `expected [] to deeply equal [ Array(1) ]`; D125 stops after the first -> (d) red `expected [ Array(1) ] to deeply equal [ …(3) ]`.
+- U51 (6): green. Mutation: gate before the walk -> U51 (6) and U53 (5) red.
+- U144 (3) (`platform/shared/x.md`): green, and the plan's mutation (walk link branch without the `isExcluded` skip) does NOT redden it: the directory skip keeps `platform/shared/` out of the walk, so the link is never met. I added a case beside it, **(3b) a link `platform/.x.md`** (a name that is excluded but whose directory is walked); that mutation makes (3b) red (`UP-E14 … (symlink): "platform/.x.md"`). The plan's case (3) is unchanged.
+- U52: green. Mutation: remove the `ENOENT`/`ELOOP`/`ENOTDIR` handling around `stat` -> red `CW-E14: … ENOENT … stat '…/platform/x.png'`.
+
+Deviations to note: (1) U51 (4)'s `realpath` recorder is a `fs` override `{ ...fsp, realpath }` (not `recordingFs`, which records writes); it is trivially empty until RC3 lands (wave 9). (2) U144 (3b) as above. (3) U144 (4)'s "index entry unchanged" is compared against `git ls-files -s` captured in `prepare`.
+
+**Commands (from `create-wxl`).**
+
+- `./node_modules/.bin/vitest run test/upgrade-move-stops.test.mjs`: 44 passed (8 existing + 36 new).
+- `test/upgrade-links.test.mjs test/upgrade-submodule.test.mjs test/upgrade-ignored.test.mjs test/upgrade-aliases.test.mjs`: 23 passed, 1 skipped (U68 (b) exit 0 included).
+- the other seven files (`upgrade-move-merge/mismatch/record/report/restore/when`, `layout-move`): 225 passed.
+- `./node_modules/.bin/vitest run`: 45 files passed, 1 failed (the known `run-git.test.mjs` win32 case); 1056 passed, 1 failed, 1 skipped (1019 before the wave).
+- `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/`: upgrade-aliases, upgrade-messages, upgrade-report (unchanged set).
+
+Files changed: `create-wxl/src/layout-move-range.mjs`, `create-wxl/src/upgrade.mjs`, `create-wxl/src/merge-plan.mjs` and `create-wxl/src/layout-move.mjs` (exports only), `create-wxl/test/upgrade-move-stops.test.mjs`, `create-wxl/test/helpers/move-fixtures.mjs`, this ticket.
+
+### 2026-12-11 (executor, stage 5, wave 8, fix round)
+
+Four P0 findings, two causes; both judged right, reproduced red first. Not committed.
+
+- **Cause 1: area roots.** The walk's link branch and `gitlinkFailures` (`create-wxl/src/layout-move-range.mjs`) tested `isExcluded(path)` without the trailing slash; the directory branch tests `isExcluded(`${path}/`)`. Cases added to `U144` in `test/upgrade-move-stops.test.mjs`: (5) a gitlink at `platform/public`, `platform/shared`, `platform/challenge/s1/src` (exit 0, no UP-E14, index entry still `160000`, R6 = U1); (6) a link to a directory at the same three roots (exit 0, `readlink` unchanged, R6 = U1). The s1/src cases use LB without `src/app.py` so the path is free. Red: (5) `UP-E14 ... (submodule): "platform/public"` (and `shared`, `s1/src`); (6) `UP-E14 ... (symlink): "platform/public"` (and `shared`, `s1/src`). Green after `isExcluded(`${path}/`)` in both places.
+- **Cause 2: `platform` is a link.** `walkFailures` now `lstat`s `platform` and returns without descending when it is a link (RV2-16). Case (7): `platform` renamed to `docs-p`, replaced by a tracked link, committed; expects exit 0, no CW-E14/UP-E14, the one R6 count line `0 paths`, link unchanged. Red: `CW-E14 ... check-ignore -- ./platform/challenge/s1/index.md failed (exit code 128): ... beyond a symbolic link`. (My first expectation of no R6 line was wrong; the no-move report prints the 0-paths count line, as `upgrade-move-merge.test.mjs:25` does.)
+- No existing test body edited. Commands, from `create-wxl/`: `./node_modules/.bin/vitest run test/upgrade-move-stops.test.mjs -t "U144"` (red 7 before, green after); `./node_modules/.bin/vitest run` -> 1063 passed, 1 failed (the known win32 `git.exe` case).

@@ -129,7 +129,7 @@ async function readFileOrNull(fs, absPath) {
  * same "ENOTDIR-as-absent" reading `readFileOrNull`, above, already applies; without this, a
  * path reached through a kept file (U54's own file-to-directory swap) would crash here instead of
  * reaching the merge table. */
-async function hasSymlinkInPath(fs, rangeRoot, path) {
+export async function hasSymlinkInPath(fs, rangeRoot, path) {
   let current = rangeRoot
   for (const part of path.split('/')) {
     current = join(current, part)
@@ -240,7 +240,7 @@ function parseSubmodulePaths(stdout) {
  * `submodulePaths` holds exact gitlink paths (`parseSubmodulePaths`, above); a path under one is
  * never itself an index entry (the submodule's own files are not part of the range's index), so
  * this is a prefix check, not a set lookup. */
-function isUnderSubmodule(path, submodulePaths) {
+export function isUnderSubmodule(path, submodulePaths) {
   for (const submodulePath of submodulePaths) {
     if (path === submodulePath || path.startsWith(`${submodulePath}/`)) return true
   }

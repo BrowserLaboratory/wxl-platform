@@ -13,7 +13,7 @@ const LOCALE_FOLDER_PREFIXES = LOCALES.map((code) => `platform/${code}/`)
 // U-§1 "kept key".
 const KEPT_KEYS = ['title', 'description', 'layout']
 
-function isExcluded(path) {
+export function isExcluded(path) {
   if (path.startsWith('platform/public/') || path.startsWith('platform/shared/')) return true
   if (/^platform\/challenge\/[^/]+\/src\//.test(path)) return true
   const segments = path.split('/')

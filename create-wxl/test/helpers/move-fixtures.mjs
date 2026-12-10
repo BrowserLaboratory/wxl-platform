@@ -175,11 +175,16 @@ export async function cleanupMoveFixture(fixture, tmpRoot) {
 }
 
 /** Builds a fixture from `fixtureOptions`, runs one upgrade with `runOptions`, hands
- * `(fixture, result, before)` to `check`, and always cleans up. */
+ * `(fixture, result, before)` to `check`, and always cleans up. `fixtureOptions.prepare`, when given,
+ * runs after the fixture is built and before the NW snapshot. */
 export async function withMoveRun(fixtureOptions, runOptions, check) {
-  const fixture = await buildMoveFixture(fixtureOptions)
+  const { prepare, ...buildOptions } = fixtureOptions
+  const fixture = await buildMoveFixture(buildOptions)
   let tmpRoot
   try {
+    // Wave 8: `prepare(fixture)` adds what a case needs on top of the committed range (links,
+    // submodules, exclude rules, untracked files, extra commits) before NW's snapshot.
+    if (prepare !== undefined) await prepare(fixture)
     const before = await captureBefore(fixture)
     const result = await runMoveUpgrade(fixture, runOptions)
     tmpRoot = result.tmpRoot
