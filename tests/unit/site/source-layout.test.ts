@@ -6,6 +6,7 @@ import { classifySourcePath, checkSourceLayout } from '../../../.vitepress/sourc
 import { SiteLayoutError } from '../../../.vitepress/layout-error'
 import {
   upstreamOnlySkipReason,
+  upstreamOnlyTitle,
   readManifest,
   isGitWorkTree,
   hasRootRangeJson,
@@ -91,7 +92,7 @@ const U136_SKIP = upstreamOnlySkipReason(
 const PREDICATE_ROWS: Array<{ path: string; class: string }> =
   U136_SKIP === undefined ? JSON.parse(readFileSync(PREDICATE_TABLE, 'utf8')) : []
 
-describe.skipIf(U136_SKIP !== undefined)('U136: classifySourcePath over the table shared with create-wxl (D116)', () => {
+describe.skipIf(U136_SKIP !== undefined)(upstreamOnlyTitle('U136: classifySourcePath over the table shared with create-wxl (D116)', U136_SKIP), () => {
   const rows = PREDICATE_ROWS.filter((row) => row.class !== 'not-source')
 
   it('runs a non-empty set of rows, each a platform/ path', () => {

@@ -1197,7 +1197,7 @@ A zh-TW-only challenge numbered 5 (`v05-php-check`) would get:
 /zh-TW/c/005  /challenge/v05-php-check/       302
 ```
 
-Slug section, then the old-address section, always last (on upstream's tree, whose `platform/zh-TW/` holds `challenge/`, `challenges.md`, `guide/`, `index.md` and the excluded `smoke-fixtures/`; D154):
+Slug section, then the old-address section, always last (on upstream's tree, whose `platform/zh-TW/` holds `challenge/`, `challenges.md`, `guide/`, `index.md`, `reference/` and the excluded `smoke-fixtures/`; D154):
 
 ```
 /c/:slug        /challenge/:slug/        302
@@ -1209,6 +1209,7 @@ Slug section, then the old-address section, always last (on upstream's tree, who
 /zh-TW/challenge/*  /challenge/:splat        302
 /zh-TW/challenges   /challenges              302
 /zh-TW/guide/*      /guide/:splat            302
+/zh-TW/reference/*  /reference/:splat        302
 ```
 
 The section holds `/zh-TW/  /`, one static rule `/zh-TW/<name>  /<name>` for each top-level page `<name>.md` other than `index.md`, and one rule `/zh-TW/<dir>/*  /<dir>/:splat` for each top-level folder that holds a page, sorted by the rule's source in UTF-16 code units. Every target begins with a literal name. A name outside `^[A-Za-z0-9][A-Za-z0-9._-]*$`, the name `c` and the reserved `smoke-fixtures` get no rule.
@@ -3596,3 +3597,13 @@ lines print a directory or slug name through D140's escape, without its two quot
 with this note: D140's mutual-exclusion check ("the hook's lines keep raw names"), the B95 / B-T2 check
 ("Bare names ... sit beside the hook's raw names") and TB-S4 ("As today the names are printed as they are").
 The hook's other lines (the validator's lines, `restore_entry`'s symbolic-link lines) still print names raw.
+
+## Revision 2.8 (2026-12-10, T-0080 stage 5)
+
+Wording only; no new decision, no row added or removed. D51 puts a Traditional Chinese reference page,
+`platform/zh-TW/reference/attack-log-export-format.md`, into upstream's tree. By D154, `oldAddressRules`
+writes one rule `/zh-TW/<dir>/*  /<dir>/:splat` for each top-level folder of `platform/zh-TW/` that holds a
+page, so upstream's old-address section gains a fifth rule, `/zh-TW/reference/*  /reference/:splat  302`,
+after `/zh-TW/guide/*`. S-§4.1's list of upstream's folders and its written-out block carry it; the rule
+text itself (D154) is unchanged. L38 is not edited. Approved with the T-0080 test plan under the standing
+authorization quoted in that ticket's Comments.

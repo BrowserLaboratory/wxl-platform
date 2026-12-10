@@ -2,7 +2,7 @@
 id: T-0080
 title: The Traditional Chinese reference page and the completeness test
 epic: 0010-primary-locale-layout
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -52,17 +52,17 @@ without a translation fails the unit suite on upstream and is skipped in a range
 - [ ] L40: the two reference pages have the same number of headings per level, the same table row
   count per table, byte-identical fenced blocks and the same multiset of inline code spans;
   upstream-only; stage 6 records the user's review of the prose (AC-24)
-- [ ] L41, B78: `zh-TW/guide/notes.md` holds `](../reference/attack-log-export-format.md)` and no
+- [x] L41, B78: `zh-TW/guide/notes.md` holds `](../reference/attack-log-export-format.md)` and no
   `../../`; on the test build its `href` is the Traditional Chinese reference page's URL, checked in
   `site-smoke.spec.ts` (AC-24, AC-8)
-- [ ] B71: a same-folder relative link resolves inside the page's locale for both primaries; on the
+- [x] B71: a same-folder relative link resolves inside the page's locale for both primaries; on the
   built upstream site `dist/guide/notes.html` links to `/reference/attack-log-export-format` and
   `dist/en/guide/notes.html` to `/en/reference/attack-log-export-format` (AC-8, which this ticket
   closes; B72–B77 and B79 are T-0077's)
-- [ ] L42: the completeness test passes on upstream, reports skipped when `isUpstreamDecision` is
+- [x] L42: the completeness test passes on upstream, reports skipped when `isUpstreamDecision` is
   false, and fails naming the page and locale on a fixture page list missing one translation (AC-24)
 - [ ] V-B1–V-B7 (AC-55, and AC-61 with T-0077's B93), as below
-- [ ] "Overridden contracts › Area L": the row "Upstream has one page without a Traditional Chinese
+- [x] "Overridden contracts › Area L": the row "Upstream has one page without a Traditional Chinese
   version" changes only as stated
 
 ## Stage 8
@@ -208,3 +208,128 @@ V-B1–V-B7 and VL1–VL9 run in full here: this ticket lands after T-0079, and 
   number (no new D-number); headings and the table's "Meaning" cells translated, inline code and "Field" cells kept
   (the user may reverse this in the stage 6 prose review).
 - Plan erratum: the L40 row's "open item 5" means the item on what "every heading, every table row" keeps (listed as 4).
+
+### 2026-12-10 (executor, stage 5)
+
+Implemented the approved test plan on `7a4d6da`, one row at a time, red then green, under the standing authorization
+above. Nothing was committed; the parent commits. Surface for every line below: Node (vitest) or the built static
+site served by `playwright.site.config.ts` (Chromium); no challenge page was opened. Environment for every targeted
+run: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`.
+
+Red log, by plan row:
+
+| Row | Test | First failure line |
+|---|---|---|
+| test helper | `upstream-guard.test.ts` "upstreamOnlyTitle …" (three cases) | `TypeError: upstreamOnlyTitle is not a function` |
+| test declarations | "every vitest D124 declaration passes its title through upstreamOnlyTitle" | `expected [ …(12) ] to deeply equal []`; lists `challenge-validate.test.ts:306`, `declaration.test.ts:337`, `challenge-keygen.test.ts:1812`, `config-base.test.ts:226, 329, 416`, `home-links.test.ts:171`, `layout-error.test.ts:31`, `redirects.test.ts:501, 513`, `source-layout.test.ts:94`, `upstream-equality.test.ts:281` (12, not 10: the two already-titled declarations write the string inline, not through the helper; line numbers equal the plan's) |
+| S23 `markdownStructure` | `locale-completeness.test.ts` L40 cases (a)–(i), stub returning empty fields | (a) `expected {} to deeply equal { '1': 1, '2': 1, '3': 1 }`; (b)–(h) `expected … not to deeply equal …`; (i) `expected [] to deeply equal [ Array(1) ]` (fenced column). Implemented in three steps (fences and headings, tables, inline spans); after each step only the cases of that column turned green |
+| S23 `missingLocaleVersions` | nine failing cases of 'L42: missingLocaleVersions' | `expected [] to deeply equal [ { page: '/reference/x', … } ]` and the same shape for the others; failure text case `expected '' to be 'locale completeness: "/guide/a" has no zh-TW version\n…'`. The two "complete list" cases (P = en, P = zh-TW) were green on the stub; proved by a mutation (one version removed from the list): `expected [ { page: '/guide/a', … } ] to deeply equal []` |
+| S23 + `pageList.ts` (Both P) | 'the production page list excludes the smoke fixtures (D49)', four cases | green on first run, as the plan says: `pageListFromDir`'s exclusion is T-0077's; no production change. Mutation (production call with `{ smokePages: true }`): `expected [ { …(2) }, { …(2) } ] to deeply equal []`, both P |
+| S23 skip half | 'a range or a fork skips without reading the tree' | `Error: ENOENT: no such file or directory, scandir '…/locale-completeness-no-such-dir'` (range and fork) |
+| S6 B71 plugin half | `primary-folder-links.test.ts` eight cases (two describe rows x four combinations) | green on first run, as the plan says (T-0077's plugin; coverage added). Mutation (one expectation set to the other locale's path): `expected '/zh-TW/reference/x' to be '/en/reference/x'` |
+| S20 D154 | `redirects.test.ts` "gives the old-address section the rules the spec writes out (S-§4.1, D154)", fifth rule added to the expectation | `expected [ …(4) ] to deeply equal [ …(5) ]` (missing `/zh-TW/reference/*`) |
+| S23 L42 real tree | 'L42: every upstream page exists in every listed locale (D52)', P = en and P = zh-TW | `locale completeness: "/reference/attack-log-export-format" has no zh-TW version` (both P) |
+| S23 L40 real files | 'L40: the Traditional Chinese reference page keeps the English page's structure (D51)' | first red, before the page existed: `expected false to be true` (existence) and `ENOENT: no such file or directory, open '…/platform/zh-TW/reference/attack-log-export-format.md'`; the English side was pinned green (`{1: 1, 2: 2}`, `[13]`, `[]`, 81 spans). Second red, with the byte copy of the English page in place: `expected '# Attack log export format, version 2…' not to be '# Attack log export format, version 2…'` (structure equal, not a translation) |
+| content grep L41, B78 | 'the Traditional Chinese notes page links to the reference page inside its own folder' | `expected [ Array(1) ] to have a length of 2 but got 1` (link count 0 against the interim text) |
+| D154 regenerate | `redirects-generated.test.ts` with the page added and `_redirects` not yet regenerated | `is byte-identical to what the challenge tree generates` failed (stale file); `redirects.test.ts` D154 case stayed red |
+| S8 built files, B71 | `site-smoke.spec.ts` "the notes pages link to their own locale's reference page (B71, upstream-only)" on a build with the page and without the notes link | `/guide/notes must link to the reference page exactly once` / `Expected length: 1, Received length: 0` (the English side already held) |
+| S8 rendered page, L41, B78 | `site-smoke.spec.ts` "the Traditional Chinese notes page's export-format link opens the Traditional Chinese reference page …" on the same build | `locator('main a[href$="reference/<ref>"]')` `Expected: 1 Received: 0` (toHaveCount) |
+
+Greens: L42 and L40 turned green with the page (the translation then satisfied the "differs and holds CJK" case); D154
+and `redirects-generated.test.ts` turned green after `pnpm redirects:generate` (one added line,
+`/zh-TW/reference/*  /reference/:splat                 302`, after `/zh-TW/guide/*`); L41/B78 and both smoke cases turned
+green after the one-sentence change in `platform/zh-TW/guide/notes.md`
+(`詳細演算法見[公開匯出格式](../reference/attack-log-export-format.md)參考頁。`) and a second
+`TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`.
+
+Other records:
+
+- Mutation for the declarations scan: removing the wrapper at `redirects.test.ts:513` made it fail with
+  `"tests/unit/site/redirects.test.ts:513"` as the only entry; restored, it passed.
+- Fork run: `GITHUB_REPOSITORY=someone/else pnpm vitest run tests/unit/site/redirects.test.ts tests/challenge-validate.test.ts --reporter=verbose`
+  prints `… [skipped: not upstream: this tree is not the upstream repository (a fork)]` in the skipped titles, and
+  `GITHUB_REPOSITORY=someone/else pnpm vitest run tests/unit/site/locale-completeness.test.ts --reporter=verbose`
+  exits 0 (`28 passed | 6 skipped`; the fixture cases run, the real-tree cases are skipped with the reason).
+- Prose audit: `python3 scripts/prose-audit/run.py platform/zh-TW/reference/attack-log-export-format.md platform/zh-TW/guide/notes.md`
+  gave PASS. The first run blocked on `通過` (mainland vocabulary); the sentence now says 檢查合格. L40 is not ticked:
+  the prose goes to the user at stage 6.
+- Traceability: `.proj.specs/0010-primary-locale-layout/traceability.md` revision 2.8 adds `reference/` to S-§4.1's
+  folder list and the fifth rule to its written-out block; nothing else changed.
+- Notes for stage 6: `git diff 7a4d6da -- platform/en/guide/notes.md` is empty; `git grep -n "attack-log-export-format" -- tests/site-smoke`
+  prints nothing (L38); `git grep -n "upstreamOnlySkipReason" -- tests/unit/site/locale-completeness.test.ts tests/site-smoke/site-smoke.spec.ts`
+  shows the new real-tree and smoke cases declared through the helper.
+- Small deviation from the plan's wording: `loadCompleteness(srcDir, primary, skipReason)` takes the primary locale as
+  its second argument and returns `{ skip }` or `{ misses }` for that one P, so "Both P" is an `it.each` over `en` and
+  `zh-TW` in the tests (the plan's text left the shape of the result open between one P and both).
+
+Targeted commands (all green at the end):
+
+- `pnpm vitest run tests/unit/site/locale-completeness.test.ts tests/unit/site/redirects.test.ts tests/unit/site/redirects-generated.test.ts tests/unit/site/upstream-equality.test.ts tests/unit/site/primary-folder-links.test.ts tests/unit/scripts/upstream-guard.test.ts tests/unit/site/config-base.test.ts tests/unit/site/home-links.test.ts tests/unit/site/source-layout.test.ts tests/unit/site/layout-error.test.ts tests/unit/challenge/declaration.test.ts tests/challenge-validate.test.ts tests/unit/scripts/challenge-keygen.test.ts`: 13 files, 1138 tests passed.
+- `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`, then `npx playwright test --config playwright.site.config.ts tests/site-smoke/site-smoke.spec.ts tests/site-smoke/missing-translation.spec.ts` (the script form `pnpm test:smoke -- <file>` did not narrow the run, so the whole smoke suite ran in the first red run): 99 passed in the final run.
+- The full suite has not been run; it is a later step.
+
+### 2026-12-10 (executor, stage 5, fix round)
+
+Finding (P1, L40 real files): the CJK half of "is a translation" matched the English page's own `"台灣"` inside a code
+span, so a byte copy with one changed character passed. Fixed in `tests/unit/site/locale-completeness.test.ts` only;
+no production change, the page is untouched. A `withoutCode` helper removes fenced blocks and inline code spans; the case
+now pins that the English page has no CJK outside code, and requires CJK in the zh h1 and in every prose paragraph.
+Surface: Node (vitest). Environment: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`.
+
+- Red (helper stubbed to return its input): `pnpm vitest run tests/unit/site/locale-completeness.test.ts` gave
+  `expected '# Title `台灣`\n\nBody …' not to match /[一-鿿]/` (new helper case) and
+  `expected '# Attack log export format, version 2…' not to match /[一-鿿]/` (English page pin); 2 failed.
+- Green: same command, 35 passed.
+- Mutation: zh page replaced by the English page with the h1 changed to `version 3`: `expected '# Attack log export
+  format, version 3' to match /[一-鿿]/`; page restored, 35 passed.
+
+### 2026-12-10 (parent's suite step, stage 5 full checks)
+
+Run in the worktree, no production or test file changed. Surface: Node (vitest), Playwright against the built `dist` (Chromium), terminal. Env prefix: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`. Disk before: `df -h /System/Volumes/Data` 43 GiB available.
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm test --run` | 0 | 155 files, 7505 passed |
+| `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build` | 0 | build complete |
+| `pnpm test:smoke` (first run) | 1 | 120 passed, 2 failed: `code-panel-platform.spec.ts:76` and `:198`, both at `openCodePanel` line 33 (`[data-run]` not enabled within `BOOT_TIMEOUT`, a Pyodide boot timeout; not ENOSPC) |
+| `pnpm test:smoke -- tests/site-smoke/code-panel-platform.spec.ts` (rerun of that file) | 0 | 9 passed, including both earlier failures; recorded as a load-dependent boot flake, the file is untouched by this ticket |
+| `pnpm --dir create-wxl install --frozen-lockfile && pnpm --dir create-wxl test` | 1 | 889 passed, 1 skipped, 1 failed: `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable" (`expected null to be +0`, `result.code` null). Reproduced alone; `git diff main --stat -- create-wxl` is empty, so the failure is outside this branch's changes and is reported, not fixed. T-0079's run showed 890 passed, 1 skipped with no failure, so it is environment-dependent on this machine today |
+| `python3 scripts/prose-audit/run.py platform/zh-TW/reference/attack-log-export-format.md platform/zh-TW/guide/notes.md` | 0 | verdict PASS; reference page 0 blocking, 0 advisory; notes 0 blocking, 1 advisory |
+| `git grep -n "attack-log-export-format" -- tests/site-smoke` (L38) | 1 | prints nothing, as required |
+
+#### Coverage report (hard rule 2, at the close of this ticket's stage 5)
+
+Commands: root `pnpm test --run` (155 files, 7505 passed), `WXL_SMOKE_PAGES=1` build + `pnpm test:smoke` (120 passed, 2 flaked and passed on rerun, see above), `pnpm --dir create-wxl test` (one unrelated failure, see above). Per-file counts: `npx vitest run <file>` with the env prefix for each changed unit file; `npx playwright test --list -c playwright.site.config.ts tests/site-smoke/site-smoke.spec.ts` for the smoke file (62 tests, two of them new). Row ids follow "Test plan (stage 5)". V-B and VL rows are stage 8; the prose review is stage 6.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0010-S23 `markdownStructure` comparison (L40, fixtures) | `tests/unit/site/locale-completeness.test.ts`, 35 tests in the file (new; fixture cases not gated) | not measured (no coverage provider installed) | AC-24 / L40 | none |
+| 0010-S23 real reference pages (L40) | `locale-completeness.test.ts` (35), upstream-only through `upstreamOnlySkipReason` | not measured | AC-24 / L40, D51 | the translation's prose quality: stage 6 (L40 stays unticked until the prose review entry exists) |
+| 0010-S23 L42 real-tree completeness | `locale-completeness.test.ts` (35) | not measured | AC-24 / L42 | none |
+| 0010-S8 notes link, built files (B71) | `tests/site-smoke/site-smoke.spec.ts`, 62 tests in the file (2 new), upstream-only | not measured | AC-8 / B71 | none |
+| 0010-S8 link opens the Traditional Chinese page (L41, B78) | `site-smoke.spec.ts` (62) | not measured | AC-24 / L41 | V-B3 and V-B4 observe the same pair on the previews: stage 8 |
+| D124 helper and its declarations | `tests/__helpers__/upstreamDecision.ts` (no tests of its own); declaration cases in `tests/unit/scripts/upstream-guard.test.ts` (123), `tests/challenge-validate.test.ts` (137), `tests/unit/challenge/declaration.test.ts` (31), `tests/unit/scripts/challenge-keygen.test.ts` (118), `tests/unit/site/config-base.test.ts` (140), `home-links.test.ts` (52), `layout-error.test.ts` (20), `source-layout.test.ts` (188), `upstream-equality.test.ts` (71) | not measured | AC-61 / B93, D124 | none |
+| D154 redirect rule and `_redirects` | `tests/unit/site/redirects.test.ts` (68), `tests/unit/site/primary-folder-links.test.ts` (21) | not measured | AC-26 / D154 | the live 302: V-B3 on the preview, stage 8 |
+| Regression T5, D49, L38 | existing suites green in the 155-file run; `git grep` above prints nothing; `upstream-equality.test.ts` (71) green | not measured | AC-24 / L38 | none |
+| S-§4.1 matrix revision | diff reading, `traceability.md` revision 2.7 | not measured | spec §4.1 | stage 6 reads the diff |
+| D51 prose | no unit; prose audit PASS (exit 0) | not measured | AC-24 / L40 | the user's review at stage 6; L40 not ticked |
+| V-B1-V-B7, VL1-VL9 | no unit | not measured | AC-55, AC-61, AC-57 | stage 8 |
+
+### 2026-12-10 (parent, close of stage 5)
+
+- Stage 5 done: 16 increments, two independent coverage/correctness reviewers and one translation reviewer (Opus 5.5),
+  one fix round (one P1: the CJK check could not fail on English text; fixed test-only, re-checked resolved), 22 P2
+  left for stage 6. Status set to `review`; L41/B78, B71, L42 and the Overridden-contracts criterion are checked. L40
+  stays unchecked until the user's prose review at stage 6; V-B1–V-B7 are stage 8.
+- Two failures in the full checks, neither from this branch:
+  - `pnpm test:smoke`, first full run: `code-panel-platform.spec.ts:76` and `:198` timed out waiting for Pyodide to
+    boot; the file alone then passed 9 of 9. Recorded as a flake of that spec (untouched here).
+  - create-wxl `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable":
+    `result.code` is `null` (the copied git binary is killed by a signal). The parent reproduced it on `main`
+    (`e3f4cd6`) in the main checkout on 2026-12-10: `pnpm vitest run test/run-git.test.mjs` → 1 failed, 29 passed.
+    The same suite passed 890 on this machine on 2026-12-09, and `create-wxl/` has no diff against `main`
+    (`git diff main --stat -- create-wxl` prints nothing), so it comes from this session's host environment after
+    the desktop app restarted, not from the code. CI's `fork-init-cross-os` jobs run the create-wxl tests on the PR.
+- Executor's stated deviations, accepted under the standing authorization: `loadCompleteness` handles one P per call
+  with an `it.each` over both; the source scan names 12 declarations, not 10 (two wrote the reason inline and now go
+  through the helper with byte-identical titles); traceability's S-§4.1 revision is 2.8.

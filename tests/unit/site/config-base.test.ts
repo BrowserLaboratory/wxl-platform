@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { LOCALES } from '../../../.vitepress/locales'
 import { readPrimaryLocale } from '../../../.vitepress/primary-locale'
-import { upstreamOnlySkipReason, readManifest, isGitWorkTree, hasRootRangeJson } from '../../__helpers__/upstreamDecision'
+import { upstreamOnlySkipReason, upstreamOnlyTitle, readManifest, isGitWorkTree, hasRootRangeJson } from '../../__helpers__/upstreamDecision'
 
 // ─── The "fixture root" mechanism (B14, B16, B47 preamble) ─────────────────────────────────────
 // A temporary repository root, holding a minimal new-layout `platform/` tree, an optional
@@ -223,9 +223,8 @@ describe('the shipped primary locale (B14, B47)', () => {
 
   // The real tree's value is upstream's own (a range sets its own root range.json): upstream-only
   // through the D124 helper.
-  describe.skipIf(
-    upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT)),
-  )('the real tree (upstream-only, D124)', () => {
+  const REAL_TREE_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+  describe.skipIf(REAL_TREE_SKIP !== undefined)(upstreamOnlyTitle('the real tree (upstream-only, D124)', REAL_TREE_SKIP), () => {
     it.each(COMBOS)(
       'B14: real tree gives "zh-TW" regardless of env (SITE_BASE=%j CF_PAGES=%j WXL_SMOKE_PAGES=%j WXL_PRIMARY_LOCALE=%j)',
       async (siteBase, cfPages, smoke, primaryEnv) => {
@@ -326,9 +325,8 @@ function fileForm(entry: string): string {
   return (entry.endsWith('/') ? `${entry}index` : entry).slice(1) + '.md'
 }
 
-describe.skipIf(
-  upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT)),
-)('rewrites is the function rewrittenPath(·, primary) (B40)', () => {
+const REWRITES_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+describe.skipIf(REWRITES_SKIP !== undefined)(upstreamOnlyTitle('rewrites is the function rewrittenPath(·, primary) (B40)', REWRITES_SKIP), () => {
   it('on the real tree, config.rewrites is a function returning the zh-TW column\'s file form', async () => {
     delete process.env.SITE_BASE
     vi.resetModules()
@@ -413,9 +411,8 @@ describe('transformPageData (B50–B52)', () => {
 describe('title, description, ignoreDeadLinks and the fork:init anchors (B60, B77)', () => {
   // D153: fork:init's A6 rewrites the site title and description, so their literal values hold
   // only on upstream itself.
-  it.skipIf(
-    upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT)),
-  )('B60: title and description are today\'s strings', async () => {
+  const TITLE_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+  it.skipIf(TITLE_SKIP !== undefined)(upstreamOnlyTitle('B60: title and description are today\'s strings', TITLE_SKIP), async () => {
     vi.resetModules()
     delete process.env.SITE_BASE
     const mod = (await import('../../../.vitepress/config.mts')) as {

@@ -12,7 +12,7 @@
  * from the imported `UPSTREAM_SLUG`, `.toLowerCase()` and `.toUpperCase()` (ticket T-0011, Note
  * 11) — otherwise the real-tree guard test below would catch this file flagging itself.
  */
-import { readFileSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
@@ -36,7 +36,7 @@ import {
   sha256Hex,
   type DocAnchor,
 } from '../../../scripts/fork-init'
-import { isUpstreamDecision, realUpstreamDecision, upstreamOnlySkipReason } from '../../__helpers__/upstreamDecision'
+import { isUpstreamDecision, realUpstreamDecision, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 
 const REPO_ROOT = resolve(__dirname, '../../..')
 
@@ -633,6 +633,68 @@ describe('D124 upstream-only skip reason (B93)', () => {
     const reason = upstreamOnlySkipReason('someone/else', upstreamManifest, true, false)
     expect(typeof reason).toBe('string')
     expect(reason).toBeTruthy()
+  })
+
+  it('upstreamOnlyTitle returns the title unchanged when the reason is undefined', () => {
+    expect(upstreamOnlyTitle('X', undefined)).toBe('X')
+  })
+
+  it('upstreamOnlyTitle appends the range reason', () => {
+    const reason = upstreamOnlySkipReason(undefined, upstreamManifest, true, true)
+    expect(upstreamOnlyTitle('X', reason)).toBe('X [skipped: not upstream: this tree has its own range.json (a range)]')
+  })
+
+  // AC-61/D124: every vitest D124 declaration passes its title through upstreamOnlyTitle, so a
+  // skipped row shows the decision's reason. A source scan: a `describe.skipIf(` / `it.skipIf(`
+  // whose condition calls upstreamOnlySkipReason, or names an identifier assigned from it in the
+  // same file, must be followed by a second group whose first argument is an upstreamOnlyTitle call.
+  // Other skipIf conditions (platform, root user, bash version, git checkout) are not D124 rows, and
+  // the realUpstreamDecision gates of 0004/0007 never call upstreamOnlySkipReason.
+  it('every vitest D124 declaration passes its title through upstreamOnlyTitle', () => {
+    const testsDir = resolve(REPO_ROOT, 'tests')
+    const files: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) {
+          if (entry.name !== 'node_modules') walk(full)
+        } else if (entry.name.endsWith('.test.ts')) {
+          files.push(full)
+        }
+      }
+    }
+    walk(testsDir)
+    const SELF = resolve(__dirname, 'upstream-guard.test.ts')
+    const violations: string[] = []
+    for (const file of files) {
+      if (file === SELF) continue
+      const src = readFileSync(file, 'utf8')
+      const names = [...src.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*upstreamOnlySkipReason\(/g)].map((m) => m[1])
+      for (const m of src.matchAll(/\b(?:describe|it)\.skipIf\(/g)) {
+        const open = (m.index as number) + m[0].length - 1
+        let depth = 0
+        let close = -1
+        for (let i = open; i < src.length; i++) {
+          if (src[i] === '(') depth++
+          else if (src[i] === ')' && --depth === 0) {
+            close = i
+            break
+          }
+        }
+        const condition = src.slice(open + 1, close)
+        const isD124 =
+          condition.includes('upstreamOnlySkipReason(') || names.some((n) => new RegExp(`\\b${n}\\b`).test(condition))
+        if (!isD124) continue
+        const titled = /^\s*\(\s*upstreamOnlyTitle\(/.test(src.slice(close + 1))
+        if (!titled) violations.push(`${file.slice(REPO_ROOT.length + 1)}:${src.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  it('upstreamOnlyTitle appends the fork reason', () => {
+    const reason = upstreamOnlySkipReason('someone/else', upstreamManifest, true, false)
+    expect(upstreamOnlyTitle('X', reason)).toBe('X [skipped: not upstream: this tree is not the upstream repository (a fork)]')
   })
 })
 

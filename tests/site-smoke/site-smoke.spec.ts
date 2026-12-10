@@ -257,6 +257,60 @@ test('the English list renders the four challenges (B79, upstream-only)', async 
   await expect(page.locator('a.ch-list-row')).toHaveCount(4)
 })
 
+/** The name of the one reference page, read from `platform/en/reference/` at run time so that the
+ *  literal page name never enters this folder (L38). Asserts there is exactly one, so an emptied
+ *  or grown folder fails loudly instead of passing. */
+function referencePageName(): string {
+  const pages = readdirSync(join(process.cwd(), 'platform/en/reference')).filter((name) => name.endsWith('.md'))
+  expect(pages, 'platform/en/reference/ must hold exactly one page').toHaveLength(1)
+  return pages[0].replace(/\.md$/, '')
+}
+
+test('the notes pages link to their own locale\'s reference page (B71, upstream-only)', () => {
+  const skipReason = upstreamOnlySkipReason(
+    UPSTREAM_DECISION_INPUTS.githubRepository, UPSTREAM_DECISION_INPUTS.manifest,
+    UPSTREAM_DECISION_INPUTS.isWorkTree, UPSTREAM_DECISION_INPUTS.hasRangeJson,
+  )
+  test.skip(skipReason !== undefined, skipReason ?? '')
+  const ref = referencePageName()
+  const hrefsToReference = (html: string) =>
+    Array.from(mainContent(html).matchAll(/href="([^"]+)"/g), (m) => m[1]).filter((href) => href.endsWith(`reference/${ref}`))
+  // D54: every expected URL comes from P through localePath.
+  for (const locale of LOCALES) {
+    const page = localePath(locale, 'guide/notes')
+    const hrefs = hrefsToReference(distFile(`${page.slice(1)}.html`))
+    expect(hrefs, `${page} must link to the reference page exactly once`).toHaveLength(1)
+    expect(new URL(hrefs[0], `http://x${page}`).pathname).toBe(localePath(locale, `reference/${ref}`))
+    expect(distFile(`${localePath(locale, `reference/${ref}`).slice(1)}.html`)).toMatch(
+      new RegExp(`<html[^>]*\\slang="${locale === 'en' ? 'en-US' : locale}"`),
+    )
+  }
+})
+
+test('the Traditional Chinese notes page\'s export-format link opens the Traditional Chinese reference page (L41, B78, upstream-only)', async ({ page }) => {
+  const skipReason = upstreamOnlySkipReason(
+    UPSTREAM_DECISION_INPUTS.githubRepository, UPSTREAM_DECISION_INPUTS.manifest,
+    UPSTREAM_DECISION_INPUTS.isWorkTree, UPSTREAM_DECISION_INPUTS.hasRangeJson,
+  )
+  test.skip(skipReason !== undefined, skipReason ?? '')
+  const ref = referencePageName()
+  await page.addInitScript(() => window.localStorage.setItem('wxl-locale', 'zh-TW'))
+  await page.goto(localePath('zh-TW', 'guide/notes'))
+  const link = page.locator(`main a[href$="reference/${ref}"]`)
+  await expect(link).toHaveCount(1)
+  await link.click()
+  const target = localePath('zh-TW', `reference/${ref}`)
+  await expect.poll(() => new URL(page.url()).pathname).toBe(target)
+  expect(new URL(page.url()).pathname).not.toMatch(/\.html$/)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW')
+  // The h1 is read from the source file, so a prose change at stage 6 does not break this case.
+  const source = readFileSync(join(process.cwd(), `platform/zh-TW/reference/${ref}.md`), 'utf8')
+  const h1 = source.split('\n').find((line) => line.startsWith('# '))?.slice(2).trim()
+  expect(h1).toBeTruthy()
+  await expect(page.locator('h1')).toHaveText(h1 as string)
+  await expect(page.locator('[data-missing-translation]')).toHaveCount(0)
+})
+
 // Y39 (D37, D38): a challenge with a brief in two locale folders shares ONE declaration, so its page
 // in the primary locale and its page in a translation show the same difficulty, category and number
 // control, the same tool tabs, a Source tab exactly when `source_visible: true`, and each loads its

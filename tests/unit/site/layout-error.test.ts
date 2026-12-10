@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { jsonStringifyEscaped } from '../../../.vitepress/layout-error'
 import {
   upstreamOnlySkipReason,
+  upstreamOnlyTitle,
   readManifest,
   isGitWorkTree,
   hasRootRangeJson,
@@ -28,7 +29,7 @@ if (B95_SKIP === undefined) {
   jsonStringifyEscapedCreateWxl = (await import(/* @vite-ignore */ TEXT_MODULE)).jsonStringifyEscaped
 }
 
-describe.skipIf(B95_SKIP !== undefined)('jsonStringifyEscaped equals create-wxl’s (B95)', () => {
+describe.skipIf(B95_SKIP !== undefined)(upstreamOnlyTitle('jsonStringifyEscaped equals create-wxl’s (B95)', B95_SKIP), () => {
   const VALUES: unknown[] = [
     '\u0009', // Tab
     '\u000d', // CR

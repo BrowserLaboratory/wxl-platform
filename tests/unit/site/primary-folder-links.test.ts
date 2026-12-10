@@ -136,3 +136,31 @@ describe('primaryFolderLinks (0010-S6)', () => {
     })
   })
 })
+
+// B71 (plugin half): a same-folder relative link resolves inside the page's own locale, as the
+// browser would resolve the href against the page's URL, and is never PL-E11. Both primaries x both
+// page locales. `relativePath` is the page's URL-space path: the primary locale's pages have no
+// locale folder in it (the `rewrites` option), the other locale's pages keep theirs.
+describe("B71: a same-folder relative link resolves inside the page's locale", () => {
+  // [primary, page locale, relativePath, source, page URL, ../reference/x.md target, ./network target]
+  const CASES = [
+    ['zh-TW', 'zh-TW', 'guide/notes.md', 'zh-TW/guide/notes.md', '/guide/notes', '/reference/x', '/guide/network'],
+    ['en', 'zh-TW', 'zh-TW/guide/notes.md', 'zh-TW/guide/notes.md', '/zh-TW/guide/notes', '/zh-TW/reference/x', '/zh-TW/guide/network'],
+    ['zh-TW', 'en', 'en/guide/notes.md', 'en/guide/notes.md', '/en/guide/notes', '/en/reference/x', '/en/guide/network'],
+    ['en', 'en', 'guide/notes.md', 'en/guide/notes.md', '/guide/notes', '/reference/x', '/guide/network'],
+  ] as const
+
+  it.each(CASES)('P=%s, page locale %s: ../reference/x.md from %s', async (primary, _locale, relativePath, source, url, expected) => {
+    const html = await renderLink(primary, relativePath, source, '../reference/x.md')
+    const href = /href="([^"]+)"/.exec(html)?.[1]
+    expect(href).toBeDefined()
+    expect(new URL(href!, `http://a.com${url}`).pathname).toBe(expected)
+  })
+
+  it.each(CASES)('P=%s, page locale %s: ./network from %s stays beside the page', async (primary, _locale, relativePath, source, url, _x, expected) => {
+    const html = await renderLink(primary, relativePath, source, './network')
+    const href = /href="([^"]+)"/.exec(html)?.[1]
+    expect(href).toBeDefined()
+    expect(new URL(href!, `http://a.com${url}`).pathname).toBe(expected)
+  })
+})
