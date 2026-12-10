@@ -61,7 +61,7 @@ without a translation fails the unit suite on upstream and is skipped in a range
   closes; B72–B77 and B79 are T-0077's)
 - [x] L42: the completeness test passes on upstream, reports skipped when `isUpstreamDecision` is
   false, and fails naming the page and locale on a fixture page list missing one translation (AC-24)
-- [ ] V-B1–V-B7 (AC-55, and AC-61 with T-0077's B93), as below
+- [x] V-B1–V-B7 (AC-55, and AC-61 with T-0077's B93), as below
 - [x] "Overridden contracts › Area L": the row "Upstream has one page without a Traditional Chinese
   version" changes only as stated
 
@@ -250,6 +250,45 @@ Reviewed on 2026-12-10 with the project `security-review` skill (`.claude/skills
   This ticket's stage 8 adds an extra observation with S61-style inputs against `/zh-TW/reference/…`, recorded, not
   judged.
 - This is not a claim that the whole project is secure.
+
+## Stage 8 end-to-end
+
+Report (Traditional Chinese, with the raw V-B1, V-B7, S61-style and completeness output inline):
+`.proj.specs/0010-primary-locale-layout/review/stage8-T-0080.md`. Ticket HEAD under test `2aaaf12`, 2026-12-10.
+Fixtures: F-1 `stage8/T-0080` = `2aaaf12` + `334febc` (Cloudflare success 2026-12-10T13:57:34Z), F-2 `stage8/T-0080-en` =
+`2aaaf12` + `67f729d` (13:59:56Z), F-3 `CXPhoenix/wxl-e2e-0010-t0080` (created with the user's approval of 2026-12-10,
+packed at `334febc`; first deploy `f2efef6`, run `48560686692`, P = zh-TW; second deploy `3a1dbcc`, run `48576835147`,
+`primaryLocale` en, `zh-only` removed), the F-6 scratch clones deleted. Browser rows ran in agent-browser sessions
+(real Chromium), not the host Browser panel. Every row had an independent check; "behaviour" and "procedure" are the
+checker's two verdicts (procedure = `agrees`).
+
+| Row | Surface | Result | Independent check (behaviour / procedure) |
+|---|---|---|---|
+| V-B1, 18 rows (PL-E01 to PL-E14, E17, E18, B74 under en and zh-TW) | terminal, `docs:build` (and `docs:dev`, `docs:preview` for PL-E08), F-6 copies | pass | holds / agrees |
+| V-B2 | terminal, P = en `docs:build`, `dist` listing | pass | holds / agrees |
+| V-B3 | agent-browser + `curl -sI`, F-1 | pass | holds / **disagrees** (the in-page Browser tab was never clicked; app loaded only because Browser is the default tab) |
+| V-B4 (provenance, steps 1a to 6, base-once) | agent-browser, F-3 second deploy | pass | holds / provenance, step 5 and base-once **disagree** (log gaps); steps 1a, 1b, 2, 3a, 3b, 4, 6 agree |
+| V-B5 | terminal, `pnpm build`, fork-shaped copy | pass | holds / **disagrees** (the overlay does not delete files that `2aaaf12` removed) |
+| V-B6 | terminal + agent-browser, `docs:dev`, F-6 | pass | holds / agrees |
+| V-B7 | terminal, F-2 clone: vitest 7312 passed, 80 skipped, 0 failed (59 titles carry the skip reason); smoke 111 passed, 11 skipped | pass | holds / **disagrees** (see report) |
+| VL1 | terminal, `curl -s`, F-1 | pass | holds / agrees |
+| VL2 | agent-browser, F-1 | pass | holds / agrees |
+| VL3 | agent-browser, F-1, stored en | pass | holds / agrees |
+| VL4 | agent-browser, F-1 | pass | holds / agrees |
+| VL5 | agent-browser + `curl -s`, F-3 first deploy | pass | holds / **disagrees** (no `CREATE_WXL_COMMIT` or tarball hash; selected-excerpts copy text not in the evidence) |
+| VL6, 4 cases | terminal + agent-browser, F-6 and F-1 | pass | holds / agrees |
+| VL7 | terminal + agent-browser, `docs:dev` | pass | holds / agrees |
+| VL8 | terminal + agent-browser | pass | holds / agrees |
+| VL9, static half and 6 hydration cases | `curl -s` and agent-browser, F-2 | pass | holds / agrees |
+| Extra A (S61-style gate on `/zh-TW/reference/*`, 23 inputs, 0 off-origin) | terminal, F-1 | pass | holds / agrees (three prose mismatches) |
+| Extra B (D154: `/zh-TW/reference/attack-log-export-format` 302 to `/reference/…`) | terminal, F-1 | pass | holds / agrees |
+| Extra C (completeness test on F-1: 2 failed, 33 passed, by design, names page and locale) | terminal, F-1 clone | pass | holds / **disagrees** (paraphrased commands, env check not shown) |
+| Extra D (B71 under a base, P = zh-TW, stored en) | agent-browser, F-3 first deploy | **FAIL** | per the original wording it does not hold; the behaviour is correct (A3 redirects `/guide/notes` to `/en/guide/notes`); the FAIL came from the parent's own instruction expecting the wrong page / **disagrees** |
+| Extra E (the same, stored zh-TW) | agent-browser, F-3 first deploy | pass | holds / **disagrees** (log-wide gaps only) |
+
+The "V-B1–V-B7 (AC-55, and AC-61 with T-0077's B93)" criterion is **not** checked here: one FAIL (Extra D, a wrong
+expectation in the instruction, not a defect), ten procedure disagreements and 102 evidence gaps are listed in the
+report, each marked for the parent's disposition. The parent decides after its dispositions.
 
 ## Comments
 
@@ -495,3 +534,18 @@ T-0079's four `stage8/*` branches and the repositories `CXPhoenix/wxl-e2e-0010-t
 `CXPhoenix/wxl-e2e-0010-t0079` (stated as irreversible); (3) this ticket's stage 8 external actions: push
 `stage8/T-0080` and `stage8/T-0080-en`, create the public `CXPhoenix/wxl-e2e-0010-t0080` and deploy it twice, delete
 all three afterwards. The user, in chat on 2026-12-10: 「三件都同意」.
+
+### 2026-12-10 (parent, stage 8 result and dispositions; 依使用者授權核准)
+
+V-B1–V-B7 and VL1–VL9 ran on F-1, F-2, F-3 (both deploys) and scratch clones, each group checked by an independent
+Opus 5.5 reviewer from the raw evidence. Behaviour holds on every row; no product defect was found. The one recorded
+FAIL was an extra observation whose expectation the parent had written wrongly (stored `en` on a `P = zh-TW` range
+correctly moves `/guide/notes` to `/en/guide/notes`, A3); it held when redone with the stored value of the page's own
+locale. One invalid check (a regular expression that could not match the missing-translation line) was redone by the
+parent with the `[data-missing-translation]` selector, with a control showing the selector finds the line where one
+exists (`ev/parent/V-B4-step5-missing-line.log`, quoted in the report). The checkers' other disagreements and their 102
+gaps are procedural (logs without HEAD or environment, paraphrased commands, screenshots that cannot tell cases apart);
+each is disposed in `review/stage8-T-0080.md`, "parent 的處置", none needs a rerun. Seven errata of matrix wording and
+stage 8 recipes go to the epic close-out. The extra gate for the new rule passed: no off-origin `Location` for the
+S61 input shapes under `/zh-TW/reference/`. The V-B criterion (AC-55, AC-61) is checked; VL1–VL9 (AC-57) ran in full
+again here, as T8 asks of area L's last ticket.
