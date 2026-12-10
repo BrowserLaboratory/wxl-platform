@@ -365,6 +365,20 @@ describe.skipIf(REAL_SKIP !== undefined)(
       const paragraphs = withoutCode(zh).split(/\n{2,}/).filter((b) => /^[^#|\s]/.test(b.trim()) && !/^\d+\. /.test(b.trim()))
       expect(paragraphs.length).toBeGreaterThan(0)
       for (const p of paragraphs) expect(p).toMatch(/[\u4e00-\u9fff]/)
+      // Table Meaning cells and ordered-list items are prose too: each holds CJK outside inline code.
+      const lines = zh.split('\n')
+      const meaningCells = lines
+        .filter((l) => l.trimStart().startsWith('|'))
+        .slice(2)
+        .map((l) => l.split(/(?<!\\)\|/).slice(2, -1).join('|'))
+      const listItems = lines.filter((l) => /^\d+\. /.test(l))
+      expect(meaningCells.length).toBeGreaterThan(0)
+      expect(listItems.length).toBeGreaterThan(0)
+      // A cell that is only inline code (`SHA-256`) has nothing to translate; any other cell must.
+      for (const c of [...meaningCells, ...listItems]) {
+        const prose = withoutCode(c)
+        if (/[A-Za-z\u4e00-\u9fff]/.test(prose.replace(/^\d+\. /, ''))) expect(prose).toMatch(/[\u4e00-\u9fff]/)
+      }
     })
   },
 )

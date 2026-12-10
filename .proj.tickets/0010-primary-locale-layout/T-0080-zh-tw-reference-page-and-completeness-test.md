@@ -82,7 +82,9 @@ branches, creating the temporary range and deleting them each need the user's ap
 
 ## 給使用者（zh-TW）
 
-上游唯一沒有繁中版的頁面是攻擊紀錄匯出格式的參考頁。T-0077 讓 smoke 測試改用專用的測試頁之後，這一頁就可以翻譯了（D51）：標題、表格列、程式碼區塊與行內程式碼都和英文版一模一樣，只翻散文；初稿由 agent 寫，第 6 階段請你審。繁中 `notes.md` 補回連結，用同一個語系資料夾裡的寫法指向這一頁，取代 T-0077 暫時只寫頁名、不加連結的文字。另外新增一個只在上游執行的測試（D52）：上游任何一頁缺了某個語系的版本就失敗，老師的靶場裡則略過。第 8 階段要把 V-B1–V-B7 全部重跑；建置區還有 T-0081 帶的 epic 收尾兩列（B88、B89），如果帶著它們的那張票比這張晚合併，那張票會再全部跑一次。這張票和 T-0079 沒有先後順序，所以不改同一個檔案：連結的建置後檢查放在 `site-smoke.spec.ts`。要確認的決策：D52。
+上游唯一沒有繁中版的頁面是攻擊紀錄匯出格式的參考頁。T-0077 讓 smoke 測試改用專用的測試頁之後，這一頁就可以翻譯了（D51）：標題、表格列、程式碼區塊與行內程式碼都和英文版一模一樣，只翻散文；初稿由 agent 寫，第 6 階段請你審。繁中 `notes.md` 補回連結，用同一個語系資料夾裡的寫法指向這一頁，取代 T-0077 暫時只寫頁名、不加連結的文字。另外新增一個只在上游執行的測試（D52）：上游任何一頁缺了某個語系的版本就失敗，老師的靶場裡則略過。
+
+這張票實作時多了三件事。第一，新增 `platform/zh-TW/reference/` 資料夾後，依 D154 正式站的 `_redirects` 會多一條轉址規則 `/zh-TW/reference/*  /reference/:splat  302`，`redirects.test.ts` 的預期與 traceability 的 S-§4.1 一併改成五條（revision 2.8）。第二，所有只在上游執行的 vitest 測試，現在把略過的理由寫進測試標題（`upstreamOnlyTitle`），因為 vitest 只會從標題顯示略過的理由；D124 的判斷規則不變。第三，T-0078 已先合併進 main（`7a4d6da`），本票從那裡切出，所以 `blocked_by` 已清空。第 8 階段要把 V-B1–V-B7 全部重跑；建置區還有 T-0081 帶的 epic 收尾兩列（B88、B89），如果帶著它們的那張票比這張晚合併，那張票會再全部跑一次。這張票和 T-0079 沒有先後順序，所以不改同一個檔案：連結的建置後檢查放在 `site-smoke.spec.ts`。要確認的決策：D52。
 
 ## Test plan (stage 5)
 
@@ -112,7 +114,7 @@ By workflow stage 4 ("Tickets that change the same file in turn are merged into 
 | Seam | Test intent | Scope | Acceptance criterion | Boundary conditions |
 |---|---|---|---|---|
 | 0010-S23, pure `markdownStructure(text)` (test-local, name at `/tdd`) | L40: the comparison itself can fail | `tests/unit/site/locale-completeness.test.ts` (new); fixture strings, runs everywhere | AC-24 / L40. Returns heading counts per level, body-row count per table in document order, the fenced blocks as exact strings, the inline code spans as a sorted multiset. Each of these makes two fixtures compare unequal: one `##` turned into `###`; one table row removed; a row moved from table 1 to table 2 (same total); one byte changed inside a fenced block; a fenced block's info string changed; one inline span changed (`` `full` `` to `` `Full` ``); one inline span duplicated (multiset, not set) | A `#` line, a `\|` line and a backtick span inside a fenced block count only as part of that block. Needed because the real English page has no fenced block, so the real-file row cannot prove that clause |
-| 0010-S23 | L40: the Traditional Chinese reference page exists with the English page's structure | same file; real files; upstream-only | AC-24 / L40, D51. `platform/zh-TW/reference/attack-log-export-format.md` exists; `markdownStructure(zh)` `toEqual` `markdownStructure(en)`. The English side is pinned so an empty result cannot pass: headings `{1: 1, 2: 2}`, tables `[13]`, fenced `[]`, 81 inline spans. Red before the page exists | The Traditional Chinese text differs from the English text and holds CJK characters (a byte copy would satisfy the structure). Heading text and table cells are compared by count only (open item 5). Prose is not asserted: stage 6 |
+| 0010-S23 | L40: the Traditional Chinese reference page exists with the English page's structure | same file; real files; upstream-only | AC-24 / L40, D51. `platform/zh-TW/reference/attack-log-export-format.md` exists; `markdownStructure(zh)` `toEqual` `markdownStructure(en)`. The English side is pinned so an empty result cannot pass: headings `{1: 1, 2: 2}`, tables `[13]`, fenced `[]`, 81 inline spans. Red before the page exists | The Traditional Chinese text differs from the English text and holds CJK characters (a byte copy would satisfy the structure). Heading text and table cells are compared by count only (open item 4). Prose is not asserted: stage 6 |
 | 0010-S23, pure `missingLocaleVersions(entries, primary, locales)` (name at `/tdd`) | L42: a page list missing one translation fails naming the page and the locale | same file; fixture lists, runs everywhere; both P | AC-24 / L42, D52. `['/', '/en/', '/en/reference/x']` with `P = zh-TW` gives `[{ page: '/reference/x', locale: 'zh-TW' }]`; `['/', '/en/', '/guide/a']` gives `[{ page: '/guide/a', locale: 'en' }]`; the mirrored lists under `P = en` give the same pages with `/zh-TW/` as the prefixed side; a complete list gives `[]`. The failure text holds one line per miss, `locale completeness: "<page>" has no <locale> version` (proposed wording; the row fixes only that page and locale are named) | Two misses are both reported, sorted. A challenge brief (`/challenge/s/`) is a page like any other. `locales = ['en', 'zh-TW', 'ja']`: a page without `ja` is reported ("any listed locale"). A segment that only starts like a code (`/english/x`) is not a locale prefix |
 | 0010-S23 + `.vitepress/pageList.ts` | L42: the production predicate, so fixture pages are excluded | same file; temporary tree under `os.tmpdir()` | D52, D49. A complete tree plus `en/smoke-fixtures/english-only.md` and `zh-TW/smoke-fixtures/traditional-chinese-only.md`: `missingLocaleVersions(pageListFromDir(root, P), P, LOCALES)` is `[]`; with `{ smokePages: true }` it reports both fixture pages, which shows the predicate is what excludes them | Both P |
 | 0010-S23 | L42: passes on upstream; skipped where the decision is false | same file; real tree; upstream-only | AC-24 / L42. Real tree: for each P, `missingLocaleVersions(pageListFromDir('platform', P), P, LOCALES)` is `[]`. Red before the page exists: `"/reference/attack-log-export-format" has no zh-TW version`. Skip half, as `upstream-equality.test.ts`'s `loadEquality` does (U139): the entry point called with the reason for a range (`upstreamOnlySkipReason(undefined, upstreamManifest, true, true)`) and for a fork returns `{ skip: reason }` without reading the tree (a missing directory does not throw) | The declaration uses the title helper of the B93 row below. Recorded once for the coverage table: `GITHUB_REPOSITORY=someone/else pnpm vitest run tests/unit/site/locale-completeness.test.ts --reporter=verbose` exits 0 and prints `↓ … [skipped: not upstream: this tree is not the upstream repository (a fork)]`; the fixture cases still run |
@@ -122,14 +124,14 @@ By workflow stage 4 ("Tickets that change the same file in turn are merged into 
 | 0010-S8, built files | B71, smoke half: the built upstream links | `tests/site-smoke/site-smoke.spec.ts`; upstream-only; test build | AC-8 / B71. The page name `<ref>` is derived at run time: the one `.md` file of `platform/en/reference/` (the case first asserts there is exactly one, so an empty or grown folder fails loudly instead of passing). In `<main>` of `dist/guide/notes.html` exactly one href ends with `reference/<ref>` and `new URL(href, 'http://x/guide/notes').pathname` is `/reference/<ref>`; in `dist/en/guide/notes.html`, against `/en/guide/notes`, it is `/en/reference/<ref>`. `dist/reference/<ref>.html` has `lang="zh-TW"` and `dist/en/reference/<ref>.html` `lang="en-US"`. Red today: the Traditional Chinese notes page has no such href | The literal page name does not enter `tests/site-smoke`, so L38's grep keeps holding (regression row). Scoped to `mainContent` (the sidebar repeats link text). `test.skip(skipReason !== undefined, skipReason ?? '')` with `UPSTREAM_DECISION_INPUTS`. "VitePress's check applies": the build that produced `dist` passed its dead-link check |
 | 0010-S8, rendered page | L41, B78 smoke half: the link opens the Traditional Chinese reference page | `site-smoke.spec.ts`; upstream-only; test build | AC-24 / L41. Stored `zh-TW`; open `localePath('zh-TW', 'guide/notes')`; the one `main a` whose href ends with `reference/<ref>` (same run-time `<ref>`) is clicked; the path becomes `localePath('zh-TW', 'reference/' + ref)` with no `.html`; `<html lang="zh-TW">`; the `h1` text equals the first `# ` line of `platform/zh-TW/reference/<ref>.md`; the missing-translation line is absent | URLs through `localePath` only (D54). The `h1` is read from the source file so a prose change at stage 6 does not break the test. Under `P = en` the same page pair is observed by V-B2 and V-B4 (this case is skipped in a range) |
 | test helper | AC-61, D124: a vitest D124 row shows the decision's reason | `tests/unit/scripts/upstream-guard.test.ts` ("D124 upstream-only skip reason (B93)" describe); `tests/__helpers__/upstreamDecision.ts` | A pure `upstreamOnlyTitle(title, reason)` (name at `/tdd`) returns `title` for `undefined`, `X [skipped: not upstream: this tree has its own range.json (a range)]` for the range reason and `X [skipped: not upstream: this tree is not the upstream repository (a fork)]` for the fork reason (exact strings, the form `challenge-validate.test.ts:306` already prints) | The helper imports nothing from vitest: Playwright specs import the same module |
-| test declarations | AC-61, D124: every vitest D124 declaration uses the title helper | same describe: a source scan over `tests/**/*.test.ts`; the ten declarations listed above, the two already titled, and this ticket's new ones | Every `describe.skipIf` / `it.skipIf` whose condition comes from `upstreamOnlySkipReason` passes its title through `upstreamOnlyTitle`; the scan lists file and line of any that does not. Red today: it names the ten declarations. Removing the wrapper from one makes it fail again (mutation recorded) | Includes `redirects.test.ts:501, 513`, which is allowed only once the entry condition is met (the file is then this ticket's in turn). `skipIf(platform() === 'win32')` and `skipIf(!canRun)` are not D124 rows. `sentence-map.test.ts:82` and `fork-init.test.ts:4271` gate with `realUpstreamDecision` for 0004/0007 rows and are left alone (open item 6). Playwright rows already pass the reason to `test.skip` |
+| test declarations | AC-61, D124: every vitest D124 declaration uses the title helper | same describe: a source scan over `tests/**/*.test.ts`; the ten declarations listed above, the two already titled, and this ticket's new ones | Every `describe.skipIf` / `it.skipIf` whose condition comes from `upstreamOnlySkipReason` passes its title through `upstreamOnlyTitle`; the scan lists file and line of any that does not. Red today: it names the ten declarations. Removing the wrapper from one makes it fail again (mutation recorded) | Includes `redirects.test.ts:501, 513`, which is allowed only once the entry condition is met (the file is then this ticket's in turn). `skipIf(platform() === 'win32')` and `skipIf(!canRun)` are not D124 rows. `sentence-map.test.ts:82` and `fork-init.test.ts:4271` gate with `realUpstreamDecision` for 0004/0007 rows and are left alone (open item 5). Playwright rows already pass the reason to `test.skip` |
 | regression | T5, D49, L38: translating the page leaves the suites that used it whole | existing tests, no new case | `pnpm test --run` green with `upstream-equality.test.ts` unchanged and with the D154 row's one edited expectation; on `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`, `pnpm test:smoke` green, including `missing-translation.spec.ts` (its subjects are the smoke fixtures) and "the page list spelling matches the pages VitePress published". `git grep -n "attack-log-export-format" -- tests/site-smoke` prints nothing (L38, unchanged; recorded in the coverage table) | If `/tdd` finds a fixture-tree test that reads the real `platform/zh-TW/` and counts old-address rules, it is reported, not silently edited |
 
 ### Stage 6 rows (no unit test)
 
 | Seam | Test intent | Scope | Acceptance criterion | Boundary conditions |
 |---|---|---|---|---|
-| D51 prose | L40: the user reviews the translation | ticket, "## Stage 6 review" › "Prose review (D51, L40)" | The entry records: the date; the reviewed blob (`git rev-parse HEAD:platform/zh-TW/reference/attack-log-export-format.md`); what the user was shown (every English paragraph, heading, list item and table "Meaning" cell beside its translation); the user's verdict quoted in their own words; each requested change with the commit that applied it; the L40 unit file re-run after the last change, with its result. The L40 criterion is ticked only when the entry exists | A change after the verdict records a new blob and a new verdict. Headings and table cells are shown explicitly (open item 5). The notes page's one changed sentence is shown in the same entry |
+| D51 prose | L40: the user reviews the translation | ticket, "## Stage 6 review" › "Prose review (D51, L40)" | The entry records: the date; the reviewed blob (`git rev-parse HEAD:platform/zh-TW/reference/attack-log-export-format.md`); what the user was shown (every English paragraph, heading, list item and table "Meaning" cell beside its translation); the user's verdict quoted in their own words; each requested change with the commit that applied it; the L40 unit file re-run after the last change, with its result. The L40 criterion is ticked only when the entry exists | A change after the verdict records a new blob and a new verdict. Headings and table cells are shown explicitly (open item 4). The notes page's one changed sentence is shown in the same entry |
 | D124 / B93 | the new real-tree tests are upstream-only through the helper | `git grep -n "upstreamOnlySkipReason" -- tests/unit/site/locale-completeness.test.ts tests/site-smoke/site-smoke.spec.ts` | Each of L40, L41, B78, L42's real-tree case and B71's smoke case is declared through the helper; the fixture cases are not gated | — |
 | S-§4.1 (matrix revision) | the matrix says what the tree now holds | diff reading of `traceability.md` | `traceability.md:1200` names `reference/` among the folders of upstream's `platform/zh-TW/`, and the written-out block gains `/zh-TW/reference/*  /reference/:splat        302` as its last line; the revision header records the change, citing D154 and D51; nothing else in the file changes (`git diff --stat` shows one file, the three hunks) | Made only after the user approves it (open item 2). No D-number: D154 already fixes the rule; the block is its illustration on upstream's tree. L38 is not edited |
 | Overridden contracts › Area L | the row "Upstream has one page without a Traditional Chinese version" changes only as stated | diff reading | `git diff origin/main...HEAD -- .proj.specs/0008-*` is empty (the row says "no edit needed; recorded here") | The OQ-023 history is not edited |
@@ -168,8 +170,7 @@ V-B1–V-B7 and VL1–VL9 run in full here: this ticket lands after T-0079, and 
 2. **S-§4.1 revision and the new public redirect (needs the user).** The new folder adds `/zh-TW/reference/*  /reference/:splat  302` to production's `_redirects` by D154, and the S-§4.1 block is revised to match. Proposed: accept both; the alternative (keeping the page out of a top-level folder) contradicts D51's path.
 3. **L38's grep stays as written.** The two smoke cases read the page name from `platform/en/reference/` at run time, so the literal never enters `tests/site-smoke`. No erratum.
 4. **Heading and table-cell text.** D51 says the page "keeps every heading, every table row"; L40 compares by count. Proposed: translate heading text, the table's header cells and the "Meaning" cells, keep every inline code span and the "Field" cells, and show the headings to the user in the stage 6 prose review. The tests pass under either reading.
-5. *(as 4; numbering in the rows above refers to this item)*
-6. **Where the skip reason shows.** vitest prints a skipped case's title only under `--reporter=verbose` or in the JSON report, so V-B7 uses one of them. The title helper changes ten declarations in seven of T-0077's test files and adds one exported string function; D124's one declaration point is unchanged. The two older `realUpstreamDecision` gates are not D124 rows and are left as they are. If the source scan proves brittle at `/tdd`, it falls back to B93's stage 6 `git grep`.
+5. **Where the skip reason shows.** vitest prints a skipped case's title only under `--reporter=verbose` or in the JSON report, so V-B7 uses one of them. The title helper changes ten declarations in seven of T-0077's test files and adds one exported string function; D124's one declaration point is unchanged. The two older `realUpstreamDecision` gates are not D124 rows and are left as they are. If the source scan proves brittle at `/tdd`, it falls back to B93's stage 6 `git grep`.
 7. **V-B2 and V-B3 each gain observations** (the link and reference page under `P = en`; the D154 redirect present on F-1 and absent under `P = en`).
 8. **F-1 fails the completeness test by design** (`stage8-en-only`, `zh-only`); Quality Gates do not run on `stage8/*`. One run of the completeness file on an F-1 clone is recorded as an extra observation, not a V row.
 9. **Fenced blocks.** The English page has none; the fixture row carries that clause.
@@ -182,6 +183,69 @@ V-B1–V-B7 and VL1–VL9 run in full here: this ticket lands after T-0079, and 
 | Adding the page adds a fifth old-address rule; new D154 row, `_redirects` diff, S-§4.1 revision (the earlier plan's "`pnpm test --run` green" was wrong as written) | `scripts/generate-redirects.ts:119-134`; `redirects.test.ts:513-521`; `traceability.md:1200-1212` |
 | Smoke cases derive the page name at run time; L38 unchanged (the earlier plan proposed an erratum) | `traceability.md:2107` |
 | File-ownership row covers every unlanded ticket, T-0078's files listed | T-0078 branch diff |
+
+## Stage 6 review
+
+Reviewed on 2026-12-10 with the project `code-review` skill. Full findings:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0080.md`; one disposition per finding:
+`.proj.specs/0010-primary-locale-layout/review/code-review-T-0080-disposition.md`.
+
+**Surface.** Committed layer, base and merge-base `7a4d6da`, HEAD `e02ad2f` (branch
+`tickets/T-0080/zh-tw-reference-page-and-completeness-test`): two commits, one captured diff (19 files); this ticket
+file excluded as the record. Entry: `status: review`; L40 stays unchecked (see "Prose review"); AC V-B1 to V-B7 waits
+for stage 8.
+
+**Method.** `harness-reviewer` (Opus 5.5, high), read-only, Read/Glob/Grep only, one axis each (Standards, Spec). Every
+finding was classed by the fixed rule stated at the top of the disposition file (the same as T-0077's and T-0078's).
+One fix round followed; a checker then read only the fixed items.
+
+**Counts.** 42 findings: Standards 24 (0 high, 6 medium, 18 low), Spec 18 (0 high, 1 medium, 17 low). Dispositions:
+25 fixed in this ticket, 6 decided under the standing authorization (STD-5, STD-8, STD-14, F16, F17, F18), 2 another
+step (F7, SMELL-2: stage 8 V-B7 observes the real skip on F-2), 9 quality-only cleanup not taken (STD-16, F9, F15,
+SMELL-1, SMELL-3 to SMELL-7).
+
+**The worst issue on each axis.** Standards, STD-1: the new page translated "flag attempts" as 「旗標嘗試」, which
+GLOSSARY.md's `flag` entry bans. Spec, F1: the same sentence.
+
+**What was fixed.** The page's terms per GLOSSARY.md (「flag 嘗試」, 「題目 slug」, 「匯出檔」 for the nine places that
+said 「封包」, 「全站清除」, 「滲透筆記」, 「活動痕跡」), the translated table header `| 欄位 | 意義 |`, and two reworded
+sentences (F5, F6); a CJK check for every Meaning cell and ordered-list item in the completeness test (F8); the
+smoke case reads `LOCALE_LANG`, waits for hydration before the missing-translation count, and its comment names B71
+and L41/B78 (F10, F11, STD-15); traceability revision 2.8 and the D124 row (F14); this ticket's coverage rows, user
+paragraph, blocked_by comment, open items and erratum (STD-7, 9, 10, 11, 12, 13, F12, F13, SMELL-8).
+
+**Open after the checker (listed to the user).** Two P1 items, neither closed: STD-13 (the stage 5 close line points to
+`.proj.handoffs/orchestrator/t0078-t0080/` for the reviewers' reports and the P2 list, which that directory does not
+hold, and which exists only in the main checkout), and the F8 fix-round record (results without a `vitest run` command
+line). P2: `匯出檔` now names both the file and the logical package; the F8 check skips the table header row, so F4's
+translation is unguarded; no red run recorded for F11's hydration wait; F14's D124 row lacks a revision marker and the
+S-§4.1 stage 6 row's "three hunks" is now four; the zh-TW paragraph and the English Context line still say T-0079 has no
+order; coverage line 297 has no path:line; the open items read 1, 2, 3, 4, 5, 7, 8, 9. T-0078's own `status: review`
+was not changed. Details in the disposition file's "After the checker".
+
+### Prose review (D51, L40)
+
+**Pending.** The user reviews `platform/zh-TW/reference/attack-log-export-format.md` at stage 6. The side-by-side file
+given to the user on 2026-12-10 was built from `e02ad2f`, and the terms were then changed by this fix round, so the
+user is shown the changed sentences again. L40 stays unchecked until the user's verdict is recorded here in their own
+words (the date, the reviewed blob `git rev-parse HEAD:platform/zh-TW/reference/attack-log-export-format.md`, and what
+the user was shown, as the plan's stage 6 row asks).
+
+## Stage 7 security review
+
+Reviewed on 2026-12-10 with the project `security-review` skill (`.claude/skills/security-review/SKILL.md`). Report:
+`.proj.specs/0010-primary-locale-layout/review/security-T-0080.md` (zh-TW).
+
+- Surface: base `7a4d6da`, HEAD `e02ad2f`; the committed layer is the whole review.
+- Method: one candidate reviewer listed 7 candidates (C1 to C7) without judging them; each candidate then went to its
+  own independent reviewer for false-positive validation. All `harness-reviewer`, read-only; nothing was executed.
+- Result: **0 confirmed, 7 rejected as false positives.** The one runtime surface is the new `_redirects` line
+  `/zh-TW/reference/*  /reference/:splat  302`; its target starts with the literal `/reference/`, the same shape as
+  the existing guide and challenge rules.
+- Residual note for stage 8 (not a defect): S61, the open-redirect gate, lists splat inputs for `/zh-TW/guide/…` only.
+  This ticket's stage 8 adds an extra observation with S61-style inputs against `/zh-TW/reference/…`, recorded, not
+  judged.
+- This is not a claim that the whole project is secure.
 
 ## Comments
 
@@ -207,7 +271,7 @@ V-B1–V-B7 and VL1–VL9 run in full here: this ticket lands after T-0079, and 
   `redirects.test.ts` expectation and traceability S-§4.1 revised from four rules to five under the next revision
   number (no new D-number); headings and the table's "Meaning" cells translated, inline code and "Field" cells kept
   (the user may reverse this in the stage 6 prose review).
-- Plan erratum: the L40 row's "open item 5" means the item on what "every heading, every table row" keeps (listed as 4).
+- Plan erratum, resolved at stage 6: the L40 row's "open item 5" meant the item on what "every heading, every table row" keeps. The rows now cite open item 4 and the empty item 5 is removed (the old item 6 is item 5).
 
 ### 2026-12-10 (executor, stage 5)
 
@@ -307,11 +371,13 @@ Commands: root `pnpm test --run` (155 files, 7505 passed), `WXL_SMOKE_PAGES=1` b
 | 0010-S23 real reference pages (L40) | `locale-completeness.test.ts` (35), upstream-only through `upstreamOnlySkipReason` | not measured | AC-24 / L40, D51 | the translation's prose quality: stage 6 (L40 stays unticked until the prose review entry exists) |
 | 0010-S23 L42 real-tree completeness | `locale-completeness.test.ts` (35) | not measured | AC-24 / L42 | none |
 | 0010-S8 notes link, built files (B71) | `tests/site-smoke/site-smoke.spec.ts`, 62 tests in the file (2 new), upstream-only | not measured | AC-8 / B71 | none |
+| 0010-S6 `primaryFolderLinks`, B71 plugin half (coverage added; green on first run, the plugin is T-0077's) | `tests/unit/site/primary-folder-links.test.ts` (21), eight cases | not measured | AC-8 / B71 | none |
+| content grep L41, B78 | `tests/unit/site/locale-completeness.test.ts` (35), upstream-only | not measured | AC-24 / L41, B78 | none |
 | 0010-S8 link opens the Traditional Chinese page (L41, B78) | `site-smoke.spec.ts` (62) | not measured | AC-24 / L41 | V-B3 and V-B4 observe the same pair on the previews: stage 8 |
-| D124 helper and its declarations | `tests/__helpers__/upstreamDecision.ts` (no tests of its own); declaration cases in `tests/unit/scripts/upstream-guard.test.ts` (123), `tests/challenge-validate.test.ts` (137), `tests/unit/challenge/declaration.test.ts` (31), `tests/unit/scripts/challenge-keygen.test.ts` (118), `tests/unit/site/config-base.test.ts` (140), `home-links.test.ts` (52), `layout-error.test.ts` (20), `source-layout.test.ts` (188), `upstream-equality.test.ts` (71) | not measured | AC-61 / B93, D124 | none |
-| D154 redirect rule and `_redirects` | `tests/unit/site/redirects.test.ts` (68), `tests/unit/site/primary-folder-links.test.ts` (21) | not measured | AC-26 / D154 | the live 302: V-B3 on the preview, stage 8 |
-| Regression T5, D49, L38 | existing suites green in the 155-file run; `git grep` above prints nothing; `upstream-equality.test.ts` (71) green | not measured | AC-24 / L38 | none |
-| S-§4.1 matrix revision | diff reading, `traceability.md` revision 2.7 | not measured | spec §4.1 | stage 6 reads the diff |
+| D124 helper and its declarations | `tests/__helpers__/upstreamDecision.ts`: `upstreamOnlyTitle` is tested in `tests/unit/scripts/upstream-guard.test.ts` (123: three cases for the helper, one source scan); declarations wrapped through it in `tests/challenge-validate.test.ts` (137), `tests/unit/challenge/declaration.test.ts` (31), `tests/unit/scripts/challenge-keygen.test.ts` (118), `tests/unit/site/config-base.test.ts` (140), `tests/unit/site/home-links.test.ts` (52), `tests/unit/site/layout-error.test.ts` (20), `tests/unit/site/source-layout.test.ts` (188), `tests/unit/site/upstream-equality.test.ts` (71), `tests/unit/site/redirects.test.ts` (68) and `tests/unit/site/locale-completeness.test.ts` (35) | not measured | AC-61 / B93, D124 | none |
+| D154 redirect rule and `_redirects` | `tests/unit/site/redirects.test.ts` (68), `tests/unit/site/redirects-generated.test.ts` | not measured | AC-29, AC-30 / S24, S30, D154 | the live 302: V-B3 on the preview, stage 8 |
+| Regression T5, D49, L38 | existing suites green in the 155-file run; `git grep` above prints nothing; `upstream-equality.test.ts` (71) green with `EXCEPTIONS` unchanged (see the erratum in Comments) | not measured | AC-23 / L38 | none |
+| S-§4.1 matrix revision | diff reading, `traceability.md` revision 2.8 | not measured | spec §4.1 | stage 6 reads the diff |
 | D51 prose | no unit; prose audit PASS (exit 0) | not measured | AC-24 / L40 | the user's review at stage 6; L40 not ticked |
 | V-B1-V-B7, VL1-VL9 | no unit | not measured | AC-55, AC-61, AC-57 | stage 8 |
 
@@ -319,7 +385,10 @@ Commands: root `pnpm test --run` (155 files, 7505 passed), `WXL_SMOKE_PAGES=1` b
 
 - Stage 5 done: 16 increments, two independent coverage/correctness reviewers and one translation reviewer (Opus 5.5),
   one fix round (one P1: the CJK check could not fail on English text; fixed test-only, re-checked resolved), 22 P2
-  left for stage 6. Status set to `review`; L41/B78, B71, L42 and the Overridden-contracts criterion are checked. L40
+  left for stage 6. The three reviewers' findings (all 23, with the fix report and the re-check) are kept in the MAIN checkout at
+  `.proj.handoffs/orchestrator/t0078-t0080/t0080-stage5-findings.json`, which is local only (gitignored, not in
+  history, not in this worktree); the P2 items were not carried into stage 6 one by one: stage 6's two-axis review
+  read the same diff afresh (`review/code-review-T-0080.md`). Status set to `review`; L41/B78, B71, L42 and the Overridden-contracts criterion are checked. L40
   stays unchecked until the user's prose review at stage 6; V-B1–V-B7 are stage 8.
 - Two failures in the full checks, neither from this branch:
   - `pnpm test:smoke`, first full run: `code-panel-platform.spec.ts:76` and `:198` timed out waiting for Pyodide to
@@ -327,9 +396,90 @@ Commands: root `pnpm test --run` (155 files, 7505 passed), `WXL_SMOKE_PAGES=1` b
   - create-wxl `test/run-git.test.mjs` "on win32, finds git.exe through a case-insensitive Path variable":
     `result.code` is `null` (the copied git binary is killed by a signal). The parent reproduced it on `main`
     (`e3f4cd6`) in the main checkout on 2026-12-10: `pnpm vitest run test/run-git.test.mjs` → 1 failed, 29 passed.
-    The same suite passed 890 on this machine on 2026-12-09, and `create-wxl/` has no diff against `main`
+    The same suite passed 890 on this machine on 2026-12-09 (T-0079's Comments, "Full checks": `pnpm --dir create-wxl test` 890 passed, 1 skipped), and `create-wxl/` has no diff against `main`
     (`git diff main --stat -- create-wxl` prints nothing), so it comes from this session's host environment after
     the desktop app restarted, not from the code. CI's `fork-init-cross-os` jobs run the create-wxl tests on the PR.
+- `blocked_by` was emptied instead of gaining `T-0078` (the plan's proposal) because T-0078 had already landed on
+  `main` before this branch was cut: `git log --oneline -1 7a4d6da` prints
+  `7a4d6da 🐛 fix: pre-commit hook 處理只移出 index 的翻譯目錄、列出整個未追蹤的語系資料夾，並跳脫名稱的控制字元（T-0078） (#99)`.
+  A blocker that has landed is not an open edge. This is a deviation from the plan's wording, not from its intent.
+- Erratum on the plan's regression row: "`upstream-equality.test.ts` unchanged" meant its `EXCEPTIONS` and the comparison
+  unchanged. The file itself changes by the title wrapper required by the test declarations row:
+  `git diff main -- tests/unit/site/upstream-equality.test.ts` shows only the `upstreamOnlyTitle` import and the wrapped
+  declaration at `:281`.
 - Executor's stated deviations, accepted under the standing authorization: `loadCompleteness` handles one P per call
   with an `it.each` over both; the source scan names 12 declarations, not 10 (two wrote the reason inline and now go
   through the helper with byte-identical titles); traceability's S-§4.1 revision is 2.8.
+
+### 2026-12-10 (executor, stage 6 fix round: dispositions "fixed in this ticket")
+
+Surface for every line: Node (vitest) and the built static site in Chromium; no challenge page was opened. Env prefix for
+the runs: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`. Nothing was committed.
+
+- Translation of `platform/zh-TW/reference/attack-log-export-format.md` per GLOSSARY.md (flag 嘗試, 題目 slug, 匯出檔,
+  全站清除, 滲透筆記, 活動痕跡, translated table header `| 欄位 | 意義 |`, two sentences reworded). `python3 scripts/prose-audit/run.py
+  platform/zh-TW/reference/attack-log-export-format.md` gave `verdict: PASS (exit 0)`.
+- F8: `locale-completeness.test.ts` "is a translation" now also requires CJK in every table Meaning cell and ordered-list
+  item that has prose outside inline code (a cell that is only code, `SHA-256`, is exempt). Mutations, each red then
+  restored: the `policy.mode` Meaning cell set to English gave `Tests  1 failed | 34 passed (35)`; list item 1 set to
+  English gave `Tests  1 failed | 34 passed (35)`; restored page: `Tests  35 passed (35)`.
+- F10, F11, STD-15: `site-smoke.spec.ts` reads `LOCALE_LANG` from `.vitepress/locales.ts`, waits for hydration before the
+  missing-translation count, and its `UPSTREAM_DECISION_INPUTS` comment names B71 and L41/B78.
+  `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build` exit 0, then `pnpm test:smoke -- tests/site-smoke/site-smoke.spec.ts` ran the whole suite's
+  site-smoke file: `62 passed (2.5m)`, exit 0.
+- F14: traceability revision 2.8 and the D124 row now say the vitest declarations pass a boolean to `skipIf` and carry the
+  reason in the title through `upstreamOnlyTitle`.
+- Ticket records corrected (coverage table rows, user paragraph, comments, open items).
+
+### 2026-12-10 (parent, stage 6 and 7 dispositions; 依使用者授權核准)
+
+- Records written: `.proj.specs/0010-primary-locale-layout/review/code-review-T-0080.md`,
+  `code-review-T-0080-disposition.md` and `security-T-0080.md`, and the "Stage 6 review" and "Stage 7 security review"
+  sections of this ticket. Dispositions follow the fixed rule (a) to (e); the six decided under the standing
+  authorization are listed to the user (STD-5, STD-8, STD-14, F16, F17, F18). No code was changed in this step.
+- Surface for every command below: Node (vitest) and the built static site in Chromium; no challenge page was opened.
+  Env prefix: `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`. Nothing was
+  committed; the only staged file is the platform page.
+- Fix round, as reported by the executor and read back by the checker:
+  - `python3 scripts/prose-audit/run.py platform/zh-TW/reference/attack-log-export-format.md`: `verdict: PASS (exit 0)`,
+    0 blocking, 0 advisory.
+  - `pnpm vitest run tests/unit/site/locale-completeness.test.ts` (executor's runs; the report names the file, not the
+    whole command line): unmutated 35 passed; a Meaning cell set to English, 1 failed, 34 passed; an ordered-list item
+    set to English, 1 failed, 34 passed; restored, 35 passed. The checker replayed both mutations on in-memory copies
+    (base: 13 cells, 5 items, 0 bad; each mutation: 1 bad; header reverted to English: 0 bad).
+  - `pnpm vitest run tests/unit/site/locale-completeness.test.ts tests/unit/site/upstream-equality.test.ts` with the
+    prefix: executor, 35 passed and 71 passed; re-run by the parent for this entry: `Test Files  2 passed (2)`,
+    `Tests  106 passed (106)`.
+  - `TZ=UTC WXL_SMOKE_PAGES=1 pnpm build`: exit 0; then `pnpm test:smoke -- tests/site-smoke/site-smoke.spec.ts` with the
+    prefix: 62 passed, exit 0 (this ran the one file `site-smoke.spec.ts`, not the whole smoke suite).
+  - `pnpm vitest run tests/unit/site tests/unit/scripts/upstream-guard.test.ts` with the prefix: 17 files, 1363 tests
+    passed (executor and checker).
+  - `pnpm test --run` with the prefix: 155 files, 7505 tests passed, exit 0 (executor and checker).
+  - Checker: `grep -c '封包\|旗標\|代號' platform/zh-TW/reference/attack-log-export-format.md` gives 0;
+    `git diff -- platform` is empty (the index matches the tree).
+- Not closed (see "Stage 6 review" and the disposition file's "After the checker"): the STD-13 pointer to
+  `.proj.handoffs/orchestrator/t0078-t0080/` (P1, the directory holds no T-0080 stage 5 report or P2 list; it exists
+  only in the main checkout) and the F8 record's missing command line (P1; the command is the second bullet above).
+  The ticket's stage 5 close line and the executor's fix-round entry are history and were not rewritten here.
+- Still waiting for the user: the prose review of the zh-TW reference page (L40), shown again with the changed
+  sentences; and, from the executor, T-0078's own status (`review` in this worktree), which the dispositions did not
+  cover. The two test files and the spec and ticket files changed only in the working tree (not staged), because
+  `git add` was allowed for `platform/` files only.
+
+### 2026-12-10 (parent, after the stage 6 fix check: two P1 closed by the parent; 依使用者授權核准)
+
+The fix check left two P1, both on this record (one fix round only, so the parent closed them directly, under the
+user's standing authorization quoted above, and listed them to the user):
+
+- STD-13's pointer named a file that did not exist. The stage 5 findings are now saved at
+  `.proj.handoffs/orchestrator/t0078-t0080/t0080-stage5-findings.json` in the main checkout (local only), and the
+  stage 5 close entry says so; stage 6's findings are beside it as `t0080-review.json` and, verbatim, in
+  `review/code-review-T-0080.md`.
+- F8's mutation results lacked their command. Each is: edit the page, then
+  `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm vitest run tests/unit/site/locale-completeness.test.ts`.
+  Re-run by the parent on 2026-12-10: base `35 passed`; the `policy.mode` row's Meaning cell set to
+  `` `full` or `thinned` `` → `1 failed | 34 passed`; list item 1 set to the English sentence → `1 failed | 34 passed`;
+  restored → `35 passed`.
+- From the check's P2, also applied: the `integrity.checksum` row and step 5 now say 「整份匯出內容」/「完整匯出內容」
+  instead of 「匯出檔」, because the checksum covers the logical package, not a Markdown file around it (the page's
+  last paragraph says so), and 「完整匯出檔」 read like 「完整模式」.
