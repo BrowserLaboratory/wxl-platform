@@ -49,7 +49,7 @@ without a translation fails the unit suite on upstream and is skipped in a range
 
 ## Acceptance criteria
 
-- [ ] L40: the two reference pages have the same number of headings per level, the same table row
+- [x] L40: the two reference pages have the same number of headings per level, the same table row
   count per table, byte-identical fenced blocks and the same multiset of inline code spans;
   upstream-only; stage 6 records the user's review of the prose (AC-24)
 - [x] L41, B78: `zh-TW/guide/notes.md` holds `](../reference/attack-log-export-format.md)` and no
@@ -223,13 +223,17 @@ S-§4.1 stage 6 row's "three hunks" is now four; the zh-TW paragraph and the Eng
 order; coverage line 297 has no path:line; the open items read 1, 2, 3, 4, 5, 7, 8, 9. T-0078's own `status: review`
 was not changed. Details in the disposition file's "After the checker".
 
-### Prose review (D51, L40)
+### Prose review
 
-**Pending.** The user reviews `platform/zh-TW/reference/attack-log-export-format.md` at stage 6. The side-by-side file
-given to the user on 2026-12-10 was built from `e02ad2f`, and the terms were then changed by this fix round, so the
-user is shown the changed sentences again. L40 stays unchecked until the user's verdict is recorded here in their own
-words (the date, the reviewed blob `git rev-parse HEAD:platform/zh-TW/reference/attack-log-export-format.md`, and what
-the user was shown, as the plan's stage 6 row asks).
+Reviewed by the user on 2026-12-10. The parent gave the user a side-by-side file (every English heading, paragraph,
+table row and list item above its translation, 29 blocks, plus the one changed sentence of
+`platform/zh-TW/guide/notes.md`), built from commit `3ed2be8`: page blob `c5f56cf90bd61c983194a836e835e5844dd07080`
+(`git rev-parse 3ed2be8:platform/zh-TW/reference/attack-log-export-format.md`). The parent pointed out three places to
+look at (「全站清除」 for "clearing all stored work on a device"; 「匯出檔」 against 「匯出內容」; `traces` as
+「活動痕跡」 and thinned as 「精簡模式」) and asked whether the translation can stand or what to change. The user's
+verdict, in their own words, answering that question together with two others: 「三件都同意」. No change was requested.
+L40's structural test at that commit: `pnpm vitest run tests/unit/site/locale-completeness.test.ts` → 35 passed
+(parent, 2026-12-10). L40 is checked.
 
 ## Stage 7 security review
 
@@ -483,3 +487,11 @@ user's standing authorization quoted above, and listed them to the user):
 - From the check's P2, also applied: the `integrity.checksum` row and step 5 now say 「整份匯出內容」/「完整匯出內容」
   instead of 「匯出檔」, because the checksum covers the logical package, not a Markdown file around it (the page's
   last paragraph says so), and 「完整匯出檔」 read like 「完整模式」.
+
+### 2026-12-10 (parent, the user's three approvals in person)
+
+The parent asked three things in one message: (1) whether the translation can stand; (2) deleting T-0078's and
+T-0079's four `stage8/*` branches and the repositories `CXPhoenix/wxl-e2e-0010-t0078` and
+`CXPhoenix/wxl-e2e-0010-t0079` (stated as irreversible); (3) this ticket's stage 8 external actions: push
+`stage8/T-0080` and `stage8/T-0080-en`, create the public `CXPhoenix/wxl-e2e-0010-t0080` and deploy it twice, delete
+all three afterwards. The user, in chat on 2026-12-10: 「三件都同意」.
