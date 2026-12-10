@@ -235,3 +235,83 @@ describe('U10: a legacy target stops at 7a (D100)', () => {
     )
   })
 })
+
+describe('U110/U111: anchors in a crossing run (D107)', () => {
+  const VITEPRESS = {
+    '.vitepress/config.mts': 'export default {}\n',
+    '.vitepress/challenge/shortLink.ts': 'export const x = 1\n',
+  }
+  const CROSSING_LINE =
+    'R4: this upgrade moved the range to the locale-folder layout, so UP-A12 is expected: rerun pnpm fork:init as it says'
+
+  it("U110: U1's run with T's .vitepress/config.mts differing from B's -> exactly one UP-A12 line, last in R3; R4 holds the crossing line", async () => {
+    const target = { ...NT, ...VITEPRESS, '.vitepress/config.mts': 'export default { changed: true }\n' }
+    await withRun(
+      { range: { ...LB, ...VITEPRESS }, base: { ...LB, ...VITEPRESS }, target, rangeJson: recordFor(BASE_COMMIT) },
+      {},
+      async (_fixture, result) => {
+        expect(result.exitCode).toBe(0)
+        const r3 = result.stdoutLines.filter((l) => l.startsWith('R3:'))
+        const a12 = r3.filter((l) => l.includes('UP-A12'))
+        expect(a12.length).toBe(1)
+        expect(r3[r3.length - 1]).toBe(a12[0])
+        const r4 = result.stdoutLines.filter((l) => l.startsWith('R4:'))
+        expect(r4.filter((l) => l === CROSSING_LINE).length).toBe(1)
+        const at = r4.indexOf(CROSSING_LINE)
+        expect(at).toBeGreaterThan(
+          r4.indexOf('R4: resolve the conflict markers above (search for <<<<<<<) and the other attention items'),
+        )
+        expect(at).toBeLessThan(r4.indexOf('R4: build and test'))
+      },
+    )
+  })
+
+  it("U111: B = LB, T = NT (platform/en/index.md equal to B''s), every other anchor equal -> no UP-A12", async () => {
+    await withRun(
+      { range: { ...LB, ...VITEPRESS }, base: { ...LB, ...VITEPRESS }, target: { ...NT, ...VITEPRESS }, rangeJson: recordFor(BASE_COMMIT) },
+      {},
+      async (_fixture, result) => {
+        expect(result.exitCode).toBe(0)
+        expect(result.stdoutLines.filter((l) => l.includes('UP-A12'))).toEqual([])
+        expect(result.stdoutLines).toContain(
+          "R4: run pnpm redirects:generate, since _redirects follows the range's primary locale",
+        )
+      },
+    )
+  })
+})
+
+describe('U2: teacher new, B legacy, T new: only B is moved', () => {
+  const targetRecord = recordFor(FIXED_COMMIT, '3.1.0')
+  const COUNT_LINE = 'R6: moved to the locale-folder layout: 0 paths'
+
+  async function expectOnlyRangeJsonChanged(fixture, result, expectedRecord, keys) {
+    expect(result.exitCode).toBe(0)
+    expect(result.stdoutLines.filter((l) => l.startsWith('R6:'))).toEqual([COUNT_LINE])
+    const bytes = await readFile(join(fixture.root, 'range.json'), 'utf8')
+    expect(bytes).toBe(JSON.stringify(expectedRecord, null, 2) + '\n')
+    expect(Object.keys(JSON.parse(bytes))).toEqual(keys)
+    const status = await verifyGit(['status', '--porcelain=v1', '--untracked-files=all'], { cwd: fixture.root, env: fixture.env })
+    expect(status.stdout).toBe(' M range.json\n')
+    expect(result.stdoutLines).toContain('R2: updated 0 added 0 deleted 0')
+    expect(result.stdoutLines.filter((l) => l.startsWith('R3:'))).toEqual([])
+    expect(result.stderr).not.toContain('UP-E14')
+    expect(result.leftovers).toEqual([])
+  }
+
+  it('U2 (upstream only): R6 is exactly the count line with 0; range.json gains no primaryLocale; only range.json changes', async () => {
+    await withRun({ range: NT, base: LB, target: NT, rangeJson: recordFor(BASE_COMMIT) }, {}, async (fixture, result) => {
+      await expectOnlyRangeJsonChanged(fixture, result, targetRecord, ['upstream'])
+    })
+  })
+
+  it('U2 (primaryLocale zh-TW recorded): R6 is exactly the count line with 0; primaryLocale stays zh-TW, last key', async () => {
+    await withRun(
+      { range: NT, base: LB, target: NT, rangeJson: { ...recordFor(BASE_COMMIT), primaryLocale: 'zh-TW' } },
+      {},
+      async (fixture, result) => {
+        await expectOnlyRangeJsonChanged(fixture, result, { ...targetRecord, primaryLocale: 'zh-TW' }, ['upstream', 'primaryLocale'])
+      },
+    )
+  })
+})

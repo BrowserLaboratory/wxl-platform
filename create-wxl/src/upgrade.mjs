@@ -660,6 +660,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       t2,
       // D17: R1 marks a `--from <commit>` base as not checked against an upstream tag.
       baseUnchecked: parsed.from !== undefined && COMMIT_RE.test(parsed.from),
+      // T-0081 (U-§1): a crossing run is a run in which B was in the legacy layout.
+      crossing: baseMove.legacy,
     }),
   )
   guard.throwIfRaised()

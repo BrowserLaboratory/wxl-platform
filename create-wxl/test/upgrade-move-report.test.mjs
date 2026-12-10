@@ -310,3 +310,16 @@ describe('report sentences, en and zh-TW (U105)', () => {
     ])
   })
 })
+
+describe('R6 count line of a crossing run with no move op (U-§4 report R6)', () => {
+  it.each([
+    ['en', 'R6: moved to the locale-folder layout: 0 paths'],
+    ['zh-TW', 'R6: 搬到語系資料夾版面：0 個路徑'],
+  ])('%s: crossing, no moveOps -> only the count line with 0', (lang, line) => {
+    expect(afterR5(report(lang, { crossing: true, moveOps: [] }))).toEqual([line])
+  })
+
+  it('not crossing, no moveOps -> no R6 line', () => {
+    expect(withPrefix(linesOf(report('en', { crossing: false, moveOps: [] })), 'R6:')).toEqual([])
+  })
+})

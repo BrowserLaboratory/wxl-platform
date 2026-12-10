@@ -98,9 +98,11 @@ function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = fal
 
 /** R6 (traceability.md U-§4 "Report, amended"): the count line, then one line per move op of the
  * teacher's range sorted by its first path (UTF-16; `from` for a move and a declare, `path` for a
- * strip), a `move` before the `declare` of the same brief. Nothing when `moveOps` is empty. */
+ * strip), a `move` before the `declare` of the same brief. A run that is not crossing and has no
+ * `moveOps` prints nothing; a crossing run whose teacher's range was not moved prints only the
+ * count line, with 0. */
 function buildR6Lines(lang2, { moveOps, primaryLocaleWritten, crossing }) {
-  if (moveOps.length === 0) return []
+  if (moveOps.length === 0 && !crossing) return []
   const zh = lang2 === 'zh-TW'
   const first = (op) => (op.kind === 'strip' ? op.path : op.from)
   const rank = (op) => (op.kind === 'move' ? 0 : op.kind === 'declare' ? 1 : 2)
@@ -111,7 +113,8 @@ function buildR6Lines(lang2, { moveOps, primaryLocaleWritten, crossing }) {
     else if (op.kind === 'declare') lines.push(`R6: ${jsonValue(op.from)} -> ${jsonValue(op.to)}${zh ? '（題目宣告）' : ' (declaration)'}`)
     else lines.push(`R6: ${jsonValue(op.path)}${zh ? '（移除題目宣告）' : ' (declaration removed)'}`)
   }
-  if (crossing && primaryLocaleWritten) lines.push(zh ? 'R6: range.json 記下 "primaryLocale": "en"' : 'R6: range.json records "primaryLocale": "en"')
+  // U104: the primary-locale line needs a crossing run whose teacher's range was moved.
+  if (crossing && moveOps.length > 0 && primaryLocaleWritten) lines.push(zh ? 'R6: range.json 記下 "primaryLocale": "en"' : 'R6: range.json records "primaryLocale": "en"')
   return lines
 }
 
