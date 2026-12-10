@@ -746,3 +746,41 @@ Commands, from `create-wxl/`: `./node_modules/.bin/vitest run test/upgrade-move-
 `./node_modules/.bin/vitest run` -> 1085 passed, 1 failed (the known win32 `git.exe` case), 2 skipped. Surface: create-wxl's
 vitest suite with real git on a case-insensitive APFS; the letter-case and fold-collision rows' CI-only half (U57's plan
 case) was not run here. Disk before the full suite: 41 GiB free.
+
+### 2026-12-11 (executor, stage 5, wave 10)
+
+Rows done: baseline, U120, U121, U122, wave end. Only `create-wxl/test/upgrade-move-restore.test.mjs` changed (import lines
+added, three `describe` blocks and file-local helpers appended; the two U123 `it` bodies are untouched). `git diff --stat --
+create-wxl/src` is empty; `git diff f44a364 --name-only --diff-filter=M -- create-wxl/test/` is still upgrade-aliases,
+upgrade-messages, upgrade-report; `--diff-filter=DRT` is empty.
+
+- Baseline at cdf9623: `vitest run test/upgrade-move-restore.test.mjs test/upgrade-restore.test.mjs test/upgrade-signals.test.mjs
+  test/upgrade-failures.test.mjs` -> 4 files, 19 passed (move-restore held U123 (1), (2)).
+- Red/green: no row had a production change, so no red failure line exists (the plan expected first-run green for all three).
+  Each first run was green; U121's first run was red once for a test-side reason only (below), not for a production reason.
+- U120 first-run green. Why: step 9 stages nothing (D93); every `from` is tracked so `checkout -- .` restores it; every
+  destination, `challenge.yaml` and `assets/new-file.txt` is untracked and not ignored, so `clean -fd` removes it with `platform/en`.
+  Mutations (each reverted, `git diff --stat -- create-wxl/src` empty): P1 `RESTORE_COMMANDS` without `clean -fd` -> red at
+  `expected ... to contain 'R5: to undo the whole upgrade ...'` (R5 prints the same list, so the literal fails before the
+  porcelain assertion); to pin the porcelain/gonePaths assertions, a test-side variant that runs only `git checkout -- .` ->
+  red at `expected '?? assets/new-file.txt\n?? platform/c…' to be ''`. P3 a temporary `git add -A` after `applyMerge` succeeds ->
+  red at `expected 'M  README.md\nA  assets/new-file.txt\…' to be ''`. Sanity: the `runRestoreCommands` call commented out ->
+  red at `expected ' M README.md\n M m12-clean.txt\n M m1…' to be ''`.
+- U121 first-run green apart from one test-side correction: the plan's list of recorded writes ("three unlinks, then exactly one
+  rename") omitted the first destination's own temporary-file steps, so my first expectation was red at `expected [...] to deeply
+  equal [ 'unlink', ... (3) ]` (received `mkdir`, `writeFile`, `unlink` of the temp file besides). The plan's intent (froms
+  unlinked first; exactly one destination started, whose rename is the one that fails) is kept: the test now asserts the exact
+  method sequence `unlink x3, mkdir, writeFile (temp), rename (-> challenge.yaml), unlink (temp)` with paths. Why green: 0006 step
+  9 order and wave 4's `declare` op sorting first. Mutations: M-a deletes loop after the writes -> red at the method sequence;
+  M-b writes sorted in reverse -> red at the method sequence (`'unlink','unlink','unlink', …(20)`); M-c write-loop catch
+  rethrows -> red at `expected false to be true` (the `UP-E09` start-of-line check); M-d temp-file unlink removed from that
+  catch -> red at the method sequence (last `unlink` missing).
+- U122 first-run green. Why: `guard.isRaised()` after each delete in `applyMerge`, and `upgrade.mjs` mapping a signal result to
+  `UP-E09` and 130. Mutations: M-e the `isRaised` line in the deletes loop removed -> red at the recorded-calls assertion
+  (`[ [ 'unlink', …(1) ], …(5) ]` against the three unlinks); M-f `return 1` for a signal result -> red at `expected 1 to be 130`;
+  M-g signal result reported with `{ path, detail }` -> red at the stderr literal (received `UP-E09: applying the plan failed at
+  "undefined": ...`).
+- Wave end: `vitest run test/upgrade-move-restore.test.mjs` -> 5 passed; `... test/upgrade-restore.test.mjs
+  test/upgrade-signals.test.mjs test/upgrade-failures.test.mjs` -> 17 passed (same as baseline); whole `./node_modules/.bin/vitest
+  run` -> 1088 passed, 1 failed (the known win32 `git.exe` case), 2 skipped. Surface: create-wxl vitest with real git on APFS, no
+  browser. Root suite is the parent's step. Disk before: 40 GiB free.
