@@ -2,7 +2,7 @@
 id: T-0074
 title: Read and compare the release commit only by its full SHA and full ref names
 epic: 0009-npm-trusted-publishing
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -80,11 +80,11 @@ the next release's record is AC-9, which the next later release ticket carries (
   message as its row states.
 - [x] SH06, SH07: RP2's commands, taken from `release.md`, follow the 40 digits and the full ref
   name in a repository that holds same-named and prefix-named refs.
-- [ ] Documents, read at stage 6: `traceability.md`, `spec.en.md` and `spec.zh-TW.md` are at
+- [x] Documents, read at stage 6: `traceability.md`, `spec.en.md` and `spec.zh-TW.md` are at
   revision 3.2; `git hash-object .proj.specs/0009-npm-trusted-publishing/spec.en.md` equals
   `spec.zh-TW.md`'s `synced_from_sha`; OQ-027 carries its dated note (ref and commit are required
   fields since D16); T-0075 says `blocked_by: [T-0074]` and revision 3.3 everywhere.
-- [ ] S8-08 (RP0), before the PR merges: `npm pkg get repository` prints MR1's object;
+- [x] S8-08 (RP0), before the PR merges: `npm pkg get repository` prints MR1's object;
   `node scripts/check-publish.mjs` exits 1 with a named check; the PR's CI passes.
 - Carried by the next later release ticket, not closed here: AC-9 (S8-09–S8-12). (The criterion the
   ticket opened with: "The next release's record quotes the 40-digit SHA the user read and the
@@ -506,3 +506,16 @@ chat on 2026-12-10, verbatim: 「痛一」. The parent read it as 「同意」 (
 said so to the user in its next message, and proceeds on that reading. STD-01 / SPEC-12 are closed on it; if the user
 corrects the reading, D15's "SHA message" wording is reopened in a follow-up before any release (RP2 is the only place
 it acts, and no release starts without the user).
+
+### 2026-12-11 (parent, landing)
+
+Landed on `main` as `e1cc055` (squash of PR #103, merged by the parent under the user's standing authorization on
+2026-12-10T16:00:18Z, after the user's answer on the "SHA message" rule). PR #103's head `3d6462d` passed all 10 checks
+(`gh pr checks 103`), which is RP0 (c) and closes S8-08; `main`'s tree at `e1cc055` equals `3d6462d`'s
+(`git diff --stat 3d6462d e1cc055` prints nothing). "Documents, read at stage 6", checked by the parent on `e1cc055`:
+`git hash-object .proj.specs/0009-npm-trusted-publishing/spec.en.md` → `f414a22c5337ac0ca270b619db59428df2c01ec6`,
+equal to `spec.zh-TW.md`'s `synced_from_sha`; `grep -c 'no ref, or no commit in all 40 digits' .proj.specs/OPEN-QUESTIONS.md`
+→ 1; T-0075's frontmatter reads `blocked_by: [T-0074]` and its Deliverable revision 3.3; the stage 6 Spec reviewer read
+the three documents against each other (`review/code-review-T-0074.md`, with the fix round's wording changes). Status
+set to `done`. Not closed here, by design: AC-9 (S8-09–S8-12), carried by the next later release ticket; the new step 5
+first runs on GitHub's runner at the next tag.
