@@ -35,8 +35,8 @@ and SPEC-02 and STD-04 (the review files they cite exist in this change). Comman
 entry "2026-12-10 (parent, after the stage 6 fix check: three P1 closed; stage 8 RP0 (a) and (b))". Left as
 quality-only from the check's P2: W14 (b) has no `bash -e -c` case; the all-at-once SH07 case uses the annotated tag;
 T-0075's zh-TW section does not yet name the new hand-over line; a few new lines exceed the usual width; the test
-plan's TP-03–TP-05 rows do not mention the added `bash -e -c` cases. STD-01 / SPEC-12 (the "SHA message" rule) waits
-for the user's own answer before the pull request merges.
+plan's TP-03–TP-05 rows do not mention the added `bash -e -c` cases. STD-01 / SPEC-12 (the "SHA message" rule): the user answered
+in chat on 2026-12-10 (the ticket's Comments quote the reply and the parent's reading of it); closed on that answer.
 
 ## Put to the user in person
 

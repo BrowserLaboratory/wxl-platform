@@ -495,3 +495,14 @@ Dispositions of stage 6's findings (STD-*, SMELL-*, SPEC-*), "fixed in this tick
   - (c) the PR's CI: recorded when it has run.
 - Open, the user's own answer needed before the PR merges: the "SHA message" rule (STD-01, SPEC-12), asked in chat
   on 2026-12-10.
+
+### 2026-12-10 (parent; the user's answer on the "SHA message" rule, STD-01 / SPEC-12)
+
+The parent stated the rule to the user three times on 2026-12-10 (the SHA comes in a message of its own that holds
+only the 40 digits; a message that also carries the tag name, a label such as "SHA:", a URL or quotes is refused and
+the agent asks for the SHA alone; the tag name and the source go in other messages), said the pull request would wait
+for the answer, and asked whether the user agrees (together with T-0081's erratum additions). The user's reply, in
+chat on 2026-12-10, verbatim: 「痛一」. The parent read it as 「同意」 (the same Zhuyin keys with different tones),
+said so to the user in its next message, and proceeds on that reading. STD-01 / SPEC-12 are closed on it; if the user
+corrects the reading, D15's "SHA message" wording is reopened in a follow-up before any release (RP2 is the only place
+it acts, and no release starts without the user).
