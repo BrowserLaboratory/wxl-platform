@@ -1,10 +1,13 @@
-// Step 10 (traceability.md "Step order" row 10, "Report"): prints R1-R5, one per line, each
-// starting with its own id, in the run's language (`t2`). R3 renders each attention item through the
-// language table's own UP-A* text. R2 lists every path M6 deleted after the counts (D16). R4
-// (traceability.md "Report" R4) is a fixed body of next-steps advice plus three conditional bullets:
-// D16's `|||||||` line only when R3 holds UP-A1, `pnpm install` only when the run wrote
-// `package.json` or `pnpm-lock.yaml`, and the deploy-tag push only for a range with
-// `.github/workflows/deploy.yml`.
+// Step 10 (traceability.md "Step order" row 10, "Report"): prints R1-R5, then R6 in a moved run
+// (T-0081, U-§4 "Report, amended", D106; in a crossing run whose range was not moved, only the
+// count line with 0), one per line, each starting with its own id, in the run's language (`t2`).
+// R3 renders each attention item through the language table's own UP-A* text. R2 lists every path
+// M6 deleted after the counts (D16). R4 (traceability.md "Report" R4) is a fixed body of next-steps
+// advice plus five conditional lines, in print order: D16's `|||||||` line (R3 holds UP-A1); the
+// crossing line (a crossing run whose R3 holds UP-A12, U103); `pnpm install` (the run wrote
+// `package.json` or `pnpm-lock.yaml`); the redirects line (every crossing run, directly before
+// `R4: build and test`, D120, U138); and the deploy-tag push (`.github/workflows/deploy.yml`
+// exists).
 
 import { jsonValue, posixCommand } from './text.mjs'
 
@@ -36,9 +39,10 @@ function countsFromOps(ops) {
 }
 
 /** UP-A12 sorts last among attention lines (traceability.md "Report" R3); every other code sorts
- * by path. */
+ * by path, then (UP-A16 only carries one) by key, both in UTF-16 code-unit order. */
 function sortAttention(attention) {
-  const rest = attention.filter((item) => item.code !== 'UP-A12').sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  const rest = attention.filter((item) => item.code !== 'UP-A12').sort((a, b) => compare(a.path, b.path) || compare(a.key ?? '', b.key ?? ''))
   const anchor = attention.filter((item) => item.code === 'UP-A12')
   return [...rest, ...anchor]
 }
@@ -51,10 +55,13 @@ function wroteDependencyFile(ops) {
   return ops.some((op) => op.action === 'write' && (op.path === 'package.json' || op.path === 'pnpm-lock.yaml'))
 }
 
-/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus three conditional
- * bullets (D16's `|||||||` line, `pnpm install`, the `v*` tag), each its own `R4:` line (mirrors
- * R3's own one-line-per-item convention). */
-function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow }) {
+/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus five conditional
+ * bullets in print order, each its own `R4:` line (mirrors R3's own one-line-per-item convention):
+ * D16's `|||||||` line (R3 holds UP-A1); the crossing line (a crossing run whose R3 holds UP-A12,
+ * U103); `pnpm install` (the run wrote `package.json` or `pnpm-lock.yaml`); the redirects line
+ * (every crossing run, directly before `R4: build and test`, D120, U138); the `v*` tag push
+ * (`.github/workflows/deploy.yml` exists). */
+function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = false }) {
   const zh = lang2 === 'zh-TW'
   const lines = [
     zh ? 'R4: 執行 git status 與 git diff' : 'R4: run git status and git diff',
@@ -75,14 +82,48 @@ function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow }) {
             'if that base is not the version the range came from, run the R5 commands first',
     )
   }
+  // T-0081 (U103): the crossing line, after the conflict lines and before `pnpm install`.
+  if (crossing && attention.some((item) => item.code === 'UP-A12')) {
+    lines.push(
+      zh
+        ? 'R4: 這次升級把靶場搬到語系資料夾版面，所以出現 UP-A12 是預期的：請照它的說明重新執行 pnpm fork:init'
+        : 'R4: this upgrade moved the range to the locale-folder layout, so UP-A12 is expected: rerun pnpm fork:init as it says',
+    )
+  }
   if (wroteDependencyFile(ops)) lines.push(zh ? 'R4: 執行 pnpm install' : 'R4: run pnpm install')
+  // T-0081 (U138, D120): `_redirects` follows the range's primary locale.
+  if (crossing) {
+    lines.push(zh ? 'R4: 執行 pnpm redirects:generate，因為 _redirects 依靶場的主語系產生' : "R4: run pnpm redirects:generate, since _redirects follows the range's primary locale")
+  }
   lines.push(zh ? 'R4: build 並測試' : 'R4: build and test')
   lines.push('R4: commit')
   if (hasDeployWorkflow) lines.push(zh ? 'R4: 推送新的 v* tag 以觸發部署' : 'R4: push a new v* tag to deploy')
   return lines
 }
 
-export function buildReport({ lang2, toolVersion, baseVersion, baseCommit, targetVersion, targetCommit, ops, attention, hasDeployWorkflow, t2, baseUnchecked = false }) {
+/** R6 (traceability.md U-§4 "Report, amended"): the count line, then one line per move op of the
+ * teacher's range sorted by its first path (UTF-16; `from` for a move and a declare, `path` for a
+ * strip), a `move` before the `declare` of the same brief. A run that is not crossing and has no
+ * `moveOps` prints nothing; a crossing run whose teacher's range was not moved prints only the
+ * count line, with 0. */
+function buildR6Lines(lang2, { moveOps, primaryLocaleWritten, crossing }) {
+  if (moveOps.length === 0 && !crossing) return []
+  const zh = lang2 === 'zh-TW'
+  const first = (op) => (op.kind === 'strip' ? op.path : op.from)
+  const rank = (op) => (op.kind === 'move' ? 0 : op.kind === 'declare' ? 1 : 2)
+  const sorted = [...moveOps].sort((a, b) => (first(a) < first(b) ? -1 : first(a) > first(b) ? 1 : rank(a) - rank(b)))
+  const lines = [zh ? `R6: 搬到語系資料夾版面：${sorted.length} 個路徑` : `R6: moved to the locale-folder layout: ${sorted.length} paths`]
+  for (const op of sorted) {
+    if (op.kind === 'move') lines.push(`R6: ${jsonValue(op.from)} -> ${jsonValue(op.to)}`)
+    else if (op.kind === 'declare') lines.push(`R6: ${jsonValue(op.from)} -> ${jsonValue(op.to)}${zh ? '（題目宣告）' : ' (declaration)'}`)
+    else lines.push(`R6: ${jsonValue(op.path)}${zh ? '（移除題目宣告）' : ' (declaration removed)'}`)
+  }
+  // U104: the primary-locale line needs a crossing run whose teacher's range was moved.
+  if (crossing && moveOps.length > 0 && primaryLocaleWritten) lines.push(zh ? 'R6: range.json 記下 "primaryLocale": "en"' : 'R6: range.json records "primaryLocale": "en"')
+  return lines
+}
+
+export function buildReport({ lang2, toolVersion, baseVersion, baseCommit, targetVersion, targetCommit, ops, attention, hasDeployWorkflow, t2, baseUnchecked = false, moveOps = [], primaryLocaleWritten = false, crossing = false }) {
   const zh = lang2 === 'zh-TW'
   const counts = countsFromOps(ops)
   const lines = []
@@ -118,9 +159,11 @@ export function buildReport({ lang2, toolVersion, baseVersion, baseCommit, targe
   // (traceability.md "Fork:init-derived content"), so it prints without one, unlike every other
   // UP-A* line.
   for (const item of sortAttention(attention)) {
-    lines.push(item.code === 'UP-A12' ? `R3: ${t2[item.code]()}` : `R3: ${t2[item.code]()} ${jsonValue(item.path)}`)
+    if (item.code === 'UP-A12') lines.push(`R3: ${t2[item.code]()}`)
+    else if (item.code === 'UP-A16') lines.push(`R3: ${t2[item.code]()} ${jsonValue(item.path)} ${jsonValue(item.key)}`)
+    else lines.push(`R3: ${t2[item.code]()} ${jsonValue(item.path)}`)
   }
-  lines.push(...buildR4Lines(lang2, { ops, attention, hasDeployWorkflow }))
+  lines.push(...buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing }))
   // traceability.md "Report" R5; spec.en.md B4: the restore commands undo
   // the WHOLE upgrade, so they are only safe BEFORE any other change -- the fixed bare commands
   // alone, without that warning, let a teacher who edits first lose that edit too.
@@ -130,5 +173,6 @@ export function buildReport({ lang2, toolVersion, baseVersion, baseCommit, targe
       ? `R5: 如果要撤銷整個升級，請在做其他變更之前執行 ${restoreCommandLine()}`
       : `R5: to undo the whole upgrade before making other changes, run ${restoreCommandLine()}`,
   )
+  lines.push(...buildR6Lines(lang2, { moveOps, primaryLocaleWritten, crossing }))
   return lines.join('\n') + '\n'
 }

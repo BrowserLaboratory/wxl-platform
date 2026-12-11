@@ -1,6 +1,6 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: d51723062f6b6029a108c5fb46a0ba83da52c12c
+synced_from_sha: b61be9afbbd6fe76f95c5999b6d3801780fcf463
 ---
 
 # Spec 0010：主語系版面——每個語系一個資料夾，由靶場決定根網址的語系
@@ -247,7 +247,7 @@ traceability 的 Y-§2.2 列出每個 key 的型別與邊界，Y-§2.4 列出上
 - **AC-57** 送出的與 hydration 後的清單與首頁字串、日期、語系標記、複製按鈕、空清單狀態、統計、正式站沒有 fixture、dev server 的清單更新、預期解頁面的主語系說明頁，以及 F-2 的 `P = en` 清單，都依 VL1–VL9 在各自的介面上成立；preview 上的複製按鈕顯示 `wxl.browserlab.online`（`SITE_ORIGIN`）。（VL1–VL9）
 - **AC-58** 在 F-1 與 F-2 的 preview 上，每個短連結的第一跳都是所述的 302 與 `Location`；S59 的優先順序被觀察並記錄（true 或 false；false 表示多一跳，不算失敗，D60）；舊網址到達根網址，雙重前綴與一個 `platform/public/zh-TW/` 檔案被觀察並記錄（S60、D138）；沒有任何構造過的路徑——單次或雙重編碼的斜線與反斜線、tab、CR 與 LF 都在內——會給出站外的 `Location`（S61，唯一的關卡：失敗時 ticket 停下由使用者選擇，D118；D154 之後依構造成立）；複製按鈕顯示 `wxl.browserlab.online/<清單語系>/c/NNN`，它們的目標以在 preview 上請求同一路徑來檢查；在 F-2 的拋棄式 clone 上，hook 在加入翻譯之後、以及 `primaryLocale` 改變之後重新指定規則目標。（S57–S63、V-S1–V-S7）
 - **AC-59** 在 F-6 上，`create:challenge` 對每一種主語系寫出主語系的 scaffold，放錯位置的 key 讓 validate 與建置以所述代碼失敗，retype 與 keygen 只改它們所述的東西，不執行 agent 而建出的 L4 package 是主語系說明頁，dev server 要重新啟動後才顯示題目宣告的修改；在 F-1 的 preview 上，每道題目的兩個語系頁顯示相同的工具面板。（V-Y1–V-Y8）
-- **AC-60** 以推上去的 head 打包的 tarball，一個帶有老師自己題目與頁面的 `create-wxl@3.0.0` 靶場依 V-U1 所述升級（報告項目、`range.json`、搬過與合併的檔案）；之後 fork:init 與 `pnpm build` 通過，還原指令讓狀態清空；升級後的靶場在 `/` 提供英文、在 `/zh-TW/` 提供繁體中文，兩個題目頁都帶英文的題目宣告；`v3.1.1` 的 fork 以 `--from 3.1.1` 升級；同一個 fork 改為拉入新版本（解決該版本的衝突並記錄）時以 PL-E08 失敗，照 README 的手動步驟後建置得起來（它的老師頁面由 PL-E08 列出，或已被 git 的改名偵測搬好，兩者擇一記錄）；只照 README 的步驟 2–8，並以「checkout 新版本在 `platform/` 以外的每個路徑，再加上 `platform/shared/` 與 `platform/public/`」取代步驟 1，也得到建置得起來的網站；升級後靶場的單元測試套件通過；沒有自己頁面的 fork 拉入新版本後建置得起來，在 `range.json` 記下 `en` 之前，根網址提供繁體中文。（V-U1–V-U5）
+- **AC-60** 以推上去的 head 打包的 tarball，一個帶有老師自己題目與頁面的 `create-wxl@3.0.0` 靶場依 V-U1 所述升級（報告項目、`range.json`、搬過與合併的檔案）；之後 fork:init 與 `pnpm build` 通過，還原指令讓狀態清空；升級後的靶場在 `/` 提供英文、在 `/zh-TW/` 提供繁體中文，兩個題目頁都帶英文的題目宣告；`v3.1.1` 的 fork 以 `--from 3.1.1` 升級；同一個 fork 改為拉入新版本（解決該版本的衝突並記錄）時，記錄兩種結果之一：有頁面留在語系資料夾外，第一次建置以 PL-E08 失敗並列出該頁；或 git 已搬走所有頁面（檔案位置衝突，接受 git 給的路徑），第一次建置成功、沒有 PL 行，根網址是繁體中文，同 V-U5；兩者在 `range.json` 記下 `en` 並照 README 的手動步驟後，建置都得起來；只照 README 的步驟 2–8，並以「checkout 新版本在 `platform/` 以外的每個路徑，再加上 `platform/shared/` 與 `platform/public/`」取代步驟 1，也得到建置得起來的網站；升級後靶場的單元測試套件通過；沒有自己頁面的 fork 拉入新版本後建置得起來，在 `range.json` 記下 `en` 之前，根網址提供繁體中文。（V-U1–V-U5）
 - **AC-61** D124 列出的每個測試（含 D153 的三項）都只在上游執行：經由同一個 helper 宣告，它在靶場與 fork 中以 upstream 判定的理由跳過、在上游執行（第 6 階段檢查每一個都用了這個 helper）；上游的 CI 不會悄悄跳過它們，因為在 `WXL_EXPECT_UPSTREAM=true` 下判定為 false 時，`test` job 既有的期望檢查會失敗，smoke job 也讀同一個判定；其他每個讀真實樹的測試都從主語系與那棵樹推導期望值（第 6 階段）；在 F-2 的拋棄式 clone 上（`P = en`，一個靶場），`pnpm test --run` 與 test build 上的 smoke 套件都通過。介面：終端機。（B93、V-B7）
 
 ## 測試決策

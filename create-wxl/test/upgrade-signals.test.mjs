@@ -3,6 +3,7 @@
 // `guard.throwIfRaised()` pairing; (b) and (c) are this ticket's own new behaviour.
 
 import { describe, it, expect, vi } from 'vitest'
+import * as fsp from 'node:fs/promises'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { readdirSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
@@ -19,6 +20,7 @@ import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
 import { expectRestoreLine } from './helpers/restore.mjs'
+import { LB, NT, BASE_COMMIT as MOVE_BASE_COMMIT, recordFor, withMoveRun, expectNW } from './helpers/move-fixtures.mjs'
 
 const BASE_COMMIT = '8'.repeat(40)
 const BASE_VERSION = '3.0.0'
@@ -282,5 +284,37 @@ describe('SIGINT at the step-10 checkpoint (U28, D8)', () => {
     } finally {
       await cleanupFixture(fixture, tmpRoot)
     }
+  })
+})
+
+describe("SIGINT during step 7b's move of the base (T-0081)", () => {
+  it('stops after the first unlink: exit 130, no later unlink, mkdir or write in B, range unchanged, no temporary directory', async () => {
+    const signals = new EventEmitter()
+    let emitted = false
+    const after = []
+    const fs = (tmpRoot) => {
+      const under = (p) => String(p).startsWith(tmpRoot)
+      const wrap = (name) => async (p, ...rest) => {
+        if (under(p)) {
+          if (emitted) after.push(`${name} ${p}`)
+          else if (name === 'unlink') {
+            emitted = true
+            signals.emit('SIGINT')
+          }
+        }
+        return fsp[name](p, ...rest)
+      }
+      return { ...fsp, unlink: wrap('unlink'), mkdir: wrap('mkdir'), writeFile: wrap('writeFile') }
+    }
+    await withMoveRun(
+      { range: LB, base: LB, target: NT, rangeJson: recordFor(MOVE_BASE_COMMIT) },
+      { fs, signals },
+      async (fixture, result, before) => {
+        expect(emitted).toBe(true)
+        expect(result.exitCode).toBe(130)
+        expect(after).toEqual([])
+        await expectNW(before, fixture, result.tmpRoot)
+      },
+    )
   })
 })

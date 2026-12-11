@@ -13,7 +13,7 @@ const LOCALE_FOLDER_PREFIXES = LOCALES.map((code) => `platform/${code}/`)
 // U-§1 "kept key".
 const KEPT_KEYS = ['title', 'description', 'layout']
 
-function isExcluded(path) {
+export function isExcluded(path) {
   if (path.startsWith('platform/public/') || path.startsWith('platform/shared/')) return true
   if (/^platform\/challenge\/[^/]+\/src\//.test(path)) return true
   const segments = path.split('/')
@@ -24,7 +24,7 @@ function isExcluded(path) {
   return false
 }
 
-function isPage(path) {
+export function isPage(path) {
   return path.startsWith('platform/') && path.endsWith('.md') && !isExcluded(path)
 }
 
@@ -50,7 +50,7 @@ const TRANSLATION_BRIEF_RE = /^platform\/([^/]+)\/challenge\/([^/]+)\/index\.md$
 // `platform/challenge/index.md` is an ordinary page.
 const LEGACY_SINGLE_FILE_BRIEF_RE = /^platform\/challenge\/([^/]+)\.md$/
 
-function deepEqual(a, b) {
+export function deepEqual(a, b) {
   if (a === b) return true
   // Final review F3: the core schema's `.nan` parses to `NaN` (SC4/SC5, D110); `NaN === NaN` is
   // `false`, so without this, a well-formed brief whose value is `.nan` fails SC4's group/full

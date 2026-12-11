@@ -27,11 +27,14 @@ export class MergeFileError extends Error {
  * planning failure naming `path` and carrying `detail` (the underlying error's own message) --
  * unlike `MergeFileError`, which never has a `detail` (its own fixed text already says enough). */
 export class PlanningError extends Error {
-  constructor(path, detail) {
-    super(`step 8 planning failed at ${path}: ${detail}`)
+  /** `reason` (optional, T-0081 D139): a fixed reason id given instead of an error text; today only
+   * `'not-regular-file'` (a tracked page that `lstat` reports as neither a file nor a link). */
+  constructor(path, detail, reason) {
+    super(`step 8 planning failed at ${path}: ${detail ?? reason}`)
     this.name = 'PlanningError'
     this.path = path
     this.detail = detail
+    this.reason = reason
   }
 }
 
@@ -88,7 +91,7 @@ function eq(a, b, forceBinary) {
 
 /** Manual `/`-joins (not `node:path.join`), matching `git ls-files -z`'s own output and the
  * archive's own `rest` strings -- Windows-neutral by construction. */
-async function listFilesRecursive(fs, dir) {
+export async function listFilesRecursive(fs, dir) {
   const result = []
   async function walk(current, rel) {
     const names = await fs.readdir(current, { withFileTypes: true })
@@ -129,7 +132,7 @@ async function readFileOrNull(fs, absPath) {
  * same "ENOTDIR-as-absent" reading `readFileOrNull`, above, already applies; without this, a
  * path reached through a kept file (U54's own file-to-directory swap) would crash here instead of
  * reaching the merge table. */
-async function hasSymlinkInPath(fs, rangeRoot, path) {
+export async function hasSymlinkInPath(fs, rangeRoot, path) {
   let current = rangeRoot
   for (const part of path.split('/')) {
     current = join(current, part)
@@ -155,7 +158,7 @@ async function hasSymlinkInPath(fs, rangeRoot, path) {
  * An `lstat` error other than ENOENT/ENOTDIR, or a `realpath` rejection, is a planning failure
  * naming `path` (UP-E11). This catches what P-4 cannot see: a Windows 8.3 short name, HFS+
  * ignorable code points, or letter case in a parent directory that B, T and tracked do not name. */
-async function hasNameAlias(fs, rangeRoot, realRangeRoot, path) {
+export async function hasNameAlias(fs, rangeRoot, realRangeRoot, path) {
   const parts = path.split('/')
   const lstatOk = async (rel) => {
     try {
@@ -240,7 +243,7 @@ function parseSubmodulePaths(stdout) {
  * `submodulePaths` holds exact gitlink paths (`parseSubmodulePaths`, above); a path under one is
  * never itself an index entry (the submodule's own files are not part of the range's index), so
  * this is a prefix check, not a set lookup. */
-function isUnderSubmodule(path, submodulePaths) {
+export function isUnderSubmodule(path, submodulePaths) {
   for (const submodulePath of submodulePaths) {
     if (path === submodulePath || path.startsWith(`${submodulePath}/`)) return true
   }
@@ -355,23 +358,15 @@ async function settleAll(promises) {
 }
 
 /**
- * `planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion })` ->
- * (`realRangeRoot`: the range root's native realpath as step 3 resolved it, for P-9) ->
- * `{ ops, attention, mergeDir }`. `ops` is sorted by path, each `{ path, action: 'delete' |
- * 'write', content?, existedBefore?, report? }` (`report`, when present, is the UP-A code this op
- * also carries in `attention` -- used by the report stage to exclude an M10/M12-conflict write
- * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
- * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
- * created merge-inputs directory's path, or `undefined` when no path reached M12.
+ * `readIndex({ deps, guard, rangeRoot })` -> `{ tracked, submodulePaths }`: 0006's two index calls,
+ * made once per run (T-0081 8a shares the tracked list with `planMerge`).
  */
-export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion }) {
+export async function readIndex({ deps, guard, rangeRoot }) {
   // D10 (traceability.md "Pre-checks" P-8): a SEPARATE `git ls-files -s -z` call, kept apart from
   // the plain `ls-files -z` call below (which lists only the TRACKED PATHS, not their index mode)
   // -- a gitlink is also a tracked path, so it is in BOTH results; only this one can tell it apart
   // from an ordinary file.
-  const [baseFiles, targetFiles, trackedResult, submoduleResult] = await settleAll([
-    listFilesRecursive(deps.fs, baseDir),
-    listFilesRecursive(deps.fs, targetDir),
+  const [trackedResult, submoduleResult] = await settleAll([
     // D19 (T-0062): a `runGit` rejection of either names the command in CW-E14.
     runGitNamed(deps, guard, ['ls-files', '-z'], { cwd: rangeRoot, env: buildGitEnv(deps.env) }, 'ls-files -z'),
     runGitNamed(deps, guard, ['ls-files', '-s', '-z'], { cwd: rangeRoot, env: buildGitEnv(deps.env) }, 'ls-files -s -z'),
@@ -383,9 +378,36 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
   if (submoduleResult.code !== 0) {
     throw new Error(`git ls-files -s -z failed (exit code ${submoduleResult.code}): ${submoduleResult.stderr}`)
   }
-  const tracked = trackedResult.stdout.split('\0').filter((entry) => entry !== '')
+  return {
+    tracked: trackedResult.stdout.split('\0').filter((entry) => entry !== ''),
+    submodulePaths: parseSubmodulePaths(submoduleResult.stdout),
+  }
+}
+
+/**
+ * `planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion, tracked,
+ * submodulePaths, moveOps })` (`tracked`/`submodulePaths` from `readIndex`; `moveOps` the range move's ops) ->
+ * (`realRangeRoot`: the range root's native realpath as step 3 resolved it, for P-9) ->
+ * `{ ops, attention, mergeDir }`. `ops` is sorted by path, each `{ path, action: 'delete' |
+ * 'write', content?, existedBefore?, report? }` (`report`, when present, is the UP-A code this op
+ * also carries in `attention` -- used by the report stage to exclude an M10/M12-conflict write
+ * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
+ * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
+ * created merge-inputs directory's path, or `undefined` when no path reached M12.
+ *
+ * T-0081 (D94): step 8a (the move plan and RC1-RC6, `upgrade.mjs`) runs before this. `baseDir`
+ * holds B' (B with its own move applied, 7b); where a move op writes a path, o at that path is
+ * the op's content, o' -- the merge reads B' and o'. The pre-checks still read the disk.
+ */
+export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir, targetDir, baseVersion, targetVersion, tracked, submodulePaths, moveOps = [] }) {
+  const [baseFiles, targetFiles] = await settleAll([listFilesRecursive(deps.fs, baseDir), listFilesRecursive(deps.fs, targetDir)])
+  guard.throwIfRaised()
   const trackedSet = new Set(tracked)
-  const submodulePaths = parseSubmodulePaths(submoduleResult.stdout)
+  const movedContent = new Map()
+  for (const op of moveOps) {
+    if (op.kind === 'move' || op.kind === 'declare') movedContent.set(op.to, op.content)
+    else if (op.kind === 'strip') movedContent.set(op.path, op.content)
+  }
   // T-0027 increment 13 fix (U53): B and T are the pristine ranges listFilesRecursive already
   // listed, above -- `b`/`t` exist at `path` only when that EXACT (case-sensitive) string is one
   // of those listed names. Reading by joining `path` onto `baseDir`/`targetDir` and letting the
@@ -502,7 +524,8 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
       // socket, a device) would crash or stall the whole run instead of being left untouched.
       let o
       try {
-        o = await readFileOrNull(deps.fs, join(rangeRoot, ...path.split('/')))
+        // o' (U-§1, D94): a path the move writes reads as the move's own bytes, not the disk's.
+        o = movedContent.has(path) ? movedContent.get(path) : await readFileOrNull(deps.fs, join(rangeRoot, ...path.split('/')))
       } catch (err) {
         throw new PlanningError(path, err.message)
       }
@@ -516,6 +539,9 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
         // M5 (traceability.md "Merge table"): "new files take t's executable bit; existing ones
         // keep their mode" -- only a brand-new path (M5-added) ever needs t's own mode here; an
         // existing one's mode is preserved by `merge-apply.mjs` regardless of which row wrote it.
+        // T-0081 (D102): a move destination is not new here (o' exists, so `existedBefore` is true);
+        // it takes its source's mode bits through the move op (`merge-apply.mjs`). Any other new
+        // file still takes t's executable bit.
         if (!existedBefore) {
           const targetStat = await deps.fs.stat(join(targetDir, ...path.split('/')))
           op.newFileExecutable = (targetStat.mode & 0o111) !== 0

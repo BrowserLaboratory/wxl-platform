@@ -213,6 +213,9 @@ describe('every UP-* message starts with its own code', () => {
     'UP-E13': {},
     // T-0062 (P-9, D12): added at the increment that adds the code (U68).
     'UP-A15': {},
+    // T-0081 (U105, U106): added at the increment that adds the code.
+    'UP-E14': { side: 'range', token: 'target-exists', path: 'platform/a.md', to: 'platform/en/a.md' },
+    'UP-A16': {},
   }
 
   it('every UP-* id is present in both tables and its text starts with its own code', () => {
@@ -229,6 +232,13 @@ describe('every UP-* message starts with its own code', () => {
         expect(text.startsWith(id)).toBe(true)
       }
     }
+  })
+
+  // G1-01: D139's non-regular kind is given as a reason, not as an error text.
+  it('UP-E11 with reason not-regular-file renders its own sentence in en and zh-TW', () => {
+    const args = { path: 'platform/guide/a.md', reason: 'not-regular-file' }
+    expect(en['UP-E11'](args)).toBe('UP-E11: planning the merge failed at "platform/guide/a.md": not a regular file.')
+    expect(zhTW['UP-E11'](args)).toBe('UP-E11：規劃合併時在 "platform/guide/a.md" 失敗：不是一般檔案。')
   })
 })
 

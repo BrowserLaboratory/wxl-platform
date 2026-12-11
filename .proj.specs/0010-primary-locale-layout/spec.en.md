@@ -830,9 +830,11 @@ judged at the seam its rows name; the rows hold the literal values.
   fork:init and `pnpm build` then pass and the restore commands empty the status; the upgraded range
   serves English at `/`, Traditional Chinese at `/zh-TW/` and the English declaration on both
   challenge pages; a fork of `v3.1.1` upgrades with `--from 3.1.1`; the same fork after pulling the release
-  (conflicts resolved for the release and recorded) fails with PL-E08 and builds after the README's
-  manual steps (its teacher page listed by PL-E08, or already moved by git's rename detection,
-  either recorded), and the README's steps 2–8 alone, after checking out every path of the release
+  (conflicts resolved for the release and recorded) is recorded as one of two outcomes: a page left
+  outside the locale folders makes the first build fail with PL-E08 listing it, or git moved every page
+  (a file-location conflict, accepted at git's path) and the first build succeeds with no PL line and
+  Traditional Chinese at the root, as in V-U5; either way it builds after the README's manual steps
+  with `range.json` recording `en`, and the README's steps 2–8 alone, after checking out every path of the release
   outside `platform/` plus `platform/shared/` and `platform/public/` in place of step 1, also give a
   building site; the upgraded range's unit suite passes; a fork with no page of its own pulls the release, builds and serves Traditional Chinese at
   the root until `range.json` records `en`. (V-U1–V-U5)

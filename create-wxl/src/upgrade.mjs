@@ -1,20 +1,33 @@
 // The upgrade path (0006-S1, traceability.md "Step order"): `run.mjs` dispatches here once
-// `parseArgvStrict` reports `mode === 'upgrade'` (Command grammar). Step 7 ends by building both
-// pristine ranges (base, then target); step 8 plans the merge (merge-plan.mjs), step 9 applies
-// it (merge-apply.mjs), and step 10 removes the run's temporary directories and prints the
-// report (upgrade-report.mjs).
+// `parseArgvStrict` reports `mode === 'upgrade'` (Command grammar). Step 7 builds both
+// pristine ranges (base, then target) and ends with 7a and 7b (U-§4 "Step order, amended"): in 7a a
+// target in the legacy layout is UP-E14 `target-layout`; in 7b B's move is applied inside B's
+// temporary directory (B'). Step 8 first plans the teacher's range move and runs RC1-RC6 (8a,
+// layout-move-range.mjs), then plans the merge on B', T and o' (merge-plan.mjs, D94); step 9
+// applies both (merge-apply.mjs); step 10 removes the run's temporary directories and prints the
+// report, now including R6 (upgrade-report.mjs).
 
-import { join, resolve as resolvePath } from 'node:path'
+import { dirname, join, resolve as resolvePath } from 'node:path'
 import { buildGitEnv } from './git-env.mjs'
 import { SignalAbort } from './signals.mjs'
 import { runGitNamed, isIgnoredPath } from './git-named.mjs'
-import { planMerge, MergeFileError, PlanningError } from './merge-plan.mjs'
-import { toSlash, foldAsciiCase } from './text.mjs'
+import { planMerge, readIndex, MergeFileError, PlanningError } from './merge-plan.mjs'
+import { toSlash, foldAsciiCase, tagReportPath } from './text.mjs'
 import { applyMerge } from './merge-apply.mjs'
 import { buildReport } from './upgrade-report.mjs'
+import { deepEqual, isLegacyPage, planLayoutMove } from './layout-move.mjs'
+import { planRangeMove } from './layout-move-range.mjs'
 import { COMMIT_RE, VERSION_RE } from './patterns.mjs'
 import { parseGitVersion, isGitVersionOk, MINIMUM_GIT_VERSION } from './git-version.mjs'
-import { downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine, removeTmpDir } from './run-shared.mjs'
+import {
+  downloadArchive,
+  readArchiveEntries,
+  makeTmpDir,
+  extractInto,
+  applyPristine,
+  removeTmpDir,
+  isFileSystemError,
+} from './run-shared.mjs'
 import { isAtLeast } from './numeric-version.mjs'
 import { MINIMUM_BASE_VERSION } from './base-version.mjs'
 
@@ -102,6 +115,31 @@ async function cleanupTmpDirs(deps, tmpDirs) {
       // this list from being removed, and must never replace the exit code the run was already
       // going to return with a rejection of its own.
     }
+  }
+}
+
+/** U-§4's token order for several failures at one path (D96). */
+const UP_E14_TOKEN_ORDER = [
+  'target-layout', 'legacy-brief', 'orphan-brief', 'frontmatter', 'symlink', 'submodule', 'alias', 'ignored', 'target-exists', 'new-ignored',
+]
+const utf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** One `UP-E14` line per (path, token) of a layout move, on `side` (T-0081): sorted by path
+ * (UTF-16), then by U-§4's token order (D96); when one `from` has several failing destinations the
+ * line names the first `to` in UTF-16 order (E2). */
+function writeUpE14Lines(io, t2, side, failures) {
+  const sorted = [...failures].sort(
+    (a, b) =>
+      utf16(a.path, b.path) ||
+      UP_E14_TOKEN_ORDER.indexOf(a.token) - UP_E14_TOKEN_ORDER.indexOf(b.token) ||
+      utf16(a.to ?? '', b.to ?? ''),
+  )
+  let last
+  for (const { token, path, to } of sorted) {
+    const key = `${path}\0${token}`
+    if (key === last) continue
+    last = key
+    io.stderr.write(t2['UP-E14']({ side, token, path, to }) + '\n')
   }
 }
 
@@ -351,6 +389,10 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   // repeating step 6's checks with the now-known base version/commit (amendment 2, U51/U52,
   // below) both apply here; a null/failing result here returns 1 after the shared function's own
   // message and own cleanup.
+  // T-0081: step 7 ends with 7a (a target still in the old layout is UP-E14, `target-layout`) and
+  // 7b (B's own move into B', applied inside B's temporary directory; a base that cannot be moved
+  // is UP-E14 on the base side, a write failure there is CW-E09). Both run after both pristine ranges
+  // are built (below: after the repeated checks and both `applyPristine` calls) and before step 8.
   const baseRef = baseFromRecord ? `refs/tags/v${baseVersion}` : (baseCommit ?? `refs/tags/v${baseVersion}`)
   const baseDownload = await downloadArchive({
     io,
@@ -468,6 +510,70 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
     return 1
   }
 
+  // Step 7a (T-0081, U-§4, D100): a target still in the old layout stops the run, before step 8.
+  // The first legacy page in UTF-16 order is the one named.
+  const targetLegacy = targetEntries
+    .filter((e) => e.kind === 'file' && isLegacyPage(e.rest))
+    .map((e) => e.rest)
+    .sort()
+  if (targetLegacy.length > 0) {
+    io.stderr.write(t2['UP-E14']({ side: 'target', token: 'target-layout', path: targetLegacy[0] }) + '\n')
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
+
+  // Step 7b (T-0081, U-§4): B's own move, planned from the base archive's pages. A failure here
+  // is the base side's UP-E14 (the base comes from --from <commit> or a non-release commit).
+  const baseFiles = baseEntries
+    .filter((e) => e.kind === 'file' && e.rest.startsWith('platform/'))
+    .map((e) => ({ path: e.rest, bytes: e.content, mode: e.mode & 0o111 ? 0o100755 : 0o100644 }))
+  const baseMove = planLayoutMove({ files: baseFiles })
+  if (baseMove.failures) {
+    writeUpE14Lines(io, t2, 'base', baseMove.failures)
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
+  if (baseMove.legacy) {
+    // U-§4 step 7: B' is B's pristine range with the move applied inside `baseTmpDir`: the sources
+    // are deleted first, then every destination (and every stripped brief) is written, in the
+    // order of the written path. A file-system error is CW-E09 naming the path (the step's own
+    // "On failure" cell); a signal and any other error go on to `runUpgrade`'s catch.
+    const fromPaths = baseMove.ops.filter((op) => op.kind === 'move').map((op) => op.from).sort()
+    const writes = baseMove.ops
+      .map((op) => ({
+        path: op.kind === 'strip' ? op.path : op.to,
+        content: op.content,
+        mode: op.kind === 'move' && op.mode & 0o111 ? 0o755 : 0o644,
+      }))
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    try {
+      for (const from of fromPaths) {
+        // A signal raised meanwhile stops before the next operation (`SignalAbort`, rethrown below).
+        guard.throwIfRaised()
+        const full = join(baseTmpDir, ...from.split('/'))
+        await deps.fs.unlink(full).catch((err) => {
+          throw tagReportPath(err, full)
+        })
+      }
+      for (const { path, content, mode } of writes) {
+        guard.throwIfRaised()
+        const full = join(baseTmpDir, ...path.split('/'))
+        try {
+          await deps.fs.mkdir(dirname(full), { recursive: true })
+          await deps.fs.writeFile(full, content, { mode })
+        } catch (err) {
+          throw tagReportPath(err, full)
+        }
+      }
+    } catch (err) {
+      if (err instanceof SignalAbort || !isFileSystemError(err)) throw err
+      io.stderr.write(t2['CW-E09']({ path: err.reportPath ?? baseTmpDir, detail: err.message }) + '\n')
+      await cleanupTmpDirs(deps, tmpDirs)
+      return 1
+    }
+    guard.throwIfRaised()
+  }
+
   // Decision (4) (ticket Comments, 2026-11-09) no longer falls through to
   // CW-E14 as of T-0027 increment 1: both pristine ranges exist, so step 8 plans the merge against
   // them (merge-plan.mjs), step 9 applies the plan (merge-apply.mjs), and only then (step 10) are
@@ -475,9 +581,38 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   // lazily -- removed and the report printed.
   deps.checkpoint('step-8')
   guard.throwIfRaised()
+  const { tracked, submodulePaths } = await readIndex({ deps, guard, rangeRoot: deps.cwd })
+  // U-§4 step 8a: the teacher's own range, moved with the same transform as B.
+  let rangeMove
+  try {
+    rangeMove = await planRangeMove({
+      deps,
+      guard,
+      rangeRoot: deps.cwd,
+      realRangeRoot: realCwd,
+      baseDir: baseTmpDir,
+      targetDir: targetTmpDir,
+      tracked,
+      submodulePaths,
+    })
+  } catch (err) {
+    // U62 (D142): a read or `lstat` error of 8a ends the run at once with UP-E11, no UP-E14 line.
+    if (!(err instanceof PlanningError)) throw err
+    io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail, reason: err.reason }) + '\n')
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
+  if (rangeMove.failures !== undefined) {
+    writeUpE14Lines(io, t2, 'range', rangeMove.failures)
+    await cleanupTmpDirs(deps, tmpDirs)
+    return 1
+  }
   let planResult
   try {
     planResult = await planMerge({
+      tracked,
+      submodulePaths,
+      moveOps: rangeMove.ops,
       deps,
       guard,
       rangeRoot: deps.cwd,
@@ -497,9 +632,10 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
     // T-0027 increment 18 (U57): `git merge-file` exited outside 0-127 -- planning failed, so
     // nothing from step 9 ever runs; UP-E11 names the path.
     // `PlanningError` is the same planning failure, with the underlying error's own text
-    // (`err.detail`) added -- a read error of o/b/t, or a `runGit` rejection for `merge-file`.
+    // (`err.detail`) added -- a read error of o/b/t, or a `runGit` rejection for `merge-file` -- or,
+    // as the third case, D139's non-regular kind given as a reason (`err.reason`), not as an error text.
     if (err instanceof MergeFileError || err instanceof PlanningError) {
-      io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail }) + '\n')
+      io.stderr.write(t2['UP-E11']({ path: err.path, detail: err.detail, reason: err.reason }) + '\n')
       await cleanupTmpDirs(deps, tmpDirs)
       return 1
     }
@@ -514,6 +650,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
     guard,
     rangeRoot: deps.cwd,
     ops: planResult.ops,
+    moveOps: rangeMove.ops,
+    appendPrimaryLocale: baseMove.legacy && rangeMove.legacy,
     upstream: { repository: deps.source.repository, version: deps.source.version, commit: targetCommit },
   })
   if (!applyResult.ok) {
@@ -556,11 +694,28 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       targetVersion: deps.source.version,
       targetCommit,
       ops: planResult.ops,
-      attention: planResult.attention,
+      // U-§4 step 8a: a declaration the range's translation brief carried differently (UP-A16),
+      // unless B's own briefs carried it differently already (7b keeps `baseMove.mismatches`).
+      attention: [
+        ...planResult.attention,
+        ...rangeMove.mismatches
+          // An "introduced" mismatch: the same brief, key and pair of values is B's own.
+          .filter(
+            (m) =>
+              !baseMove.mismatches.some(
+                (b) => b.brief === m.brief && b.key === m.key && deepEqual(b.enValue, m.enValue) && deepEqual(b.value, m.value),
+              ),
+          )
+          .map((m) => ({ code: 'UP-A16', path: m.brief, key: m.key })),
+      ],
       hasDeployWorkflow,
       t2,
       // D17: R1 marks a `--from <commit>` base as not checked against an upstream tag.
       baseUnchecked: parsed.from !== undefined && COMMIT_RE.test(parsed.from),
+      // T-0081 (U-§1): a crossing run is a run in which B was in the legacy layout.
+      crossing: baseMove.legacy,
+      moveOps: rangeMove.ops,
+      primaryLocaleWritten: applyResult.primaryLocaleWritten === true,
     }),
   )
   guard.throwIfRaised()

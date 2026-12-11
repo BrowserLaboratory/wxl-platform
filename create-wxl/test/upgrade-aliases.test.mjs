@@ -224,7 +224,7 @@ describe('U77: an untracked path that exists is an alias (P-10, D24)', () => {
 })
 
 describe('U69: names that agree are not reported; P-9 errors fail closed', () => {
-  const NFC_NAME = 'platform/caf\u00e9.md'
+  const NFC_NAME = 'docs/caf\u00e9.md'
   const NFD_NAME = 'cafe\u0301.md'
 
   // Needs a symbolic link: skipped on Windows (spec Testing Decisions).
@@ -247,8 +247,8 @@ describe('U69: names that agree are not reported; P-9 errors fail closed', () =>
     const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: RANGE_JSON })
     try {
       await commitFiles(fixture, { [NFC_NAME]: 'base\n' })
-      fixture.baseEntries.push({ path: 'platform/', type: 'dir', mode: 0o755 }, { path: NFC_NAME, type: 'file', mode: 0o644, content: 'base\n' })
-      fixture.targetEntries.push({ path: 'platform/', type: 'dir', mode: 0o755 }, { path: NFC_NAME, type: 'file', mode: 0o644, content: 'target\n' })
+      fixture.baseEntries.push({ path: 'docs/', type: 'dir', mode: 0o755 }, { path: NFC_NAME, type: 'file', mode: 0o644, content: 'base\n' })
+      fixture.targetEntries.push({ path: 'docs/', type: 'dir', mode: 0o755 }, { path: NFC_NAME, type: 'file', mode: 0o644, content: 'target\n' })
       const fs = wrappedFs({ realpath: async (p, ...rest) => (await fsp.realpath(p, ...rest)).normalize('NFD') })
       const result = await runUpgrade(fixture, { fs })
       expect(result.exitCode).toBe(0)
@@ -295,9 +295,9 @@ describe('U69: names that agree are not reported; P-9 errors fail closed', () =>
   it('(e) a range root whose realpath is the drive root D:\\ (a drive-root model) -> no UP-A15', async () => {
     const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: RANGE_JSON })
     try {
-      await commitFiles(fixture, { 'platform/a.md': 'base\n' })
-      fixture.baseEntries.push({ path: 'platform/', type: 'dir', mode: 0o755 }, { path: 'platform/a.md', type: 'file', mode: 0o644, content: 'base\n' })
-      fixture.targetEntries.push({ path: 'platform/', type: 'dir', mode: 0o755 }, { path: 'platform/a.md', type: 'file', mode: 0o644, content: 'target\n' })
+      await commitFiles(fixture, { 'docs/a.md': 'base\n' })
+      fixture.baseEntries.push({ path: 'docs/', type: 'dir', mode: 0o755 }, { path: 'docs/a.md', type: 'file', mode: 0o644, content: 'base\n' })
+      fixture.targetEntries.push({ path: 'docs/', type: 'dir', mode: 0o755 }, { path: 'docs/a.md', type: 'file', mode: 0o644, content: 'target\n' })
       const realRoot = await fsp.realpath(fixture.root)
       const fs = wrappedFs({
         realpath: async (p, ...rest) => {
@@ -310,7 +310,7 @@ describe('U69: names that agree are not reported; P-9 errors fail closed', () =>
       const result = await runUpgrade(fixture, { fs })
       expect(result.exitCode).toBe(0)
       expect(result.r3.some((line) => line.includes('UP-A15'))).toBe(false)
-      expect(await readFile(join(fixture.root, 'platform', 'a.md'), 'utf8')).toBe('target\n')
+      expect(await readFile(join(fixture.root, 'docs', 'a.md'), 'utf8')).toBe('target\n')
     } finally {
       await cleanup(fixture)
     }
