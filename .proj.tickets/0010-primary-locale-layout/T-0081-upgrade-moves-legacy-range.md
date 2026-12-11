@@ -83,7 +83,7 @@ undone exactly by the restore commands; every stop happens before anything is wr
   changed. (2) With B89's release-note input: a fork whose merge moved every page builds and now
   serves Traditional Chinese at the root until `range.json` gains `"primaryLocale": "en"`; on a
   file-location conflict, accept git's path. B84's README sentences on this are decided then.
-- [ ] V-U1–V-U5 (AC-60), as below
+- [x] V-U1–V-U5 (AC-60), as below
 - [x] "Overridden contracts › Area U", except the `ANCHOR_PATHS` and `PLATFORM_HOME_RELS` rows
   (T-0077's), change only as stated; every existing `upgrade-*.test.mjs` case passes unchanged
   except the fixtures of 0006 U21, 0006 U24 and 0006 U69 that the table names
@@ -489,6 +489,37 @@ Reviewed on 2026-12-11 with the project `security-review` skill (`.claude/skills
   prefix conflict goes to OPEN-QUESTIONS; C3, C4 and C12 are file-system limits inherited from 0006's P-9 and B1, B4;
   C11 (links on Windows with `core.symlinks=false`) is a scope decision for the close-out.
 - This is not a claim that the whole project is secure.
+
+## Stage 8 end-to-end
+
+Report: `.proj.specs/0010-primary-locale-layout/review/stage8-T-0081.md` (results, the raw outputs that matter, both investigations' facts, every gap, and the parent's dispositions). Run 2026-12-11 on the terminal and on agent-browser (not the host Browser panel; `docs/agents/workflow.md` allows `/agent-browser`). Each group was run by an executor and judged by a second agent from the raw log; "checker" below is that second agent (behaviour / procedure).
+
+Fixtures (all temporary; the scratch ranges and clones were deleted by the parent on 2026-12-11, the remote fixture branches and F-3's repository are deleted after this ticket lands): A = `04e25d8` (the pushed ticket head; the tarball's `dist/source.json` commit); `v3.0.0^{}` = `52192fa8…`, `v3.1.1^{}` = `2d85c1c4…`; F-4 `rel` made by the published `create-wxl@3.0.0`; F-5 `fork` and `fork0`, clones of `v3.1.1`. For the V-B rerun the ticket head is `fe1f33d` (`04e25d8` plus revision 2.10's commit, spec documents and ticket only); F-1 `stage8/T-0081` = `fe1f33d` + `51800f7`, F-2 `stage8/T-0081-en` = `fe1f33d` + `21b3d70`, F-3 `CXPhoenix/wxl-e2e-0010-t0081` (created with the user's approval of 2026-12-11; packed at `51800f7`; first deploy `67c1acd`, run 48676967766; second deploy `7ff8393`, run 48677394545), F-6 clones of `fe1f33d`.
+
+Area U (A = `04e25d8`; judged under revision 2.10):
+
+- V-U1: pass under 2.10. Executor FAIL on the last clause as first written; every other clause held (R1 base 3.0.0 and target A; R3 UP-A16 for door-is-open and teacher-own, UP-A12 last; R4 crossing and redirects lines; R6 26 paths with the four teacher lines and the primary-locale line last; `range.json`; nothing staged). Checker: behaviour holds except the last clause; procedure disagrees (fixture re-chosen after an UP-A1 conflict, test exit code hidden by a pipe).
+- V-U2: pass. Checker: behaviour holds; procedure disagrees (install exit hidden by `tail`).
+- V-U3: pass (five URLs 200; teacher-own and selected-excerpts load in the Browser tab). Checker: behaviour holds; procedure disagrees (preview launch and status checks logged without commands).
+- V-U4 setup, (a), (c): pass; checker agrees.
+- V-U4 (b): pass under 2.10 as the second outcome. Executor FAIL on the first build as first written (git moved the fork's page; build exit 0, `lang="zh-TW"`). Checker: behaviour does not hold under the Expected cell as first written (first build exit 0, no PL-E08; agrees = false); every other clause holds; judged a pass under revision 2.10 as the second outcome.
+- V-U5: pass (first build exit 0, `lang="zh-TW"`; second build with `range.json` en exit 0, `lang="en-US"`). Checker: behaviour holds; the setup step's procedure disagrees (pull and install exit codes hidden by `tail`).
+
+Area B, V-B1–V-B7 again in full (ticket head `fe1f33d`):
+
+- V-B1 (42 cases: PL-E01–E14, E17, E18, B74 under P = en and P = zh-TW): pass; checker agrees except two. The PL-E01 symbolic-link case did not run as specified (the link was dangling because a helper file was missing); the parent re-ran it (below). The PL-E06 `"en\n"` case had a failed `git ls-remote` (transient DNS error); behaviour holds.
+- V-B2: pass; checker: behaviour holds, procedure disagrees (env unset and build in different shells).
+- V-B3 (7 cases and the curl): pass; checker agrees on all nine.
+- V-B4 (provenance, steps 1a–6, the href scan on six pages, second deploy `7ff8393`): pass; checker agrees on all ten (the Browser-tab click in step 6 changed nothing because the app was already loaded).
+- V-B5: pass (PL-E08 only, 14 pages listed, nothing else ran); checker: behaviour holds, procedure disagrees (env unset). Erratum 6's replace-not-overlay recipe was used; the comparison against the ticket head is empty.
+- V-B6: pass (zh-TW before the edit and after it plus a reload; en at `/guide/python` and zh-TW at `/zh-TW/guide/python` after the restart); checker: behaviour holds, procedure disagrees on all four steps (launch command and shell environment not in the log; stored value preset to the page's locale).
+- V-B7: pass (vitest 7338 passed, 80 skipped, 59 titles carry the skip reason; smoke 111 passed, 11 skipped; the URLs are P = en's); checker agrees on all seven.
+
+Counts: 10 executor rows for V-U and 50 for V-B; 2 executor FAILs (both V-U, both wording of the Expected cells); 13 checker procedure disagreements (5 V-U, 8 V-B); 88 gaps (V-U 33, V-B 55). No product defect.
+
+The two errata (traceability revision 2.10, approved in chat on 2026-12-11): V-U1's tail now builds first, asserts nothing is staged, stages, tests, and resets (`pnpm install && pnpm build`; `git diff --cached --quiet`; `git add -A && pnpm test --run`; `git reset -q`); V-U4 (b) and AC-60 now record one of two outcomes according to what git did (a page left outside the locale folders: PL-E08 lists it; git moved every page: the first build exits 0, `lang="zh-TW"`, as V-U5 and R17). Facts, commands and options are in the Comments entry of 2026-12-11 below and in the report.
+
+Parent's PL-E01 rerun (`ev-vb/parent/PL-E01-symlink-valid.log`): clone HEAD `fe1f33d`, the three variables unset, `cat range.json` prints the valid `{"primaryLocale":"en"}` through the link, `pnpm docs:build` exits 1 with `PL-E01: range.json is not a regular file; the build reads "primaryLocale" from range.json at the repository root and does not follow a symbolic link.` Closed.
 
 ## Comments
 
@@ -1191,3 +1222,35 @@ round and re-read by the checker, whose remaining P1 on these (B-06's call-site 
 **Judged results under revision 2.10.** V-U1 passes on two runs of the investigation, on a range rebuilt as the row says and upgraded to A. The corrected tail in its literal order (`pnpm build` exit 0, `git diff --cached --quiet` exit 0, a first `pnpm test --run` with nothing staged: 8 failed, then `git add -A` and `pnpm test --run`) exited 0 with 7338 passed, 0 failed, 80 skipped; that run came after the conflict was resolved, `pnpm fork:init` rerun and `pnpm redirects:generate`. The other run, with the conflict markers still in place and `fork:init` not rerun, used `pnpm wasm:build` and `pnpm redirects:generate` (the two parts of `pnpm build` the tests need), then `git add -A` and `pnpm test --run`: exit 0, 7334 passed, 84 skipped. In both, the D124 rows are skipped with the reason "not upstream: this tree has its own range.json (a range)". The investigation's fixture had an UP-A1 conflict in `platform/en/challenges.md`; stage 8's judged V-U1 run used a fixture that merged cleanly: its first attempt edited the `title:` line of `challenges.md` and conflicted, was undone with R5's commands, and the fixture then edited the blank line 5 instead, which the row allows ("one line … other than the `./shared/` import"); both attempts are in stage 8's log. Every other clause of V-U1 is judged on stage 8's own run (`review/stage8-T-0081.md`). V-U4 (b) passes as run: it is the second outcome (git moved every page, the first build exited 0 with no PL line, `lang="zh-TW"`), and the build after README's steps with `range.json` `{"primaryLocale":"en"}` succeeded. Acceptance criteria are not ticked here.
 
 **For the close-out.** Both follow-ups are added to the B88/B89 criterion's note above (README sentence beside `pnpm test`; B89's release-note input on a fork whose merge moved every page, and accepting git's path on a file-location conflict).
+
+### 2026-12-11 (parent, stage 8 result and dispositions; 依使用者授權核准)
+
+Stage 8 is recorded in `.proj.specs/0010-primary-locale-layout/review/stage8-T-0081.md`: V-U1–V-U5 (A = `04e25d8`, tarball commit `04e25d8`) judged under revision 2.10, and V-B1–V-B7 again in full on ticket head `fe1f33d` (F-1 `51800f7`, F-2 `21b3d70`, F-3 first deploy `67c1acd`, second deploy `7ff8393`). Counts: 60 executor rows (V-U 10, V-B 50); 2 executor FAILs (V-U1's last clause and V-U4 (b)'s first build, both Expected cells that revision 2.10 corrected); 13 checker procedure disagreements (V-U 5, V-B 8); 88 gaps (V-U 33, V-B 55). The V-U1 and V-U4 (b) facts are copied into the report so it does not depend on the scratchpad.
+
+**Conclusion: V-U1–V-U5 hold under revision 2.10 and V-B1–V-B7 hold. Stage 8 found no product defect.** The "V-U1–V-U5 (AC-60)" criterion is ticked. B88 and B89 stay unticked (close-out).
+
+Dispositions:
+
+- (a) V-B1 PL-E01's symbolic-link case did not run as specified in the group: the link was dangling because a helper file (`valid-en.json`) was missing. The parent re-ran it with a link to a valid `{"primaryLocale":"en"}` file: clone HEAD `fe1f33d`, the three variables unset, `cat range.json` prints the valid object, `pnpm docs:build` exit 1, stderr `PL-E01: range.json is not a regular file; the build reads "primaryLocale" from range.json at the repository root and does not follow a symbolic link.` Closed.
+- (b) One V-B1 case's `git ls-remote` failed with a transient DNS error; the clone HEAD is logged and equals the ticket head; accepted.
+- (c) V-B6: the three states hold; the dev server's launch command and its shell's environment are not in the log, and the stored value was preset to the page's locale; accepted on the checker's reading of the process list, the unchanged PIDs and the screenshots, as T-0080's V-B6 was.
+- (d) V-B2 and V-B5: behaviour holds; the checkers' procedure notes are log-format gaps; V-B5 used erratum 6's replace-not-overlay recipe and its comparison against the ticket head is empty; accepted.
+- (e) The V-U groups' procedure gaps (an install's exit code hidden by a pipe, paraphrased commands, the fixture re-chosen after an UP-A1 conflict in V-U1, both attempts in the log): accepted, not rerun.
+- (f) Every remaining gap is of the same record-format kind as in T-0078–T-0080's stage 8: accepted, not rerun.
+
+Known teacher-facing gap, low severity, recorded for the close-out: after a crossing upgrade the redirect tests are red between R4's "build and test" and "commit" until the changes are staged (reproduced: build exit 0, then `pnpm test --run` exit 1 with 8 failures; green once staged). Follow-ups, both in the B88/B89 criterion's note: (1) a README sentence beside `pnpm test` (the redirect checks read git's index: stage or commit first, build before testing); (2) B89's release-note input for a fork whose merge moved every page (it builds, and now serves Traditional Chinese at the root until `range.json` gains `"primaryLocale": "en"`; on a file-location conflict, accept git's path).
+
+For the close-out, besides those two: T-0080's errata 1–7 (4, 5 and 6 were applied in this run's procedure but their row text is still to be written; 1, 2, 3 and 7 are still to be written into the rows) and the new recipe errata the checkers named, listed in the report's section 「規格與工具的勘誤與備註」.
+
+### 2026-12-11 (parent, after the stage 8 report check)
+
+An independent Opus 5.5 reviewer compared the report and this ticket's stage 8 entries with the raw results: every
+row's result and verdict and every count matched; it found three P1 and four P2 in the record, which the parent
+corrected directly: V-U1's R1–R6 block is now the log's lines 675–719 verbatim; a disposition paragraph the executor
+had added on its own is removed; V-U4 (b)'s line above states the checker's verdict as given (behaviour not holding
+under the first wording); V-B1's heading states the exit-code exceptions; the clean-up state is the same in both
+files, after the parent deleted the scratch ranges and clones (`rm -rf` of `f4`, `f5`, `pack`, `pack-src`, `pack-f3`,
+`investigate`, `vb-clones` under the session scratchpad's `s8-t0081/`); and three observations that are not
+record-format gaps are carried to the close-out's triage, disposition (g) in the report: an English sidebar label on
+the Traditional Chinese notes page, README's manual move leaving files upstream removed, and the cold-clone test run
+without a WASM build.
