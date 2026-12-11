@@ -1139,6 +1139,12 @@ must-compare fields. A page that shows no ref, or no commit in all 40 digits, is
 and the next patch waits for RP5 (c)'s revision. What the tab shows is still unknown: the question
 stays open, and the next release's RP5 still fills in the fields the user saw.
 
+**2026-12-11, T-0083 (create-wxl 4.0.0).** The user approved 4.0.0 and reported, whole: 「有比對，都正確，沒有在
+終端機登入 npm」. The report lists no field and quotes no value, so what the tab shows is still unknown and
+AC-9's S8-10 does not hold on its letter for this release (T-0083's release record). The agent asked for the
+values only after the approval. **Revisit when** the next release's RP5: the agent asks for the run's commit,
+the entry's ref and commit and the other fields before the user approves, and the user sends them first.
+
 ---
 
 ## OQ-028 — Is the user's report of the npm and GitHub settings pages adequate stage 8 evidence?
