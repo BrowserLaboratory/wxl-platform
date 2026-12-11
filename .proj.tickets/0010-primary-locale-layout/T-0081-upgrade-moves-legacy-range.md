@@ -40,8 +40,8 @@ this epic (R31).
 crossing run that moves the teacher's range), D106, D109, D120, D125, D139, D142; and the base-side
 UP-E14 lines without the token's sentence (U-§4, from the self-check).
 
-Spec: `spec.en.md` revision 2 (amended through traceability revision 2.9), AC-44, AC-46–AC-52, AC-54, AC-60, and AC-10's close-out rows;
-`traceability.md` revision 2.9 (erratum E1-E6 in U-§4), D91–D112, D120, D125, D139, D142, constraint T4, U-§1, U-§4 (step
+Spec: `spec.en.md` revision 2 (amended through traceability revision 2.11), AC-44, AC-46–AC-52, AC-54, AC-60, and AC-10's close-out rows;
+`traceability.md` revision 2.11 (erratum E1-E6 in U-§4), D91–D112, D120, D125, D139, D142, constraint T4, U-§1, U-§4 (step
 order, discovery, split and range checks, codes, canonical sentences, report, `range.json`),
 "Overridden contracts › Area U", "Trust boundaries › Area U", "Stage 8 plan › Area U"; 0006's
 traceability for the rows it amends.
@@ -75,7 +75,7 @@ undone exactly by the restore commands; every stop happens before anything is wr
 - [x] U120–U124: the restore commands and signals after a moved run (AC-52)
 - [x] U135, U137: the GLOSSARY's 設定紀錄 and 搬家 state D105's three conditions; the READMEs'
   upgrade section (AC-54)
-- [ ] B88, B89: OQ-024 closed and the release-note input, at the epic's close-out (AC-10, which this
+- [x] B88, B89: OQ-024 closed and the release-note input, at the epic's close-out (AC-10, which this
   ticket closes; B84–B87 and B90 are T-0077's)
   Follow-ups added by stage 8 (2026-12-11, revision 2.10), both for the close-out: (1) a README
   sentence beside `pnpm test`, in both languages: the redirect checks read git's index, so stage or
@@ -1266,3 +1266,12 @@ cases Linux skips (the three `needCaseInsensitive` cases and the macOS-only Unic
 case that skips only on a case-insensitive file system was executed and passed; the macOS job reports 1 skipped (that
 U57 case) and the Windows job 22. Status set to `done`. Not closed here, by design: B88 and B89 (OQ-024 and the
 release-note input), which the epic's close-out carries, with the follow-ups listed in the stage 8 entries above.
+
+### 2026-12-11 (parent, epic close-out)
+
+Close-out record, 2026-12-11.
+
+- B88 and B89 are written, so the box in the checklist is ticked. B88 (OQ-024 closed) is in `OPEN-QUESTIONS.md`. B89 (the release-note input) is in the epic's `retrospective.md`. Both were written in the close-out PR by other writers.
+- The Spec line named traceability revision 2.9. Revision 2.10 amended AC-60 and the V-U1/V-U4 rows, and revision 2.11 (this close-out) amended B88, V-U1, V-U4 (c), U151 and U-§1, so the line now names 2.11.
+- Stage 8 fixture branches: the parent deleted `stage8/T-0081` and `stage8/T-0081-en` on `origin` on 2026-12-11, with the user's approval of the same day. `git ls-remote origin 'refs/heads/stage8/*'` printed nothing and no local `stage8/*` branch exists.
+- Temporary repositories: the user deleted `CXPhoenix/wxl-e2e-0010-t0078`, `-t0079`, `-t0080` and `-t0081` on 2026-12-11 (the agent's token has no `delete_repo` scope). The parent then ran `gh api repos/CXPhoenix/wxl-e2e-0010-<id>` for each of the four and got HTTP 404 four times. `-t0077` was deleted by the user earlier.

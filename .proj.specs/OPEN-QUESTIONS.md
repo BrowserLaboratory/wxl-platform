@@ -729,6 +729,15 @@ preference, `wxl-locale`: a choice made on one range decides the cold-load redir
 lacks no longer ends on a 404: the learner stays on the page that exists, with the line saying it
 has no version in that language. Nothing here isolates the ranges.
 
+**Update on 2026-12-11 (epic 0010).** Ranges under one GitHub Pages owner still share the stored
+preference `wxl-locale` (R8, D36; spec 0010, trust boundary TB7). `fork:init --rebrand` renames the
+key from `wxl-locale` to `<name>-locale` (`scripts/fork-init.ts:842`), so only ranges with the same
+key share it. One clause is new, from T-0077's stage 7 (candidate C1-02,
+`.proj.specs/0010-primary-locale-layout/review/security-T-0077.md:176`): each range now sets its own
+primary locale, so a preference stored on one range can send a learner to the other range's
+translation tree. The stored value is an absolute locale code, so it means the same on both ranges.
+This entry stays open; nothing here isolates the ranges.
+
 ---
 
 ## OQ-019 — Do the release workflow's generated release notes satisfy the project's release-note rule?
@@ -802,6 +811,14 @@ when it moves a range off the old layout; 0006 already keeps every key other tha
 `range.json` holding only that key, which revises 0005's R2 ("fork:init never does") and makes
 `upstream` optional. Every other setting stays with this entry. Decisions R4, R11 and R13 of
 `.proj.research/2026-11-02-primary-locale-grill.md` (local, not committed).
+
+**Update on 2026-12-11 (epic 0010).** The setup record now holds `primaryLocale`. The build reads
+the top-level key and treats an absent key as `zh-TW`. The upgrade's move writes
+`"primaryLocale": "en"` only under D105's three conditions and never overwrites a recorded value
+(README.en.md:228). 0005's R2 ("`range.json` holds only `upstream`") is amended by the "Overridden
+contracts" row for 0005 in spec 0010's traceability (`.proj.specs/0010-primary-locale-layout/traceability.md:40`):
+the file may also hold `primaryLocale`. `fork:init` still never writes it in this epic; that is the
+tools epic's. Every other setting stays with this entry, and the status stays open.
 
 ---
 
@@ -955,14 +972,15 @@ Record: T-0057's stage 8 section. The scaffold still writes only the English bri
 ## OQ-024 — Should Traditional Chinese become the root locale, with English moved under `/en/`, and what does that cost?
 
 **Deferred on:** 2026-10-24
-**Status:** open
+**Status:** closed (2026-12-11, epic 0010)
 
 **Reason.** Raised by the user on 2026-10-24 ("把 zh-TW 變成預設（搬移，en 版搬遷到 `/en/`）要計算成本"):
 teachers author mainly in Traditional Chinese and may forget the bilingual version. Two things have to
 be measured before a decision: the cost of the move itself, and how much a bilingual challenge raises
 an agent's token cost when authoring. Neither has been measured.
 
-**Evidence.** Verified by reading:
+**Evidence.** Read on 2026-10-24 (historical: these paths describe the layout before epic 0010).
+Verified by reading:
 - English is the root locale today: pages live under `platform/` (`challenge/`, `challenges.md`,
   `guide/`, `reference/`), and the Traditional Chinese translations under `platform/zh-TW/`
   (AGENTS.md, "Repository layout"; it called them a mirror until epic 0008).
@@ -1002,8 +1020,18 @@ tools epic (create-wxl's question, fork:init's flag, the translation command). C
 the layout epic lands. Decisions are in `.proj.research/2026-11-02-primary-locale-grill.md` (local,
 not committed), section "2026-11-06 重新確認".
 
-**Revisit when.** The authoring-environment epic reaches stage 1, or an experiment measures the token
-cost of authoring a bilingual challenge against a single-language one.
+**Update on 2026-12-11 (epic 0010).** The layout epic landed it: T-0076 (#93, `040a5ec`), T-0077
+(#95, `18fd7a1`), T-0079 (#97, `cf00fbd`), T-0078 (#99, `7a4d6da`), T-0080 (#101, `d6656e2`) and
+T-0081 (#105, `00dd867`). Each locale has its own folder, `range.json`'s `primaryLocale` picks the
+root at build time, and upstream's primary locale is `zh-TW`. The acceptance criteria are in
+`.proj.specs/0010-primary-locale-layout/spec.en.md`: AC-1 (the primary locale is read from
+`range.json`), AC-4 (`rewrittenPath` removes a leading primary-folder segment, so the root serves the
+primary locale), AC-9 (`Layout.vue` is gone and upstream serves Traditional Chinese at the root) and AC-24 (the Traditional Chinese export-format
+reference page). The `DEFAULT_VISITING_LOCALE` constant that the Evidence paragraph names no longer
+exists (D25). The tools epic (create-wxl's question, fork:init's flag, the translation command) is
+still to come and is not this entry's.
+
+**Revisit when.** None: closed by epic 0010.
 
 ---
 
@@ -1197,6 +1225,22 @@ changes A29's text, so it needs a spec row.
 **Revisit when.** Stage 8 of T-0077 runs on the GitHub Pages range (F-3, base `/<repo>/`), which can
 observe it; then a ticket of its own, test-first.
 
+**Update on 2026-12-11 (epic 0010 close-out).** The condition has fired: the defect was observed in a
+browser on the GitHub Pages fixture F-3 (base `/<repo>/`) in three stage 8 runs. The sentence "Not yet
+observed in a browser" above stays as dated history.
+
+- T-0077 (`.proj.specs/0010-primary-locale-layout/review/stage8-T-0077.md:104-112`). First deploy
+  (`P = zh-TW`): `/en/` and `/en/challenges` serve English static HTML, then their `$t` strings and
+  dates turn Traditional Chinese after hydration. Second deploy (`P = en`): the `/zh-TW/` pages turn
+  English. F-1 (Cloudflare, base `/`) does not flip.
+- T-0079 (`stage8-T-0079.md:115`): on F-3 with stored `en`, the challenge page mixes interface
+  languages.
+- T-0080 (`stage8-T-0080.md:378`): the English challenge page with stored `en` shows 送出旗標,
+  下載攻擊紀錄 and 這一題的攻擊紀錄 beside English tabs.
+
+Routing, URLs and landings were correct in all three runs. The next step is a test-first ticket
+(candidate CT-01). Its fix changes A29, so it needs a spec row.
+
 ---
 
 ## OQ-031 — Should choosing a translation on a not-found page for a primary-prefixed path go to that translation before the gate opens?
@@ -1254,3 +1298,227 @@ created by create-wxl have.
 
 **Revisit when.** A range reports a `layout: home` page outside `<locale>/index.md`, or the next
 epic that changes 0010-S7.
+
+---
+
+## OQ-033 — Should the Traditional Chinese interface word 挑戰 be replaced, and with what?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** `GLOSSARY.md` lists 挑戰 under the 題目 entry's _Avoid_ line as an interface string still
+to change. Epic 0010 kept it (L-O3, Out of Scope), and D42 moved the default list title into the
+string table with its value unchanged (K-5). Choosing the replacement word is a wording decision for
+the user, and no ticket has been asked to make it.
+
+**Evidence.** Read at `2d0d7a6`:
+- `GLOSSARY.md:71`: the _Avoid_ line names 挑戰 as an interface string to change, not an acceptable alias.
+- `.vitepress/theme/i18n/messages/zh-TW.json:50`: `"default_title": "網站攻防挑戰"`, the value D42 moved
+  (`.proj.specs/0010-primary-locale-layout/traceability.md:101`; LH3, `:1717`).
+- `.vitepress/theme/i18n/messages/zh-TW.json:48`: `"count_suffix": "道挑戰"`; `:29`:
+  `"step1_title": "選擇挑戰"`; the prose at `:24`, `:30` and `:32`.
+- `platform/zh-TW/challenges.md:2`: `title: 挑戰`. Since T-0079 (D44) this is the list page's h1, so a
+  ticket that changes the term must change that file's `title` as well as `challenge_list.default_title`
+  (STD-7, `review/code-review-T-0079-disposition.md:45`).
+- Spec 0010 Out of Scope: `.proj.specs/0010-primary-locale-layout/spec.en.md:907-909`; L-O3 at
+  `traceability.md:2873`.
+
+CT-02 (c) asks whether the interface word 旗標 (`zh-TW.json:10`, `"submit": "送出旗標"`) joins this
+entry. It is not added unless the user says so.
+
+**Blocks.** Consistent wording between `GLOSSARY.md` and the interface. Options: choose a replacement
+word and change the string table, the list page's `title` and the guide's opening sentence in one
+ticket; or change the glossary to accept 挑戰 in the interface.
+
+**Not blocked.** Every list and page works as it is.
+
+**Revisit when.** A ticket next edits the zh-TW interface strings or the list page's frontmatter (the
+tools epic 0011 is the next candidate).
+
+---
+
+## OQ-034 — Should a tool check that a challenge's flag value is absent from `challenge.yaml` and its briefs?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** N20 deferred upstream's flag-exposure check as new scope (Y102 removed;
+`traceability.md:2845`). TB2 says `challenge.yaml` ships whole to every learner's browser in page data
+and "no automated check that the flag's value is absent from it is added" (`spec.en.md:406`). Y106 was
+a one-time check by hand at stage 7 (`traceability.md:2458`).
+
+**Evidence.** T-0077's stage 7 report describes the missing check twice and proposes the automated
+form. `.proj.specs/0010-primary-locale-layout/review/security-T-0077.md:215` (C4-12): no attacker, no
+trust boundary crossed; the check would run in `challenge:validate` (the hook and verify L1), strip at
+most one trailing LF or CRLF from the flag, and compare every scalar of `challenge.yaml` at any depth
+and each locale's brief. `:191` (C2-07): the same automation, plus a warning for VitePress page keys
+in `challenge.yaml` (which D74 decided against and would need a spec revision). The hand check's
+result is in the section 「Y106（收尾補記，2026-12-11，main 2d0d7a6）」 of that report; both halves
+pass at `2d0d7a6`. The result is not repeated here. The out-of-scope line is
+`spec.en.md:906`; the ticket line is `.proj.tickets/0010-primary-locale-layout/T-0077-layout-switch.md:141`.
+
+**Blocks.** A guard against a teacher pasting a flag into the declaration or a brief. Options: a check
+in `challenge:validate` (so the hook and verify L1 run it); or keep the hand check.
+
+**Not blocked.** Everything shipped: the four upstream challenges hold no flag value in
+`challenge.yaml` at `2d0d7a6`.
+
+**Revisit when.** A ticket next changes `challenge:validate` or the page-data assembly.
+
+---
+
+## OQ-035 — Should CI build and test an English-primary site?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** Epic 0010 has no `en`-primary CI leg (B-O2, `traceability.md:2854`). Unit rows and stage 8
+cover it: V-B7 ran the suites in an `en` range in T-0080 and again in T-0081
+(`.proj.tickets/0010-primary-locale-layout/T-0081-upgrade-moves-legacy-range.md:1226`).
+
+**Evidence.** D136 (`traceability.md:195`; D21 at `:80`) records the design a future leg must follow.
+It builds a fixture copy of the tree with its own `range.json`, as stage 8's F-2 does. It never adds a
+root `range.json` to upstream's checkout. In CI, `GITHUB_REPOSITORY` alone decides the upstream
+decision (`isUpstreamDecision` ignores `hasRangeJson` when it is set), so the tree would still count as
+upstream, and the upstream-only rows (D124) would run under `P = en` and fail. Only a local run without
+`GITHUB_REPOSITORY` would call that tree a range. Per D136 this entry quotes no skip-reason string.
+Out of Scope line: `spec.en.md:914-915`.
+
+**Blocks.** Catching an `en`-primary regression between releases without a hand-run stage 8.
+
+**Not blocked.** The release: the `en`-primary paths were run on F-2 and in an `en` range at stage 8.
+
+**Revisit when.** An `en`-primary regression reaches a range, or CI's job layout is next changed.
+
+---
+
+## OQ-036 — Should every component's interface strings be server-rendered in the page locale?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** D128 keeps components outside the lists and the home page (`FlagSubmit` and the rest of
+the challenge layout, the guide pages' components) server-rendering in `createI18n`'s default `en`
+until hydration (`.vitepress/theme/i18n/index.ts:26`, `locale: 'en'`). Under `P = zh-TW` this now also
+affects root pages: a learner on upstream's default site sees English interface strings for a moment on
+Traditional Chinese challenge pages. Widening T-0060 and T-0079's fix to every component is Out of Scope
+(`traceability.md:187`; `spec.en.md:910-912`).
+
+This is not OQ-030. OQ-030 is run-time detection under a site base, after hydration. This entry is the
+static HTML before hydration, and it appears under any base.
+
+**Evidence.** `traceability.md:187` (D128); `.vitepress/theme/i18n/index.ts:24-26`; the refutation of
+STD-G1-42 in `.proj.specs/0010-primary-locale-layout/review/code-review-T-0077-disposition.md:73`. The
+lists and the home page already use the page locale (D44, D47).
+
+**Blocks.** Static HTML in the page locale for those components. Options: the page-locale helper
+T-0079 used for the lists, applied component by component; or a per-request i18n instance.
+
+**Not blocked.** Lists, the home page, routing and `lang`, which come from the build.
+
+**Revisit when.** The challenge layout's strings are next changed, or with the OQ-030 ticket (CT-01),
+which touches the same components.
+
+---
+
+## OQ-037 — When does S61 have to be observed again on Cloudflare Pages?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** Since D154 the old-address section has no `/zh-TW/*  /:splat` rule. Every target begins
+with a fixed name, and the remaining splats are per folder (`/zh-TW/<dir>/*  /<dir>/:splat`), so
+same-origin holds by construction (TB5, `spec.en.md:409`) and S61 observes it (`traceability.md:2260`).
+What still rests on one observation is Cloudflare's own handling: TB5's last cell reads
+"Cloudflare's own behaviour beyond what S60 and S61 observe". No scheduled re-check exists, because
+this epic has no scheduling mechanism; this open question is the tracking channel (R-2, `.proj.specs/0010-primary-locale-layout/review/disposition.md:121`).
+
+**Evidence.** On the deployed preview, `/zh-TW/guide//evil.example` answered `302  Location:
+/guide/evil.example` (the edge merged the slashes, `review/stage8-T-0077.md:80`) and `/zh-TW/stage8.txt`
+answered 200 in place (`:97`). T-0080 passed the same input shapes under `/zh-TW/reference/` with no
+off-origin or unparsable `Location` (`review/stage8-T-0080.md:186-199`;
+`.proj.tickets/0010-primary-locale-layout/T-0080-zh-tw-reference-page-and-completeness-test.md:549-550`).
+
+Not yet observed on a deployment, and what a re-check must run:
+- The S61 forms under `/zh-TW/challenge/`: only `/zh-TW/challenge//evil.example` was observed, on the
+  local Pages runtime at stage 7 (`review/security-T-0077.md:150`, 302 to `/challenge//evil.example`);
+  `%5Cevil.example`, `%2F%2Fevil.example` and raw `\evil.example` under that folder were never
+  observed, and no form under it was observed on Cloudflare's edge (S61, revision 2.11,
+  `traceability.md:2260`).
+- `/zh-TW/reference/..%2Fx`, listed for T-0080's stage 8
+  (`review/code-review-T-0080-disposition.md:94`; `review/security-T-0080.md:91`) but not run: the
+  stage 8 excerpt has no such line, and the raw script `s61_reference.sh` has none either; and
+  `/zh-TW/guide/..%2Fx`, never listed for any stage 8 run. No off-origin result is implied, because
+  every target starts with the literal `/reference/` or `/guide/` (D154).
+- A static file at `platform/public/zh-TW/guide/<file>`. `README.en.md:348` and `README.md:339` say the
+  folder's rule still redirects it; only a root-level file was observed (`/zh-TW/stage8.txt`, 200).
+  The T-0080 disposition has rows for C1, C2 and C4 to C7 but none for C3; the security report's
+  remainder is at `review/security-T-0080.md:55-60` and `:91`.
+
+These stay accepted residuals (R-13, D154). The one-request observation is made only if the user asks
+for it on the next preview. No README, S61 row or stage 8 report is edited for them.
+
+**Blocks.** Any claim that Cloudflare's path handling is verified beyond the inputs above.
+
+**Not blocked.** The old-address rules themselves: same-origin holds by construction, whatever the edge
+does to a path.
+
+**Revisit when.** Cloudflare documents or shows a change in `_redirects` matching, splat substitution
+or path normalisation; a new top-level folder kind is added to the old-address section; or a range
+reports an off-site `Location`.
+
+---
+
+## OQ-038 — Which residual cases of the upgrade's layout move need a rule of their own?
+
+**Deferred on:** 2026-12-11
+**Status:** open
+
+**Reason.** T-0081's dispositions route these cases to "OPEN-QUESTIONS for the user"
+(`.proj.specs/0010-primary-locale-layout/review/code-review-T-0081-disposition.md:135`, `:148`, `:173`,
+`:175`, `:182`). Each needs a new spec decision, so none is a close-out fix. They are lettered so the
+user can answer them one by one, or ask for one entry per case.
+
+**Evidence.**
+- (a) B-05. The 8a walk descends into a submodule's working tree under `platform/`. A `.md` file there
+  gets a misleading `alias` line ("use git mv") beside the gitlink scan's submodule line
+  (`review/code-review-T-0081.md:898-905`). Discovery does not skip gitlinks, although TB11
+  (`spec.en.md:415`) says the move never goes "through a symbolic link, a submodule or a name alias".
+  Options: the walk skips submodule paths (a Discovery erratum and one test), or keep.
+- (b) C-5. D94 applies 0006's rows to each path on its own, so a slug's English brief and its
+  `challenge.yaml` can end on different rows (`review/code-review-T-0081.md:1025-1032`). Example: T
+  deletes the challenge and the teacher edited only the brief. M8 keeps the brief with UP-A3, M6 drops
+  the declaration. The range is left with a brief without a declaration and the teacher sees only
+  UP-A3. Options: bind move and declare per slug, or document that the declaration is restored by hand.
+- (c) C2. A file/directory prefix conflict between an upstream path and a move's `to` ends in UP-E09
+  after some deletions and writes. The restore commands undo it by design. Options: detect it before
+  writing (a range check, UP-E14), or accept.
+- (d) C11. On Windows with `core.symlinks=false`, a link tracked as mode 120000 is a regular file on
+  disk, D139's `lstat` test passes it, and it is moved as a page. Options: declare that configuration
+  out of scope, or treat index mode 120000 as `symlink` in 8a. A related gap: on that platform 8a's
+  read has no containment check when git's `core.protectNTFS` is off (T-0076 T-1 never landed). That
+  case was not checked on Windows; no Windows machine was available on 2026-12-11.
+- (e) C3, C4 and security-T-0076 T-3 (`review/security-T-0076.md:116`). On a case-insensitive file
+  system a mid-migration `--from` base can make B' differ from U-§4 step 7's definition, and the base
+  side has no RC3 folding; this matches the spec's literal base-side `target-exists`. Also, RC3's fold
+  key (`name.normalize('NFC').toLowerCase()`, the same as 0006 P-4's) is narrower than APFS's folding.
+  Measured on APFS on 2026-12-11 by writing one name and then the other: `maſ.md` and `mas.md` are one
+  file, `straße.md` and `strasse.md` are one file, `Guide.md` and `guide.md` are one file, but
+  `dıa.md` and `dia.md` are two files. The key calls the first two pairs different. Two destinations
+  that do not exist at plan time and differ only that way are therefore not caught, and step 9's
+  `rename` overwrites one silently while the report lists both. This was not run through a real
+  upgrade. The writer of either name already has content authority (TB1, TB2 and TB11 put that outside
+  the model), the effect stays inside the range, and R5's restore undoes it, so it crosses no trust
+  boundary. It does contradict TB11's words "never through ... a name alias". Candidate ticket CT-08.
+
+Neither (a) nor (b), which a teacher would see, was run in a terminal: the findings come from code
+reading only. `docs/agents/workflow.md` asks for one reproduction on the surface that runs it before
+a deferral, so that reproduction is still owed.
+
+**Blocks.** Nothing shipped. Each case is low and fails closed or is undone by R5, except (b), which can
+leave a range that fails `challenge:validate`.
+
+**Not blocked.** The upgrade's move on every case the spec's rows cover; the restore commands.
+
+**Revisit when.** A ticket next changes the upgrade's discovery or step 9, or a teacher reports one of
+the cases. Related candidates: CT-07, CT-08.

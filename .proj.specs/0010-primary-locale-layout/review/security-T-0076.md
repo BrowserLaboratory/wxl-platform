@@ -135,6 +135,8 @@
 
 ## 處置（2026-11-15，修復階段）
 
+收尾補記（2026-12-11）：下表 SR-1 的「需要裁決，未修復」是這一輪當時的狀態。之後已修：D145（非 scalar 的 key 在 `toJS` 之前就失敗）、D146（兩個 parser 都關掉 YAML 1.1 tag）、D147，見票的「Stage 7 fixes」「Stage 7 fixes — D146」「Stage 7 fixes — D147」三節。另外，本檔「擷取日期」寫 `git status` 21 筆，本節與票的 Rerun 寫 22 行，兩個數字不一致，現在無法重建，照原樣保留。
+
 | 項目 | 處置 | 理由與驗證 |
 |---|---|---|
 | SR-1（C1） | **需要裁決，未修復** | 本報告自己的補救提案（在 `toJS` 之前用 `visit` 拒絕非 Scalar key）會把 D110／D129 定義的失敗集合由三種（`doc.errors`、`doc.warnings`、`toJS` 例外）擴大成第四種，報告原文已明講「要先修訂 traceability，不能只改程式碼」——屬 spec 變更，超出本次修復執行的範圍（hard rule 2；`docs/agents/issue-tracker.md` 把 prose／決策文字的修訂保留給專門的修訂輪，ticket 的 Stage 6 review 對 `spec.en.md` 版號這條「needs decision」列已採同一理由）。 |
