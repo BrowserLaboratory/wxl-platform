@@ -2,7 +2,7 @@
 id: T-0081
 title: The upgrade moves a legacy-layout range
 epic: 0010-primary-locale-layout
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -1254,3 +1254,15 @@ files, after the parent deleted the scratch ranges and clones (`rm -rf` of `f4`,
 record-format gaps are carried to the close-out's triage, disposition (g) in the report: an English sidebar label on
 the Traditional Chinese notes page, README's manual move leaving files upstream removed, and the cold-clone test run
 without a WASM build.
+
+### 2026-12-11 (parent, landing)
+
+Landed on `main` as `00dd867` (squash of PR #105, merged by the parent under the user's standing authorization on
+2026-12-11T03:00:29Z). PR #105's head `bd5cbd1` passed all 10 checks (`gh pr checks 105`); `main`'s tree at `00dd867`
+equals `bd5cbd1`'s (`git diff --stat bd5cbd1 00dd867` prints nothing). U57's plan case, which needs a case-sensitive
+file system and is skipped on this machine, ran on CI: the `fork-init-cross-os (ubuntu-latest, 24)` job of run
+48687999075 reports `test/upgrade-move-stops.test.mjs` with 79 tests and 4 skipped, and the file holds exactly four
+cases Linux skips (the three `needCaseInsensitive` cases and the macOS-only Unicode precomposition case), so the U57
+case that skips only on a case-insensitive file system was executed and passed; the macOS job reports 1 skipped (that
+U57 case) and the Windows job 22. Status set to `done`. Not closed here, by design: B88 and B89 (OQ-024 and the
+release-note input), which the epic's close-out carries, with the follow-ups listed in the stage 8 entries above.
