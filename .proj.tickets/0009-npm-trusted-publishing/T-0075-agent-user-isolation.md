@@ -490,3 +490,17 @@ re-sync), and the tests stayed at 172 passed:
 Follow-ups, not in this ticket (upstream first): `tw-emoji-release-note` gains `--match 'v*'` in harness-agile, then
 syncs (C7); `docs/agents/workflow.md` stage 8 points deployment tickets at `release.md`'s rule for temporary
 instances (SPEC-22).
+
+### 2026-12-12 (stage 8: RP0 (a) and (b); full test suites)
+
+- Stage 8, S8-08 (RP0), on this branch at `339c8b5` after `pnpm --dir create-wxl install --frozen-lockfile`, in `create-wxl/`:
+  - (a) `npm pkg get repository` → `{ "type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git",
+    "directory": "create-wxl" }`.
+  - (b) `node scripts/check-publish.mjs` → `checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`, exit 1.
+  - (c) the PR's CI: recorded when it has run.
+- Full suites on this machine (Code panel; this ticket changes documents and a document test, no browser surface):
+  `pnpm --dir create-wxl test` → 1234 passed, 2 skipped. Root, with
+  `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`: two full runs each had two
+  failures with `STACK_TRACE_ERROR`, in different tests each time (the second run: `tests/pre-commit-sh.test.ts` S80 and
+  `tests/unit/scripts/challenge-keygen.test.ts`), with a forks-worker timeout in the log; the two files alone →
+  380 passed, and the 26 files that read the changed documents → 3378 passed. Read as load timeouts, not this change.
