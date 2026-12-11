@@ -74,7 +74,7 @@ pnpm dev
 | `pnpm docs:dev` | 只啟動 VitePress 開發伺服器（跳過 WASM 建置） |
 | `pnpm docs:build` | 只建置 VitePress 靜態網站 |
 | `pnpm docs:preview` | 預覽建置好的靜態網站 |
-| `pnpm test` | 執行 TypeScript／JavaScript 單元測試（Vitest）。直接執行會停在 watch 模式，跑一次就結束請用 `pnpm test --run` |
+| `pnpm test` | 執行 TypeScript／JavaScript 單元測試（Vitest）。直接執行會停在 watch 模式，跑一次就結束請用 `pnpm test --run`。先建置（`pnpm build`，或至少 `pnpm wasm:build`）：剛 clone 下來的專案沒有 WASM 範本，需要它的測試會以 `Template WASM not found` 失敗。檢查 `platform/public/_redirects` 的測試讀的是 git index 裡的題目、頁面與 `range.json`，所以要先 stage 或 commit 你的變更（`git add -A`）再測，`pnpm range:upgrade` 之後也一樣 |
 | `pnpm test:smoke` | 對建置好的網站執行 Playwright smoke 測試；要先用 `WXL_SMOKE_PAGES=1 pnpm build` 建置 |
 | `pnpm wasm:build` | 建置所有 Rust WASM 模組 |
 | `pnpm wasm:test` | 執行 Rust 單元測試（`cargo test`） |

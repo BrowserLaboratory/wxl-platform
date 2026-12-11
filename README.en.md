@@ -74,7 +74,7 @@ The dev server starts at `http://localhost:5173` by default.
 | `pnpm docs:dev` | Start the VitePress dev server only (skips the WASM build) |
 | `pnpm docs:build` | Build the VitePress static site only |
 | `pnpm docs:preview` | Preview the built static site |
-| `pnpm test` | Run the TypeScript / JavaScript unit tests (Vitest). Bare, it stays in watch mode — use `pnpm test --run` for a single pass |
+| `pnpm test` | Run the TypeScript / JavaScript unit tests (Vitest). Bare, it stays in watch mode — use `pnpm test --run` for a single pass. Build first (`pnpm build`, or at least `pnpm wasm:build`): a fresh clone has no WASM template, and the tests that need it fail with `Template WASM not found`. The cases that check `platform/public/_redirects` read the challenges, the pages and `range.json` from git's index, so stage or commit your changes (`git add -A`) before testing, after `pnpm range:upgrade` too |
 | `pnpm test:smoke` | Run the Playwright smoke tests against the built site; build it first with `WXL_SMOKE_PAGES=1 pnpm build` |
 | `pnpm wasm:build` | Build every Rust WASM module |
 | `pnpm wasm:test` | Run the Rust unit tests (`cargo test`) |
