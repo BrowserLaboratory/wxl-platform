@@ -5,7 +5,9 @@
 // and it never spells the upstream repository slug: it imports `UPSTREAM_SLUG`. Revision 3.2 adds
 // the SH rule (SH01-SH05, SH08-SH10: an acceptance rule built from the file's own text, then run
 // against messages) and SH06 and SH07 (RP2's commands as the file spells them, run in temporary
-// git repositories), and pins the strings of R2's revision 3.2 list.
+// git repositories), and pins the strings of R2's revision 3.2 list. Revision 3.3 adds SH11 (the
+// user's push command ignores a stored credential), the AGENTS.md hard-rule check (TP-11), R2's
+// revision 3.3 strings and exclusions, and the strings of the stage 6 and 7 fix round (T-0075).
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { readFile } from 'node:fs/promises'
@@ -530,7 +532,7 @@ describe('docs/agents/release.md (0009 R2 revision 3.3 strings, TP-04)', () => {
     'npm whoami',
     'E401',
     'The npm CLI is never signed in',
-    'followed at once by `npm logout`',
+    'followed at once by `npm logout --registry=https://registry.npmjs.org/`',
     "the organisation's audit log",
     'ENEEDAUTH',
     'until AC-10 holds too',
@@ -540,6 +542,50 @@ describe('docs/agents/release.md (0009 R2 revision 3.3 strings, TP-04)', () => {
     "outside the upstream repository for a deployment ticket's stage 8",
   ])('contains %s', async (needle) => {
     expect(collapse(await read(RELEASE))).toContain(needle)
+  })
+})
+
+describe('docs/agents/release.md (0009 R2 revision 3.3 fix-round strings, T-0075 stage 6 and 7)', () => {
+  // The fix round of T-0075's stage 6 and 7: MN9's token, SSH and deploy-key readings, the HTTPS
+  // push precondition, the agent's command list, D20's retry rule and registry, MN8's meaning of
+  // "refused", RP1's last release tag, RP2's and RP5's way to recognise the pull request and the
+  // run, the agent's place in the threat model, the audit-log condition and the browser wording.
+  it.each([
+    'Settings → Personal access tokens → Active tokens',
+    'Settings → SSH and GPG keys',
+    "the repository's Deploy keys",
+    'git remote get-url --push origin',
+    "git config --get-regexp '^url\\..*insteadof'",
+    'the list of the commands the agent ran in this release',
+    "checks npmjs.com's Access Tokens page for a token left by that sign-in",
+    'the record keeps both outputs',
+    'before anything else is run',
+    '`npm whoami --registry=https://registry.npmjs.org/`',
+    'npm config get registry',
+    'GH013',
+    'Repository rule violations',
+    "GitHub refused the agent's token in MN8",
+    "git describe --tags --abbrev=0 --match 'v*'",
+    'Reading a staged entry is not a reason to sign in to npm',
+    'whose Files changed tab sets `version` to `<V>` in both',
+    'the "Publish create-wxl" run',
+    'The agent is inside the threat model',
+    "the organisation's audit log (MN8 (f) checks this)",
+    "the host's built-in browser (for example Claude Code's Browser pane)",
+  ])('contains %s', async (needle) => {
+    expect(collapse(await read(RELEASE))).toContain(needle)
+  })
+
+  it("states the Access Tokens check once, in the credential section, and not in F6's own words", async () => {
+    const text = collapse(await read(RELEASE))
+    const needle = "checks npmjs.com's Access Tokens page for a token left by that sign-in"
+    expect(text.split(needle)).toHaveLength(2)
+  })
+
+  it('never writes `npm whoami` or `npm logout` without the registry', async () => {
+    const text = collapse(await read(RELEASE))
+    expect(text).not.toMatch(/`npm whoami`/)
+    expect(text).not.toMatch(/`npm logout`/)
   })
 })
 
@@ -569,6 +615,8 @@ describe('docs/agents/release.md (0009 R2 one rule only and excluded strings, TP
     'disallow tokens',
     'Tags are never moved or deleted',
     'the agent included',
+    // Fix round: the browser wording that collides with the platform's Browser panel.
+    'the Browser pane holds no such sign-in',
   ])('does not contain %s', async (banned) => {
     expect(collapse(await read(RELEASE))).not.toContain(banned)
   })

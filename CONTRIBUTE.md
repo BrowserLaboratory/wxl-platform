@@ -335,7 +335,7 @@ Prefix the issue title with `[Feature]` and describe:
 
 ### Releases and npm trusted publishing
 
-Upstream only; derived repositories skip this subsection. Releasing WXL and create-wxl, including the GitHub and npmjs.com settings only the upstream maintainer can make (the `v*` tag rulesets MN7, the `npm` environment MN2, the npm trusted publisher MN1, refusing tokens that bypass 2FA MN3, the one-time probe MN8 and the per-release token check MN9), is documented in [`docs/agents/release.md`](docs/agents/release.md); do MN7 and MN2 before any `v*` tag is pushed.
+Upstream only; derived repositories skip this subsection. Releasing WXL and create-wxl, including the GitHub and npmjs.com settings only the upstream maintainer can make (the `v*` tag rulesets MN7, the `npm` environment MN2, the npm trusted publisher MN1, "Require two-factor authentication and disallow bypass 2fa tokens (recommended)" MN3, the one-time probe MN8 and the per-release token check MN9), is documented in [`docs/agents/release.md`](docs/agents/release.md); do MN7 and MN2 before any `v*` tag is pushed.
 
 ### Branch protection ruleset
 
