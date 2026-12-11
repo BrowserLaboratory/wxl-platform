@@ -2,7 +2,7 @@
 id: T-0082
 title: create-wxl's tests get a timeout that holds on the Windows runner
 epic: 0010-primary-locale-layout
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -48,8 +48,24 @@ the evidence, on the surface that runs it.
 
 ## Acceptance criteria
 
-- [ ] TT1
-- [ ] TT2
-- [ ] TT3
+- [x] TT1
+- [x] TT2
+- [x] TT3
 
 ## Comments
+
+### 2026-12-11 (parent, result)
+
+- TT1, macOS terminal, head `311ced4`: `./node_modules/.bin/vitest run` in `create-wxl`: 45 files passed and 1 failed;
+  1178 tests passed, 2 skipped, 1 failed, the known local failure `run-git.test.mjs` "on win32, finds git.exe through a
+  case-insensitive Path variable". Same as `main` on this machine.
+- TT2, GitHub Actions, PR #108, run 48733440706 on `311ced4`, the `fork-init-cross-os (windows-latest, 24)` job three
+  times (the first attempt and two `gh run rerun --job`): jobs 149808007741, 149810999245 and 149812602810 all passed,
+  each with 46 files passed, 1133 tests passed, 47 skipped (1180), and no `Test timed out` line in any of the three logs.
+  The other nine checks passed.
+- TT3, from the same three logs: the slowest single create-wxl test was "upstream's own git archive HEAD passes entry
+  rules 1-5 and holds only the allowed .proj.specs/ entries" at 7180 ms, 4699 ms and 5737 ms. That is above the old
+  5000 ms limit in two attempts of three and well under 30 000 ms.
+- Stages 6 and 7, by the parent: the diff is one option in a test runner's configuration and a comment. It reaches no
+  product code, no input from outside and no trust boundary, so no reviewer was delegated and no security candidate
+  exists. Limit of the evidence: three attempts on one day; a slower runner day is not excluded.
