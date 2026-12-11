@@ -1,6 +1,6 @@
 # Spec 0009: npm trusted publishing — CI stages create-wxl on npm and the upstream maintainer approves it
 
-Status: revision 3.2 (2026-12-10). Two rounds of adversarial review have run:
+Status: revision 3.3 (2026-12-12). Two rounds of adversarial review have run:
 
 - Round 1 found one P0, resolved in revision 2.
 - Round 2 found no P0 (`review/round-2.md`), so the stage 3 gate is met.
@@ -13,14 +13,19 @@ before any `v*` tag. Revision 3.2 (2026-12-10) adds D15–D17 from the close-out
 (`review/chain-analysis.md`, S-1 and S-2; ticket T-0074), confirmed by the user and self-checked:
 the release commit is read and compared only by its full 40-digit SHA, the comparisons before
 approval are the user's own, and each check against `main` names `refs/remotes/origin/main`.
+Revision 3.3 (2026-12-12) adds D18–D22 from the same analysis (S-3, R-3, PC-4; ticket T-0075),
+decided by the user and self-checked: the agent's own tools hold no repository admin right, the
+agent pushes no release tag, the values the user compares are read only on github.com and
+npmjs.com pages, the npm CLI stays signed out, and the documents say what protects a tag and name
+npm's option as npm shows it.
 
 Derived from `traceability.md`, which holds:
 
-- the decisions (Q1–Q4, U1–U10, D1–D17) and the overridden contracts O1–O5;
+- the decisions (Q1–Q4, U1–U10, D1–D22) and the overridden contracts O1–O5;
 - the seams 0009-S1 to S5 and the vocabulary;
 - the new X9 (K1–K4, message XM), the workflow (W1–W8) and the manifest rules MR1–MR2;
-- the release procedure (RP0–RP7), the user's steps (MN1–MN7) and the failure table (F1–F7);
-- the trust boundaries B1–B3, the document rules R2 and DS1–DS3, and rows K, W, M, D, SH and S8.
+- the release procedure (RP0–RP7), the user's steps (MN1–MN9) and the failure table (F1–F7);
+- the trust boundaries B1–B4, the document rules R2 and DS1–DS3, and rows K, W, M, D, SH and S8.
 
 Stage 1 is recorded in two local research notes: `.proj.research/2026-11-11-trusted-publishing-stage1.md`
 and `.proj.research/2026-11-11-npm-trusted-publishing.md`.
@@ -54,10 +59,11 @@ anywhere else stops before reaching npm and says why.
 The npm and GitHub settings take over what the old login did:
 
 - npm accepts only that workflow, in an environment that deploys from `v*` tags.
-- Two tag rulesets keep those tags from moving or disappearing, the maintainer's own credentials
-  included.
+- Two tag rulesets keep those tags from moving or disappearing, whatever credential pushes; only
+  someone with admin rights on the repository can first disable or change the second one, and
+  GitHub lists that change in the organisation's audit log (D21).
 - Old tokens are revoked when the trusted publisher is set up.
-- The package refuses tokens once the first staged release is approved.
+- The package refuses tokens that bypass 2FA once the first staged release is approved (D22).
 
 Each version carries a provenance statement naming the repository, workflow, tag and commit that built
 it.
@@ -95,7 +101,9 @@ it.
   - X9 and the ancestry step guard against mistakes. They run from the tagged commit's own workflow,
     so they cannot stop a deliberate change.
   - The controls are npm's trusted publisher configuration, the environment's tag rule, the tag
-    ruleset, the comparison and approval, and refusing tokens (B1, B2).
+    ruleset, the comparison and approval, and refusing tokens that bypass 2FA (B1, B2). D18 and D20
+    keep the repository's admin right and any npm sign-in out of the agent's own tools; B4 names
+    what stays within its reach on the shared account.
 - **A new workflow is the only publisher (D3).**
   - **Trigger and job.** `publish-npm.yml` runs on a pushed `v*` tag, one run at a time. It has one
     job, which runs only in upstream (the same comparison `release.yml` uses) and in the GitHub
@@ -138,12 +146,19 @@ it.
     In CI: the workflow tests.
   - **The release change.** It lands with its CHANGELOG entry from the release-note skill, which only
     writes the entry.
-  - **The tag.** The user confirms the tag name and the merge commit's SHA, all 40 digits (D13,
-    D15).
-    - **Where the user reads it.** From a server-side source that gives the full value: the address
-      of the commit page that the merged pull request's commit link opens, or
-      `gh pr view <n> --json mergeCommit`. Not from the 7 digits a GitHub page displays, from
-      `git log`, or from a value the agent proposes.
+  - **Who does what on which account (D18, D20).** The agent never operates a browser or an app
+    that is signed in to the user's GitHub or npm account; the Browser pane holds no such sign-in.
+    The user never completes an npm or GitHub sign-in, 2FA prompt or approval page whose address
+    the agent supplied. Creating a repository, enabling Pages or dispatching a workflow outside the
+    upstream repository for a deployment ticket's stage 8 is beyond the agent's token: the user
+    does those steps on github.com.
+  - **The tag.** The user confirms the tag name and the merge commit's SHA, all 40 digits, and
+    then creates and pushes the tag themselves (D13, D15, D18).
+    - **Where the user reads it.** On github.com only: the address of the commit page that the
+      merged pull request's commit link opens. The user reaches that pull request from the
+      repository's Pull requests page, not through a link, number or address the agent gives. Not
+      from the 7 digits a GitHub page displays, from `git log`, from `gh` or any other command, or
+      from a value the agent proposes (D19).
     - **The SHA message.** The user gives the SHA in one message that holds nothing else. The tag
       name, and which source the user read, go in other messages.
     - **What the agent accepts.** It removes space, tab, carriage return and line feed characters
@@ -154,23 +169,35 @@ it.
     - **What the agent never does.** It never completes, shortens or re-cases a value, extracts one
       from a longer text, resolves one from a ref or an abbreviation, or proposes one. It writes the
       40 characters unchanged wherever a command names the commit.
-    - **The agent's checks, then the tag.** It checks that the SHA is on `main`, with the same
-      command as step 5 and the SHA in place of `HEAD` (D17), that both manifests at that SHA hold
-      the version, and that the tag is new. Then it creates the annotated tag at the SHA and pushes
-      that single tag. It never uses `git push --tags`, overriding the user's general rule in this
-      repository, and it pushes one tag at a time.
-    - **The record.** It quotes the SHA message whole, the user's message naming the source, and
-      each message the agent refused.
+    - **The agent's checks.** It checks that the SHA is on `main`, with the same command as step 5
+      and the SHA in place of `HEAD` (D17), that both manifests at that SHA hold the version, that
+      the tag is new, and that `npm whoami` in its own shell ends with `E401` or `ENEEDAUTH` (D20).
+      It then gives the user the two commands, with the 40 characters in place of the SHA, and does
+      not run them.
+    - **The user's tag.** In their own terminal, in their clone of the upstream repository after
+      `git fetch origin`, the user checks that the 40 characters in the agent's `git tag` command
+      equal the SHA they read, then creates the annotated tag at the SHA and pushes that single tag
+      with git's credential helper emptied, giving the tag-push credential when git asks; the
+      credential is never stored on the account (D18). If git reports anything but the new tag
+      created and pushed, the user stops and reports, and RP5 does not start. Nobody uses
+      `git push --tags`, overriding the user's general rule in this repository, and tags go one at
+      a time. The agent never creates, pushes, moves or deletes a release tag, whatever a general
+      rule says (U8, D18); `AGENTS.md`'s hard rules say the same (R2).
+    - **The record.** It quotes the SHA message whole, the user's message naming the source and
+      saying the tag is pushed, each message the agent refused, and `npm whoami`'s output with
+      which of `E401` and `ENEEDAUTH` it ended with.
   - **CI.** It makes the GitHub Release and stages on npm. The agent replaces the release notes with
     the CHANGELOG entry.
   - **The user's check and approval (D13, D16).** The user approves only if all of these hold:
     - exactly one staged entry, for this version;
     - both runs succeeded, and the publish run's commit equals the confirmed SHA in all 40 digits.
       The user makes this comparison themselves, before approving, reading the run's commit from
-      the address of the commit page that the run page's commit link opens, or from
-      `gh run view <run-id> --json headSha`. The 7 digits the run page displays are not a
-      comparison;
-    - on the staged entry, the ref and the commit are always compared: the ref is the version's
+      the address of the commit page that the run page's commit link opens, the run being the one
+      the user found on the repository's Actions page for this version's tag, and comparing it with
+      the SHA they re-read on the merged pull request's commit page (D19). The 7 digits the run page
+      displays are not a comparison;
+    - on the staged entry, as the Staged Packages tab on npmjs.com shows it, the ref and the commit
+      are always compared: the ref is the version's
       tag, and the commit is the confirmed SHA in all 40 digits. Every other field npm shows is
       compared as well, and a field that differs fails the check.
 
@@ -181,22 +208,38 @@ it.
     The agent does not read the run's commit or the staged entry for the user, and nothing the
     agent says counts as either comparison. The record quotes the user's report; the agent checks
     whether the confirmed SHA appears in it as each commit, and says so at once if one differs.
+    Anything the agent reads with `gh`, the npm CLI or its own browser is a hint, never a source and
+    never a comparison (D19).
   - **The agent's verification, with bounded retries.** The registry, the provenance statement's
-    contents, and a fresh `npm create wxl`.
+    contents, and a fresh `npm create wxl`. `npm whoami` in the agent's shell ends with `E401` or
+    `ENEEDAUTH` after the user's approval or rejection and again here (D20).
   - **The user's one-time and per-release steps,** in order: two tag rulesets for `v*`, one
     restricting creations to the upstream maintainer and one forbidding updates and deletions with no
     bypass (D11); the `npm` environment restricted to `v*` tags with no reviewer, both before any
     `v*` tag (D14); the trusted publisher (its six fields, the only one) no more than two days before
-    the first tag, with every publishing token revoked in the same sitting; after the first approval, require 2FA and disallow tokens; approve or reject each
-    release; delete the trusted publisher before a rename; recreate it, re-reporting its fields, if it
-    expired.
-  - **The failure table.** Re-run only when nothing was staged on npm and the cause is outside the
-    commit; a cause in the commit is fixed by a new code ticket and ships as the next patch; a staged
-    version failing the check is rejected; approval waits for `release.yml`; a version failing the
-    post-approval checks first has `latest` moved back to the previous version, then is deprecated
-    and followed by the next patch (D12); an approved or rejected tag is never re-run.
-  - Tags are never moved or deleted. A tag that never became installable on npm still counts as an
-    upstream release for ADR-0009, and GLOSSARY says so.
+    the first tag, with every publishing token revoked in the same sitting, all on npmjs.com; after
+    the first approval, npm's option "Require two-factor authentication and disallow bypass 2fa
+    tokens (recommended)" (D22); once, in the first later release ticket, after its first token
+    reading and before its version bump, a probe of whether GitHub accepts a push to a
+    creation-restricted tag pattern with the agent's credential and with the tag-push credential,
+    repeated with new probe tags if the tag-push credential is refused, and a look at the
+    organisation's audit log (MN8); before every tag, a reading on github.com of the two tokens'
+    pages, of the account's classic tokens and authorised apps, of the organisation's installed
+    GitHub Apps and of its owners (MN9); after any npm sign-in under D20's exception, a look at
+    npmjs.com's Access Tokens page (D20); approve or reject each release on npmjs.com; delete the
+    trusted publisher before a rename; recreate it, re-reporting its fields, if it expired.
+  - **The failure table.** Re-run, by the user on github.com (D18), only when nothing was staged on
+    npm and the cause is outside the commit; a cause in the commit is fixed by a new code ticket and ships as the next patch; a staged
+    version failing the check is rejected; approval waits for `release.yml`, which the user re-runs on
+    github.com when the cause is outside the repository; a version failing the post-approval checks
+    first has `latest` moved back to the previous version, then is deprecated and followed by the
+    next patch (D12); if npmjs.com cannot do a step, the user signs in for that step alone, runs
+    `npm logout` at once and checks npmjs.com's Access Tokens page (D20); an approved or rejected tag
+    is never re-run.
+  - Nobody following this procedure moves or deletes a tag. While the second ruleset is active no
+    credential can; only someone with admin rights on the repository can first disable or change it,
+    and GitHub lists that change in the organisation's audit log (D21). A tag that never became
+    installable on npm still counts as an upstream release for ADR-0009, and GLOSSARY says so.
 
   The file never spells the upstream slug.
 - **Timing and ticket states (D10, U4, O3, O4).**
@@ -206,9 +249,10 @@ it.
   - It stays `review` until AC-7 holds, then becomes `done`. Close-out waits for it.
   - The npm pages' evidence is the user's report. A new open question, OQ-028, records that harness.
   - **Later release tickets (revision 3.2).** A later release ticket is a ticket after this epic's
-    close that bumps the version and follows RP1–RP7. Its stage 8 is AC-9 (O3 (d)). Its PR merges
-    after its stages 6–7, and it stays `review` until AC-9 holds, then becomes `done` (O4). The
-    evidence rule above applies to it unchanged. Its record notes, for each tag it pushed, how
+    close that bumps the version and follows RP1–RP7. Its stage 8 is AC-9 and, from revision 3.3,
+    AC-10 (O3 (d)). Its PR merges after its stages 6–7, and it stays `review` until AC-9 holds and,
+    from revision 3.3, until AC-10 holds too, then becomes `done` (O4).
+    The evidence rule above applies to it unchanged. Its record notes, for each tag it pushed, how
     step 5 of `publish-npm.yml` concluded on GitHub's runner. `release.md` says the same where it
     defines the release ticket.
 - **Other specs record the change (DS1–DS3).**
@@ -226,12 +270,17 @@ it.
   - **Protects.** Only upstream's `publish-npm.yml`, deploying to environment `npm` from a `v*` tag the
     upstream maintainer created, can stage create-wxl, and it can only stage. Nothing becomes
     installable without the upstream maintainer's 2FA approval after comparing the staged entry with
-    the run and the SHA they confirmed. Once tokens are revoked and refused, a leaked token cannot
-    publish.
-  - **Does not protect against a tag at any commit.** Anyone holding the upstream maintainer's push
-    credentials, the agent included, can push a `v*` tag at any commit, and that commit's own workflow
-    runs, guards and all. The user's own comparison, over all 40 digits, of the run's commit and the staged entry's
-    commit with the confirmed SHA (D16) is what catches this.
+    the run and the SHA they confirmed. Once tokens are revoked and tokens that bypass 2FA are
+    refused, such a token cannot publish (D22).
+  - **Does not protect against a tag at any commit.** Whoever can create a `v*` tag can push one at
+    any commit: the user with the tag-push credential, and anyone who obtains that credential or the
+    user's github.com session. The agent's credential has no admin right (D18), but it is a token of
+    the user's GitHub account, as the tag-push credential is, and the user chose to keep it there
+    (D18), so the rule that the user pushes the tag is procedural: GitHub is expected to treat both
+    tokens alike and does not enforce it (MN8 records how it treats them). That commit's own
+    workflow runs, guards and all. The user's own comparison, over all 40 digits, of the run's
+    commit and the staged entry's commit with the SHA they re-read on the merged pull request's
+    commit page, all on github.com and npmjs.com pages (D16, D19), is what catches this.
   - **Does not protect against code in the job.** Any code the job runs can request an OIDC token:
     the actions, pnpm, Node, the npm CLI, create-wxl's runtime dependencies and the repository's code.
     Installing without devDependencies or scripts removes only those two.
@@ -240,16 +289,41 @@ it.
 - **B2 — the upstream maintainer's machine ↔ npm.**
   - **Protects.** `npm publish` and `pnpm publish` stop at the first failing check before reaching
     npm.
-  - **Not a control.** `--ignore-scripts`, or a terminal `npm stage publish`, may skip the gate. Both
-    still need a credential that has been revoked and refused, and an unexpected staged entry is
-    rejected.
+  - **Not a control.** `--ignore-scripts`, or a terminal `npm stage publish`, may skip the gate. With
+    a token, both need one that has been revoked or, if it bypasses 2FA, refused; with an
+    interactive session under D20's exception, MN3 does not refuse them, and B4 applies. An
+    unexpected staged entry is rejected.
 - **B3 — upstream ↔ a fork or a teacher's range.**
   - **Protects.** The workflow and the release document reach ranges, at creation and through
     `pnpm range:upgrade`, but the job is skipped outside upstream. npm's trusted publisher names
     upstream only, and `create-wxl/` is not in the release archive.
   - **Does not protect.** The evidence is static; no fork run is part of stage 8.
+- **B4 — the agent ↔ the user, on one macOS account.**
+  - **Protects.** The agent's GitHub credential has no repository administration permission, and
+    no token, OAuth app authorization, or git or `gh` credential that has it or the `repo` scope is
+    stored for command-line use on the account; the user reads this on github.com before every tag
+    (D18, MN9). The values the user compares are read on github.com and npmjs.com pages the user
+    reaches without the agent's links (D19). The tag is the user's. After each npm sign-in under
+    D20's exception, the user checks npmjs.com's Access Tokens page for a leftover token, which
+    narrows the residual below. Checks of honest procedure, not controls: every release records
+    `npm whoami` refused, with `E401` or `ENEEDAUTH` (D20), and the agent's list of its own commands
+    shows no tag push.
+  - **Does not protect.** Everything on the shared account is within the agent's reach: the
+    checkout, the command-line tools (a shim can change what the user's `git` or `npm` does), the
+    user's terminal, the browser's profile and extensions, the user's signed-in github.com session
+    in that profile, which is an admin credential (with it a ruleset can be disabled and a tag then
+    moved, D21), the tag-push credential while the user types it, and an npm session during a
+    sign-in under D20's exception, which a compromised agent can copy or keep alive past
+    `npm logout`, together with the 2FA prompt answered then, which it can spend on a direct
+    publish that skips staging. A compromised agent can therefore push a tag at a wrong commit
+    through the user's `git`, or capture the tag-push credential, which can push a `v*` tag but
+    cannot change a ruleset; RP5 on web pages catches a wrong commit. With one GitHub account,
+    github.com cannot tell the agent's tag push from the user's. A second macOS account would close
+    these paths; the user chose not to have one (D20).
 - **Outside the threat model:** GitHub, npm and their OIDC issuance; the registry serving npm itself;
-  anyone with admin rights on the repository or the npm account.
+  the upstream maintainer acting with admin rights on the repository or the npm account, and the
+  organisation's owners. The agent is inside the model: it holds no admin credential of its own;
+  the user's github.com session on the shared account is B4's residual.
 
 ## Acceptance Criteria
 
@@ -296,9 +370,18 @@ it.
   - `release.md` states one acceptance rule for the SHA message, one trim and one pattern, and that
     rule, built from the file's own text, accepts and refuses the messages of SH01–SH05 and
     SH08–SH10 as those rows state;
-  - RP2's commands, as `release.md` spells them, behave as SH06 and SH07 state.
+  - RP2's commands, as `release.md` spells them, behave as SH06 and SH07 state;
+  - the user's push command, as `release.md` spells it, calls no configured credential helper
+    (SH11);
+  - no document says a tag cannot be moved or deleted without the ruleset condition, each names
+    MN3's option by npm's label, and B1, B4, the outside list and `release.md` agree that the agent
+    holds no admin credential of its own, judged at stage 6 (D03, D04);
+  - `release.md` states, as rules naming who and where, that the agent operates no browser or app
+    signed in to the user's GitHub or npm account, that the user completes no sign-in whose address
+    the agent supplied, and that the user does a deployment ticket's temporary stage 8 steps on
+    github.com, judged at stage 6 (D05).
 
-  (D01, D02, SH01–SH10)
+  (D01–D05, SH01–SH11)
 - **AC-7** Stage 8 of the release ticket (RP1–RP7, U4), met by the first `v<V>` that is approved and
   passes RP6:
   - its `publish-npm.yml` run, ancestry step and gate step conclude success, and `npm stage publish`
@@ -332,6 +415,22 @@ it.
   - for each tag it pushed, the record gives how step 5 concluded on GitHub's runner (S8-12).
 
   (S8-09–S8-12)
+- **AC-10** Every release approved from revision 3.3 on, judged at its later release ticket's stage 8
+  (O3 (d)), also meets:
+  - `npm whoami` in the agent's shell ends with `E401` or `ENEEDAUTH` at each of D20's four points,
+    the record saying which, and every other output is recorded with what followed; after any
+    sign-in under D20's exception, the user's report of npmjs.com's Access Tokens page is quoted
+    (S8-13; a check of honest procedure);
+  - the user created and pushed the tag, and the agent ran no command that creates or pushes a `v*`
+    tag (S8-14; a check of honest procedure);
+  - MN9's report is quoted, each item equal to its expected value (S8-15);
+  - the sources the user names for RP2's SHA, RP5 (b)'s commit, RP5 (c)'s entry and the baseline
+    are D19's pages, reached without the agent's links (S8-16);
+  - in the first such ticket, after its first MN9 report and before its RP1, each MN8 run's two
+    pushes, its outcome among (i)–(iv) and the audit-log answer are recorded; the latest run's
+    outcome is (i) or (iii); and B1's and `release.md`'s wording matches it (S8-17).
+
+  (S8-13–S8-17)
 
 ## Testing Decisions
 
@@ -357,7 +456,9 @@ it.
   builds the acceptance rule from `release.md`'s own text (the characters its trim sentence names
   and its one `^…$` pattern) and applies it to whole messages, and it runs RP2's commands, taken
   from the file, in a temporary git repository. The agent's own behaviour on a refused message has
-  no code seam; AC-9 judges it from the release record.
+  no code seam; AC-9 judges it from the release record. Since revision 3.3 it also runs the user's
+  push command, taken from the file, with a credential helper configured in a temporary repository
+  (SH11).
 - **0009-S4** runs only in the release ticket and in later release tickets, with the user approving. Staging on npm is safe to try
   for real: nothing is installable until approved, and a wrong staged version is rejected.
 
@@ -393,7 +494,13 @@ it.
   - whether a staged-then-approved version carries provenance (RP6 checks it);
   - whether staging alone counts as the first successful publish (MN6 covers both answers);
   - whether a rejected version number can be reused (never attempted);
-  - whether `npm whoami` answers inside an OIDC job.
+  - whether `npm whoami` answers inside an OIDC job;
+  - whether npmjs.com can move a dist-tag, deprecate one version, or list a package's collaborators
+    (D20 falls back to a one-operation sign-in); whether its Access Tokens page lists a session
+    started by `npm login` (D20's check after such a sign-in).
+- **Not in GitHub's documentation as read for revision 3.3:** whether a ruleset's role bypass applies
+  to every token of an admin's account, and whether a token without Workflows can push a tag at a
+  commit whose tree holds `.github/workflows/` (MN8 records both).
 - **The package is built twice.** `npm stage publish` packs through `prepack`, which rebuilds `dist/`
   after the gate checked it. The inputs (HEAD, the engine, the same Node) are the same, so the content
   is the same. The gate checks a build, not the uploaded bytes.
