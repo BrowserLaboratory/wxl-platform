@@ -335,11 +335,13 @@ Prefix the issue title with `[Feature]` and describe:
 
 ### Releases and npm trusted publishing
 
-Upstream only; derived repositories skip this subsection. Releasing WXL and create-wxl, including the GitHub and npmjs.com settings only the upstream maintainer can make (the `v*` tag rulesets MN7, the `npm` environment MN2, the npm trusted publisher MN1 and refusing tokens MN3), is documented in [`docs/agents/release.md`](docs/agents/release.md); do MN7 and MN2 before any `v*` tag is pushed.
+Upstream only; derived repositories skip this subsection. Releasing WXL and create-wxl, including the GitHub and npmjs.com settings only the upstream maintainer can make (the `v*` tag rulesets MN7, the `npm` environment MN2, the npm trusted publisher MN1, refusing tokens that bypass 2FA MN3, the one-time probe MN8 and the per-release token check MN9), is documented in [`docs/agents/release.md`](docs/agents/release.md); do MN7 and MN2 before any `v*` tag is pushed.
 
 ### Branch protection ruleset
 
 One ruleset guards `main`. Nothing in this repository verifies that it exists on your GitHub repository; it is server-side state that a maintainer creates by hand. Treat the commands below as the procedure, not as a record that it has been carried out.
+
+Upstream: since spec 0009 revision 3.3 (D18), the upstream maintainer makes these changes on github.com (Settings → Rules → Rulesets), using the JSON below as the reference for each field; the agent's own tools hold no credential with the Administration permission. Derived repositories may run the commands as written.
 
 This subsection sets up the ruleset that guards `main` with required status checks. Without the ruleset, anyone with write access can push directly to `main` or merge a pull request while `test` / `build` / `prose-audit` are red — both of which bypass the CI gates.
 

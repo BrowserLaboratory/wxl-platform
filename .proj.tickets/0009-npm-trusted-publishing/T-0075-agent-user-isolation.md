@@ -312,3 +312,31 @@ Not changed: `docs/agents/workflow.md:87-89` stays generic (upstream-first proce
   only "reported"), F-04 (spec B4 "no tag push" should read "no `v*` tag push", since MN8 (b) pushes a probe tag),
   F-05 (D7's MN1–MN7 range predates MN8, MN9), F-06 (stale `trace:427` pointer; D03 line numbers not pinned to a
   commit; two different B4s), F-07 (zh-TW 「第一張之後的發布 ticket」 is ambiguous).
+
+### 2026-12-12 (stage 5: TP-01 to TP-12 implemented; independent review)
+
+Executor Sonnet 5.5 (medium), reviewer Opus 5.5 (high), frozen rubric, no fix round needed.
+`npx vitest run test/release-docs.test.mjs` in `create-wxl`: 148 passed (117 before); `python3 scripts/verify-project.py`: PASS.
+
+| Row | Red | Green |
+|---|---|---|
+| TP-01 | `IDS` MN1–MN9: the MN8 and MN9 line cases failed (2) | MN8, MN9 rows and paragraphs in `release.md` |
+| TP-02 | the push command and npm's MN3 label failed (2) | RP2 uses `git -c credential.helper= push origin v<V>`; MN3 uses npm's label |
+| TP-03 | none of its own (entries removed from a positive list); its red is TP-05's `gh pr view`, `gh run view` | the 3.2 list loses both; the other twenty-three still found |
+| TP-04 | 18 cases (string 1 counted once, in the 3.0 list): 16 failed, 2 already present | header, controls sentence, "Who holds which credential", RP1, RP2, RP5, RP6, RP7, MN7, F1, F4, F6 |
+| TP-05 | 6 of the excluded strings present (`disallow tokens` already gone after TP-02) | sources github.com only; MN1 on npmjs.com; the tag sentence conditioned on the ruleset; "does not protect" rewritten |
+| TP-06 | no natural red (written after TP-02); shown by mutation: no `-c credential.helper=` → "found 0" | SH11: helper not called, non-zero exit, "terminal prompts disabled"; control calls the helper once; finder fails on 0 and 2, ignores MN8's probe span |
+| TP-07 | regression row | SH01–SH10 unchanged and green |
+| TP-08 | no test | `CHANGELOG.md:92` conditioned on the ruleset (D21); `CONTRIBUTE.md` MN3/MN8/MN9 line and the upstream ruleset sentence |
+| TP-10, TP-12 | mechanical parts red in TP-05, TP-04 | reading parts left for stage 6 |
+| TP-11 | "the ban is inside the Hard rules section" failed | `AGENTS.md` hard rule 7 |
+
+Mutation checks run and restored (files byte-identical afterwards): no `-c credential.helper=` (TP-02, SH11 fail);
+`gh run view` back in RP5 (TP-05); MN3 with `disallow tokens` (TP-02, TP-05); `the agent included` back (TP-05);
+the tag ban moved to `## Reference` (TP-11); each D05 sentence dropped (TP-04); `Tags are never moved or deleted.`
+back (TP-05); a second exact push span (SH11 "found 2"); an extra probe-like span (all pass, as intended).
+
+Deviation from /tdd's order, recorded: TP-03 and TP-06 had no red of their own (reasons above); the reviewer judged
+coverage complete. Review P2, for stage 6: P2-01 D20's retry rule for other `npm whoami` output is not in
+`release.md`; P2-02 the Access Tokens check after MN1's or MN6's exception sign-in is only in F6; P2-03 five list
+items start with two spaces; P2-04 D19's way to recognise RP1's pull request is not in RP2; P2-05 the TDD order above.

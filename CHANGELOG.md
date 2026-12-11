@@ -89,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔒 安全性 (Security)
 
 - create-wxl 改由 `.github/workflows/publish-npm.yml` 發布：推送上游的 `v*` tag 後，CI 確認 commit 在 `main` 上、跑發布閘門，再透過 OIDC 把版本送進 npm 的 staged。 ([#82]、[#84]、[#86])
-- staged 的版本要等上游比對 run 的 commit 與自己讀出的 SHA，並以 2FA 核准後才能安裝；release tag 由兩條 ruleset 保護，不能移動或刪除。發布流程寫在 `docs/agents/release.md`。 ([#88])
+- staged 的版本要等上游比對 run 的 commit 與自己讀出的 SHA，並以 2FA 核准後才能安裝；release tag 由兩條 ruleset 保護，禁止更新與刪除的那條啟用期間，任何憑證都不能移動或刪除 tag，只有 repository 的 admin 先停用或修改它才行，GitHub 會把這項修改列在組織的 audit log。發布流程寫在 `docs/agents/release.md`。 ([#88])
 - 從 3.1.1 起，CI 發布的版本應帶有 provenance，寫明建置它的 repository、workflow、tag 與 commit。在 npmjs.com 的套件頁可以看到 provenance 的內容；`npm view create-wxl@<版本> dist.attestations` 只能確認有沒有 provenance。3.1.0 以前的版本沒有。 ([#86])
 
 [#82]: https://github.com/BrowserLaboratory/wxl-platform/pull/82
