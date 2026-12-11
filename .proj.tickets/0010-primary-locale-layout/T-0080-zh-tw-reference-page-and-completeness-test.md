@@ -560,3 +560,15 @@ locally (`git ls-remote origin 'refs/heads/stage8/*'` prints nothing). The tempo
 `CXPhoenix/wxl-e2e-0010-t0080` is NOT yet deleted: the parent's `gh` token lacks the `delete_repo` scope
 (`gh repo delete` answered "This API operation needs the \"delete_repo\" scope"), so the user deletes it, with
 `wxl-e2e-0010-t0078` and `wxl-e2e-0010-t0079`, or grants the scope.
+
+### 2026-12-11 (parent, epic close-out)
+
+Close-out correction, 2026-12-11. The text above stays as written. These statements in this record are stale or wrong:
+
+1. The S-§4.1 stage 6 row says "the three hunks" (Stage 6 rows). The revision has four.
+2. The Context paragraph "Files shared with T-0079" (and the zh-TW section's matching sentence) says the two tickets are not ordered. T-0079 landed first (`cf00fbd`), then T-0078 (`7a4d6da`), then this ticket (`d6656e2`).
+3. The open items are numbered 1 to 5, 7, 8, 9. There is no item 6.
+4. Open items 1 and 2 still say "(needs the user)". Both were decided on 2026-12-10 under the standing authorization and listed to the user: T-0078 first, and the extra rule `/zh-TW/reference/*  /reference/:splat  302` accepted, with S-§4.1 revised from four rules to five (traceability revision 2.8; see the 2026-12-10 parent entry).
+5. The F13 erratum cites `tests/unit/site/upstream-equality.test.ts:281`. The declaration is at `:282` on `main`.
+6. Open item 5 says the title helper changes ten declarations in seven test files. On `main` at `2d0d7a6`, `git grep -l upstreamOnlyTitle -- tests` lists 12 files (the helper included) and `git grep -n upstreamOnlyTitle -- tests` prints 37 lines.
+7. The quoted authorization line in the 2026-12-10 parent entry carries no path:line.

@@ -131,3 +131,17 @@ CH1（`/` 與 `/en/`，各 12 個字串）：zh-TW 為 `關於 WXL`、`平台統
 **留給收尾的勘誤與工具備註（不影響本票結論）：**
 - traceability 的 VL6 Expected 把「預覽回 not-found 頁」引為 L34，複核指出 404 屬於 L36 的建置輸出；收尾時更正矩陣。
 - F-6 的拋棄式 clone 只複製 `node_modules` 與 `.vitepress/wasm`，缺少 `platform/public/challenge/*/runtime.wasm`；冷啟動跑 `pnpm test:challenges` 前要先 `pnpm challenge:keygen`。之後各票的第 8 階段沿用。
+
+
+## parent 的處置（收尾補記，2026-12-11）
+
+上面「發現與處置」與「重跑的偏離與剩餘缺口」當時一律標「待 parent 處置」。T-0079 的票只處置了 VL4（見上一節「VL4 補跑」）。其餘在 epic 收尾補上處置如下。
+
+- **首輪缺口 1 至 3、5 至 9，重跑缺口 2 至 4、6、7**：都是紀錄格式的缺口，不是產品缺陷。包括 log 沒寫 HEAD 或環境、指令是轉述、CS7 的降冪值與 L27 的 description `lang` 沒有觀察到、hydration 只間接證明。接受，不重跑。理由：T-0080 作為 L 區的最後一張票，已把 VL1 到 VL9 完整重跑一次（T-0080 的 stage 8 一節，票內第 549 至 550 行），沒有任何一列失敗。
+- **首輪缺口 4 與重跑缺口 5 的 VL8／L43 範圍**：VL8 只觀察了 door-is-open 一頁的路徑與 `lang`，L43 要求四個 spec 都要。等使用者在 retrospective「等使用者決定的事」第 3 項選 (A) 或 (B)；選 (B) 要補三次頁面觀察。第 2 次執行時 selected-excerpts 回 503，原因未查明，記錄為已知。
+- **首輪缺口 10**：就是 OQ-030，已記錄為 OQ-030-update-observed。
+- **VL6 的「L34 應為 L36」勘誤**：編號 R211-VL6-L36，由收尾更正矩陣。
+- **F-6 的配方缺少 `pnpm challenge:keygen`**：編號 R211-F6-prereq，由收尾補進配方。
+- **配方的教訓（retrospective「要改的地方」第 13 列）**：第 8 階段的 fixture 題目至少要有一題帶 description，這樣才能觀察 L27 的 description `lang`。
+
+結論：除了待使用者決定的 VL8／L43 範圍，其餘各列結論不變。

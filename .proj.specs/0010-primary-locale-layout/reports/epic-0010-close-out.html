@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epic 0010 收尾證據報告</title>
+<style>
+:root {
+  --bg: #ffffff; --ink: #132022; --soft: #4d6266; --rule: #cfdadb; --wash: #edf3f3;
+  --accent: #0a6068; --infer: #8b5a00; --ext: #5b5f86;
+  --sans: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10191b; --ink: #e3ecec; --soft: #9db1b3; --rule: #2c3c3f; --wash: #18262a;
+    --accent: #74cfc6; --infer: #e2b260; --ext: #b0b4dc;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 var(--sans); }
+main { max-width: 1080px; margin: 0 auto; padding: 48px 20px 96px; }
+header h1 { font-size: 2rem; line-height: 1.25; margin: 0; letter-spacing: .01em; }
+header .sub { font-size: 1.15rem; color: var(--soft); margin: 4px 0 0; }
+header .meta { color: var(--soft); font-size: .9rem; margin: 14px 0 0; max-width: 48em; }
+nav.toc { margin: 22px 0 0; font-size: .92rem; }
+nav.toc a { margin-right: 1.1em; white-space: nowrap; }
+a { color: var(--accent); text-underline-offset: 3px; }
+h2 { font-size: 1.3rem; line-height: 1.35; margin: 64px 0 14px; padding-top: 18px; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.02rem; margin: 30px 0 8px; }
+p, ul, ol { max-width: 48em; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.4em; }
+li { margin-bottom: 7px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--wash); padding: .05em .3em; border-radius: 2px; overflow-wrap: anywhere; }
+.answer { margin-top: 36px; border-top: 4px solid var(--accent); padding-top: 22px; display: grid; gap: 26px 36px; grid-template-columns: 1fr; }
+@media (min-width: 880px) { .answer { grid-template-columns: repeat(3, 1fr); } }
+.answer .lead { font-size: 1.28rem; line-height: 1.4; font-weight: 700; margin: 0 0 8px; }
+.answer p { margin: 0 0 10px; max-width: none; }
+.note { color: var(--soft); font-size: .92rem; }
+.scroll { overflow-x: auto; margin: 0 0 18px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .9rem; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); white-space: nowrap; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.k { white-space: nowrap; font-weight: 600; }
+.ref { font-size: .78em; color: var(--soft); text-decoration: underline dotted; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t { white-space: nowrap; font-weight: 600; }
+.t::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .45em; vertical-align: -.02em; }
+.t-v::before { background: var(--accent); border: 1.5px solid var(--accent); }
+.t-i::before { background: linear-gradient(90deg, var(--infer) 50%, transparent 50%); border: 1.5px solid var(--infer); }
+.t-e::before { border: 1.5px solid var(--ext); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 14px; padding: 0; border: 0; font-size: .92rem; }
+.legend label { cursor: pointer; }
+.legend input { margin-right: .4em; accent-color: var(--accent); }
+#evidence td.eid { white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
+#evidence tr:target td { background: var(--wash); }
+#evidence td:nth-child(2) { min-width: 20em; }
+#evidence td:nth-child(3) { min-width: 20em; }
+ol.ask > li { margin-bottom: 12px; }
+ol.ask .q { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Epic 0010 收尾證據報告</h1>
+  <p class="sub">主語系與語系資料夾版面（primary-locale layout）</p>
+  <p class="meta">2026-12-11　<code>main</code> = <code>2d0d7a6</code>　範圍：T-0076～T-0081 與收尾的串連分析。行號以收尾的 worktree 為準（<code>main</code> <code>2d0d7a6</code> 加上還沒 commit 的收尾變更），所以和回顧引用的行號可能差幾行。</p>
+  <nav class="toc" aria-label="本頁內容">
+    <a href="#delivered">交付</a><a href="#tests">測試</a><a href="#security">安全</a><a href="#cost">代價與缺口</a><a href="#evidence">證據表</a><a href="#not">不主張的事</a><a href="#decide">待決定</a>
+  </nav>
+</header>
+
+<section class="answer" aria-label="結論">
+  <div>
+    <p class="lead">已交付，在 <code>main</code> 上</p>
+    <p>六張票（T-0076～T-0081）的狀態都是 <code>done</code>，各以一個 squash commit 落地；遠端的 <code>main</code> 停在最後一個紀錄 commit <code>2d0d7a6</code>。<a class="ref" href="#e01">E01</a> <a class="ref" href="#e02">E02</a> <a class="ref" href="#e03">E03</a></p>
+  </div>
+  <div>
+    <p class="lead">沒有串連跨越信任邊界</p>
+    <p>收尾的串連分析判定了 34 條候選鏈，結論是沒有一條跨越 spec 具名的信任邊界，沒有因此開票。這個結論大多來自讀程式碼；三項親自查證裡實測了兩項，第三項因為沒有 Windows 機器而沒有做。<a class="ref" href="#e41">E41</a> <a class="ref" href="#e42">E42</a> <a class="ref" href="#e49">E49</a></p>
+  </div>
+  <div>
+    <p class="lead">發布之前，剩下使用者的決定</p>
+    <p>這個 epic 還沒有發布，最新的 tag 仍是 <code>v3.1.1</code>。回顧寫明：使用者回答「不等 T-0075 能不能發布」之前不推 <code>v*</code> tag，而 T-0075 現在是 <code>pending</code>。其餘待決事項在<a href="#decide">最後一節</a>。<a class="ref" href="#e69">E69</a> <a class="ref" href="#e70">E70</a> <a class="ref" href="#e71">E71</a></p>
+  </div>
+</section>
+
+<h2 id="question">這份報告回答什麼</h2>
+<p>epic 0010 交付了什麼、每一項靠什麼證據成立、哪些地方沒有證據。下一次發布會把這個 epic 一次全部帶出去，所以這個答案決定發布的準備能不能開始，以及使用者得先回答哪些問題。<a class="ref" href="#e71">E71</a></p>
+<p>讀法：內文每個事實主張後面的編號連到<a href="#evidence">證據表</a>的一列。我自己在這次工作中讀過檔案或執行過指令的，標「已驗證」。票、審查報告與 parent 筆記裡記錄的執行結果，我只讀了紀錄、沒有重跑，一律標「推論」並寫出是誰的紀錄。GitHub、Cloudflare、git 的行為，只有我直接讀過外部文件的才標「外部」；經紀錄轉述的一律標「推論」。</p>
+
+<h2 id="delivered">交付了什麼</h2>
+
+<h3>版面在 epic 前後的差別</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>項目</th><th>之前（<code>65de8c0</code>）</th><th>之後（<code>2d0d7a6</code>）</th><th>證據</th></tr></thead>
+  <tbody>
+    <tr><td class="k">英文頁</td><td>直接放在 <code>platform/</code> 底下（<code>platform/guide/</code>、<code>platform/challenges.md</code>…）</td><td><code>platform/en/</code></td><td><a class="ref" href="#e05">E05</a></td></tr>
+    <tr><td class="k">繁中頁</td><td><code>platform/zh-TW/</code></td><td><code>platform/zh-TW/</code>，和英文同一層</td><td><a class="ref" href="#e05">E05</a></td></tr>
+    <tr><td class="k">題目宣告</td><td>寫在說明頁的 frontmatter（<code>number</code>、<code>backend</code>、<code>tools</code>…）</td><td><code>platform/challenge/&lt;slug&gt;/challenge.yaml</code>，說明頁只留 <code>title</code>、<code>layout</code>、<code>description</code></td><td><a class="ref" href="#e06">E06</a></td></tr>
+    <tr><td class="k">主語系</td><td>英文在網址根部</td><td>由 <code>range.json</code> 的 <code>primaryLocale</code> 決定；上游沒有 <code>range.json</code>，預設是 <code>zh-TW</code></td><td><a class="ref" href="#e07">E07</a> <a class="ref" href="#e08">E08</a> <a class="ref" href="#e09">E09</a></td></tr>
+    <tr><td class="k">上游的網址</td><td><code>/guide/…</code> 是英文，<code>/zh-TW/guide/…</code> 是繁中</td><td><code>/guide/…</code> 是繁中，英文在 <code>/en/guide/…</code>；在 Cloudflare Pages 上，舊的 <code>/zh-TW/&lt;資料夾&gt;/…</code> 由 <code>_redirects</code> 裡每個資料夾一條的規則轉回根網址</td><td><a class="ref" href="#e08">E08</a> <a class="ref" href="#e38">E38</a></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>六張票，依落地順序</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>順序</th><th>票</th><th>交付</th><th>squash／紀錄 commit</th><th>第 8 階段驗證的表面</th><th>證據檔</th></tr></thead>
+  <tbody>
+    <tr><td class="n">1</td><td class="k">T-0076</td><td>版面切換要用的純模組與搬家 planner；落地時沒有任何東西讀取它們</td><td class="n"><code>040a5ec</code>（#93）<br><code>7f601a1</code>（#94）</td><td>macOS 終端機。這張票沒有瀏覽器表面 <a class="ref" href="#e11">E11</a></td><td>票內的「Stage 8 record」，<code>T-0076:765-775</code></td></tr>
+    <tr><td class="n">2</td><td class="k">T-0077</td><td>版面切換：頁面搬進語系資料夾、題目宣告獨立成 <code>challenge.yaml</code>、主語系由 <code>range.json</code> 決定。T-0059 一併結案</td><td class="n"><code>18fd7a1</code>（#95）<br><code>bba893e</code>（#96）</td><td>終端機（<code>curl</code>、<code>pnpm</code>）與 agent-browser（不是宿主的 Browser panel）。對象是 Cloudflare Pages 預覽 F-1、F-2，GitHub Pages 暫時靶場 F-3（部署兩次），拋棄式 clone F-6 <a class="ref" href="#e12">E12</a></td><td><code>review/stage8-T-0077.md</code></td></tr>
+    <tr><td class="n">3</td><td class="k">T-0079</td><td>清單頁與首頁的字串，在靜態 HTML 與 hydration 之後都用頁面語系。T-0060 一併結案</td><td class="n"><code>cf00fbd</code>（#97）<br><code>ad26d76</code>（#98）</td><td>終端機（<code>curl -s</code>、建置、dev server）與 agent-browser（不是宿主的 Browser panel）。F-1、F-2 預覽，F-3 靶場，F-6 clone <a class="ref" href="#e15">E15</a></td><td><code>review/stage8-T-0079.md</code></td></tr>
+    <tr><td class="n">4</td><td class="k">T-0078</td><td>pre-commit hook：只移出 index 的翻譯資料夾可以 commit、整個未追蹤的語系資料夾會逐一列出、名稱裡的控制字元會跳脫。T-0058 一併結案</td><td class="n"><code>7a4d6da</code>（#99）<br><code>e3f4cd6</code>（#100）</td><td>終端機（<code>curl -sI</code>，以及在拋棄式 clone 裡實際 <code>git commit</code> 讓 hook 執行）與 agent-browser（不是宿主的 Browser panel）。F-1、F-2、F-3 <a class="ref" href="#e16">E16</a></td><td><code>review/stage8-T-0078.md</code></td></tr>
+    <tr><td class="n">5</td><td class="k">T-0080</td><td>匯出格式參考頁的繁中版、只在上游執行的語系完整性測試、被略過的測試在標題寫出理由</td><td class="n"><code>d6656e2</code>（#101）<br><code>f44a364</code>（#102）</td><td>終端機與 agent-browser（不是宿主的 Browser panel）。F-1、F-2、F-3（部署兩次）、F-6 <a class="ref" href="#e17">E17</a></td><td><code>review/stage8-T-0080.md</code></td></tr>
+    <tr><td class="n">6</td><td class="k">T-0081</td><td><code>pnpm range:upgrade</code> 把還在舊版面的靶場搬進語系資料夾</td><td class="n"><code>00dd867</code>（#105）<br><code>2d0d7a6</code>（#106）</td><td>終端機與 agent-browser（不是宿主的 Browser panel）。用發布版 <code>create-wxl@3.0.0</code> 建的靶場與 <code>v3.1.1</code> 的 fork 實際升級；另在 F-1、F-2、F-3、F-6 把 V-B 整組重跑 <a class="ref" href="#e18">E18</a></td><td><code>review/stage8-T-0081.md</code></td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">時間線：2026-11-06 完成第 1 階段的決策，2026-11-15 完成 spec 與拆票，六張票在 2026-11-16 到 2026-12-11 之間落地。<a class="ref" href="#e79">E79</a> <a class="ref" href="#e02">E02</a></p>
+<p class="note">commit 與順序：<a class="ref" href="#e02">E02</a>。各票的範圍：<a class="ref" href="#e09">E09</a> <a class="ref" href="#e10">E10</a>。一併結案的三張舊票，以及中間落地的 epic 0009 的 T-0074：<a class="ref" href="#e04">E04</a>。證據檔存在：<a class="ref" href="#e20">E20</a>。</p>
+
+<h3>第 8 階段各票的結果</h3>
+<ul>
+  <li><strong>T-0076</strong>：兩個測試 suite 與兩個 <code>git</code> 檢查，不主張任何瀏覽器行為。<a class="ref" href="#e11">E11</a></li>
+  <li><strong>T-0077</strong>：open redirect 的關卡 S61 用 19 個輸入觀察，沒有站外的 <code>Location</code>。V-B、VA、V-S、V-Y 各列與 VL3、VL5～VL8 通過；VL1、VL2、VL4、VL9 與 V-U 留給後面的票。<a class="ref" href="#e13">E13</a> <a class="ref" href="#e14">E14</a></li>
+  <li><strong>T-0079</strong>：VL1～VL9 通過。重跑時獨立檢查者對 VL4 的做法不同意，parent 照該列的條件重做後成立。<a class="ref" href="#e15">E15</a></li>
+  <li><strong>T-0078</strong>：V-S1～V-S7 都通過，檢查者沒有不同意。24 項流程偏離與證據缺口由 parent 處置，沒有重跑。<a class="ref" href="#e16">E16</a></li>
+  <li><strong>T-0080</strong>：V-B1～V-B7 與 VL1～VL9 的行為都成立。唯一的 FAIL 是一項額外觀察，原因是指示裡寫錯了預期，不是產品缺陷。另有 10 項流程上的不同意、102 個證據缺口。新規則 <code>/zh-TW/reference/*</code> 的額外關卡用 23 個輸入觀察，沒有站外的 <code>Location</code>。<a class="ref" href="#e17">E17</a></li>
+  <li><strong>T-0081</strong>：V-U1～V-U5 依 revision 2.10 判定成立，V-B1～V-B7 再跑一次也成立。60 列裡有 2 個 executor FAIL，都是 Expected 欄的寫法；沒有改產品、測試或腳本去湊，使用者回覆「同意」後寫成 revision 2.10 的勘誤。另有 13 項流程上的不同意、88 個缺口。沒有發現產品缺陷。<a class="ref" href="#e18">E18</a> <a class="ref" href="#e19">E19</a></li>
+</ul>
+<p>spec 的驗收條件是 AC-1～AC-61，其中第 8 階段的是 AC-55～AC-61。<a class="ref" href="#e21">E21</a> 對照票的紀錄：AC-55、AC-61 由 T-0077 與 T-0080 觀察（T-0081 再跑一次），AC-56、AC-59 由 T-0077，AC-57 由 T-0079 與 T-0080，AC-58 由 T-0077 與 T-0078，AC-60 由 T-0081。<a class="ref" href="#e22">E22</a> 六個票檔裡的核取方塊共 88 個，沒有未勾選的。<a class="ref" href="#e23">E23</a></p>
+
+<h2 id="tests">測試證據</h2>
+<p>下表的數字都取自各票的 coverage report 或落地紀錄，是各票在自己的分支上量到的，不是 <code>main</code> 上的累計，也沒有為這份報告重跑。</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>票</th><th>根目錄 vitest</th><th>create-wxl</th><th>Playwright</th><th>來源</th></tr></thead>
+  <tbody>
+    <tr><td class="k">T-0076</td><td>141 個檔，5050 通過、1 skipped</td><td>39 個檔，855 通過、1 skipped</td><td>沒有記錄</td><td><a class="ref" href="#e24">E24</a></td></tr>
+    <tr><td class="k">T-0077</td><td>154 個檔，6975 通過、1 skipped</td><td>890 通過、1 skipped</td><td>smoke 112 通過；<code>test:challenges</code> 4 通過</td><td><a class="ref" href="#e25">E25</a></td></tr>
+    <tr><td class="k">T-0079</td><td>154 個檔，7410 通過</td><td>890 通過、1 skipped</td><td>smoke 120 通過</td><td><a class="ref" href="#e26">E26</a></td></tr>
+    <tr><td class="k">T-0078</td><td>154 個檔，7302 通過；第 6 階段修正回合後 7312</td><td>890 通過、1 skipped</td><td>smoke 112 通過</td><td><a class="ref" href="#e27">E27</a></td></tr>
+    <tr><td class="k">T-0080</td><td>155 個檔，7505 通過</td><td>有一個與這張票無關的失敗</td><td>smoke 120 通過，其中 2 個不穩、重跑後通過</td><td><a class="ref" href="#e28">E28</a></td></tr>
+    <tr><td class="k">T-0081</td><td>155 個檔，7505 通過</td><td>1088 通過、1 失敗、2 skipped；修正回合後 1095 通過、1 失敗、2 skipped。失敗的是已知的環境案例（<code>run-git.test.mjs</code> 的 win32 案例）</td><td>smoke 122 通過</td><td><a class="ref" href="#e29">E29</a></td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><strong>沒有量測 coverage。</strong>六張票的 coverage report 在「Measured coverage」一欄都寫 not measured，因為沒有安裝 coverage provider；表格改記 mutation 檢查與先紅後綠的紀錄。要不要量測是 OQ-009，仍然 open。<a class="ref" href="#e30">E30</a> <a class="ref" href="#e31">E31</a></li>
+  <li><strong>CI。</strong>每張票最後落地的 PR head 都通過全部 10 個 check。#93 與 #95 的第一次 push 失敗過（上游專用的 guard 案例、prose audit 的 16 個用詞發現），修正後才通過。<a class="ref" href="#e32">E32</a></li>
+  <li><strong>本機略過的案例。</strong>開發機的檔案系統不分大小寫，U57 的案例在本機略過；票的落地紀錄寫它在 CI 的 ubuntu job 執行並通過。<a class="ref" href="#e33">E33</a></li>
+</ul>
+
+<h2 id="security">安全</h2>
+
+<h3>第 7 階段：各票的候選與成立的發現</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>審查</th><th>候選</th><th>成立</th><th>處置</th><th>審查讀的樹</th></tr></thead>
+  <tbody>
+    <tr><td class="k">T-0076 的 spec 預檢</td><td class="n">19</td><td class="n">1（Low）</td><td>程式碼還沒寫就改成 D144</td><td>只有 spec 文字</td></tr>
+    <tr><td class="k">T-0076</td><td class="n">16</td><td class="n">1（SR-1，Low）</td><td>依 D145 修正 <a class="ref" href="#e36">E36</a></td><td><code>a2ac5b6</code> 加工作樹</td></tr>
+    <tr><td class="k">T-0077</td><td class="n">56</td><td class="n">1（SR-1，Medium）</td><td>Cloudflare Pages 上的 open redirect。使用者選了依構造就安全的規則，在 <code>de88bfb</code> 修正（D154）<a class="ref" href="#e37">E37</a></td><td><code>ad623ed</code></td></tr>
+    <tr><td class="k">T-0078</td><td class="n">8</td><td class="n">0</td><td>無</td><td><code>8b96262</code>，第 6 階段修正回合之前</td></tr>
+    <tr><td class="k">T-0079</td><td class="n">2</td><td class="n">0</td><td>無</td><td><code>ed83a69</code>，修正回合之前</td></tr>
+    <tr><td class="k">T-0080</td><td class="n">7</td><td class="n">0</td><td>無</td><td><code>e02ad2f</code>，修正回合之前</td></tr>
+    <tr><td class="k">T-0081</td><td class="n">15</td><td class="n">0</td><td>無</td><td><code>128bfaf</code>，修正回合之前</td></tr>
+  </tbody>
+</table>
+</div>
+<p>六份第 7 階段報告合計 104 個候選，成立 2 項，票的紀錄寫兩項都已修正；預檢另有 19 個候選、成立 1 項。<a class="ref" href="#e34">E34</a> <a class="ref" href="#e35">E35</a> <a class="ref" href="#e36">E36</a> <a class="ref" href="#e37">E37</a> T-0077 的 SR-1 是 parent 在本機的 Pages runtime（<code>wrangler pages dev</code>）重現的，不是在 Cloudflare 的 edge。<a class="ref" href="#e37">E37</a> 現在 <code>main</code> 上的 <code>_redirects</code> 已經沒有 <code>/zh-TW/*  /:splat</code> 這條規則，剩下的三條 splat 規則，目標都以固定的資料夾名稱開頭。<a class="ref" href="#e38">E38</a></p>
+<p>T-0078～T-0081 四張票的第 7 階段，讀的是第 6 階段修正回合之前的樹。<a class="ref" href="#e39">E39</a> 收尾時把這些修正在 <code>main</code> 上的版本重讀了一次：沒有缺陷，也沒有被削弱的控制。限制是補讀的檔案清單來自各報告，不是擷取的 diff，而且沒有另外安排獨立的 delta 安全審查。<a class="ref" href="#e40">E40</a></p>
+
+<h3>串連分析</h3>
+<p>分析把第 7 階段的全部候選、各報告留給收尾的觀察與涵蓋限制當輸入，共 152 筆，分四關：兩位 reviewer 找候選串連，每個候選各交給一位獨立的 challenger 嘗試反駁，一位 reviewer 做完整性檢查，再由四位 reviewer 補讀漏掉的 61 項輸入。候選串連共 34 條。<a class="ref" href="#e41">E41</a></p>
+<p>結論：沒有串連跨越 spec 具名的信任邊界，不開票。<a class="ref" href="#e42">E42</a> 第二關只把一條（BB-1）判為跨越，經 V-1 與完整性檢查更正為「在測試的形式下不跨越」。<a class="ref" href="#e43">E43</a> 另有一條（BA-1：老師把 hook 或升級報告印出的名稱貼進 shell）留給使用者裁定；分析寫明，如果使用者裁定它在威脅模型內而且構成跨越，要在 epic 結案前開票。<a class="ref" href="#e51">E51</a></p>
+
+<h3>parent 的三項親自查證</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>查什麼</th><th>結果</th><th>對判定的影響</th><th>沒有做到的</th></tr></thead>
+  <tbody>
+    <tr><td class="k">V-1</td><td>帶 diff3 衝突標記的檔案，交給 <code>yaml</code> 預設的 <code>parse()</code></td><td>丟出 <code>MULTILINE_IMPLICIT_KEY</code>，stderr 是空的。對照組：同一行不帶標記時，會把含原始 ESC 與 BEL 的來源行印到終端機</td><td>BB-1 改判為在測試的形式下不跨越。不帶標記的那個出口是 T-0077 已記錄、已接受的殘留</td><td>只測了一種衝突檔的形式 <a class="ref" href="#e44">E44</a></td></tr>
+    <tr><td class="k">V-2</td><td>在 APFS（不分大小寫）上，兩個只差特殊字元的檔名是不是同一個檔案</td><td><code>maſ.md</code>／<code>mas.md</code> 是同一個檔案，<code>straße.md</code>／<code>strasse.md</code> 是同一個，<code>dıa.md</code>／<code>dia.md</code> 是兩個，<code>Guide.md</code>／<code>guide.md</code> 是同一個 <a class="ref" href="#e45">E45</a></td><td>升級的 RC3 用 <code>normalize('NFC').toLowerCase()</code> 當摺疊鍵，它把前三組都判為不同（<a class="ref" href="#e46">E46</a>）；配合 V-2 在 APFS 上的量測（<a class="ref" href="#e45">E45</a>），可以推得它比 APFS 的摺疊窄。兩個只差 <code>ſ</code> 或 <code>ß</code> 的目的地不會被擋下，step 9 的 <code>rename</code> 可能無聲覆寫其中一個。<a class="ref" href="#e47">E47</a> <a class="ref" href="#e48">E48</a> 判定：成立、影響窄、不跨越信任邊界；候選票 CT-08</td><td>沒有用真實的升級跑過；無聲覆寫的完整流程是推論 <a class="ref" href="#e45">E45</a> <a class="ref" href="#e48">E48</a></td></tr>
+    <tr><td class="k">V-3</td><td>Windows 上的反斜線路徑與 <code>core.protectNTFS</code></td><td>沒有查證：沒有 Windows 機器</td><td>BA-15 從「已反駁」改為「只在非預設的 git 設定下成立」，依據是 git 的預設值；縱深防禦交使用者裁定</td><td>整項 <a class="ref" href="#e49">E49</a> <a class="ref" href="#e50">E50</a></td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note">V-1、V-2 的檔案系統與終端機結果是 parent 的查證，這次沒有重做。我自己確認的只有程式這一半：摺疊鍵的那兩行，以及同一個運算式對四組檔名的結果。<a class="ref" href="#e46">E46</a></p>
+
+<h2 id="cost">代價與已知缺口</h2>
+
+<h3>交付帶著的缺口</h3>
+<ol>
+  <li><strong>跨版面升級之後、stage 之前，轉址相關的測試是紅的。</strong>第 8 階段重現過：建置 exit 0，接著 <code>pnpm test --run</code> 以 8 個失敗 exit 1；把變更 stage 之後轉綠。原因是這些測試從 git 的 index 讀題目、頁面與主語系，而升級不會 stage 任何東西。票把它記為老師看得到、嚴重度低的缺口，建議不改升級報告 R4 的文字。<a class="ref" href="#e52">E52</a> 收尾變更在兩份 README 的 <code>pnpm test</code> 一列補了說明。<a class="ref" href="#e53">E53</a></li>
+  <li><strong>OQ-030 還開著。</strong>靶場架在帶 base 的位址（GitHub Pages 的 <code>/&lt;repo&gt;/</code>）時，執行期用還帶著 base 的路徑判斷語系，介面字串會出現另一個語言。第 8 階段在 F-3 的瀏覽器觀察到三次；路由、位址與靜態內容都正確，T-0077 的 F-1（Cloudflare，base 是 <code>/</code>）沒有發生。下一步是候選票 CT-01。<a class="ref" href="#e54">E54</a> <a class="ref" href="#e55">E55</a></li>
+  <li><strong>22 張候選票，一張都沒有開。</strong>先看 CT-14（high）：2026-12-11 預設分支有 142 個 Dependabot 警告（1 critical、87 high、39 moderate、15 low），而 repository 沒有 <code>.github/dependabot.yml</code>。接著是兩張 medium：CT-01（上一項），以及 CT-10（<code>pnpm create:challenge --backend flask</code> 剛產生的題目，第一次 commit 就被 hook 拒絕）。其餘是 low 或 none；串連分析列為安全相關的是 CT-05、CT-07、CT-08、T0076-followups-open，以及 BA-9（<code>fork:init --rebrand</code> 會改 <code>wxl-locale</code> 卻不改 IndexedDB 的 <code>challenge-tools</code>，收尾已補進回顧的候選票表）。<a class="ref" href="#e87">E87</a> <a class="ref" href="#e56">E56</a> <a class="ref" href="#e57">E57</a> <a class="ref" href="#e58">E58</a></li>
+</ol>
+
+<h3>證據的限制</h3>
+<ul>
+  <li><strong>串連分析沒有在 Windows 上查證。</strong>V-3 沒有查證；NTFS 的摺疊、<code>core.protectNTFS</code>、<code>core.symlinks=false</code> 都是推論。CI 的 <code>windows-latest</code> job 有跑 create-wxl 的測試，但第 6 階段記錄的連結案例在那裡全部 skip。<a class="ref" href="#e59">E59</a></li>
+  <li><strong>Cloudflare 的行為，每張票只觀察過一次。</strong>edge 把 <code>/zh-TW/guide//evil.example</code> 答成 <code>Location: /guide/evil.example</code>（斜線被合併），和本機的 wrangler 不同；同源靠的是 D154 的構造，不是這次觀察。<a class="ref" href="#e60">E60</a> <code>..%2F</code> 這個輸入，以及 <code>platform/public/zh-TW/guide/</code> 底下的靜態檔，還沒有在部署上觀察過（OQ-037）。<a class="ref" href="#e61">E61</a></li>
+  <li><strong>第 7 階段讀的是修正回合之前的樹。</strong>收尾補讀過，但清單來自報告，也沒有獨立的 delta 審查（見上一節）。<a class="ref" href="#e39">E39</a> <a class="ref" href="#e40">E40</a></li>
+  <li><strong>串連分析大多是讀程式碼。</strong>除了 V-1、V-2，判定都沒有執行過。<a class="ref" href="#e42">E42</a> <code>main</code> 的 required status check 與 Cloudflare 的 build command 不在 repository 裡，沒有查。<a class="ref" href="#e68">E68</a></li>
+  <li><strong>第 8 階段的原始紀錄不在 Git 裡。</strong>逐列的 log 與截圖只留在本機被 gitignore 的 <code>.proj.handoffs/</code>；<code>review/</code> 裡的報告是摘要與判定。<a class="ref" href="#e62">E62</a> <a class="ref" href="#e63">E63</a></li>
+  <li><strong>品質項目沒有處理完。</strong>T-0077 的第 6 階段有 469 項發現，其中 229 項屬 quality-only，沒有在票內處理。<a class="ref" href="#e64">E64</a></li>
+  <li><strong>spec 的文字落後。</strong><code>spec.en.md</code> 的檔頭仍寫 revision 2.5，traceability 已到 2.11。串連分析列出 13 項 spec 文字和 <code>main</code> 不一致的地方，只列出，沒有改 spec。<a class="ref" href="#e65">E65</a> <a class="ref" href="#e66">E66</a></li>
+  <li><strong>已接受的殘留。</strong>回顧另外列了九項，影響都很窄。<a class="ref" href="#e67">E67</a></li>
+</ul>
+
+<h3>收尾變更與外部清理</h3>
+<ul>
+  <li>收尾變更共 15 個路徑（不含這份報告）：串連分析、回顧、OPEN-QUESTIONS、traceability、四張票與三份審查報告的補記，以及兩份 README、GLOSSARY、CONTRIBUTE。沒有新票。加上這份報告本身，共 16 個路徑。<a class="ref" href="#e78">E78</a></li>
+  <li>OQ-024（繁體中文成為根語系）改為 closed；OQ-033～OQ-038 是新條目。<a class="ref" href="#e75">E75</a> traceability 的 revision 2.11 只有各列的勘誤，沒有新的 D 編號，也沒有產品變更；B89 要求的七項 release note 輸入寫在回顧。<a class="ref" href="#e76">E76</a> <a class="ref" href="#e77">E77</a></li>
+  <li>origin 上已經沒有 <code>stage8/*</code> 分支。<a class="ref" href="#e72">E72</a> 四個暫時的公開 repository 由使用者刪除，parent 之後逐一查詢都回 HTTP 404。<a class="ref" href="#e73">E73</a> <code>CXPhoenix/wxl-e2e-0007</code> 與 Cloudflare Pages 上的預覽部署沒有刪，等使用者決定。<a class="ref" href="#e74">E74</a></li>
+</ul>
+
+<h2 id="evidence">證據表</h2>
+<p>來源的寫法：<code>T-00NN:行</code> 指 <code>.proj.tickets/0010-primary-locale-layout/</code> 底下那張票；<code>review/…</code>、<code>retrospective.md</code>、<code>traceability.md</code>、<code>spec.en.md</code> 在 <code>.proj.specs/0010-primary-locale-layout/</code>；<code>OPEN-QUESTIONS.md</code> 在 <code>.proj.specs/</code>。<code>parent-notes.md</code> 是 <code>.proj.handoffs/orchestrator/e0010-close/parent-notes.md</code>，只在本機、被 gitignore，從 repository 查不到；能配上已 commit 的來源時都一併列出。指令都在收尾的 worktree 執行（HEAD <code>2d0d7a6</code>）。</p>
+<fieldset class="legend">
+  <label><input type="checkbox" value="v" checked><span class="t t-v">已驗證</span>：這次讀了檔案或執行了指令（<span id="cv">42</span> 列）</label>
+  <label><input type="checkbox" value="i" checked><span class="t t-i">推論</span>：取自紀錄或由已驗證的事實推得，沒有重做（<span id="ci">45</span> 列）</label>
+  <label><input type="checkbox" value="e" checked><span class="t t-e">外部</span>：這次直接讀過的外部文件（<span id="ce">0</span> 列）</label>
+</fieldset>
+<div class="scroll">
+<table id="evidence">
+  <thead><tr><th>#</th><th>主張</th><th>來源</th><th>層級</th></tr></thead>
+  <tbody>
+    <tr id="e01" data-t="v"><td class="eid">E01</td><td>六張票的 frontmatter 都是 <code>status: done</code></td><td><code>grep -n '^status:' .proj.tickets/0010-primary-locale-layout/*.md</code>，六個檔都在 <code>:5</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e02" data-t="v"><td class="eid">E02</td><td>六個 squash commit 與六個紀錄 commit 依表中的順序在 <code>main</code> 上，每個 commit 只有一個 parent；squash commit 的日期是 2026-11-16、11-22、12-09、12-10、12-10、12-11</td><td><code>git log --format='%h %p %ad %s' --date=short 65de8c0..HEAD</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e03" data-t="v"><td class="eid">E03</td><td>遠端的 <code>main</code> 是 <code>2d0d7a6</code></td><td><code>git ls-remote origin refs/heads/main</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e04" data-t="v"><td class="eid">E04</td><td>T-0058、T-0059、T-0060 的狀態是 <code>done</code>；epic 0009 的 T-0074（<code>e1cc055</code>、<code>ca9aba1</code>）在 T-0080 與 T-0081 之間落地</td><td>三張舊票與 T-0074 的 frontmatter <code>:5</code>；E02 的 <code>git log</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e05" data-t="v"><td class="eid">E05</td><td>epic 之前英文頁直接在 <code>platform/</code> 底下、繁中頁在 <code>platform/zh-TW/</code>；現在有 <code>platform/en/</code> 與 <code>platform/zh-TW/</code>，四題各有 <code>platform/challenge/&lt;slug&gt;/challenge.yaml</code></td><td><code>git ls-tree --name-only 65de8c0 platform/</code>；<code>ls platform platform/en platform/zh-TW platform/challenge/*/challenge.yaml</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e06" data-t="v"><td class="eid">E06</td><td>以 door-is-open 為例：epic 之前宣告的 key 寫在說明頁的 frontmatter，現在在 <code>challenge.yaml</code>，說明頁只留 <code>title</code>、<code>layout</code>、<code>description</code></td><td><code>git show 65de8c0:platform/challenge/door-is-open/index.md</code>；<code>platform/en/challenge/door-is-open/index.md:1-5</code>；<code>platform/challenge/door-is-open/challenge.yaml:1-11</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e07" data-t="v"><td class="eid">E07</td><td>上游的根目錄沒有 <code>range.json</code>；預設的主語系是 <code>zh-TW</code></td><td><code>ls range.json</code>（不存在）；<code>.vitepress/locales.ts:9</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e08" data-t="i"><td class="eid">E08</td><td>上游的根網址現在是繁體中文，英文在 <code>/en/</code> 底下</td><td><code>T-0077:13-15</code>；<code>retrospective.md:24</code>、<code>:86</code>；之前英文是根語系：<code>OPEN-QUESTIONS.md:984-986</code>。這次沒有開部署後的頁面</td><td><span class="t t-i">推論</span>（ticket 與回顧的紀錄）</td></tr>
+    <tr id="e09" data-t="v"><td class="eid">E09</td><td>各票的交付範圍如表中所寫</td><td>各票的 Context：<code>T-0076:11-15</code>、<code>T-0077:11-17</code>、<code>T-0078:11-22</code>、<code>T-0079:11-22</code>、<code>T-0080:11-22</code>、<code>T-0081:11-22</code>；E02 的 commit 標題</td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e10" data-t="v"><td class="eid">E10</td><td>繁中參考頁與語系完整性測試的檔案存在</td><td><code>ls platform/zh-TW/reference/</code>；<code>ls tests/unit/site/locale-completeness.test.ts</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e11" data-t="i"><td class="eid">E11</td><td>T-0076 的第 8 階段只在 macOS 終端機執行（兩個 suite、兩個 <code>git</code> 檢查），沒有瀏覽器表面</td><td><code>T-0076:767-775</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e12" data-t="i"><td class="eid">E12</td><td>T-0077 第 8 階段的表面與 fixture：終端機與 agent-browser；F-1、F-2 是 Cloudflare Pages 預覽，F-3 是 GitHub Pages 靶場（部署兩次），F-6 是拋棄式 clone；每組由 executor 執行、另一個 agent 獨立判定</td><td><code>T-0077:3574-3580</code>；<code>review/stage8-T-0077.md:13-24</code></td><td><span class="t t-i">推論</span>（ticket 與 stage 8 報告的紀錄）</td></tr>
+    <tr id="e13" data-t="i"><td class="eid">E13</td><td>T-0077 的 S61：19 個輸入，沒有站外的 <code>Location</code></td><td><code>T-0077:3581-3582</code>；<code>review/stage8-T-0077.md:30</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e14" data-t="i"><td class="eid">E14</td><td>T-0077 通過的列，以及沒有在這張票跑的列（VL1、VL2、VL4、VL9、V-U1～V-U5）</td><td><code>T-0077:3583-3585</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e15" data-t="i"><td class="eid">E15</td><td>T-0079：VL1～VL9 通過；表面是終端機與 agent-browser，對象是 F-1、F-2、F-3、F-6；VL4 的做法由 parent 重做後成立</td><td><code>review/stage8-T-0079.md:14-23</code>（表面是 agent-browser）；<code>T-0079:261-288</code>、<code>:475-482</code>（結果。票的表格把列的類型寫成 Browser panel）</td><td><span class="t t-i">推論</span>（ticket 與 stage 8 報告的紀錄）</td></tr>
+    <tr id="e16" data-t="i"><td class="eid">E16</td><td>T-0078：V-S1～V-S7 都通過，檢查者沒有不同意；表面是終端機與 agent-browser，對象是 F-1、F-2、F-3 與 F-2 的拋棄式 clone；24 項偏離與缺口由 parent 處置，沒有重跑；hook 在拋棄式 clone 裡以實際的 <code>git commit</code> 執行</td><td><code>T-0078:199-215</code>、<code>:410-416</code>；<code>review/stage8-T-0078.md:13-24</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e17" data-t="i"><td class="eid">E17</td><td>T-0080：行為都成立；一個 FAIL 來自寫錯的預期；10 項流程上的不同意、102 個缺口；額外關卡 23 個輸入、沒有站外；瀏覽器是 agent-browser，不是宿主的 Browser panel</td><td><code>T-0080:261-291</code>、<code>:540-551</code>；<code>review/stage8-T-0080.md:25</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e18" data-t="i"><td class="eid">E18</td><td>T-0081：V-U 用 <code>create-wxl@3.0.0</code> 建的靶場與 <code>v3.1.1</code> 的 fork；60 列、2 個 FAIL、13 項流程上的不同意、88 個缺口；沒有產品缺陷；瀏覽器是 agent-browser；V-B1～V-B7 在 F-1、F-2、F-3、F-6 重跑也成立</td><td><code>T-0081:495-518</code>、<code>:1228-1230</code>、<code>:497</code>；<code>review/stage8-T-0081.md:19-20</code>、<code>:33</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e19" data-t="i"><td class="eid">E19</td><td>兩列的 Expected 不成立時沒有改產品、測試或腳本；使用者回覆「同意」後寫成 revision 2.10 的勘誤</td><td><code>T-0081:1214</code>、<code>:1220</code>；<code>traceability.md:3647</code></td><td><span class="t t-i">推論</span>（ticket 與 traceability 的紀錄）</td></tr>
+    <tr id="e20" data-t="v"><td class="eid">E20</td><td><code>review/</code> 底下有 T-0077～T-0081 的 stage 8 報告；T-0076 的紀錄是票裡的一節</td><td><code>ls .proj.specs/0010-primary-locale-layout/review/</code>；<code>T-0076:765</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e21" data-t="v"><td class="eid">E21</td><td>spec 的驗收條件編號從 AC-1 到 AC-61；第 8 階段的是 AC-55～AC-61</td><td><code>spec.en.md:431</code>、<code>:795-847</code>；<code>grep -o 'AC-[0-9]*' spec.en.md | sort -u</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e22" data-t="i"><td class="eid">E22</td><td>AC-55～AC-61 各由哪張票的第 8 階段觀察</td><td><code>spec.en.md:795-847</code> 各條列出的 V 列，對照 <code>T-0077:3583</code>、<code>T-0078:212</code>、<code>T-0079:288</code>、<code>T-0080:550-551</code>、<code>T-0081:1230</code></td><td><span class="t t-i">推論</span>（由 spec 與 ticket 的紀錄對照推得）</td></tr>
+    <tr id="e23" data-t="v"><td class="eid">E23</td><td>六個票檔的核取方塊共 88 個（10、40、6、13、6、13），沒有未勾選的</td><td><code>grep -c '^- \[x\]'</code> 與 <code>grep -c '^- \[ \]'</code>，六個票檔</td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e24" data-t="i"><td class="eid">E24</td><td>T-0076 的測試數字</td><td><code>T-0076:214</code>、<code>:772-773</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄，沒有重跑）</td></tr>
+    <tr id="e25" data-t="i"><td class="eid">E25</td><td>T-0077 的測試數字</td><td><code>T-0077:3188</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e26" data-t="i"><td class="eid">E26</td><td>T-0079 的測試數字</td><td><code>T-0079:387</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e27" data-t="i"><td class="eid">E27</td><td>T-0078 的測試數字</td><td><code>T-0078:294</code>、<code>:166</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e28" data-t="i"><td class="eid">E28</td><td>T-0080 的測試數字</td><td><code>T-0080:409</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e29" data-t="i"><td class="eid">E29</td><td>T-0081 的測試數字與那一個已知的環境失敗</td><td><code>T-0081:963-966</code>、<code>:1185</code></td><td><span class="t t-i">推論</span>（同上）</td></tr>
+    <tr id="e30" data-t="v"><td class="eid">E30</td><td>六份 coverage report 的「Measured coverage」都寫 not measured，理由是沒有安裝 coverage provider，表格改填 mutation 檢查與先紅後綠的紀錄</td><td><code>T-0076:230-233</code>；<code>T-0077:3184</code>；<code>T-0078:298</code>、<code>:307</code>；<code>T-0079:391</code>；<code>T-0080:413</code>；<code>T-0081:988</code>；<code>retrospective.md:61</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e31" data-t="v"><td class="eid">E31</td><td>OQ-009（要不要量測 coverage）的狀態是 open</td><td><code>OPEN-QUESTIONS.md:386-389</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e32" data-t="i"><td class="eid">E32</td><td>每張票最後的 PR head 都通過 10 個 check；#93 與 #95 的第一次 push 失敗</td><td><code>T-0076:789-791</code>；<code>T-0077:3652-3654</code>；<code>T-0078:420-421</code>；<code>T-0079:487-488</code>；<code>T-0080:555-556</code>；<code>T-0081:1260-1261</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄；GitHub 上的結果沒有重查）</td></tr>
+    <tr id="e33" data-t="i"><td class="eid">E33</td><td>U57 需要分大小寫檔案系統的案例，在 CI 的 ubuntu job 執行並通過</td><td><code>T-0081:1262-1266</code>；<code>parent-notes.md:15</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e34" data-t="v"><td class="eid">E34</td><td>T-0076 的 spec 預檢：19 個候選、1 項成立（Low），審的只有 spec 文字，結果採納為 D144</td><td><code>review/security-T-0076-spec.md:15</code>、<code>:30-32</code>；<code>review/security-T-0076.md:3</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e35" data-t="v"><td class="eid">E35</td><td>六份第 7 階段報告的候選數與成立數：16／1、56／1、8／0、2／0、7／0、15／0，合計 104／2；T-0076 讀 <code>a2ac5b6</code> 加工作樹，T-0077 讀 <code>ad623ed</code></td><td><code>review/security-T-0076.md:10</code>、<code>:17-18</code>、<code>:35</code>、<code>:42</code>；<code>-T-0077.md:8</code>、<code>:30</code>、<code>:38</code>；<code>-T-0078.md:16</code>、<code>:23</code>；<code>-T-0079.md:27</code>；<code>-T-0080.md:20</code>、<code>:27</code>；<code>-T-0081.md:19</code>、<code>:26</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e36" data-t="i"><td class="eid">E36</td><td>T-0076 的 SR-1 已依 D145 修正</td><td><code>T-0076:402</code>。這次沒有重讀修正後的程式</td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e37" data-t="i"><td class="eid">E37</td><td>T-0077 的 SR-1：parent 在本機的 <code>wrangler pages dev</code> 重現，不是 Cloudflare 的 edge；使用者選了規則的形式，在 <code>de88bfb</code> 修正（D154）</td><td><code>T-0077:3394-3400</code>；<code>review/security-T-0077.md:38-41</code></td><td><span class="t t-i">推論</span>（ticket 與報告的紀錄）</td></tr>
+    <tr id="e38" data-t="v"><td class="eid">E38</td><td><code>main</code> 上的 <code>_redirects</code> 沒有 <code>/zh-TW/*  /:splat</code>；三條 splat 規則的目標是 <code>/challenge/:splat</code>、<code>/guide/:splat</code>、<code>/reference/:splat</code></td><td><code>grep -n splat platform/public/_redirects</code> → <code>:73</code>、<code>:75</code>、<code>:76</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e39" data-t="i"><td class="eid">E39</td><td>T-0078～T-0081 的第 7 階段讀的是第 6 階段修正回合之前的樹（<code>8b96262</code>、<code>ed83a69</code>、<code>e02ad2f</code>、<code>128bfaf</code>）</td><td><code>review/security-T-0078.md:6-8</code>；<code>-T-0079.md:7-8</code>；<code>-T-0080.md:6</code>、<code>:12</code>；<code>-T-0081.md:6</code>、<code>:11</code></td><td><span class="t t-i">推論</span>（報告自述）</td></tr>
+    <tr id="e40" data-t="i"><td class="eid">E40</td><td>收尾補讀修正回合的變更：沒有缺陷，沒有被削弱的控制；清單來自報告，不是擷取的 diff；沒有另排獨立的 delta 安全審查</td><td><code>review/chain-analysis.md:95</code>；<code>retrospective.md:37</code>、<code>:204</code>；<code>parent-notes.md:26</code></td><td><span class="t t-i">推論</span>（串連分析與 parent 的紀錄）</td></tr>
+    <tr id="e41" data-t="v"><td class="eid">E41</td><td>串連分析寫明的輸入與方法：152 筆輸入、四關、補讀 61 項、34 個候選</td><td><code>review/chain-analysis.md:21</code>、<code>:40-43</code>、<code>:81</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e42" data-t="i"><td class="eid">E42</td><td>沒有串連跨越 spec 具名的信任邊界，不開票</td><td><code>review/chain-analysis.md:81</code>、<code>:192</code>。分析自己的限制：除了 V-1、V-2，判定都來自讀程式碼（<code>:92</code>）</td><td><span class="t t-i">推論</span>（分析的判定，沒有重做）</td></tr>
+    <tr id="e43" data-t="i"><td class="eid">E43</td><td>第二關只把 BB-1 判為跨越，經 V-1 與完整性檢查更正</td><td><code>review/chain-analysis.md:85</code>、<code>:141</code></td><td><span class="t t-i">推論</span>（串連分析的紀錄）</td></tr>
+    <tr id="e44" data-t="i"><td class="eid">E44</td><td>V-1 的結果與它只測了一種衝突檔形式</td><td><code>review/chain-analysis.md:54</code>、<code>:129</code>；<code>parent-notes.md:19</code></td><td><span class="t t-i">推論</span>（parent 的查證，沒有重做）</td></tr>
+    <tr id="e45" data-t="i"><td class="eid">E45</td><td>V-2 在 APFS 上的四組量測結果；沒有用真實的升級跑過</td><td><code>review/chain-analysis.md:55</code>；<code>parent-notes.md:20</code></td><td><span class="t t-i">推論</span>（parent 的查證，沒有重做）</td></tr>
+    <tr id="e46" data-t="v"><td class="eid">E46</td><td>RC3 的摺疊鍵是 <code>normalize('NFC').toLowerCase()</code>；它把 <code>maſ</code>／<code>mas</code>、<code>straße</code>／<code>strasse</code>、<code>dıa</code>／<code>dia</code> 判為不同，把 <code>Guide</code>／<code>guide</code> 判為相同</td><td><code>create-wxl/src/layout-move-range.mjs:186</code>、<code>:216</code>；<code>node -e</code> 把同一個運算式套在四組檔名上，印出 false、false、false、true</td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e47" data-t="v"><td class="eid">E47</td><td>step 9 先寫暫存檔再 <code>rename(tmp, dest)</code>；<code>flag: 'wx'</code> 只用在暫存檔</td><td><code>create-wxl/src/merge-apply.mjs:189-194</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e48" data-t="i"><td class="eid">E48</td><td>兩個只差 <code>ſ</code> 或 <code>ß</code> 的目的地，其中一個會被無聲覆寫，報告仍列出兩個</td><td>由 E45、E46、E47 推得；<code>review/chain-analysis.md:105</code> 自己寫「完整流程是推論」</td><td><span class="t t-i">推論</span></td></tr>
+    <tr id="e49" data-t="i"><td class="eid">E49</td><td>V-3 沒有查證（沒有 Windows 機器）；BA-15 改為「只在非預設的 git 設定下成立」</td><td><code>review/chain-analysis.md:56</code>、<code>:146</code>；<code>parent-notes.md:21</code></td><td><span class="t t-i">推論</span>（parent 的紀錄）</td></tr>
+    <tr id="e50" data-t="i"><td class="eid">E50</td><td>git 預設開啟 <code>core.protectNTFS</code></td><td>這份報告沒有查 git 的設定文件（git-config），沿用 <code>review/chain-analysis.md:56</code> 的說法</td><td><span class="t t-i">推論</span>（串連分析的紀錄，沒有查證）</td></tr>
+    <tr id="e51" data-t="v"><td class="eid">E51</td><td>串連分析把 BA-1 留給使用者裁定，並寫明裁定為跨越時要在 epic 結案前開票</td><td><code>review/chain-analysis.md:86</code>、<code>:199</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e52" data-t="i"><td class="eid">E52</td><td>跨版面升級之後、stage 之前，轉址相關的測試是紅的（建置 exit 0，測試 8 個失敗），stage 之後轉綠；票建議不改 R4</td><td><code>T-0081:1212</code>、<code>:1218</code>、<code>:1241</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄，沒有重現）</td></tr>
+    <tr id="e53" data-t="v"><td class="eid">E53</td><td>收尾變更在兩份 README 的 <code>pnpm test</code> 一列補了「先建置」與「轉址測試讀的是 git index」的說明</td><td><code>git diff -- README.md README.en.md</code>；<code>README.md:77</code>、<code>README.en.md:77</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e54" data-t="v"><td class="eid">E54</td><td>OQ-030 的狀態是 open，內容是執行期用帶 base 的路徑判斷語系</td><td><code>OPEN-QUESTIONS.md:1197-1210</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e55" data-t="i"><td class="eid">E55</td><td>OQ-030 在 F-3 的瀏覽器觀察到三次（T-0077、T-0079、T-0080）；路由與位址正確；T-0077 的 F-1（Cloudflare，base 是 <code>/</code>）沒有發生</td><td><code>OPEN-QUESTIONS.md:1228-1239</code>；<code>T-0077:3589-3592</code></td><td><span class="t t-i">推論</span>（stage 8 的紀錄）</td></tr>
+    <tr id="e56" data-t="v"><td class="eid">E56</td><td>回顧列出 22 張候選票（收尾補上 BA-9 之後），這個 PR 一張都沒開；CT-14 是 high，CT-01、CT-10 是 medium，其餘 low 或 none</td><td><code>retrospective.md:114</code>、<code>:118-139</code>（含補進的 BA-9 列）；<code>git status --short</code>（<code>.proj.tickets/</code> 底下沒有新檔）</td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e57" data-t="i"><td class="eid">E57</td><td>2026-12-11 預設分支有 142 個 Dependabot 警告（1 critical、87 high、39 moderate、15 low）</td><td>GitHub 的回報，經 parent 轉述：<code>parent-notes.md:16</code>；<code>retrospective.md:118</code>。這次沒有重查</td><td><span class="t t-i">推論</span>（parent 轉述 GitHub 的回報，沒有重查）</td></tr>
+    <tr id="e58" data-t="v"><td class="eid">E58</td><td>repository 沒有 <code>.github/dependabot.yml</code></td><td><code>ls .github/dependabot.yml</code>（不存在）；<code>ls .github</code> 只有 <code>actions</code>、<code>workflows</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e59" data-t="i"><td class="eid">E59</td><td>Windows 沒有執行過；相關行為都是推論；連結案例在 <code>windows-latest</code> 全部 skip</td><td><code>review/chain-analysis.md:93</code></td><td><span class="t t-i">推論</span>（串連分析的紀錄）</td></tr>
+    <tr id="e60" data-t="i"><td class="eid">E60</td><td>Cloudflare 的 edge 把 <code>/zh-TW/guide//evil.example</code> 答成 <code>Location: /guide/evil.example</code>；各票的第 8 階段各只觀察一次</td><td>stage 8 報告的觀察紀錄，2026-11-22：<code>review/stage8-T-0077.md:80</code>；<code>review/chain-analysis.md:94</code></td><td><span class="t t-i">推論</span>（stage 8 報告的觀察紀錄）</td></tr>
+    <tr id="e61" data-t="i"><td class="eid">E61</td><td><code>..%2F</code> 與 <code>platform/public/zh-TW/guide/</code> 底下的靜態檔，沒有在部署上觀察過</td><td><code>retrospective.md:57</code>、<code>:182</code>；<code>review/chain-analysis.md:119</code></td><td><span class="t t-i">推論</span>（回顧與串連分析的紀錄）</td></tr>
+    <tr id="e62" data-t="v"><td class="eid">E62</td><td><code>.proj.handoffs/</code> 被 gitignore</td><td><code>git check-ignore -v .proj.handoffs/x</code> → <code>.gitignore:154</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e63" data-t="i"><td class="eid">E63</td><td>第 8 階段的逐列 log 與截圖只留在本機，沒有 commit</td><td><code>retrospective.md:57</code>、<code>:205</code>；<code>parent-notes.md:28</code></td><td><span class="t t-i">推論</span>（parent 的紀錄）</td></tr>
+    <tr id="e64" data-t="i"><td class="eid">E64</td><td>T-0077 的第 6 階段有 469 項發現，229 項 quality-only 沒有處理</td><td><code>T-0077:3328-3331</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e65" data-t="v"><td class="eid">E65</td><td><code>spec.en.md</code> 的檔頭寫 revision 2.5；traceability 的最後一節是 revision 2.11</td><td><code>spec.en.md:3</code>；<code>traceability.md:3657</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e66" data-t="v"><td class="eid">E66</td><td>串連分析列出 13 項 spec 文字缺口；兩個 spec 檔不在收尾變更裡</td><td><code>review/chain-analysis.md:167-188</code>；<code>git status --short</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e67" data-t="v"><td class="eid">E67</td><td>回顧列出九項已接受的殘留</td><td><code>retrospective.md:144-152</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e68" data-t="i"><td class="eid">E68</td><td><code>main</code> 的 required status check 與 Cloudflare 的 build command 沒有查</td><td><code>review/chain-analysis.md:96</code></td><td><span class="t t-i">推論</span>（串連分析的紀錄）</td></tr>
+    <tr id="e69" data-t="v"><td class="eid">E69</td><td>最新的 tag 是 <code>v3.1.1</code></td><td><code>git tag --sort=-v:refname | head -1</code>；<code>git describe --tags --abbrev=0</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e70" data-t="v"><td class="eid">E70</td><td>T-0075 的狀態是 <code>pending</code></td><td><code>.proj.tickets/0009-npm-trusted-publishing/T-0075-agent-user-isolation.md:5</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e71" data-t="v"><td class="eid">E71</td><td>回顧寫明：epic 0010 全部在同一版發布、這次收尾不發布、使用者回答 T-0075 的問題之前不推 <code>v*</code> tag</td><td><code>retrospective.md:82</code>、<code>:110</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e72" data-t="v"><td class="eid">E72</td><td>origin 上沒有 <code>stage8/*</code> 分支</td><td><code>git ls-remote origin 'refs/heads/stage8/*'</code>（沒有輸出）</td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e73" data-t="i"><td class="eid">E73</td><td>四個暫時的公開 repository 由使用者刪除，parent 查詢四次都回 HTTP 404；<code>-t0077</code> 更早刪除</td><td><code>T-0081:1277</code>；<code>T-0077:3661-3662</code>；<code>parent-notes.md:14</code></td><td><span class="t t-i">推論</span>（parent 的查證，沒有重查）</td></tr>
+    <tr id="e74" data-t="i"><td class="eid">E74</td><td><code>CXPhoenix/wxl-e2e-0007</code> 與 Cloudflare Pages 的預覽部署沒有刪</td><td><code>retrospective.md:207</code>；<code>T-0077:3283-3285</code></td><td><span class="t t-i">推論</span>（回顧的紀錄）</td></tr>
+    <tr id="e75" data-t="v"><td class="eid">E75</td><td>OQ-024 是 closed（2026-12-11，epic 0010）；OQ-033～OQ-038 存在，狀態都是 open</td><td><code>OPEN-QUESTIONS.md:975</code>；<code>:1304-1307</code>、<code>:1340-1343</code>、<code>:1370-1373</code>、<code>:1395-1398</code>、<code>:1424-1427</code>、<code>:1472-1475</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e76" data-t="v"><td class="eid">E76</td><td>traceability 有 B88、B89 兩列；revision 2.11 自述只有勘誤，沒有新的 D 編號，沒有產品變更，由 parent 依 2026-12-08 的常設授權核可，並隨收尾 PR 列給使用者看；pointer 6（<code>spec.en.md</code> AC-47 與其 zh-TW 對照）不在這個檔案裡，等 spec 的修改</td><td><code>traceability.md:2029-2030</code>、<code>:3659</code>、<code>:3679</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e77" data-t="v"><td class="eid">E77</td><td>B89 列的七項 release note 輸入都寫在回顧</td><td><code>retrospective.md:84-92</code>，對照 <code>traceability.md:2030</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e78" data-t="v"><td class="eid">E78</td><td>這份報告寫好之前，收尾變更是 15 個路徑（2 個新增、13 個修改），沒有新票；加上這份報告是 16 個</td><td><code>git status --porcelain</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e79" data-t="i"><td class="eid">E79</td><td>時間線：2026-11-06 完成第 1 階段的決策，2026-11-15 完成 spec 與拆票，2026-12-08 由這個 session 接手</td><td><code>retrospective.md:15</code>；<code>parent-notes.md:13</code></td><td><span class="t t-i">推論</span>（parent 的紀錄）</td></tr>
+    <tr id="e80" data-t="v"><td class="eid">E80</td><td>回顧「等使用者決定的事」的十項</td><td><code>retrospective.md:190-199</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e81" data-t="i"><td class="eid">E81</td><td>使用者對勘誤草稿回的是「痛一」，parent 讀成「同意」並告知使用者，到 2026-12-11 沒有收到更正</td><td><code>T-0081:1165-1168</code></td><td><span class="t t-i">推論</span>（ticket 的紀錄）</td></tr>
+    <tr id="e82" data-t="v"><td class="eid">E82</td><td>L43 與 VL8 兩列的位置（回顧引的 <code>:2132</code>、<code>:2755</code> 是 <code>main</code> <code>2d0d7a6</code> 的行號）</td><td><code>traceability.md:2134</code>、<code>:2757</code>；<code>git show 2d0d7a6:…/traceability.md | grep -n</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e83" data-t="v"><td class="eid">E83</td><td>詞彙表有「語系資料夾版面」這個條目，標為新造詞</td><td><code>GLOSSARY.md:445-447</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e84" data-t="v"><td class="eid">E84</td><td>T-0077 被駁回的 55 個候選與各自的追蹤建議在同一張表</td><td><code>review/security-T-0077.md:173-229</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e85" data-t="v"><td class="eid">E85</td><td>串連分析另外請使用者裁定 BA-1 與 BA-15</td><td><code>review/chain-analysis.md:199-200</code></td><td><span class="t t-v">已驗證</span></td></tr>
+    <tr id="e86" data-t="i"><td class="eid">E86</td><td>parent 依 2026-12-08 的常設授權已做的決定</td><td><code>retrospective.md:201-205</code>；<code>parent-notes.md:23-29</code></td><td><span class="t t-i">推論</span>（parent 的紀錄）</td></tr>
+    <tr id="e87" data-t="i"><td class="eid">E87</td><td>串連分析列給使用者的安全相關候選票是 CT-05、CT-07、CT-08、T0076-followups-open，以及 BA-9 的 rebrand 不對稱</td><td><code>review/chain-analysis.md:111</code>、<code>:196</code></td><td><span class="t t-i">推論</span>（串連分析的紀錄）</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="not">這份報告不主張的事</h2>
+<ul>
+  <li>不主張整個專案安全。串連分析只看這個 epic 的發現與 spec 具名的信任邊界。</li>
+  <li>不主張任何測試數字或第 8 階段的結果是這次重跑的。它們都是票與報告的紀錄，在證據表標為推論。</li>
+  <li>不主張 61 條驗收條件逐條重新檢查過。確認的只有票檔的核取方塊都已勾選，以及票對第 8 階段各列的紀錄。</li>
+  <li>不主張 Windows 與 NTFS 上的行為，也不主張 Cloudflare 的 edge 在觀察過的輸入以外的行為。</li>
+  <li>不主張 V-2 的無聲覆寫在真實的升級裡發生過：檔案系統的量測是 parent 做的，完整流程沒有跑過。</li>
+  <li>revision 2.11 的勘誤已由 parent 依 2026-12-08 使用者的常設授權核可（它沒有新的或變動的 D 編號），並隨這次收尾 PR 列給使用者看；pointer 6 要不要補進 <code>spec.en.md</code> 的 AC-47 與其 zh-TW 對照，仍等使用者決定。<a class="ref" href="#e76">E76</a></li>
+  <li>不主張「痛一」就是「同意」，也不主張 BA-1 不在威脅模型內。兩件都等使用者回答。</li>
+  <li>不決定候選票開哪幾張，不決定發布的時機，也不替 OQ-009 選答案。</li>
+</ul>
+
+<h2 id="decide">等使用者決定的事</h2>
+<p>前十項取自回顧的「等使用者決定的事」，把發布的問題排在最前面；回顧寫明它們都不擋收尾的 PR。<a class="ref" href="#e80">E80</a> 每一項都可以用一行回答。</p>
+<ol class="ask">
+  <li><span class="q">發布能不能不等 T-0075？CT-14（Dependabot）要不要排在 <code>v*</code> tag 之前？</span><br>T-0075 現在是 <code>pending</code>；回答之前不推 tag。<a class="ref" href="#e70">E70</a> <a class="ref" href="#e71">E71</a></li>
+  <li><span class="q">T-0081 測試計畫草稿 3 新增的句子（revision 2.9 的 E1–E5），使用者回的「痛一」是不是「同意」？</span><br>這是 parent 自己的解讀。如果不是，U50、U51、U54、U55、U57、U61、U63、U153 要重新規劃。這和 revision 2.10 的「同意」是兩件事。<a class="ref" href="#e81">E81</a></li>
+  <li><span class="q">VL8 與 L43 的範圍選 (A) 還是 (B)？</span><br>(A，回顧的建議) 把 L43 縮成「<code>pnpm test:challenges</code> 通過，加上 door-is-open 一頁的路徑與 <code>lang</code> 觀察」。(B) 把 VL8 加寬成四個 spec 的 <code>BASE_URL</code> 都開，要補三次頁面觀察。<a class="ref" href="#e82">E82</a></li>
+  <li><span class="q">README「搬到語系資料夾」段落的三項補充，各要不要加？</span><br>(a) 合併已把每一頁搬好的 fork：建議加。(b) 新版移除的檔案：建議不加。(c) 清單頁標題取自 <code>title</code> 與 <code>subtitle</code>：沒有建議。答「要」的項目要一併修訂 B84。</li>
+  <li><span class="q">兩個 hard rule 的問題怎麼答？</span><br>(1) 不是題目頁內 Browser 分頁的列，agent-browser 算不算 hard rule 4 的表面。(2) 不會 push、用完就刪的拋棄式 clone 裡的 fixture commit，是否不必用 <code>/tw-emoji-commit</code>。</li>
+  <li><span class="q">詞彙表新造的詞「語系資料夾版面」保留還是刪掉？</span> <a class="ref" href="#e83">E83</a></li>
+  <li><span class="q">T-0077 被駁回的 55 個候選的追蹤建議，(a)～(h) 各主題要不要做？</span><br>(a) 終端機原樣輸出、(b) 首頁連結檢查、(c) 符號連結、(d) <code>challenge.yaml</code> 可以指向什麼、(e) CI 強化、(f) flag 強度與文件、(g) 穩健性與品質、(h) 不建議動作。<a class="ref" href="#e84">E84</a></li>
+  <li><span class="q">OQ-009 選 (a) 加 coverage 工具，還是 (b) 改 workflow 接受 not measured？</span> <a class="ref" href="#e31">E31</a></li>
+  <li><span class="q">候選票要開哪幾張？</span> <a class="ref" href="#e56">E56</a></li>
+  <li><span class="q">platform-notes 的六條要不要加？</span></li>
+  <li><span class="q">CT-02 的介面用詞要不要併入 OQ-033？</span></li>
+  <li><span class="q">release note 要不要放 RN-08 與 RN-05 的已知限制？</span></li>
+  <li><span class="q"><code>CXPhoenix/wxl-e2e-0007</code> 與 Cloudflare Pages 上的預覽部署（含本 epic 第 8 階段 <code>stage8/*</code> 的部署）要不要刪？</span> <a class="ref" href="#e74">E74</a></li>
+  <li><span class="q">README 的 <code>pnpm test</code> 一列，要不要再加「想保留還原的機會，測完用 <code>git reset -q</code> 取消 stage」？</span><br>原因：升級之後先 stage，報告 R5 的還原指令就不能再撤銷升級。<a class="ref" href="#e53">E53</a></li>
+</ol>
+<p>串連分析另外請使用者裁定兩件事（BA-1、BA-15）<a class="ref" href="#e85">E85</a>；另外兩項，一項是串連分析列的候選票（BA-9），一項是 traceability revision 2.11 留給使用者的範圍（pointer 6）：</p>
+<ol class="ask" start="11">
+  <li><span class="q">「老師把 hook 或升級報告印出的名稱貼進 shell」納不納入威脅模型（BA-1）？</span><br>納入而且構成跨越的話，要在 epic 結案前開票，W4a 與 legacy-brief 的句子要改成不放名稱的固定句子，並修訂 E6。不納入的話，在 spec 的 TB6 與 traceability 的 TB-S4、Area U 的 B5 各補一句「印出的名稱不能直接貼進 shell」。<a class="ref" href="#e51">E51</a></li>
+  <li><span class="q">BA-15 的縱深防禦要不要做？</span><br>在 8a 讀取前與 step 9 寫入前確認路徑仍在靶場根目錄底下，並補一個在 Windows 執行的案例。<a class="ref" href="#e49">E49</a></li>
+  <li><span class="q">BA-9：要不要把 IndexedDB 的名稱也納入 <code>fork:init --rebrand</code> 改的範圍，開一張候選票？</span><br>不開的話，只記錄在 OQ-018。<a class="ref" href="#e87">E87</a></li>
+  <li><span class="q">traceability revision 2.11 的 pointer 6：要不要在 <code>spec.en.md</code> 的 AC-47 與它的 zh-TW 對照加一個指向 Discovery 段落的 pointer？</span><br>這項要改 spec。<a class="ref" href="#e76">E76</a></li>
+</ol>
+<p class="note">parent 依 2026-12-08 的常設授權已經決定、列給使用者看的事：串連分析沒有開票；spec 信任邊界的文字缺口只列出、不改 spec；第 6 階段修正回合的變更在收尾時重讀，沒有另排獨立的 delta 安全審查（使用者若要，請在下一個 tag 之前提出）；第 8 階段的原始 log 留在本機；<code>spec.en.md</code> 檔頭的 revision 沒有改。<a class="ref" href="#e86">E86</a></p>
+
+<script>
+(function () {
+  var boxes = document.querySelectorAll('.legend input');
+  for (var i = 0; i < boxes.length; i++) {
+    boxes[i].addEventListener('change', function () {
+      var rows = document.querySelectorAll('#evidence tr[data-t="' + this.value + '"]');
+      for (var j = 0; j < rows.length; j++) { rows[j].hidden = !this.checked; }
+    });
+  }
+})();
+</script>
+
+</main>
+</body>
+</html>

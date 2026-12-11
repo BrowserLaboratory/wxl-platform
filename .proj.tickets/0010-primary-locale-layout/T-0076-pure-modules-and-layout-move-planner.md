@@ -211,6 +211,7 @@ Full suites, rerun after the stage 6 review (see "Stage 6 review" below): `pnpm 
 test files passed, 5042 tests passed, 1 skipped (pre-existing, unrelated:
 `tests/unit/scripts/upstream-guard.test.ts`'s `WXL_EXPECT_UPSTREAM` row). `pnpm --dir create-wxl
 test` — 39 test files passed, 843 tests passed, 1 skipped (pre-existing Windows-only row).
+Close-out correction, 2026-12-11: these totals and the per-seam counts below were not refreshed after the stage 6 rerun (844 create-wxl tests) and the stage 7 passes. The final suite totals are in "Stage 8 record": root 141 files, 5050 passed, 1 skipped; create-wxl 39 files, 855 passed, 1 skipped. `layout-move.test.mjs` ended at 68 tests ("Stage 7 fixes — final review") and `declaration.test.ts` at 10 ("Stage 7 fixes — D147").
 
 Corrected record: a stage 5 run of this coverage report asserted that `test/upstream-config.test.mjs`'s
 one failure was "pre-existing on `main`, not caused by this ticket", reading only the checkout's
@@ -275,7 +276,7 @@ every result is either one new module importing a sibling (`primary-locale.ts` �
 
 ## 給使用者（zh-TW）
 
-這張票先做好之後版面切換要用的純函式：語系清單模組、從設定紀錄（`range.json`）讀主語系的函式、判斷一個路徑算不算頁面的函式、讀取與檢查題目宣告（`challenge.yaml`）及說明頁前置資料的函式，以及 create-wxl 裡規劃搬家的 `planLayoutMove`。這些模組只有測試會用；網站、pre-commit hook 與升級都還不讀它們，所以合併後網站完全沒有變化。實作前要先向你確認的決策：D97、D98、D99、D114、D115、D116、D129、D140、D143。測試計畫表已依你的常態授權核准；`validateChallengeBrief` 與 `BRIEF_KEYS` 原本有併入這張票、以不對應任何驗收列的 working tests 落地的選項，但實作時沒有落地，維持不動，留給 T-0077（stage 6 review 已確認維持現狀）。
+這張票先做好之後版面切換要用的純函式：語系清單模組、從設定紀錄（`range.json`）讀主語系的函式、判斷一個路徑算不算頁面的函式、讀取與檢查題目宣告（`challenge.yaml`）及說明頁前置資料的函式，以及 create-wxl 裡規劃搬家的 `planLayoutMove`。這些模組只有測試會用；網站、pre-commit hook 與升級都還不讀它們，所以合併後網站完全沒有變化。實作前要先向你確認的決策：D97、D98、D99、D114、D115、D116、D129、D140、D143、D144。測試計畫表已依你的常態授權核准；`validateChallengeBrief` 與 `BRIEF_KEYS` 原本有併入這張票、以不對應任何驗收列的 working tests 落地的選項，但實作時沒有落地，維持不動，留給 T-0077（stage 6 review 已確認維持現狀）。
 
 ## Comments
 
@@ -422,7 +423,7 @@ input to the needs-decision row above, not applied unilaterally.
 
 ### Rerun
 
-No file was changed by this pass (the finding above was investigated, not fixed), so nothing
+No file was changed by this pass (the finding above was investigated, not fixed). Later superseded: SR-1 was fixed under D145 (traceability revision 2.2), see "Stage 7 fixes". So nothing
 needed rerunning as new evidence; `git rev-parse HEAD` is still `a2ac5b6` and `git status
 --porcelain=v1 -uall` is still the same 22 lines as the security report recorded. The suites
 already green from "Stage 6 review → Rerun" stand: `pnpm test --run` (141 files, 5042 passed, 1
@@ -695,8 +696,8 @@ the run's own summary and exit code are unaffected).
 
 | Id | Why it needs the user |
 |---|---|
-| F1 | Restates the already-open "Stage 7 fixes — D146", "Not done" item: `.vitepress/challenge/declaration.ts` still has no `resolveKnownTags: false`, so a scalar key tagged `!!binary`/`!!timestamp` still reaches `toJS`'s `stringifyKey` and still writes to stderr through `process.emitWarning` on that file's side (F1 of the earlier delta review, D144's goal unmet there specifically). No new information beyond the earlier pass; still waiting on one of that section's three options. **Fixed by D147** (the invalid-yaml half is T-0077's Y2–Y6) — see "Stage 7 fixes — D147" above. |
-| F2 | `traceability.md:3408-3409` (D145, D146) write as if `readChallengeDeclaration`'s `doc.errors`/`doc.warnings` check and `{ ok: false }` shape (D129, note 4) already exist, but note 4 assigns that check to T-0077 (Y2-Y6); `tickets.md` and `spec.en.md` do not state which ticket is responsible for `readChallengeDeclaration`'s half of D145/D146 in the meantime. Fixing the prose is a `traceability.md`/`tickets.md` edit outside this ticket's own files, and the three options already offered under F1 need the user's choice before that prose can be written correctly either way. **Fixed by D147** (the invalid-yaml half is T-0077's Y2–Y6) — see "Stage 7 fixes — D147" above. |
+| F1 | Restates the already-open "Stage 7 fixes — D146", "Not done" item: `.vitepress/challenge/declaration.ts` still has no `resolveKnownTags: false`, so a scalar key tagged `!!binary`/`!!timestamp` still reaches `toJS`'s `stringifyKey` and still writes to stderr through `process.emitWarning` on that file's side (F1 of the earlier delta review, D144's goal unmet there specifically). No new information beyond the earlier pass; still waiting on one of that section's three options. **Fixed by D147** (the invalid-yaml half is T-0077's Y2–Y6) — see "Stage 7 fixes — D147" below. |
+| F2 | `traceability.md:3408-3409` (D145, D146) write as if `readChallengeDeclaration`'s `doc.errors`/`doc.warnings` check and `{ ok: false }` shape (D129, note 4) already exist, but note 4 assigns that check to T-0077 (Y2-Y6); `tickets.md` and `spec.en.md` do not state which ticket is responsible for `readChallengeDeclaration`'s half of D145/D146 in the meantime. Fixing the prose is a `traceability.md`/`tickets.md` edit outside this ticket's own files, and the three options already offered under F1 need the user's choice before that prose can be written correctly either way. **Fixed by D147** (the invalid-yaml half is T-0077's Y2–Y6) — see "Stage 7 fixes — D147" below. |
 | F17 | Root `package.json`'s `"yaml": "^2.8.2"` is a caret range, while `create-wxl`'s is pinned to `2.9.0`; D79's "one parser" assumption and D145/D146's site-side analysis depend on `yaml@2.9.0`'s specific internals (only `stringifyKey` warns; `resolveKnownTags: false`'s exact effect). A lockfile keeps both at `2.9.0` today, but nothing stops them diverging on the next `pnpm update`. Pinning the root range is an edit to `package.json` outside this ticket's touched-file list (root dependency policy, not one of this ticket's five modules), so it needs the user (or whichever ticket next touches root dependencies) to decide whether to pin it. |
 
 ### Rerun

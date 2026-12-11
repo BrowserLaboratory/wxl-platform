@@ -235,7 +235,7 @@ The script runs this pipeline:
 4. Pack the result as a WASM custom section and inject it into the template WASM binary.
 5. Update the `wasmModule` path in `challenge.yaml`.
 
-> **Skip behavior**: if `challenge.yaml` already has `wasmModule` and the corresponding `runtime.wasm` file exists, the script skips that challenge. In CI environments — where `.wasm` files are not under version control — the script regenerates automatically. Use `--force` to force a regeneration.
+> **Skip behavior**: the script skips a challenge when `challenge.yaml` already has `wasmModule`, the corresponding `runtime.wasm` exists, and no tracked input (`challenge.yaml`, the staged template module, `src/.fsignore`, the files under `src/`) is newer than it; otherwise it rebuilds the challenge. In CI environments — where `.wasm` files are not under version control — the script regenerates automatically. Use `--force` to force a regeneration. The staged template is rebuilt only when it is missing or older than `pnpm wasm:build`'s output, so after upgrading only `wasm-tools` or `wasm-opt`, run `pnpm wasm:build` or `pnpm challenge:keygen --force`.
 
 ## Commit conventions
 

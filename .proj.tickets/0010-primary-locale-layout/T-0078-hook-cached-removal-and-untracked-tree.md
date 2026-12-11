@@ -169,7 +169,7 @@ reproducing commands (STD-6, 7, 8, 10, F13). Test count 320 to 330 in the two fi
 challenge and VM10, 4 tests, still run without `LC_ALL=C`), and STD-10 is partly fixed (reproducing commands missing for
 four mutation claims). P2: the "Red today" count (6 failed) measured 4 failed, 2 passed; two more traceability passages
 (lines 199 and 1798) still say the hook prints raw names; `unprefixedLines` runs in the four row 5 tests only.
-Details in the disposition file's "Open after the checker".
+Details in the disposition file's "Open after the checker". Close-out note, 2026-12-11: the two P1 items, the "Red today" count and the two traceability passages were closed (Comments, 2026-12-09, parent, after the stage 6 fix check); the `unprefixedLines` P2 was left as is (quality-only; `review/code-review-T-0078-disposition.md:39`).
 
 ## Stage 7 security review
 
@@ -304,7 +304,7 @@ Header per `docs/agents/workflow.md:115`. Commands: root `pnpm test --run` (154 
 | Ticket record, T-0058's `revisit_when` fires | no test | not measured | AC-6 | stage 9: the Comments entry on T-0058 after the squash merge |
 | V-S1 to V-S7 (0010-S50, stage 8) | no unit; terminal and Browser panel rows on the F-1, F-2 and temporary GitHub Pages previews | not measured | AC-5 (AC-58) | stage 8: they need the pushed branches, the previews and the user's approval for pushing and for the temporary range |
 
-Notes: the per-describe counts were taken from the vitest JSON report of the run above. The 320 total equals the executor's earlier `320 tests passed`. The coverage column stays "not measured" because no `@vitest/coverage-*` package is installed in `node_modules`; the executor's mutation checks (revert of the fix, escape removed, expansion removed) stand in for line coverage on rows 1 to 5. This stage 5 entry changed no AC checkbox or status. The stage 6 entry move (`status: review`, ACs 1–4 checked) was made by the parent in commit `8b96262`.
+Notes: the per-describe counts were taken from the vitest JSON report of the run above. The 320 total equals the executor's earlier `320 tests passed`. The coverage column stays "not measured" because no `@vitest/coverage-*` package is installed in `node_modules`; the executor's mutation checks (revert of the fix, escape removed, expansion removed) stand in for line coverage on rows 1 to 5. This stage 5 entry changed no AC checkbox or status. The stage 6 entry move (`status: review`, ACs 1–4 checked) was made by the parent in commit `8b96262`. Correction (close-out, 2026-12-11): PL-E08's build log does escape names; it prints each path through `jsonStringifyEscaped`, with its quotes (D140), where W4 and W6 use the same escape without quotes. The stage 5 note above meant that S50 leaves that text unchanged.
 
 ### 2026-12-09 (executor, stage 6 fix round)
 

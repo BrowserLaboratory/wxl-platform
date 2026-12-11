@@ -228,6 +228,63 @@ parent 的建議是 1：它是 spec 預先寫好的替代形式，保留邊緣�
 | C5-06：wxl-create skill 要求 agent 以 create:challenge 標準輸出印出的路徑作為後續 Edit／Write 的目標 | C5 | LOW | 行為屬實但不是安全缺陷 | （以下是讀程式碼推論出來的結果，沒有實際執行重現。）這條指示是本 branch 新加的：Step 2 要 agent 拿 `create:challenge` 印出的第一行路徑當 brief 路徑。不過這條路徑跨不過任何信任邊界，也拿不到新能力，理由有三點。  一、誠實的腳本印不出 repo 外的路徑。brief 路徑寫死在程式裡，是 `platform/${primary}/challenge/${slug}/index.md`。`primary` 讀自 `range.json`，經 `parsePrimaryLocale` 用 `isKnownLocale` 比對封閉的 LOCALES 清單，不在清單上就丟 PL-E06。`slug` 先經 skill 的 kebab-case regex 驗證，腳本自己也會驗證。所以攻擊者就算控制了 `range.json` 或傳進來的參數，也沒辦法讓路徑跳出 repo。  二、要讓印出的路徑指到 repo 外，攻擊者得改 `scripts/create-challenge.ts` 本身。但 agent 在同一步就會用 `pnpm create:challenge` 以教師的權限執行這 | 安全面不用另開 ticket。code-review-T-0077.md:1008 已記下一個相關的正確性問題，可以一併追蹤：exit 2 和 exit 3 這兩個分支（包括 exit 3 之後在新 session 從 Step 3 接續）都沒說 Step 4 的 brief 路徑從哪裡來，偏偏又禁止 agent 自己推算主語系資料夾。修這個問題時，可以順便加上面那個路徑格式核對。 |
 | C5-07：yaml 由 ^2.8.2 改為精確釘選 2.9.0：解析不可信 challenge.yaml 的套件不會再隨更新自動取得修補 | C5 | LOW | 行為屬實但不是安全缺陷 | 結論：駁回。這一點是看程式碼與 lockfile 推論出來的，沒有實際跑過重現。  1. 實際安裝的版本沒有變。pnpm-lock.yaml 的 diff 只改了 specifier（從 `^2.8.2` 改成 `2.9.0`），`version: 2.9.0` 在 base 跟 HEAD 都一樣。所以這個分支對 build、pre-commit hook、CLI 工具實際載入的 yaml 程式碼完全沒有影響，攻擊者能碰到的解析器也沒有任何改變。  2. 修補延遲的風險本來就在，不是這次才出現的。在 lockfile 鎖版本的情況下，用 `^2.8.2` 一樣不會自動拿到修補版，要有人主動跑 `pnpm update` 再 commit lockfile 才會更新。教師 clone、fork 或升級時拿到的是 upstream 的 lockfile，也就是鎖定的 2.9.0，跟 specifier 寫什麼無關。精確釘選只讓「`pnpm update` 不加 `--latest` 會停在原版本」這一個情境有差，這是維護流程的問題，不是可被利用的攻擊路徑。  3. 候選本身也承認，目前 yaml 2.9.0 沒有已知漏洞。整條攻 | 可以考慮另開維護型的 ticket，不列為安全缺陷。目前 repo 沒有 .github/dependabot.yml，也沒有 Renovate 設定。根目錄與 create-wxl 的 yaml 都精確釘選在 2.9.0，又是解析不可信 challenge.yaml 的元件，有兩種做法可以選：(a) 加上 Dependabot security updates，或在 CI 跑 `pnpm audit`，且同時涵蓋 create-wxl 自己的 lockfile；(b) 在 ADR 或 docs/agents/release.md 寫明 yaml 的釘選理由，以及升版時要重新驗證 D129/D145–D147 的流程。 |
 
+收尾補記（2026-12-11）：C5-01 一列的「誤報」是從程式碼推論、沒有實際重現的判定，已被本報告的 SR-1 推翻：本機 Pages runtime 實測字面 `//` 與原始反斜線會導到站外（見上文）。規則已依 D154 改成以固定名稱開頭（traceability 第 2.5 版）。部署後的 S61 結果見 `stage8-T-0077.md` 的 S61 表：19 個輸入沒有站外的 `Location`。
+
+## Y106（收尾補記，2026-12-11，main `2d0d7a6`）
+
+AC-37 的 Y106 在票上已勾選，但本報告沒有 Y106 兩項檢查的完整結果：C1 一節寫「沒有檢查」；C2 一節只看了四個 challenge.yaml 的欄位，沒有讀 flag.txt；C4 一節用 count 模式的 Grep 確認 challenge.yaml 與各語系 brief 不含 `FLAG{` 或 `CTF{`，沒有比對各題 flag 的值；C5 一節確認 selected-excerpts 新增的 source_files 不含 flag，沒有和英文頁的清單比對；C4-12 記的是自動檢查的延後。收尾時在 `main` `2d0d7a6` 的 checkout 重跑兩項檢查，都是唯讀指令。本節補上結果。原文照原樣保留。
+
+### 檢查 1：四個 demo 題目的 flag 不在宣告檔與說明頁
+
+做法：對 door-is-open、just-a-preview、selected-excerpts、staff-only，讀 `platform/challenge/<slug>/src/flag.txt` 的位元組，去掉一個結尾的 LF 或 CRLF（若有），再對 `platform/challenge/<slug>/challenge.yaml`、`platform/en/challenge/<slug>/index.md`、`platform/zh-TW/challenge/<slug>/index.md` 做整檔原始位元組的子字串搜尋。這比 Y106 規定的逐 scalar 比對更嚴。本報告不貼 flag 內容。
+
+指令（`python3 -I y106.py`，內容如下）：
+
+```python
+for s in ["door-is-open","just-a-preview","selected-excerpts","staff-only"]:
+    f=open(f"platform/challenge/{s}/src/flag.txt","rb").read()
+    n=f[:-2] if f.endswith(b"\r\n") else f[:-1] if f.endswith(b"\n") else f
+    files=[f"platform/challenge/{s}/challenge.yaml",f"platform/en/challenge/{s}/index.md",f"platform/zh-TW/challenge/{s}/index.md"]
+    print(s,"flag_bytes_trimmed=",len(n),"raw_len=",len(f),[(p.split('/')[1] if 'challenge/'+s+'/challenge' not in p else 'yaml', n in open(p,'rb').read()) for p in files])
+```
+
+輸出（標籤 'yaml'、'en'、'zh-TW' 對應三個檔案，True 表示出現）：
+
+```text
+door-is-open flag_bytes_trimmed= 27 raw_len= 27 [('yaml', False), ('en', False), ('zh-TW', False)]
+just-a-preview flag_bytes_trimmed= 29 raw_len= 29 [('yaml', False), ('en', False), ('zh-TW', False)]
+selected-excerpts flag_bytes_trimmed= 32 raw_len= 32 [('yaml', False), ('en', False), ('zh-TW', False)]
+staff-only flag_bytes_trimmed= 25 raw_len= 25 [('yaml', False), ('en', False), ('zh-TW', False)]
+```
+
+四個 flag 檔都沒有結尾換行（raw_len 等於去尾後的長度），長度 27、29、32、25 位元組。12 次搜尋全部是 False。結果：通過。
+
+### 檢查 2：selected-excerpts 的 `source_files` 與 v3.1.1 相同
+
+做法：`platform/challenge/selected-excerpts/challenge.yaml` 第 9 行的 `source_files` 要等於 `git show v3.1.1:platform/challenge/selected-excerpts/index.md` 第 12 行的清單，且清單含 `/workspace.py`、`/revisions.py`、`/course_pack.py`。
+
+指令與輸出：
+
+```text
+$ sed -n 9p platform/challenge/selected-excerpts/challenge.yaml
+source_files: [ /workspace.py, /revisions.py, /course_pack.py, /templates/base.html, /templates/workbench.html, /templates/article.html, /templates/preview.html, /templates/course-pack.html, /templates/missing.html, /static/app.css ]
+$ git show v3.1.1:platform/challenge/selected-excerpts/index.md | sed -n 12p
+source_files: [ /workspace.py, /revisions.py, /course_pack.py, /templates/base.html, /templates/workbench.html, /templates/article.html, /templates/preview.html, /templates/course-pack.html, /templates/missing.html, /static/app.css ]
+$ diff <(sed -n 9p platform/challenge/selected-excerpts/challenge.yaml | sed 's/^source_files: //') <(git show v3.1.1:platform/challenge/selected-excerpts/index.md | sed -n 12p | sed 's/^source_files: //') && echo SAME
+SAME
+$ for p in /workspace.py /revisions.py /course_pack.py; do sed -n 9p platform/challenge/selected-excerpts/challenge.yaml | grep -c -- "$p,"; done
+1
+1
+1
+```
+
+結果：兩份清單逐字相同，三個 `.py` 檔都在清單內。通過。
+
+### 限制
+
+這兩項只涵蓋四個 demo 題目在 `2d0d7a6` 的內容，不是 `challenge:validate` 的自動檢查（C4-12 的延後仍然有效）。N20（B88-5）的條目引用本節。
+
+
 ## 涵蓋範圍與限制
 
 ### C1：client-side routing, the stored locale preference and rendered links (TB3, TB4, TB7, TB8)
