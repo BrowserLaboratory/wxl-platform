@@ -89,3 +89,8 @@ epic 0009 收尾的串連分析發現：agent 跟你用同一個 macOS 帳號，
   revision 3.2, with decisions from D18. The Deliverable, the acceptance criteria's heading and the
   zh-TW section were changed to say so. Nothing else in this ticket was changed, and its status
   stays `pending`.
+- 2026-12-11, the release gate in `revisit_when` was lifted for one release by the user in person. The parent
+  set out the trade-off (what stays open without this ticket, and four manual measures for the release); the
+  user answered, verbatim: 「不等，先推版」. Release ticket T-0083 (4.0.0) records the measures and whether each
+  was done. This ticket stays `pending`; the parent's recommendation is to schedule it after that release and
+  before epic 0011.
