@@ -111,7 +111,7 @@ B89 列出的七項（第 6 項同時是 LH5）：
 
 ## 候選票
 
-這個 PR 一張都沒有開，要開哪幾張由使用者選。
+除了 WIN-TIMEOUT（它擋住這個 PR 的 CI，已開成 T-0082 並落地），這個 PR 一張都沒有開，要開哪幾張由使用者選。
 
 | ID | 問題 | 老師或學習者看到什麼 | 最小修法 | 嚴重度 |
 |---|---|---|---|---|
@@ -123,7 +123,7 @@ B89 列出的七項（第 6 項同時是 LH5）：
 | CT-07 | 說明頁含遞迴的 YAML 別名（`title: &a [*a]`）時，升級以 CW-E14 停下，不是 UP-E14 | 一個沒有指出哪一頁要修的非預期錯誤；沒有寫入任何檔案 | `deepEqual` 加循環偵測，結果改成 `frontmatter`，一個紅燈測試 | low |
 | CT-08 | 升級的 RC3 用 `NFC + toLowerCase` 當摺疊鍵，比檔案系統的摺疊窄。APFS 上 `maſ.md`／`mas.md`、`straße.md`／`strasse.md` 是同一個檔案 | 兩個只差這種字元的目的地，其中一個被無聲覆寫，報告卻列出兩個。還原指令可以復原 | (a) 加寬摺疊鍵並加紅燈測試，要先有決策與 D 編號；或 (b) 接受為已知限制 | low |
 | BA-9 | `fork:init --rebrand` 會改 `wxl-locale` 這個偏好鍵的名稱，卻不改 IndexedDB 的資料庫名稱 `challenge-tools`（`review/chain-analysis.md:111`、`:196`；`.vitepress/theme/composables/useChallengePersistence.ts:192`） | 同一個 GitHub Pages owner 底下的靶場，rebrand 之後學習者存在 IndexedDB 的檔案仍然共用 | 把 IndexedDB 的名稱也納入 `fork:init --rebrand` 改的範圍；或只記錄在 OQ-018 | low |
-| WIN-TIMEOUT | `create-wxl/test/upgrade-move-record.test.mjs` 的 U92（`primaryLocale 'fr' after upstream`）與 U140 在 `windows-latest` 上超過預設的 5 秒 timeout。收尾 PR #107 只改文件，第一次 CI 這兩項失敗（5015 ms、5001 ms），重跑同一個 commit `b225b85` 後通過 | 老師與學習者看不到；任何 PR 的 Windows 工作都可能偶發失敗 | 替這個檔案的升級案例設定較長的 timeout，或在 create-wxl 的 vitest 設定調高 `testTimeout` | low |
+| WIN-TIMEOUT（已開成 T-0082 並落地，`4fdb307`，#108） | create-wxl 的升級測試在 `windows-latest` 上隨機超過預設的 5 秒 timeout：`main` 最近六次 CI 有三次失敗（`ca9aba1` 13 項、`00dd867` 4 項），收尾 PR #107 連續兩次失敗（2 項、5 項），每次逾時的測試都不同 | 老師與學習者看不到；會擋住任何 PR 與發布的 RP0 | `create-wxl/vitest.config.mjs` 設定 `testTimeout: 30_000`。同一個 commit 在 Windows 上跑三次都通過，最慢的單一測試 7180 ms（T-0082 的紀錄） | low，已處理 |
 | CT-03 | 整個 `platform/challenge/` 都還沒追蹤時，hook 不印 W4a | 少了一行提醒哪些宣告資料夾沒被追蹤 | 把收合的樹展開成 `<tree><slug>/`，逐一印 W4a，加一個 hook 測試。可與 CT-04、CT-06 同票 | low |
 | CT-06 | hook 的 cached removal 還有三種情況會停下：移出追蹤後又 ignore、sparse checkout、intent-to-add 的檔案被刪 | commit 被 hook 中止（O5 或 W9），和這個 epic 之前相同 | 用真實 index 的複本建立探測，取代 `read-tree HEAD`；或只在 release note 列為已知限制 | low |
 | CT-02 | 繁中頁面有沒翻譯的標籤：側欄的「Pentest Notes」、每頁的「On this page」。`notes.md:102` 還有一個詞彙表禁用的詞 | 繁中導覽頁上夾著英文標籤 | 側欄文字改成「滲透筆記」，設定各語系的 `outline.label`，改一個詞並跑 prose audit。介面上同一個詞要不要一起改由使用者決定 | low |

@@ -2,7 +2,7 @@
 id: T-0082
 title: create-wxl's tests get a timeout that holds on the Windows runner
 epic: 0010-primary-locale-layout
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -69,3 +69,9 @@ the evidence, on the surface that runs it.
 - Stages 6 and 7, by the parent: the diff is one option in a test runner's configuration and a comment. It reaches no
   product code, no input from outside and no trust boundary, so no reviewer was delegated and no security candidate
   exists. Limit of the evidence: three attempts on one day; a slower runner day is not excluded.
+
+### 2026-12-11 (parent, landing)
+
+Landed on `main` as `4fdb307` (squash of PR #108, merged by the parent under the user's standing authorization). PR #108's
+head `a1c2479` passed all 10 checks; it differs from the verified `311ced4` only by this ticket's result entry. Status
+set to `done`, recorded in the epic's close-out PR #107.
