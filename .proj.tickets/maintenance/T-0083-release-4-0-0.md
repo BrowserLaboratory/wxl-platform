@@ -2,7 +2,7 @@
 id: T-0083
 title: Release WXL and create-wxl 4.0.0
 epic: maintenance
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -62,7 +62,7 @@ No new seam: the only code change is the version.
 - [ ] RP0 (a), (b), (c) recorded before the PR merges. (a) and (b) were; (c) was recorded only after the merge, in the release record.
 - [x] Release note: every B89 item, LH5 and RN-02 to RN-07 of the epic's retrospective present (RN-05 without its known limits, left to the user by the retrospective); each bullet
   verified against the code by a reviewer.
-- [ ] S8-09 (RP2), S8-10 (RP5), S8-11, S8-12.
+- [ ] S8-09 (RP2), S8-10 (RP5), S8-11, S8-12. S8-09, S8-11 and S8-12 hold; S8-10 does not: closed as a deviation from AC-9 by the user's decision of 2026-12-11 (last Comments entry).
 - [x] RP4; RP6 (a), (b), (c).
 - [x] `npm whoami` from the agent's shell returns 401 at RP2, after RP5 and at RP6.
 
@@ -210,4 +210,23 @@ reads the values again and AC-9 stays unmet until the quoted report matches. If 
 no longer be read, S8-10 cannot hold on its letter, and closing the ticket needs the user's decision recorded
 as a deviation from AC-9, or a spec revision. OQ-027 gets a dated note that 4.0.0's RP5 report listed no
 fields.
+
+### 2026-12-11 (parent, closed as a deviation from AC-9 by the user's decision)
+
+The parent put two options to the user: (A) close T-0083 as a deviation from AC-9, with the deviation written
+out; (B) keep it `review` until T-0075 revises the spec's RP5 wording. The parent recommended A. The user
+answered, whole: 「用 A 結案」.
+
+The deviation, in full: AC-9's S8-10 is not met. The record holds no quoted value of the run's commit, the
+staged entry's ref or the staged entry's commit as the user read them, no source for them, no statement that
+the comparison came before approving, and no field for OQ-027; it holds the user's statement
+「有比對，都正確，沒有在終端機登入 npm」. Also not as the procedure asks, and recorded above: RP0 (c) was written
+into the ticket after the PR merged; the ticket was `processing` in the merged PR; attempt 2 was re-run before
+the cause was known; F1's precondition is half shown for attempt 2 and not shown for attempt 3. S8-09, S8-11
+and S8-12 hold. Nothing here concerns the published version: RP6 (a) to (c) passed, and the provenance names
+`refs/tags/v4.0.0` and the SHA the user gave at RP2.
+
+Status set to `done` on the user's decision, not because AC-9 holds; the two unticked boxes stay unticked.
+For the next release (OQ-027's note): the agent asks for the three values before the user approves, records
+RP0 (c) before the merge, and asks for the Staged Packages check before every re-run.
 
