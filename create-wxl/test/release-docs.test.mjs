@@ -5,11 +5,13 @@
 // and it never spells the upstream repository slug: it imports `UPSTREAM_SLUG`. Revision 3.2 adds
 // the SH rule (SH01-SH05, SH08-SH10: an acceptance rule built from the file's own text, then run
 // against messages) and SH06 and SH07 (RP2's commands as the file spells them, run in temporary
-// git repositories), and pins the strings of R2's revision 3.2 list.
+// git repositories), and pins the strings of R2's revision 3.2 list. Revision 3.3 adds SH11 (the
+// user's push command ignores a stored credential), the AGENTS.md hard-rule check (TP-11), R2's
+// revision 3.3 strings and exclusions, and the strings of the stage 6 and 7 fix round (T-0075).
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { readFile } from 'node:fs/promises'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -45,7 +47,7 @@ function section(text, heading) {
 
 const IDS = [
   ...Array.from({ length: 8 }, (_, i) => `RP${i}`),
-  ...Array.from({ length: 7 }, (_, i) => `MN${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `MN${i + 1}`),
   ...Array.from({ length: 7 }, (_, i) => `F${i + 1}`),
 ]
 
@@ -67,12 +69,12 @@ describe('docs/agents/release.md (0009 R2 line checks)', () => {
 describe('docs/agents/release.md (0009 R2 string checks)', () => {
   it.each([
     '/tw-emoji-release-note',
-    'git push origin v<V>',
+    'git -c credential.helper= push origin v<V>',
     'never `git push --tags`',
     'npm stage publish',
     'Staged Packages',
     '2FA',
-    'disallow tokens',
+    'Require two-factor authentication and disallow bypass 2fa tokens (recommended)',
     'UPSTREAM_SLUG',
   ])('contains %s', async (needle) => {
     expect(collapse(await read('docs/agents/release.md'))).toContain(needle)
@@ -93,6 +95,28 @@ describe('the release document is linked (0009 R2 other files)', () => {
   it("CONTRIBUTE.md's Maintainer Setup has a line naming docs/agents/release.md and MN2", async () => {
     const lines = section(await read('CONTRIBUTE.md'), 'Maintainer Setup')
     expect(lines.some((line) => line.includes('docs/agents/release.md') && line.includes('MN2'))).toBe(true)
+  })
+})
+
+// Revision 3.3 (T-0075's Q13, TP-11): the tag ban is one of AGENTS.md's hard rules, inside the
+// `## Hard rules` section only (from that heading to the next `## `).
+const TAG_BAN = 'never creates, pushes, moves or deletes a `v*` tag, whatever a general rule says'
+const inHardRules = (text) => collapse(section(text, 'Hard rules').join(' ')).includes(TAG_BAN)
+
+describe("AGENTS.md's hard rules carry the tag ban (0009 R2 other files, TP-11)", () => {
+  it('the ban is inside the Hard rules section', async () => {
+    expect(inHardRules(await read('AGENTS.md'))).toBe(true)
+  })
+
+  it('the check fails when the ban is absent, and when it sits only outside the section', () => {
+    const base = '## Hard rules\n\n1. One rule.\n\n## Reference\n\n- a line\n'
+    expect(inHardRules(base)).toBe(false)
+    expect(inHardRules(base.replace('- a line', `- ${TAG_BAN}`))).toBe(false)
+    expect(inHardRules(base.replace('1. One rule.', `7. The agent ${TAG_BAN}.`))).toBe(true)
+  })
+
+  it('the ban may wrap across lines', () => {
+    expect(inHardRules(`## Hard rules\n\n7. The agent never creates, pushes,\n   moves or deletes a \`v*\` tag,\n   whatever a general rule says.\n`)).toBe(true)
   })
 })
 
@@ -384,12 +408,91 @@ describe("RP2's commands as release.md spells them (0009 SH06, SH07, TP-09, TP-1
   })
 })
 
+/** The one code span equal to `exact`; fails on none and on two or more (re-check R2-01). */
+function findExact(spans, exact) {
+  const hits = spans.filter((span) => span === exact)
+  if (hits.length !== 1) throw new Error(`expected one code span equal to ${exact}, found ${hits.length}`)
+  return hits[0]
+}
+
+const PUSH_COMMAND = 'git -c credential.helper= push origin v<V>'
+
+// SH11 (TP-06): the user's push command, as release.md spells it, ignores a stored credential. The
+// command is the file's one code span equal to PUSH_COMMAND, so MN8's probe command, which pushes
+// to a probe tag, is not matched. ` push origin v<V>` is replaced by ` credential fill`, so the
+// command asks git for a credential and never touches the network.
+describe("the user's push command as release.md spells it (0009 SH11, TP-06)", () => {
+  let dir
+  let home
+  let command
+
+  const env = () => {
+    const { GIT_ASKPASS: _g, SSH_ASKPASS: _s, GIT_DIR: _d, GIT_INDEX_FILE: _i, GIT_WORK_TREE: _w, ...rest } = process.env
+    return { ...rest, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' }
+  }
+  const run = (cmd) => {
+    const r = spawnSync('sh', ['-c', cmd], { cwd: dir, encoding: 'utf8', env: env(), input: 'protocol=https\nhost=example.invalid\n\n' })
+    return { code: r.status, stderr: r.stderr ?? '' }
+  }
+  const calls = () => {
+    try {
+      return readFileSync(join(dir, 'calls.txt'), 'utf8').split('\n').filter(Boolean)
+    } catch {
+      return []
+    }
+  }
+  const git = (...args) => {
+    const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: env() })
+    if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`)
+  }
+
+  beforeAll(async () => {
+    command = findExact(codeSpans(collapse(await read(RELEASE))), PUSH_COMMAND)
+    dir = mkdtempSync(join(tmpdir(), 'release-docs-sh11-'))
+    home = mkdtempSync(join(tmpdir(), 'release-docs-sh11-home-'))
+    // Git runs a helper through sh, which would eat a Windows path's backslashes: the helper is
+    // named with forward slashes and run as `!sh '<path>'` on every OS.
+    const slash = (path) => path.replace(/\\/g, '/')
+    const helper = join(dir, 'helper.sh')
+    writeFileSync(helper, `#!/bin/sh\necho "$1" >> '${slash(join(dir, 'calls.txt'))}'\n`)
+    chmodSync(helper, 0o755)
+    git('init', '-q', '.')
+    git('config', 'credential.https://example.invalid.helper', `!sh '${slash(helper)}'`)
+    git('config', 'core.askPass', '')
+  })
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  })
+  beforeEach(() => rmSync(join(dir, 'calls.txt'), { force: true }))
+
+  const asCredentialFill = (text) => text.replace(' push origin v<V>', ' credential fill')
+
+  it('the helper is never called, git fails, and says the terminal prompt is disabled', () => {
+    const r = run(asCredentialFill(command))
+    expect(calls()).toEqual([])
+    expect(r.code).not.toBe(0)
+    expect(r.stderr).toContain('terminal prompts disabled')
+  })
+
+  it('control: without `-c credential.helper=` the configured helper is called once', () => {
+    const r = run(asCredentialFill(command).replace('-c credential.helper= ', ''))
+    expect(calls()).toEqual(['get'])
+    expect(r.code).not.toBe(0)
+  })
+
+  it('the finder fails on no matching span and on two, and ignores MN8\'s probe command', () => {
+    const probe = 'git -c credential.helper= push origin <the same 40 digits>:refs/tags/t0075-probe-<b>'
+    expect(findExact([PUSH_COMMAND, probe], PUSH_COMMAND)).toBe(PUSH_COMMAND)
+    expect(() => findExact([probe, 'git push origin v<V>'], PUSH_COMMAND)).toThrow(/found 0/)
+    expect(() => findExact([PUSH_COMMAND, PUSH_COMMAND], PUSH_COMMAND)).toThrow(/found 2/)
+  })
+})
+
 describe('docs/agents/release.md (0009 R2 revision 3.2 strings, TP-11)', () => {
   it.each([
     '^[0-9a-f]{40}$',
     'all 40 digits',
-    'gh pr view <n> --json mergeCommit',
-    'gh run view <run-id> --json headSha',
     'git show-ref --verify refs/remotes/origin/main && git merge-base --is-ancestor <SHA> refs/remotes/origin/main',
     'git show <SHA>:package.json',
     'git show <SHA>:create-wxl/package.json',
@@ -417,6 +520,78 @@ describe('docs/agents/release.md (0009 R2 revision 3.2 strings, TP-11)', () => {
   })
 })
 
+describe('docs/agents/release.md (0009 R2 revision 3.3 strings, TP-04)', () => {
+  // R2's nineteen revision 3.3 strings. The first, `git -c credential.helper= push origin v<V>`,
+  // is also in the 3.0 list above and is counted once, there.
+  it.each([
+    'Require two-factor authentication or a granular access token with bypass 2fa enabled',
+    'no repository administration permission',
+    'tag-push credential',
+    'never creates, pushes, moves or deletes a `v*` tag, whatever a general rule says',
+    'and does not run them',
+    'a hint, never a source and never a comparison',
+    'not through a link, number or address the agent gives',
+    "re-read on the merged pull request's commit page",
+    'npm whoami',
+    'E401',
+    'The npm CLI is never signed in',
+    'followed at once by `npm logout --registry=https://registry.npmjs.org/`',
+    "the organisation's audit log",
+    'ENEEDAUTH',
+    'until AC-10 holds too',
+    // D18's browser rule, D20's sign-ins the user did not start, D18's temporary stage 8 instances (D05).
+    "never operates a browser or an app that is signed in to the user's GitHub or npm account",
+    'whose address the agent supplied',
+    "outside the upstream repository for a deployment ticket's stage 8",
+  ])('contains %s', async (needle) => {
+    expect(collapse(await read(RELEASE))).toContain(needle)
+  })
+})
+
+describe('docs/agents/release.md (0009 R2 revision 3.3 fix-round strings, T-0075 stage 6 and 7)', () => {
+  // The fix round of T-0075's stage 6 and 7: MN9's token, SSH and deploy-key readings, the HTTPS
+  // push precondition, the agent's command list, D20's retry rule and registry, MN8's meaning of
+  // "refused", RP1's last release tag, RP2's and RP5's way to recognise the pull request and the
+  // run, the agent's place in the threat model, the audit-log condition and the browser wording.
+  it.each([
+    'Settings → Personal access tokens → Active tokens',
+    'Settings → SSH and GPG keys',
+    "the repository's Deploy keys",
+    'git remote get-url --push origin',
+    "git config --get-regexp '^url\\..*insteadof'",
+    'the list of the commands the agent ran in this release',
+    "checks npmjs.com's Access Tokens page for a token left by that sign-in",
+    'the record keeps both outputs',
+    'before anything else is run',
+    '`npm whoami --registry=https://registry.npmjs.org/`',
+    'npm config get registry',
+    'GH013',
+    'Repository rule violations',
+    "GitHub refused the agent's token in MN8",
+    "git describe --tags --abbrev=0 --match 'v*'",
+    'Reading a staged entry is not a reason to sign in to npm',
+    'whose Files changed tab sets `version` to `<V>` in both',
+    'the "Publish create-wxl" run',
+    'The agent is inside the threat model',
+    "the organisation's audit log (MN8 (f) checks this)",
+    "the host's built-in browser (for example Claude Code's Browser pane)",
+  ])('contains %s', async (needle) => {
+    expect(collapse(await read(RELEASE))).toContain(needle)
+  })
+
+  it("states the Access Tokens check once, in the credential section, and not in F6's own words", async () => {
+    const text = collapse(await read(RELEASE))
+    const needle = "checks npmjs.com's Access Tokens page for a token left by that sign-in"
+    expect(text.split(needle)).toHaveLength(2)
+  })
+
+  it('never writes `npm whoami` or `npm logout` without the registry', async () => {
+    const text = collapse(await read(RELEASE))
+    expect(text).not.toMatch(/`npm whoami`/)
+    expect(text).not.toMatch(/`npm logout`/)
+  })
+})
+
 describe('docs/agents/release.md (0009 R2 one rule only and excluded strings, TP-12)', () => {
   it('has exactly one ^…$ code span, and it is R2\'s', async () => {
     const spans = codeSpans(await read(RELEASE)).filter((span) => span.startsWith('^') && span.endsWith('$'))
@@ -431,7 +606,21 @@ describe('docs/agents/release.md (0009 R2 one rule only and excluded strings, TP
     expect(text.indexOf(TRIM_MARK)).toBeLessThan(text.indexOf(sentence) + sentence.length)
   })
 
-  it.each(['git log origin/main', 'at least one field'])('does not contain %s', async (banned) => {
+  it.each([
+    'git log origin/main',
+    'at least one field',
+    // Revision 3.3 (D19, D20, D21, D22, D04): no CLI source, no CLI sign-in route, no old label,
+    // no unconditional tag claim, no agent among the push-credential holders.
+    'gh pr view',
+    'gh run view',
+    'npm stage view',
+    'npm access list collaborators',
+    'disallow tokens',
+    'Tags are never moved or deleted',
+    'the agent included',
+    // Fix round: the browser wording that collides with the platform's Browser panel.
+    'the Browser pane holds no such sign-in',
+  ])('does not contain %s', async (banned) => {
     expect(collapse(await read(RELEASE))).not.toContain(banned)
   })
 

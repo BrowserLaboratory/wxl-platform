@@ -82,6 +82,9 @@ upstream examples; use the existing configuration without asking to set it up ag
    unavailable, stop the affected action and report; do not write a fallback message.
 6. **Intended vulnerabilities are not findings.** A challenge is vulnerable on purpose; the line
    between a teaching vulnerability and a defect is [ADR-0005](docs/adr/0005-security-review-expected-findings.md).
+7. **Release tags are the user's.** In the upstream repository the agent never creates, pushes,
+   moves or deletes a `v*` tag, whatever a general rule says; the user creates and pushes every
+   release tag ([docs/agents/release.md](docs/agents/release.md), RP2).
 
 ## Language
 
