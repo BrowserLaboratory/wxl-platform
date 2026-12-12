@@ -450,11 +450,14 @@ describe("the user's push command as release.md spells it (0009 SH11, TP-06)", (
     command = findExact(codeSpans(collapse(await read(RELEASE))), PUSH_COMMAND)
     dir = mkdtempSync(join(tmpdir(), 'release-docs-sh11-'))
     home = mkdtempSync(join(tmpdir(), 'release-docs-sh11-home-'))
+    // Git runs a helper through sh, which would eat a Windows path's backslashes: the helper is
+    // named with forward slashes and run as `!sh '<path>'` on every OS.
+    const slash = (path) => path.replace(/\\/g, '/')
     const helper = join(dir, 'helper.sh')
-    writeFileSync(helper, `#!/bin/sh\necho "$1" >> "${join(dir, 'calls.txt')}"\n`)
+    writeFileSync(helper, `#!/bin/sh\necho "$1" >> '${slash(join(dir, 'calls.txt'))}'\n`)
     chmodSync(helper, 0o755)
     git('init', '-q', '.')
-    git('config', 'credential.https://example.invalid.helper', helper)
+    git('config', 'credential.https://example.invalid.helper', `!sh '${slash(helper)}'`)
     git('config', 'core.askPass', '')
   })
   afterAll(() => {
