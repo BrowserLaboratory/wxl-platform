@@ -2,7 +2,7 @@
 id: T-0075
 title: Keep npm sign-ins and the admin credential out of the agent's reach
 epic: 0009-npm-trusted-publishing
-status: review
+status: done
 blocked_by: [T-0074]
 ---
 
@@ -497,10 +497,24 @@ instances (SPEC-22).
   - (a) `npm pkg get repository` → `{ "type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git",
     "directory": "create-wxl" }`.
   - (b) `node scripts/check-publish.mjs` → `checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`, exit 1.
-  - (c) the PR's CI: recorded when it has run.
+  - (c) the PR's CI: see "landing" below (all 10 checks passed at `f91ab4d`).
 - Full suites on this machine (Code panel; this ticket changes documents and a document test, no browser surface):
   `pnpm --dir create-wxl test` → 1234 passed, 2 skipped. Root, with
   `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`: two full runs each had two
   failures with `STACK_TRACE_ERROR`, in different tests each time (the second run: `tests/pre-commit-sh.test.ts` S80 and
   `tests/unit/scripts/challenge-keygen.test.ts`), with a forks-worker timeout in the log; the two files alone →
   380 passed, and the 26 files that read the changed documents → 3378 passed. Read as load timeouts, not this change.
+
+### 2026-12-12 (parent, landing)
+
+Landed on `main` as `b18e4d1` (squash of PR #112, merged by the parent at the user's request in chat on 2026-12-12,
+「照你建議的順序去 merge #111 #112」, at 2026-12-12T02:34:40Z, after PR #111 landed as `679fe26`). PR #112's head
+`f91ab4d` passed all 10 checks (`gh pr checks 112`), which is RP0 (c) and closes S8-08; the first head `7a28de7` failed
+`fork-init-cross-os (windows-latest, 24)` on SH11's control case (the helper path's backslashes were lost in sh), fixed
+in `f91ab4d`. `main`'s tree at `b18e4d1` differs from `f91ab4d`'s only by PR #111's
+`.proj.specs/_reports/implementation-overview-2026-12-11.html` (`git diff --name-only f91ab4d b18e4d1`).
+"Documents, read at stage 6", checked by the parent on `b18e4d1`: `git hash-object
+.proj.specs/0009-npm-trusted-publishing/spec.en.md` → `76961beaed53b9da00bdb8a3f1be221d1383cf76`, equal to
+`spec.zh-TW.md`'s `synced_from_sha`. Status set to `done`. Not closed here, by design: AC-10 (S8-13–S8-17), carried
+by the next later release ticket, which also runs MN8 once and MN9 before its tag; before it, the user switches the
+agent's credential and creates the tag-push credential ("What the user must do in person before the next release").
