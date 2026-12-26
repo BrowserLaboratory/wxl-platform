@@ -389,7 +389,8 @@ export async function readIndex({ deps, guard, rangeRoot }) {
  * submodulePaths, moveOps })` (`tracked`/`submodulePaths` from `readIndex`; `moveOps` the range move's ops) ->
  * (`realRangeRoot`: the range root's native realpath as step 3 resolved it, for P-9) ->
  * `{ ops, attention, mergeDir }`. `ops` is sorted by path, each `{ path, action: 'delete' |
- * 'write', content?, existedBefore?, report? }` (`report`, when present, is the UP-A code this op
+ * 'write', content?, existedBefore?, report?, merged? }` (`merged: true` marks a write M12 made, clean or
+ * conflicting: both sides had changed the file, differently; 0011 D13. `report`, when present, is the UP-A code this op
  * also carries in `attention` -- used by the report stage to exclude an M10/M12-conflict write
  * from the "updated"/"added" counts, traceability.md "Report" R2's own "M10 is not counted as
  * updated"). `attention` is sorted by path, each `{ path, code }`. `mergeDir` is the lazily
@@ -582,7 +583,7 @@ export async function planMerge({ deps, guard, rangeRoot, realRangeRoot, baseDir
       const outcome = await runMergeFile({ deps, guard, rangeRoot, baseVersion, targetVersion, mergeDirRef, path, o, b, t })
       guard.throwIfRaised()
       if (outcome.action === 'write') {
-        ops.push({ path, action: 'write', content: outcome.content, existedBefore: o !== null, report: outcome.report })
+        ops.push({ path, action: 'write', content: outcome.content, existedBefore: o !== null, report: outcome.report, merged: true })
       }
       if (outcome.report !== undefined) attention.push({ path, code: outcome.report })
     }

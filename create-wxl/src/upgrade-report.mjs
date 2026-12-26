@@ -3,13 +3,17 @@
 // count line with 0), one per line, each starting with its own id, in the run's language (`t2`).
 // R3 renders each attention item through the language table's own UP-A* text. R2 lists every path
 // M6 deleted after the counts (D16). R4 (traceability.md "Report" R4) is a fixed body of next-steps
-// advice plus five conditional lines, in print order: D16's `|||||||` line (R3 holds UP-A1); the
+// advice plus six conditional lines, in print order: D16's `|||||||` line (R3 holds UP-A1); the
 // crossing line (a crossing run whose R3 holds UP-A12, U103); `pnpm install` (the run wrote
 // `package.json` or `pnpm-lock.yaml`); the redirects line (every crossing run, directly before
-// `R4: build and test`, D120, U138); and the deploy-tag push (`.github/workflows/deploy.yml`
-// exists).
+// `R4: build and test`, D120, U138), or, in a run that is not crossing, the line on a `_redirects`
+// that merge row M12 handled (same place, 0011 D13); and the deploy-tag push
+// (`.github/workflows/deploy.yml` exists).
 
 import { jsonValue, posixCommand } from './text.mjs'
+
+/** The short-link rules `pnpm redirects:generate` writes (0011 D13). */
+const REDIRECTS_PATH = 'platform/public/_redirects'
 
 /** D14 (T-0063): the restore commands, in order -- `checkout` first, so a missing or changed
  * ignore file is back before `clean` runs, and `clean` never deletes a file `HEAD`'s rules ignore.
@@ -55,11 +59,12 @@ function wroteDependencyFile(ops) {
   return ops.some((op) => op.action === 'write' && (op.path === 'package.json' || op.path === 'pnpm-lock.yaml'))
 }
 
-/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus five conditional
+/** R4 (traceability.md "Report"): a fixed body of next-steps advice, plus six conditional
  * bullets in print order, each its own `R4:` line (mirrors R3's own one-line-per-item convention):
  * D16's `|||||||` line (R3 holds UP-A1); the crossing line (a crossing run whose R3 holds UP-A12,
  * U103); `pnpm install` (the run wrote `package.json` or `pnpm-lock.yaml`); the redirects line
- * (every crossing run, directly before `R4: build and test`, D120, U138); the `v*` tag push
+ * (every crossing run, directly before `R4: build and test`, D120, U138) or, when not crossing, the
+ * line on a `_redirects` M12 handled (same place, 0011 D13); the `v*` tag push
  * (`.github/workflows/deploy.yml` exists). */
 function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = false }) {
   const zh = lang2 === 'zh-TW'
@@ -94,6 +99,15 @@ function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = fal
   // T-0081 (U138, D120): `_redirects` follows the range's primary locale.
   if (crossing) {
     lines.push(zh ? 'R4: 執行 pnpm redirects:generate，因為 _redirects 依靶場的主語系產生' : "R4: run pnpm redirects:generate, since _redirects follows the range's primary locale")
+  }
+  // 0011 D13: both sides changed the generated `_redirects`, so the merge's text is the
+  // generator's only by luck. A crossing run already prints the line above, never both.
+  if (!crossing && ops.some((op) => op.merged && op.path === REDIRECTS_PATH)) {
+    lines.push(
+      zh
+        ? `R4: 其他衝突都處理完之後，執行 pnpm redirects:generate 來處理 ${REDIRECTS_PATH}；它是自動產生的檔案，請不要手動合併`
+        : `R4: once every other conflict is resolved, run pnpm redirects:generate to settle ${REDIRECTS_PATH}; it is a generated file, so do not merge it by hand`,
+    )
   }
   lines.push(zh ? 'R4: build 並測試' : 'R4: build and test')
   lines.push('R4: commit')
