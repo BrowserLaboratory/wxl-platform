@@ -355,3 +355,18 @@ MU9 第一次套用時用了沒有定義的變數，22 個測試全部因 `Refer
 - 14 次 mutation 執行都轉紅並還原，轉紅的列和上面的表相同。
 
 **Spec 勘誤**（不在這張票改，交給 master）：0011 的「Overridden contracts」沒寫明 0006 UP-E04 那列的「a range made with create-wxl has `range.json`」一併取消；U2 與 U3 的 `{}` 意思不同；D13 括號裡的簡述也涵蓋 M9、M11；C12 的 both commands 用在只提一個指令的句子不通；V4 的 `npx` 寫法在 npm 11 不能用；跨版面又有衝突時，0010 D120 的那一行沒有提醒不要手動合併；U7 的輸入欄沒列 M5、M6、M11 與前置檢查。
+
+### 2026-12-27 — 第 7 階段：security review
+
+報告：`.proj.specs/0011-choosing-the-primary-locale/review/security-T-0085.md`，讀的 commit 是 `65958ea`（第 6 階段修正之後）。10 個候選都是 Low，獨立審查後沒有確認的弱點。C8、C9 是紀錄裡 mutation 腳本的衛生問題，已改好並重跑：14 次執行轉紅的列和修改前相同，`git diff --exit-code -- src` 為 0。產品程式與測試在 `65958ea` 之後沒有再變。
+
+### 2026-12-27 — 第 8 階段與 RP0
+
+紀錄：`.proj.specs/0011-choosing-the-primary-locale/review/stage8-T-0085.md`。表面是 terminal，用 `65958ea` 打包的 tarball（SHA-256 `dc7daed9…75dbed`）。
+
+- 真的從 codeload 下載：`{"primaryLocale":"en"}` 加 `--from 4.0.0`（通過）；3.1.1 的靶場跨版面、`_redirects` 有衝突，只印 0010 D120 那一行（通過）。
+- 不需要下載：UP-E04 兩種情況、UP-E06 一種情況，中英都通過，沒有寫入。
+- **本機壓縮檔**：新的 R4 行，衝突（中英）與乾淨合併都通過；照那一行重新產生後，衝突標記消失。這一行現在沒辦法在真實 host 上觸發，原因寫在紀錄裡。
+- RP0：(a) `repository` 正確；(b) `check-publish.mjs` exit 1，`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`；(c) PR 的 CI，見下一段。
+
+提醒 T-0088：V4 要用 `npx --yes --package <tarball> create-wxl upgrade`。
