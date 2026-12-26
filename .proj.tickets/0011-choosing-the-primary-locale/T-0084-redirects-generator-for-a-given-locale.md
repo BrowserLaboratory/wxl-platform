@@ -603,3 +603,15 @@ master session 依使用者的常設授權（2026-12-26 原話：「授權不變
 - `dist/fork-init.mjs` 與 `engineSha256` 一起被改時，發布檢查抓不到。
 - 執行時的檢查不要求雜湊紀錄涵蓋每個模組；發布前的 X8 會擋，T-0087 載入副本後值得再看。
 - X4 看不到被 git 忽略的檔案；產生器若 import 到這種檔案，X8 仍會通過。
+
+### 2026-12-27 — RP0 (c)：PR 的 CI
+
+PR #117 在 `eab12b228c73eada7b8b7c028b56ce89dc43e243`（已併入 `main` 的 `b1711d0`）的 10 項檢查全部通過，讀取指令是 `gh pr checks 117 --repo BrowserLaboratory/wxl-platform`。九項屬於 GitHub Actions run `51998171640`，另一項是 Cloudflare Pages 的部署。下表的數字取自各 job 的 log（`gh run view --job <id> --log`）：
+
+| job | 套件 | 結果 |
+|---|---|---|
+| `test`（160771838116） | 根目錄全套 | 155 個檔案，7,558 通過，8 跳過 |
+| `fork-init-cross-os (windows-latest, 24)`（160771837953） | create-wxl | 47 個檔案，1,287 通過，49 跳過 |
+| `fork-init-cross-os (ubuntu-latest, 22)`（160771838110） | create-wxl | 47 個檔案，1,331 通過，6 跳過 |
+
+`build`、`site-smoke`、`challenge-verify`、`prose-audit`、macOS 與 Ubuntu（Node 24）的 `fork-init-cross-os` 也都通過。log 只有跳過的數量，沒有逐一核對是哪些測試。這補上併入 `main` 之後的根目錄全套，也讓第 13 列（junction）第一次在 Windows 的 CI 上執行。之後的 commit 只加這段紀錄。
