@@ -14,7 +14,7 @@ soon as upstream adds a challenge; report R4 says so only in a crossing run.
 
 **Decisions to show the user, and have confirmed, before implementing:** D13, D14.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 3. It also carries the UP-E06 sentence of C11, the `upstream` sentence of C2 and C12's note where C5 and C11 need it. D13 does not depend on D10.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. It also carries the UP-E06 sentence of C11, the `upstream` sentence of C2 and C12's note where C5 and C11 need it. D13 does not depend on D10.
 
 ## Deliverable
 

@@ -8,7 +8,8 @@ disposition of stage 3 round 1 (`review/disposition.md`, 90 findings, one P0). I
 areas so that no row id looks like a stage 1 id: Q → W, R → L, G → U, numbers unchanged; the round 1
 reports use the old names. It adds D24, rows W18, L13, F15, F16, T12, T13, C11 and code CW-E16. Revision 3 (2026-12-26) applies the
 disposition of round 2 (64 findings, no P0, so the stage 3 gate is met); it adds D25 and AC-18 and
-was self-checked, not reviewed again: two rounds is the ceiling.
+was self-checked, not reviewed again: two rounds is the ceiling. Revision 4 (2026-12-26) records the
+user's choice of option A for D10; no rule and no row changes.
 
 **What it rests on.** The stage 1 decisions are in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md`: Q13, Q17, Q18; R3, R4 (2026-11-06); R23–R25
@@ -16,9 +17,9 @@ was self-checked, not reviewed again: two rounds is the ceiling.
 made in stage 2 and are approved under the user's standing authorization (2026-11-15, restated
 2026-12-26: 「授權不變：所有建議我都同意，權限授權到 epic 0011 完成，每一項核准仍要列給我看。」). As
 `docs/agents/workflow.md` ("Standing authorization") requires, each D-number is still shown to the
-user as a short summary, and confirmed, before it is implemented. **One decision is the user's and is open: D10**
-(how `_redirects` follows the primary locale). The rest of the spec assumes its recommended option;
-"If D10 changes" names the only rows another option replaces.
+user as a short summary, and confirmed, before it is implemented. **D10** (how `_redirects` follows the
+primary locale) **was the user's own choice: option A**, on 2026-12-26, which the rest of the spec
+already assumed. "If D10 changes" is kept as a record.
 
 Rows of other specs are cited with the spec number (`0004 T50`, `0010 U143`); a bare row or
 D-number is this spec's. Q, R and G cite the stage 1 note. Message ids and codes (S1–S7, N7, CW-…,
@@ -38,7 +39,7 @@ report's line.
 | D7 | R33; new: mechanism | **Byte-preserving edit (A10).** An absent `range.json` is created holding only the key. In an existing one only the key's value changes, or the key is added after the last top-level member; every other byte stays. A file that cannot be used is a tree error and nothing is written. Bytes are kept even where they are not valid UTF-8. The result is parsed and compared with the intended object before anything is written. |
 | D8 | R23, G8 | **fork:init's copy of the locale list.** The engine is one file that may import only `node:*` and `yaml` statically, so it holds a literal copy of `LOCALES` and of the default. A test requires both to equal `.vitepress/locales.ts`; create-wxl's existing copy (0010 D112) gains the default and its own test, in its own suite, because ranges have no `create-wxl/`; the copy stays although the package now also carries the site's module inside the generator's copy, because the arguments are checked in every mode and the generator is loaded only when it is needed. |
 | D9 | R35; new: how the primary is known | **A7 requires only the primary locale's home page.** With `--site-name`, the primary locale is the flag's, else the one `range.json` records, else `zh-TW`. The primary locale's home page must exist; a translation's home page is rewritten when it exists and skipped when it does not. An existing home page that A7 cannot rewrite is still a tree error, whichever locale it is. With `--site-name` and no `--primary-locale`, an unusable `range.json` is a tree error (A10): the build would refuse it too, and the primary locale is unknown. |
-| D10 | R32, G9 | **Open: the user decides.** How `platform/public/_redirects` is made to match the primary locale in the run that records it. Options, costs and recommendation: "D10: the options". This spec assumes **option A**. |
+| D10 | R32, G9 | **Decided by the user on 2026-12-26: option A.** How `platform/public/_redirects` is made to match the primary locale in the run that records it: create-wxl and fork:init regenerate it in that same run, with the same generator. The master session asked 「D10 選 A 嗎？」, after listing options A, B and C with their costs and describing A as 「create-wxl 與 fork:init 在同一次執行裡用同一個產生器重新產生」; the user answered 「選 A」 (question and answer as the master session relayed them). The options and measurements are kept in "D10: the options". |
 | D11 | new, under D10 A | **One generator.** `scripts/generate-redirects.ts` stays the only source. It exports `redirectsFor(root, primary)`: the layout check, then the file's text for that primary locale, without writing. It reads the working tree, as `pnpm redirects:generate` does. create-wxl runs a type-stripped copy from its own package, imported only after step 2 has checked its hashes and only when it is needed; fork:init's command line passes the function to the engine (`runForkInit`'s option `redirectsFor`), so the engine's static imports do not grow. |
 | D12 | new, under D10 A | **create-wxl generates only for a locale other than the default.** The archive has no `range.json`, so its committed `_redirects` is already the default locale's; choosing `zh-TW` leaves it as downloaded. (An archive named by `CREATE_WXL_COMMIT` may carry a stale file, or a `range.json` of its own; that is accepted.) The publish check proves that the release's committed file equals the generator's output for the default, and that the generator accepts the release for every other listed locale. |
 | D13 | new | **The upgrade's reminder.** When 0006's merge row M12 handled `platform/public/_redirects` (both sides changed it, differently), report R4 gains a line saying the file is generated and is not merged by hand. A crossing run keeps 0010 D120's line instead, never both. An `en` range always differs from the base there, and the measured merge conflicts as soon as upstream adds a challenge; that cost exists since 0010 for every range whose challenges or primary locale differ. The merge itself does not change, and `ANCHOR_PATHS` (UP-A12) does not gain the file. |
@@ -57,6 +58,9 @@ report's line.
 
 ### D10: the options
 
+**Settled: option A, 2026-12-26.** This section and "If D10 changes" are kept as the record of the
+choice; nothing here is open.
+
 Measured on 2026-12-26 at `6951273` with throwaway copies outside the repository (Node 24.22.3,
 macOS; nothing committed):
 
@@ -72,11 +76,12 @@ macOS; nothing committed):
 
 | Option | What it is | Cost |
 |---|---|---|
-| **A (recommended)** | The tool regenerates the file in the same run, with the same generator (D11, D12) | The npm package gains 7 generated files that the package source record and the publish check must cover; about 21 KB more to download |
+| **A (recommended; chosen)** | The tool regenerates the file in the same run, with the same generator (D11, D12) | The npm package gains 7 generated files that the package source record and the publish check must cover; about 21 KB more to download |
 | B | `prepareDist` runs the generator once per non-default locale and ships the results; create-wxl copies one in. fork:init as in A | Smaller (about 3 KB per locale) and no generator runs on the teacher's machine, but the file is right only for the package's own commit: with `CREATE_WXL_COMMIT`, which stage 8 relies on, it can be wrong |
 | C | The tools only say it: create-wxl prints a next step (`pnpm install`, `pnpm redirects:generate`, commit), fork:init prints a warning | Almost no code, but the range's first commit is stale and its first CI run is red unless the teacher follows the line, and it needs `pnpm install`, which GitHub Pages teachers can otherwise skip (N7). It also departs from R32's approved direction ("the same run") |
 
-**If D10 changes**, these are replaced, and nothing else:
+**If D10 changes** (settled as A; this applies only if the user reopens it), these are replaced, and
+nothing else:
 
 | Place | Under B | Under C |
 |---|---|---|

@@ -13,7 +13,7 @@ whole here (R36).
 
 **Decisions to show the user, and have confirmed, before implementing:** D19, D20.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 3. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
 
 ## Deliverable
 

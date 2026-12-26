@@ -12,11 +12,11 @@ Nothing calls these parts yet, so they go first (0010's retrospective, item 3). 
 always reads the primary locale from `range.json`, writes through symbolic links, and cannot run in a
 fresh range because `yaml` is not installed there. The prototype behind D10 measured the packaged copy.
 
-**Gate: D10 is the user's and is open.** Do not start this ticket before the user has chosen. The rows below assume option A; "If D10 changes" in `traceability.md` says what another option replaces.
+**Gate lifted: D10 is settled as option A** (the user, 2026-12-26; see Comments).
 
-**Decisions to show the user, and have confirmed, before implementing:** D10 (user), D11, D12, D24.
+**Decisions to show the user, and have confirmed, before implementing:** D10 (settled: option A), D11, D12, D24.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 3. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist.
 
 ## Deliverable
 
@@ -45,10 +45,14 @@ No V row. Terminal, throwaway clone: `pnpm redirects:generate` with `platform/pu
 
 ## 給使用者（zh-TW）
 
-先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。**開工前要先由使用者決定 D10。**
+先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。D10 已由使用者選定選項 A，不用再等。
 
 ## Comments
 
 ### 2026-12-26 — 拆票
 
 拆票依使用者授權核准（2026-11-15、2026-12-26 的常設授權），待 master 列給使用者看。test plan 不在這個階段寫。
+
+### 2026-12-26 — D10 定案，解除等待
+
+master session 問「D10 選 A 嗎？」（前文列出 A、B、C 三個選項與代價，A 為「create-wxl 與 fork:init 在同一次執行裡用同一個產生器重新產生」），使用者回答「選 A」。原句由 master session 轉述。

@@ -1,6 +1,6 @@
 # Tickets: 0011-choosing-the-primary-locale
 
-Stage 4's breakdown of spec 0011 revision 3, approved under the user's standing authorization and to be
+Stage 4's breakdown of spec 0011 revision 4, approved under the user's standing authorization and to be
 listed for the user by the master session. Every row of `traceability.md` is claimed by exactly one
 ticket; a script compared the claims with the acceptance criteria index.
 
@@ -15,8 +15,8 @@ ticket; a script compared the claims with the acceptance criteria index.
 | T-0088 | pnpm fork:init sets the primary locale and needs only its home page | T-0084, T-0087 | F1–F16, H1–H8, L10–L12, K5, C2–C4, C6, C7, C9–C11, V3, V4 |
 | T-0089 | wxl-create offers translations and its menus take words | T-0086 | K1–K4, K6, V6 |
 
-**Gate.** D10 is open. T-0084 and T-0087 wait for the user's choice, and so do the parts of T-0088 its
-gate names. T-0085 does not. T-0086 waits for T-0084.
+**Gate lifted (2026-12-26).** The user chose option A for D10 (asked 「D10 選 A 嗎？」, answered 「選 A」), so T-0084,
+T-0087 and T-0088 wait only for their `blocked_by`.
 
 ## Order and shared files
 

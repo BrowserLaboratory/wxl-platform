@@ -1,13 +1,13 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: cae50dc9160356127bfc808ad0c1f3a6fb7c504f
+synced_from_sha: af3c6ab132ea85edddeee420d686b743f5a43d87
 ---
 
 # Spec 0011：選擇主語系，以及開始一份翻譯
 
-狀態：第 3 版（2026-12-26）。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
+狀態：第 4 版（2026-12-26）。第 4 版記錄使用者對 D10 的選擇，沒有改變任何規則。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
 
-**有一個決定還開著，由使用者決定：D10**，也就是記下主語系的那一次執行，怎麼讓 `platform/public/_redirects` 跟著主語系走。本 spec 以建議的選項 A 為前提；其他選項、量測結果，以及換成另一個選項會取代哪些內容，都在 `traceability.md`（「D10: the options」）。
+**D10 已定案：使用者在 2026-12-26 選了選項 A。** 記下主語系的那一次執行，會用同一個產生器重新產生 `platform/public/_redirects`，create-wxl 與 fork:init 都一樣。問題與回答的原句、其他選項與量測結果，都留在 `traceability.md`（D10 與「D10: the options」）。
 
 ## 問題陳述
 
@@ -93,11 +93,11 @@ synced_from_sha: cae50dc9160356127bfc808ad0c1f3a6fb7c504f
 - **AC-2** 互動時，create-wxl 在網站名稱之後以標準文字問主語系，只接受列出的答案，並在摘要顯示選擇；兩輪提問、兩種語言都一樣（W7–W12、W18）。
 - **AC-3** 每個建立出來的靶場，`range.json` 都等於 schema 加上選定的語系，沒選就是 `zh-TW`；引擎的 argv 與原廠靶場都不帶它（W6、W13–W17）。
 - **AC-4** 引擎與 create-wxl 的語系清單與預設值副本，和網站的相同（F14）。
-- **AC-5** 建立出來的靶場，第一個 commit 的 `_redirects` 就是產生器對它的主語系給出的內容；產生器拒絕或寫入失敗時，目標不受影響（L1–L5；D10）。
-- **AC-6** 套件剛好帶著產生器的模組與雜湊；其中一個被改過或不見，create-wxl 就停下；發布檢查會拒絕會給出錯誤檔案的套件或版本（L6–L9；D10）。
+- **AC-5** 建立出來的靶場，第一個 commit 的 `_redirects` 就是產生器對它的主語系給出的內容；產生器拒絕或寫入失敗時，目標不受影響（L1–L5；D10 選項 A）。
+- **AC-6** 套件剛好帶著產生器的模組與雜湊；其中一個被改過或不見，create-wxl 就停下；發布檢查會拒絕會給出錯誤檔案的套件或版本（L6–L9；D10 選項 A）。
 - **AC-7** fork:init 接受值在清單上的 `--primary-locale`，其他的值、形式與組合都以寫明的文字拒絕（F1–F5）。
 - **AC-8** 帶旗標時，`range.json` 只照編輯表改變，否則什麼都不寫；不帶旗標時不寫這個檔案；重跑不會再有變化（F6–F13、F15）。
-- **AC-9** 帶旗標時，fork:init 讓 `_redirects` 等於產生器對新主語系的輸出，否則完全不寫入（L10–L12、F16；D10）。
+- **AC-9** 帶旗標時，fork:init 讓 `_redirects` 等於產生器對新主語系的輸出，否則完全不寫入（L10–L12、F16；D10 選項 A）。
 - **AC-10** `--site-name` 只需要主語系的首頁，會改寫每一個存在的首頁，並在寫明的情況以寫明的錯誤拒絕（H1–H8）。
 - **AC-11** 沒有 `--from` 時，沒有 `upstream` 的靶場得到 UP-E04，`upstream` 不對的得到 UP-E06；報告的新一行只在寫明的情況出現（U1–U8）。
 - **AC-12** `create:translation` 寫出版面規則定義的骨架、重新產生 `_redirects`，新的說明頁通過 `challenge:validate` 的說明頁檢查（T4–T7、T10、T11、T13）。

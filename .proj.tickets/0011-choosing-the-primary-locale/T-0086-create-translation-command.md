@@ -12,7 +12,7 @@ blocked_by: [T-0084, T-0085]
 
 **Decisions to show the user, and have confirmed, before implementing:** D15, D16, D17, D18, D21.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 3. It also carries C4's `create:translation` row, C6's 翻譯骨架 entry and L13's `create:translation` case. `create-challenge.ts` is not edited, so T-0040 stays pending (D21). It needs T-0084 only for D24, which stays under every option of D10.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. It also carries C4's `create:translation` row, C6's 翻譯骨架 entry and L13's `create:translation` case. `create-challenge.ts` is not edited, so T-0040 stays pending (D21). It needs T-0084 only for D24, which stays under every option of D10.
 
 ## Deliverable
 

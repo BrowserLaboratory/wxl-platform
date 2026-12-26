@@ -1,6 +1,7 @@
 # Spec 0011: Choosing the primary locale, and starting a translation
 
-Status: revision 3 (2026-12-26). Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
+Status: revision 4 (2026-12-26). Revision 4 records the user's choice for D10 and changes no rule.
+Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
 canonical strings, the overridden contracts, the matrix rows (areas W, L, F, H, U, T, K, C) and the
@@ -8,10 +9,10 @@ stage 8 plan. Stage 1 is recorded in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md` (Q13, Q17, Q18; R3, R4, R23–R25; G1–G15 and
 R32–R40 of 2026-12-26).
 
-**One decision is open and is the user's: D10**, how `platform/public/_redirects` follows the
-primary locale in the run that records it. This spec assumes option A, the recommendation;
-`traceability.md` ("D10: the options") gives the others, the measurements, and what another
-choice replaces.
+**D10 is settled: the user chose option A on 2026-12-26.** The run that records the primary locale
+regenerates `platform/public/_redirects` with the same generator, in create-wxl and in fork:init.
+`traceability.md` (D10 and "D10: the options") keeps the question, the answer, the other options and
+the measurements.
 
 ## Problem Statement
 
@@ -175,16 +176,16 @@ Each criterion passes when every row it names behaves as `traceability.md` state
 - **AC-4** The engine's and create-wxl's copies of the locale list and its default equal the site's
   (F14).
 - **AC-5** The first commit of a created range holds the `_redirects` the generator gives for its
-  primary locale; a refusal or a failed write leaves the target untouched (L1–L5; D10).
+  primary locale; a refusal or a failed write leaves the target untouched (L1–L5; D10, option A).
 - **AC-6** The package carries exactly the generator's modules with their hashes; an altered or
   missing one stops create-wxl, and the publish check refuses a package or a release that would give
-  a wrong file (L6–L9; D10).
+  a wrong file (L6–L9; D10, option A).
 - **AC-7** fork:init accepts `--primary-locale` with a listed value and refuses every other value,
   shape and combination with the stated text (F1–F5).
 - **AC-8** With the flag, `range.json` changes only as the edit table says, or nothing is written;
   without it, the file is not written; a rerun changes nothing (F6–F13, F15).
 - **AC-9** With the flag, fork:init leaves `_redirects` equal to the generator's output for the new
-  primary locale, or writes nothing at all (L10–L12, F16; D10).
+  primary locale, or writes nothing at all (L10–L12, F16; D10, option A).
 - **AC-10** `--site-name` needs the primary locale's home page and no other, rewrites every home page
   that exists, and is refused with the stated error in the stated cases (H1–H8).
 - **AC-11** Without `--from`, a range with no `upstream` gets UP-E04 and one with a wrong `upstream`

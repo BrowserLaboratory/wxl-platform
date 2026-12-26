@@ -11,11 +11,11 @@ blocked_by: [T-0084, T-0087]
 fork:init cannot set the primary locale (G3), and `--site-name` fails once a translation's home page is
 deleted, although the build allows that (G4; 0010 U145, U152, U-O8).
 
-**Gate: D10 is the user's and is open.** Do not start the L rows, F15, F16 and the A11 clauses of F12, F13 and H4 before the user has chosen. The rows below assume option A; "If D10 changes" in `traceability.md` says what another option replaces.
+**Gate lifted: D10 is settled as option A** (the user, 2026-12-26; see Comments).
 
-**Decisions to show the user, and have confirmed, before implementing:** D6, D7, D8 (engine half), D9, D10 (user), D11, D22, D25.
+**Decisions to show the user, and have confirmed, before implementing:** D6, D7, D8 (engine half), D9, D10 (settled: option A), D11, D22, D25.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 3. 0010's tests for U114, U145 and U152 change (see Overridden contracts). As the last ticket that edits the READMEs it closes the rows its predecessors began (C2, C4, C6, C10, C11). It asserts L13's fork:init case.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. 0010's tests for U114, U145 and U152 change (see Overridden contracts). As the last ticket that edits the READMEs it closes the rows its predecessors began (C2, C4, C6, C10, C11). It asserts L13's fork:init case.
 
 ## Deliverable
 
@@ -48,10 +48,14 @@ V3, V4: throwaway clones after `pnpm install`, with the hook present; the locall
 
 ## 給使用者（zh-TW）
 
-`pnpm fork:init --primary-locale` 會建立 `range.json` 或只改其中那一個 key，其他位元組不動，並重新產生短連結。刪掉翻譯首頁的靶場也能用 `--site-name` 改名；還在舊版面的靶場會被明確拒絕。**短連結那部分要先由使用者決定 D10。**
+`pnpm fork:init --primary-locale` 會建立 `range.json` 或只改其中那一個 key，其他位元組不動，並重新產生短連結。刪掉翻譯首頁的靶場也能用 `--site-name` 改名；還在舊版面的靶場會被明確拒絕。D10 已由使用者選定選項 A，不用再等。
 
 ## Comments
 
 ### 2026-12-26 — 拆票
 
 拆票依使用者授權核准（2026-11-15、2026-12-26 的常設授權），待 master 列給使用者看。test plan 不在這個階段寫。
+
+### 2026-12-26 — D10 定案，解除等待
+
+master session 問「D10 選 A 嗎？」（前文列出 A、B、C 三個選項與代價，A 為「create-wxl 與 fork:init 在同一次執行裡用同一個產生器重新產生」），使用者回答「選 A」。原句由 master session 轉述。
