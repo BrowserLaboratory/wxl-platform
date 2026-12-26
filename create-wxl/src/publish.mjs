@@ -49,7 +49,7 @@ export const CHECK_EXPLANATIONS = {
   X4: 'the working tree is not clean',
   X5: "create-wxl's yaml dependency is not an exact version equal to the lockfile's",
   X6: "the pushed tag on GitHub does not resolve to HEAD",
-  X7: "the release's git archive fails an entry rule or a pristine (P1-P4) rule",
+  X7: "the release's git archive fails an entry rule or a pristine (P1-P4) rule, or its _redirects is wrong",
   X8: 'dist/ or LICENSE does not match HEAD',
   X9: 'not running in the upstream publish workflow for this version',
   X10: 'the redirects generator has an import that dist/ cannot carry',
@@ -147,6 +147,20 @@ async function assertRedirectsCopies({ root, repoRoot, module }) {
   for (const [path, bytes] of expected) {
     if (!bytes.equals(await readFile(join(dir, path)))) throw new Error(`${path} mismatch`)
   }
+}
+
+/** X7's part about the short links (spec 0011 L9, D12), with the copies X8's part has just checked:
+ * the release's committed `_redirects` is the generator's text for the default primary locale, which
+ * create-wxl leaves as downloaded, and the generator accepts the release for every other locale. */
+async function assertReleaseRedirects(root, releaseDir) {
+  const copies = join(root, 'dist', 'redirects')
+  const { redirectsFor } = await importFresh(join(copies, 'scripts', 'generate-redirects.mjs'))
+  const { DEFAULT_PRIMARY_LOCALE, LOCALES } = await importFresh(join(copies, '.vitepress', 'locales.mjs'))
+  const committed = await readFile(join(releaseDir, 'platform', 'public', '_redirects'))
+  if (!committed.equals(Buffer.from(redirectsFor(releaseDir, DEFAULT_PRIMARY_LOCALE), 'utf8'))) {
+    throw new Error('_redirects is not the default primary locale\'s')
+  }
+  for (const locale of LOCALES) redirectsFor(releaseDir, locale)
 }
 
 /**
@@ -332,7 +346,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
   }
 
   // X7: the release's own `git archive` passes entry rules 1-5 (rule 2's comment equal to
-  // `HEAD`) and the pristine rules P1-P4. `archive({ commit, name })` takes the commit and name
+  // `HEAD`) and the pristine rules P1-P4, and its `_redirects` is right (spec 0011 L9). `archive({ commit, name })` takes the commit and name
   // `checkPublish` already resolved, rather than re-deriving them itself. It returns the same
   // (uncompressed) bytes a real `git archive` without `--format=tar.gz` does; `parseArchive`
   // requires gzip, so this gzips first when the bytes are not already gzip-compressed. Any
@@ -352,6 +366,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
     await applyOpenQuestions(fsp, archiveTmpDir)
     await applyPackageJson(fsp, archiveTmpDir)
     await writeRangeJson(fsp, archiveTmpDir, { repository: engineModule.UPSTREAM_SLUG, version: v, commit: head })
+    await assertReleaseRedirects(root, archiveTmpDir)
   } catch {
     throw new PublishError(['X7'])
   } finally {

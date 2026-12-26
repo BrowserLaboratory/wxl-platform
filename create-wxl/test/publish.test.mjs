@@ -407,6 +407,27 @@ function upstreamEnv(release) {
   }
 }
 
+/** The fixture's own `platform/` as hand-built archive entries under `prefix`, parents first. */
+async function platformEntries(fixture, prefix) {
+  const files = (await filesUnder(join(fixture.dir, 'platform'))).map((path) => `platform/${path}`)
+  const dirs = new Set()
+  for (const file of files) {
+    const parts = file.split('/')
+    for (let i = 1; i < parts.length; i++) dirs.add(`${parts.slice(0, i).join('/')}/`)
+  }
+  return [
+    ...[...dirs].sort().map((path) => ({ path: `${prefix}${path}`, type: 'dir', mode: 0o755 })),
+    ...(await Promise.all(
+      files.map(async (path) => ({
+        path: `${prefix}${path}`,
+        type: 'file',
+        mode: 0o644,
+        content: await readFile(join(fixture.dir, path), 'utf8'),
+      })),
+    )),
+  ]
+}
+
 describe('checkPublish', () => {
   it.each(['lightweight', 'annotated'])('passes when X1-X9 all hold (%s tag)', { timeout: 30000 }, async (tagKind) => {
     const fixture = await makePublishFixture()
@@ -719,6 +740,8 @@ describe('checkPublish', () => {
           content: '# Open Questions\n\nTrack here.\n\n---\n\n## OQ-001 — Example?\n',
         },
         { path: `${prefix}package.json`, type: 'file', mode: 0o644, content: JSON.stringify({ name: 'x', version: '1.0.0' }) + '\n' },
+        // X7 also compares `_redirects` with the generator's text for this tree (spec 0011 L9).
+        ...(await platformEntries(fixture, prefix)),
       ]
       const hostileRawArchive = buildArchiveRaw(
         [...pristineEntries, { path: `${prefix}evil-link`, type: 'symlink', mode: 0o777, linkpath: 'elsewhere' }],
@@ -1062,6 +1085,43 @@ describe("checkPublish X8: the redirects generator's copies (spec 0011 L9)", () 
       env: upstreamEnv(release),
     }).then(() => undefined, (e) => e)
     expect(err?.checks).toEqual(['X8'])
+  })
+})
+
+describe("checkPublish X7: the release's _redirects (spec 0011 L9, D12)", () => {
+  const redirects = (f) => join(f.dir, 'platform/public/_redirects')
+  const edit = (change) => async (f) => {
+    const before = await readFile(redirects(f), 'utf8')
+    const after = change(before)
+    expect(after).not.toBe(before)
+    await writeFile(redirects(f), after)
+  }
+
+  it.each([
+    ['one rule removed', edit((text) => text.replace(/^\/c\/001 .*\n/m, ''))],
+    ['its last newline removed', edit((text) => text.replace(/\n$/, ''))],
+    ['_redirects missing', (f) => rm(redirects(f))],
+    // The default locale's own text cannot be made; the file still equals what the challenges give.
+    ["the default locale's home page missing", (f) => rm(join(f.dir, 'platform/zh-TW/index.md'))],
+    // The default locale is right, so only the other one can fail.
+    ["another listed locale's home page missing", (f) => rm(join(f.dir, 'platform/en/index.md'))],
+  ])('%s', { timeout: 30000 }, async (_name, mutate) => {
+    const fixture = await makePublishFixture()
+    try {
+      const release = await buildRelease(fixture, { mutate, tag: 'lightweight' })
+      const stub = makePublishGitStub(fixture.env)
+      stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+      const err = await checkPublish({
+        root: fixture.createWxlDir,
+        module: realModule,
+        runGit: stub.runGit,
+        archive: ({ name }) => gitArchiveOf(fixture, { name }),
+        env: upstreamEnv(release),
+      }).then(() => undefined, (e) => e)
+      expect(err?.checks).toEqual(['X7'])
+    } finally {
+      await cleanupFixture(fixture)
+    }
   })
 })
 
