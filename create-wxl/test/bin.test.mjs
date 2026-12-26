@@ -18,18 +18,19 @@ import { makeTmpRoot } from './helpers/tmp.mjs'
 /** P-05/S-13: the package's OWN `dist/` must be untouched by a broken run, not only the cwd --
  * `null` means `dist/` itself does not exist (the (a) scenario breaks it that way on purpose). */
 async function distSnapshot(distPath) {
-  let names
+  let found
   try {
-    names = (await readdir(distPath)).sort()
+    found = await readdir(distPath, { recursive: true, withFileTypes: true })
   } catch {
     return null
   }
   const entries = []
-  for (const name of names) {
-    const bytes = await readFile(join(distPath, name))
-    entries.push({ name, sha256: createHash('sha256').update(bytes).digest('hex') })
+  for (const entry of found) {
+    if (entry.isDirectory()) continue
+    const path = join(entry.parentPath, entry.name)
+    entries.push({ path, sha256: createHash('sha256').update(await readFile(path)).digest('hex') })
   }
-  return entries
+  return entries.sort((a, b) => (a.path < b.path ? -1 : 1))
 }
 
 const BIN_SOURCE_PATH = fileURLToPath(new URL('../bin/create-wxl.mjs', import.meta.url))

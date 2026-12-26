@@ -1,11 +1,12 @@
 // "Package and publishing" (traceability.md 0005-S2): `prepareDist` carries the type-stripped
-// engine, the package source record and `LICENSE` into `dist/`; `checkPublish` (X1-X9) refuses a
+// engine, the type-stripped redirects generator (spec 0011, D11), the package source record and
+// `LICENSE` into `dist/`; `checkPublish` (X1-X9) refuses a
 // release that does not match upstream's pushed tag, and (X9, spec 0009) one that is not running in
 // upstream's publish workflow for that tag.
 
 import { rm, mkdir, readFile, writeFile, cp, mkdtemp } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, posix, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
@@ -67,11 +68,45 @@ function repoRootOf(root) {
   return resolve(root, '..')
 }
 
+/** The redirects generator (spec 0011, D11), whose copy and every module it reaches go to
+ * `dist/redirects/`, at their repository paths with `.ts` replaced by `.mjs`. */
+const REDIRECTS_ENTRY = 'scripts/generate-redirects.ts'
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** A static import or re-export in type-stripped source: group 1 is everything before the quoted
+ * specifier, group 3 the specifier. */
+const STATIC_IMPORT =
+  /(^\s*(?:import\s*(?:[\w$]+\s*,?\s*)?(?:\*\s*as\s+[\w$]+|\{[^}]*\})?\s*from\s*|import\s*|export\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*))(['"])([^'"\n]+)\2/gm
+
+/**
+ * What `prepareDist` puts under `dist/redirects/`: path to bytes, in UTF-16 order of the paths.
+ * Imports are read after type stripping, so a type-only import adds nothing. Writes nothing.
+ */
+async function buildRedirectsCopies(repoRoot, module) {
+  const copies = new Map()
+  const pending = [REDIRECTS_ENTRY]
+  while (pending.length > 0) {
+    const path = pending.pop()
+    const copyPath = path.replace(/\.ts$/, '.mjs')
+    if (copies.has(copyPath)) continue
+    const stripped = module.stripTypeScriptTypes(await readFile(join(repoRoot, path), 'utf8'), { mode: 'strip' })
+    const text = stripped.replace(STATIC_IMPORT, (statement, head, quote, specifier) => {
+      if (!/^\.\.?\/.*\.ts$/.test(specifier)) return statement
+      pending.push(posix.join(posix.dirname(path), specifier))
+      return `${head}${quote}${specifier.replace(/\.ts$/, '.mjs')}${quote}`
+    })
+    copies.set(copyPath, Buffer.from(text, 'utf8'))
+  }
+  return new Map([...copies].sort(([a], [b]) => byCodeUnit(a, b)))
+}
+
 /**
  * "Package and publishing" steps 1-5: remove `dist/` and the package's own `LICENSE` copy first
  * (so a later step never leaves a stale one behind on failure); fail (D1) unless
- * `module.stripTypeScriptTypes` exists; write the type-stripped engine, the package source
- * record (`dist/source.json`) and the `LICENSE` copy.
+ * `module.stripTypeScriptTypes` exists; write the type-stripped engine, the redirects generator's
+ * copies, the package source record (`dist/source.json`) and the `LICENSE` copy.
  */
 export async function prepareDist({ root, module }) {
   await rm(join(root, 'dist'), { recursive: true, force: true })
@@ -82,6 +117,7 @@ export async function prepareDist({ root, module }) {
   }
 
   const repoRoot = repoRootOf(root)
+  const redirectsCopies = await buildRedirectsCopies(repoRoot, module) // before anything is written
   const enginePath = join(repoRoot, 'scripts', 'fork-init.ts')
   const engineSource = await readFile(enginePath, 'utf8')
   const strippedText = module.stripTypeScriptTypes(engineSource, { mode: 'strip' })
@@ -89,8 +125,13 @@ export async function prepareDist({ root, module }) {
 
   await mkdir(join(root, 'dist'), { recursive: true })
   await writeFile(join(root, 'dist', 'fork-init.mjs'), engineBytes)
+  for (const [path, bytes] of redirectsCopies) {
+    const target = join(root, 'dist', 'redirects', path)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(target, bytes)
+  }
 
-  const engineSha256 = createHash('sha256').update(engineBytes).digest('hex')
+  const engineSha256 = sha256(engineBytes)
   const rootPkg = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const commit = await gitRevParseHead(root)
 
@@ -101,6 +142,7 @@ export async function prepareDist({ root, module }) {
     version: rootPkg.version,
     commit,
     engineSha256,
+    redirectsFiles: Object.fromEntries([...redirectsCopies].map(([path, bytes]) => [path, sha256(bytes)])),
   }
   await writeFile(join(root, 'dist', 'source.json'), JSON.stringify(source, null, 2) + '\n')
 
