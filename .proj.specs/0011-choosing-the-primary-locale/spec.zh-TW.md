@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 1e1ff3f382a8a4744625e5b266b46e952f9f677c
+synced_from_sha: 71b5c12d55b90124157735f53bba67d7e6737a19
 ---
 
 # Spec 0011：選擇主語系，以及開始一份翻譯
 
-狀態：第 4.2 版（2026-12-27）。第 4 版記錄使用者對 D10 的選擇，沒有改變任何規則。第 4.1 版是 `traceability.md` 的三項勘誤（L8、L9、0007 C09），第 4.2 版依使用者 2026-12-27 的回答再加三項（L7、L9、TB1），本文其他內容不變。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
+狀態：第 4.3 版（2026-12-27）。第 4 版記錄使用者對 D10 的選擇，沒有改變任何規則。第 4.1 版是 `traceability.md` 的三項勘誤（L8、L9、0007 C09），第 4.2 版依使用者 2026-12-27 的回答再加三項（L7、L9、TB1），第 4.3 版在 L7 多加一種情況，本文其他內容不變。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
 
 **D10 已定案：使用者在 2026-12-26 選了選項 A。** 記下主語系的那一次執行，會用同一個產生器重新產生 `platform/public/_redirects`，create-wxl 與 fork:init 都一樣。問題與回答的原句、其他選項與量測結果，都留在 `traceability.md`（D10 與「D10: the options」）。
 

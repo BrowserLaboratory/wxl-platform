@@ -16,7 +16,7 @@ fresh range because `yaml` is not installed there. The prototype behind D10 meas
 
 **Decisions to show the user, and have confirmed, before implementing:** D10 (settled: option A), D11, D12, D24.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.2. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist. L8's last clause (the import itself failing: CW-E16) and `loadRedirects()` are T-0087's (revision 4.1).
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.3. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist. L8's last clause (the import itself failing: CW-E16) and `loadRedirects()` are T-0087's (revision 4.1).
 
 ## Deliverable
 
@@ -580,3 +580,26 @@ master session 依使用者的常設授權（2026-12-26 原話：「授權不變
 對本票的意思：D11、D12、D24 已確認；第 24 列只留產生器副本的案例；第 25 列保留；coverage report table 填「not measured」。spec 第 4.2 版補上 L7、L9 與 TB1 的勘誤。test plan 第 2 稿由 master 依常設授權定案，使用者沒有親自看過。
 
 候選票（沒有開）：`dist/fork-init.mjs` 被改、`engineSha256` 也同步改時，`checkPublish` 抓不到。
+
+### 2026-12-27 — PR #117 的定案事項與 master 的獨立核對
+
+以下由 master session 轉述，不是使用者逐項回答。前三項是 master 依使用者的常設授權（2026-12-26 原話：「授權不變：所有建議我都同意，權限授權到 epic 0011 完成，每一項核准仍要列給我看。」）定案，會列給使用者看。
+
+1. **偏離 `/tdd`：接受。** 同一列的案例是一起寫、一起看紅的，不是一次一個測試，這仍是偏離。接受的理由是每一列都有紅燈紀錄，而且 42 個 mutation 在最終程式上重跑全部變紅。
+2. **產生器 import 到連結就是 X10，連結在 repository 內也一樣。** 補進 L7（spec 第 4.3 版），依據是使用者已同意的「X10 從嚴」。
+3. **T-0087 的票檔缺 L8 的 CW-E16 與 `loadRedirects()`。** 不在本票處理，由 T-0087 的 session 開工時補上。
+
+**test plan 何時列給使用者看**：master 在 2026-12-26 把本票的 test plan（23 列，後來 25 列）、反例清單與待決事項列給使用者。使用者 2026-12-27 回答「都照建議並刪除」，問題是「第 1～4 項都照我的建議，並且可以刪掉 `frosty-merkle-0a3de1` worktree 嗎？」。使用者沒有親自逐列看過 test plan。
+
+**master 的獨立核對**（PR #117，head `7f667f9f870c334a890699049401594d03273597`；由 master 轉述，本 session 沒有重跑）：通過。
+
+- 讀過 `generate-redirects.ts`、`publish.mjs`、`run.mjs` 與 `bin` 的 diff。
+- 在自己的副本重跑：create-wxl 套件 1,335 通過、2 跳過；受影響的三個根目錄測試檔 280 通過。
+- 四個自寫的 mutation 都變紅：`_redirects` 的 `lstat` 換成 `stat`（7 個測試）、第 2 步不要求入口檔（3 個）、X7 不檢查其他語系（1 個）、X8 不比內容（2 個）。
+- `DYNAMIC_IMPORT` 的正規表示式對 2 萬個空註解是 0.18 ms，沒有指數回溯。
+
+**候選票**，都維持不開：
+
+- `dist/fork-init.mjs` 與 `engineSha256` 一起被改時，發布檢查抓不到。
+- 執行時的檢查不要求雜湊紀錄涵蓋每個模組；發布前的 X8 會擋，T-0087 載入副本後值得再看。
+- X4 看不到被 git 忽略的檔案；產生器若 import 到這種檔案，X8 仍會通過。
