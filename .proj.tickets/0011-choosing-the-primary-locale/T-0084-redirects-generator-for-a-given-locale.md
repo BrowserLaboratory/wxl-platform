@@ -450,6 +450,20 @@ high, 5 medium. Reports: `review/code-review-T-0084.md`; what was done about eac
   (S-3); T-0087's file does not name its part of L8 (S-4); when this test plan was listed for the user
   (S-22).
 
+## Stage 7 security review
+
+`review/security-T-0084.md` (under the spec's folder), read at `bde4adf`, after the stage 6 fixes: 16
+candidates, all low; an independent pass confirmed none as a security defect. Four small fixes followed:
+
+- A specifier is resolved as Node resolves it, so a backslash or an encoded name cannot leave the
+  repository unnoticed; a relative import that is a link is X10 (SEC-4, 5, 6). Refusing a link inside the
+  repository too is stricter than L7's text: its copy would not stand where the specifier points.
+- The causes in the X7, X8 and X10 messages are escaped with `jsonValue` (SEC-1, 2, 3).
+- The pattern for a dynamic import no longer backtracks (SEC-15), and one test writes with `wx` (SEC-16).
+
+Red first: the link and the escaping cases failed before the change. Then `npx vitest run
+test/publish.test.mjs` in `create-wxl/`: 128 passed.
+
 ## 給使用者（zh-TW）
 
 先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。有兩個後果：靶場的 `_redirects` 或 `platform/public` 如果是連結，`pnpm dev`、`pnpm build` 會停下並說明原因；create-wxl 發布前，會多檢查 release 帶的 `_redirects` 是否正確，以及英文版的頁面是否齊全，不對就不發布。D10 已由使用者選定選項 A，不用再等。

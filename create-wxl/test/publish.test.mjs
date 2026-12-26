@@ -381,11 +381,25 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
 
   it('X10: a relative .ts file outside the repository, though it exists; no dist/ is left', async () => {
     const outside = `${fixture.dir}-outside.ts`
-    await writeFile(outside, 'export const x = 1\n')
+    await writeFile(outside, 'export const x = 1\n', { flag: 'wx' })
     try {
       await expectX10(`import { x } from '../../${basename(outside)}'`, basename(outside))
+      // Node reads a backslash in a specifier as a slash, on every system.
+      await expectX10(`import { x } from './..\\\\..\\\\${basename(outside)}'`, basename(outside))
     } finally {
       await rm(outside)
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('X10: a relative .ts file that is a link; no dist/ is left', async () => {
+    const link = join(fixture.dir, 'scripts/linked.ts')
+    const outside = join(fixture.home, 'linked-to.ts')
+    await writeFile(outside, 'export const x = 1\n')
+    await symlink(outside, link)
+    try {
+      await expectX10("import { x } from './linked.ts'", './linked.ts')
+    } finally {
+      await rm(link)
     }
   })
 
@@ -780,6 +794,35 @@ describe('checkPublish', () => {
           env: upstreamEnv(release),
         }),
       ).resolves.toBeUndefined()
+    } finally {
+      await cleanupFixture(fixture)
+    }
+  })
+
+  it("escapes an entry's path in X7's message", { timeout: 30000 }, async () => {
+    const fixture = await makePublishFixture()
+    try {
+      const release = await buildRelease(fixture, { tag: 'lightweight' })
+      const prefix = `${release.upstreamSlug.split('/')[1]}-${release.head}/`
+      const stub = makePublishGitStub(fixture.env)
+      stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+      const archive = buildArchiveRaw(
+        [
+          { path: prefix, type: 'dir', mode: 0o755 },
+          { path: `${prefix}\u001b[31mred`, type: 'file', mode: 0o644, content: 'x' },
+        ],
+        { comment: release.head },
+      )
+      const err = await checkPublish({
+        root: fixture.createWxlDir,
+        module: realModule,
+        runGit: stub.runGit,
+        archive: async () => archive,
+        env: upstreamEnv(release),
+      }).then(() => undefined, (e) => e)
+      expect(err?.checks).toEqual(['X7'])
+      expect(err.message).toContain('\\u001b[31mred')
+      expect(err.message).not.toContain('\u001b')
     } finally {
       await cleanupFixture(fixture)
     }

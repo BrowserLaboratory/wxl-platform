@@ -5,11 +5,11 @@
 
 import { rm, mkdir, readFile, readdir, writeFile, cp, mkdtemp } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { dirname, join, posix, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { isDeepStrictEqual } from 'node:util'
@@ -19,6 +19,7 @@ import { checkEntryRules, ArchiveRuleError } from './archive-rules.mjs'
 import { extractEntries } from './fsops.mjs'
 import { applyChangelog, applyOpenQuestions, applyPackageJson, writeRangeJson, PristineError } from './pristine.mjs'
 import { gitRevParseHead } from './publish-io.mjs'
+import { jsonValue } from './text.mjs'
 
 const GZIP_MAGIC_0 = 0x1f
 const GZIP_MAGIC_1 = 0x8b
@@ -79,14 +80,14 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Space or comments between two tokens. */
-const GAP = String.raw`(?:\s|\/\*[^]*?\*\/|\/\/[^\n]*\n)*`
+const GAP = String.raw`(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*\n)*`
 /** Fails closed: `import(` in a comment or a string counts too. */
 const DYNAMIC_IMPORT = new RegExp(String.raw`\bimport\b${GAP}\(`)
 
 /** X10 (spec 0011 L7): the copy can carry only static imports of `node:*`, `yaml` and the repository's
  * own `.ts` files. */
 function unpackableImport(path, what) {
-  return new PublishError(['X10'], `X10 (${CHECK_EXPLANATIONS.X10}): ${path}: ${what}`)
+  return new PublishError(['X10'], `X10 (${CHECK_EXPLANATIONS.X10}): ${jsonValue(path)}: ${what}`)
 }
 
 const READ_IMPORTS = `
@@ -106,19 +107,31 @@ const READ_IMPORTS = `
 function staticImports(texts) {
   const args = ['--no-warnings', '--experimental-vm-modules', '--input-type=module', '-e', READ_IMPORTS]
   const child = spawnSync(process.execPath, args, { input: JSON.stringify(texts), encoding: 'utf8' })
-  if (child.status !== 0) throw new Error(`the redirects generator's imports could not be read: ${child.stderr}`)
+  if (child.status !== 0) {
+    throw new Error(`the redirects generator's imports could not be read: ${jsonValue(child.stderr ?? '')}`)
+  }
   return JSON.parse(child.stdout).map((specifiers) => new Set(specifiers))
 }
 
-/** `specifier` of the module `path` as a repository path, or `undefined` when it stays as it is
- * (`node:*`, `yaml`). Throws X10 for any other. */
+/** The repository path of the file Node would load for `specifier` in the module `path`, or `undefined`
+ * when the import stays as it is (`node:*`, `yaml`). Throws X10 for any other, a link included: its file
+ * may lie outside the repository, and its copy would not stand where the specifier points. */
 function reachedModule(repoRoot, path, specifier) {
   if (specifier === 'yaml' || specifier.startsWith('node:')) return undefined
-  const target = posix.join(posix.dirname(path), specifier)
-  if (!/^\.\.?\/.*\.ts$/.test(specifier) || target.startsWith('../') || !existsSync(join(repoRoot, target))) {
-    throw unpackableImport(path, JSON.stringify(specifier))
+  const refusal = unpackableImport(path, jsonValue(specifier))
+  if (!/^\.\.?\/.*\.ts$/.test(specifier)) throw refusal
+  const url = new URL(specifier, pathToFileURL(join(repoRoot, path)))
+  if (url.search !== '' || url.hash !== '') throw refusal
+  let target
+  let real
+  try {
+    target = relative(repoRoot, fileURLToPath(url))
+    real = relative(realpathSync(repoRoot), realpathSync(fileURLToPath(url)))
+  } catch {
+    throw refusal // it does not exist
   }
-  return target
+  if (target !== real || target.startsWith('..') || isAbsolute(target)) throw refusal
+  return target.split(sep).join('/')
 }
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
@@ -376,7 +389,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
   try {
     await assertRedirectsCopies({ root, repoRoot, module })
   } catch (err) {
-    throw new PublishError(['X8'], `X8 (dist/redirects/ does not match HEAD: ${err.message})`)
+    throw new PublishError(['X8'], `X8 (dist/redirects/ does not match HEAD): ${jsonValue(err.message)}`)
   }
 
   // X7: the release's own `git archive` passes entry rules 1-5 (rule 2's comment equal to
@@ -402,7 +415,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
     await writeRangeJson(fsp, archiveTmpDir, { repository: engineModule.UPSTREAM_SLUG, version: v, commit: head })
     await assertReleaseRedirects(root, archiveTmpDir)
   } catch (err) {
-    throw new PublishError(['X7'], `X7 (${CHECK_EXPLANATIONS.X7}): ${err.message}`)
+    throw new PublishError(['X7'], `X7 (${CHECK_EXPLANATIONS.X7}): ${jsonValue(err.message)}`)
   } finally {
     if (archiveTmpDir) await rm(archiveTmpDir, { recursive: true, force: true })
   }
