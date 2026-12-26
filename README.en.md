@@ -225,6 +225,7 @@ The upgrade also moves a range that is still on the old layout to the locale fol
 
 - A range already at the target's version is not upgraded, so it is not moved even when it holds old-layout pages; the build names those pages with PL-E08, and you move them as "Moving to the locale folders" below describes. Do step 7 only when the range was built by old-layout code (English at the root) and `range.json` has no `primaryLocale`; a new-layout range that only kept a stray old-layout page skips step 7 and keeps its primary locale (`zh-TW` when none is recorded).
 - When the upgrade is from an old-layout upstream version (a release or a `--from <commit>` commit alike), the report's R4 adds a line: run `pnpm redirects:generate`, since `_redirects` follows the range's primary locale. When the report's attention items include UP-A12, R4 adds one more: UP-A12 is expected, so rerun `pnpm fork:init` as it says.
+- When the upgrade is from any other upstream version, and both you and upstream changed `platform/public/_redirects`, differently, R4 adds a line too: once every other conflict is resolved, run `pnpm redirects:generate`. The file is generated, so do not merge it by hand in any upgrade, whether or not it holds conflict markers. This line and the `pnpm redirects:generate` line of the previous point never appear together. It needs the create-wxl release after 4.0.0, because `pnpm range:upgrade` and `npx create-wxl@latest` both run the published version.
 - `range.json` gains `"primaryLocale": "en"` only when three things hold: the upgrade is from an old-layout upstream version, the range itself was on the old layout and was moved, and `range.json` has no `primaryLocale` yet. R6 says so when it is recorded.
 - A `primaryLocale` already recorded is kept. When it names another locale, each challenge the range has only in English needs a brief in that locale before `pnpm challenge:validate` and the pre-commit hook accept it.
 - A range moved by an upgrade that is not from an old-layout upstream version (for example a new-layout range that still held an old-layout page, or `--from` naming a new-layout upstream version) keeps its primary locale, `zh-TW` when none is recorded, so an English brief the move takes in also needs a brief in that locale.
@@ -236,8 +237,9 @@ It needs git 2.26 or later and a clean working tree. A range made with 3.0.0 has
 npx --yes create-wxl@latest upgrade
 ```
 
-> A range not made with `npm create wxl` (no `range.json`) names the upstream release it came from
-> with `--from <version>`.
+> A range that does not record its upstream version (no `range.json`, or one without `upstream`), such
+> as a range not made with `npm create wxl`, names the upstream release it came from with
+> `--from <version>`.
 
 ### The setup record and the primary locale
 
@@ -249,7 +251,7 @@ npx --yes create-wxl@latest upgrade
 - Apart from the upgrade recording `en` as the upgrade section above describes, no tool sets it until epic 0011: a teacher chooses the primary locale by editing the file.
 - A translation's home page may link only to pages that translation has, written from that locale's own home page without a locale code; otherwise the build stops with PL-E12.
 - A range that reruns `pnpm fork:init --site-name` must keep both home pages, because `fork:init` still requires both.
-- When `range.json` has no `upstream` field, `pnpm range:upgrade` needs `--from <version>`.
+- When `range.json` has no `upstream` field, `pnpm range:upgrade` needs `--from <version>`; without it, it stops with UP-E04 (this needs the create-wxl release after 4.0.0, because the command runs the published version).
 
 #### Changing the primary locale later
 
@@ -276,7 +278,7 @@ Every locale has a locale folder, `platform/<locale code>/`, that holds all of t
 7. **Add `"primaryLocale": "en"` to `range.json`** (create the file when it is absent) to keep English at the root. A fork without `range.json`, or without the key, now serves Traditional Chinese at the root, even when it has no page of its own to move.
 8. **Run `pnpm build`.**
 
-A `range.json` at the root also makes the tree a range, so upstream-only tests skip there, as in any range. A range whose `range.json` has no `upstream` field upgrades only with `--from <version>`; without it `pnpm range:upgrade` stops with UP-E06 (`upstream`) until epic 0011. An uncommitted `range.json` changes local builds only.
+A `range.json` at the root also makes the tree a range, so upstream-only tests skip there, as in any range. A range whose `range.json` has no `upstream` field upgrades only with `--from <version>`; without it `pnpm range:upgrade` stops with UP-E04 (this needs the create-wxl release after 4.0.0, because the command runs the published version). An uncommitted `range.json` changes local builds only.
 
 `smoke-fixtures/` is a reserved name. A page moved into a folder such as `platform/en/smoke-fixtures/`, by hand or by the upgrade, is not published by a production build.
 
