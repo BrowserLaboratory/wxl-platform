@@ -386,11 +386,14 @@ export function generateRedirects(root: string, options: GenerateOptions = {}): 
 }
 
 /**
- * D24 (spec 0011): the file is never written through a link, so what stands at its path, looked at
- * with `lstat`, must be a regular file or nothing. The layout check does not look inside
- * `platform/public/`.
+ * D24 (spec 0011): the file is never written through a link, so `platform/public` must be a directory
+ * and `_redirects` in it a regular file, both looked at with `lstat`, unless they do not exist. The
+ * layout check does not look inside `platform/public/`.
  */
 function refuseLinkedTarget(root: string): void {
+  const publicDir = lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false })
+  if (publicDir === undefined) return
+  if (!publicDir.isDirectory()) throw new Error('redirects: platform/public is not a directory')
   const target = lstatSync(join(root, 'platform', 'public', '_redirects'), { throwIfNoEntry: false })
   if (target !== undefined && !target.isFile()) {
     throw new Error('redirects: platform/public/_redirects is not a regular file')
@@ -691,7 +694,8 @@ if (isDirectRun) {
     } else {
       // The primary locale is read first (D123): a range.json fault is the first stderr line.
       readPrimaryLocale(join(root, 'range.json'))
-      if (!existsSync(join(root, 'platform', 'public'))) {
+      // `lstat`, so a dangling link is not taken for a missing folder: `writeRedirects` refuses it (D24).
+      if (lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false }) === undefined) {
         console.error(`platform/public not found under ${root}`)
         process.exit(1)
       }

@@ -536,6 +536,26 @@ describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
     expect(readdirSync(target)).toEqual([])
     expectScaffold(root, 'zh-TW')
   })
+
+  it.skipIf(process.platform === 'win32')('platform/public a link: status 2, W1 with the refusal, the folder unchanged', () => {
+    const root = makeRoot({ seed: null })
+    const link = join(root, 'platform', 'public')
+    const real = join(root, 'real')
+    rmSync(link, { recursive: true })
+    mkdirSync(real)
+    writeFileSync(join(real, '_redirects'), SENTINEL)
+    symlinkSync(real, link)
+    const h = harness(root)
+
+    expect(run(ARGV, h.deps)).toBe(2)
+    expect(h.err()).toContain('redirects: platform/public is not a directory')
+    expectW1(h.err())
+    expect(lstatSync(link).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(link)).toBe(real)
+    expect(readdirSync(real)).toEqual(['_redirects'])
+    expect(readFileSync(join(real, '_redirects'), 'utf-8')).toBe(SENTINEL)
+    expectScaffold(root, 'zh-TW')
+  })
 })
 
 // ─── C05 ────────────────────────────────────────────────────────────────────

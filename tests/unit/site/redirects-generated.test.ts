@@ -924,6 +924,93 @@ describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D
       expect(call).toThrow(new Error(NOT_A_FILE))
       expect(readdirSync(target())).toEqual([])
     })
+
+    it.skipIf(WINDOWS)('platform/public a link to a folder that holds _redirects', () => {
+      writeFile(root, '../real', '_redirects', 'kept\n')
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readFileSync(join(root, 'real', '_redirects'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('platform/public a link to an empty folder', () => {
+      mkdirSync(join(root, 'real'))
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readdirSync(join(root, 'real'))).toEqual([])
+    })
+
+    it.skipIf(WINDOWS)('platform/public a dangling link', () => {
+      symlinkSync(join(root, 'gone'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(existsSync(join(root, 'gone'))).toBe(false)
+    })
+
+    it('platform/public a regular file', () => {
+      writeFileSync(join(root, 'platform', 'public'), 'kept\n')
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readFileSync(join(root, 'platform', 'public'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('the layout check speaks first: a stray page and a linked platform/public give PL-E08', () => {
+      mkdirSync(join(root, 'real'))
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      writeFile(root, '.', 'stray.md')
+      expect(call).toThrow(/^PL-E08:/)
+    })
+  })
+
+  it.skipIf(WINDOWS)('generateRedirects, which writes nothing, still gives the text beside a link (the hook and the committed-file guard use it)', () => {
+    writeFileSync(join(root, 'outside.txt'), 'kept\n')
+    const text = generateRedirects(root)
+    mkdirSync(join(root, 'platform', 'public'))
+    symlinkSync(join(root, 'outside.txt'), join(root, 'platform', 'public', '_redirects'))
+    expect(generateRedirects(root)).toBe(text)
+  })
+
+  describe('the redirects:generate command', () => {
+    const generate = () =>
+      spawnSync(
+        process.execPath,
+        ['--experimental-strip-types', resolve(__dirname, '../../../scripts/generate-redirects.ts'), '--root', root],
+        { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } },
+      )
+    const publicDir = (): string => join(root, 'platform', 'public')
+
+    const cases: Array<[string, string, () => void, () => void]> = [
+      ['_redirects a link', NOT_A_FILE, () => {
+        writeFileSync(join(root, 'outside.txt'), 'kept\n')
+        mkdirSync(publicDir())
+        symlinkSync(join(root, 'outside.txt'), join(publicDir(), '_redirects'))
+      }, () => expect(readFileSync(join(root, 'outside.txt'), 'utf8')).toBe('kept\n')],
+      ['platform/public a link', NOT_A_DIRECTORY, () => {
+        mkdirSync(join(root, 'real'))
+        symlinkSync(join(root, 'real'), publicDir())
+      }, () => expect(readdirSync(join(root, 'real'))).toEqual([])],
+      ['platform/public a dangling link', NOT_A_DIRECTORY, () => symlinkSync(join(root, 'gone'), publicDir()),
+        () => expect(existsSync(join(root, 'gone'))).toBe(false)],
+    ]
+    it.skipIf(WINDOWS).each(cases)('%s: exit 1 with the refusal', (_name, message, setup, unchanged) => {
+      setup()
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(message)
+      expect(run.status).toBe(1)
+      expect(run.stdout).toBe('')
+      unchanged()
+    })
+
+    it('_redirects a directory: exit 1 with the refusal', () => {
+      mkdirSync(join(publicDir(), '_redirects'), { recursive: true })
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(NOT_A_FILE)
+      expect(run.status).toBe(1)
+      expect(run.stdout).toBe('')
+    })
+
+    it('control: platform/public missing keeps its own message', () => {
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(`platform/public not found under ${root}`)
+      expect(run.status).toBe(1)
+    })
   })
 })
 
