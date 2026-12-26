@@ -41,7 +41,7 @@ No V row of its own (V4 runs in T-0088). Terminal, packed tarball: `upgrade` in 
 
 ## Test plan (stage 5)
 
-Draft 2 (2026-12-26, after the challenger; see Comments), against `f2fc36f`. **Not approved yet**: no test and no product code is written until
+Draft 3 (2026-12-26, after the challenger and the master session's list; see Comments), against `f2fc36f`. **Not approved yet**: no test and no product code is written until
 the master session has settled this table and D13 and D14 are confirmed by the user.
 
 ### Conventions
@@ -50,9 +50,10 @@ the master session has settled this table and D13 and D14 are confirmed by the u
   expected message is a literal copied from `traceability.md` "Canonical strings", never built by calling
   `messages.mjs`.
 - **NW** ("nothing written") is `expectNW` of `create-wxl/test/helpers/move-fixtures.mjs`: porcelain empty, `HEAD`, tree
-  and `range.json` unchanged, no `create-wxl-upgrade-` directory left. "Not downloaded": `fetchArchive` not called.
+  and `range.json` unchanged, no `create-wxl-upgrade-` directory left. It needs `captureBefore` before the run and a `tmpRoot` of the test's own;
+  neither `makeDeps` nor U07 and U10 in `upgrade-base.test.mjs` has one, so U1 and U2 make theirs there. Without it the row would fail on the test's own set-up, not on the text. "Not downloaded": `fetchArchive` not called.
 - **Red** says why the row fails on `f2fc36f`. **Guard** means the row already passes there, or passes as soon as
-  the row before it is green; it is then shown able to fail by the named mutation (MU1–MU12 below; the prefix keeps them apart from the merge rows M4–M12), applied with
+  the row before it is green; it is then shown able to fail by the named mutation (MU1–MU13 below; the prefix keeps them apart from the merge rows M4–M12), applied with
   Python and reverted.
 - `P` is `platform/public/_redirects`. Its fixture texts, for U5–U8, with the result of `git merge-file` 2.54.0 measured on them:
   - `RB` (base): `# rules`, `/c/001 /a/ 302`, `/c/002 /b/ 302`, blank, `/c/:slug /challenge/:slug/ 302`, blank, `/zh-TW/guide/* /guide/:splat 302`.
@@ -60,7 +61,7 @@ the master session has settled this table and D13 and D14 are confirmed by the u
   - `RO1` (range): `RB` with `/zh-TW/mine/* /mine/:splat 302` appended. Merge: exit 0, both additions present.
   - `RO2` (range): `RB` with `/zh-TW` before the target of rules 001 and 002, and without the last blank and rule. Merge: exit 1, one conflict block.
 - `NEW` is the new R4 line, `D120` is 0010's, each in the run's language.
-- U5–U8 use `withMoveRun` with `NT` (not crossing) or `LB` → `NT` (crossing) plus `P`, in a new file
+- U5–U8 use `withMoveRun` with `NT` (not crossing) or `LB` → `NT` (crossing) plus `P`, without a lockfile unless the row names one, in a new file
   `create-wxl/test/upgrade-redirects-line.test.mjs`.
 
 ### Table
@@ -74,16 +75,18 @@ the master session has settled this table and D13 and D14 are confirmed by the u
 | 0006-S1 | **U3** (cycle 3). A present, wrong `upstream` stays UP-E06 | `upgrade-base.test.mjs`, 0006 U10's `CASES`: add `null`, `5`, `[]` (token `upstream`) and `{}` (token `upstream.repository`) | AC-11. UP-E06 with the token, exit 1, not downloaded, tree unchanged | Guard, MU1. The ten wrong-field cases there already cover "with a wrong field" and stay |
 | 0006-S1 | **U4** (cycle 3). `--from` supplies what is missing | `upgrade-move-record.test.mjs`; range = base = target = `NT`, `{"primaryLocale":"en"}`, `--from 3.0.0` | AC-11. Exit 0, stderr empty, no R3 line; `range.json` is exactly `{upstream: <target>, primaryLocale: "en"}`, two-space indent, LF; porcelain ` M range.json` | Guard, MU2 |
 | 0006-S1 | **U5** (cycle 4). Clean merge of `P`: the new line | new file; `NT` × 3 with `RO1`/`RB`/`RT`; `pnpm-lock.yaml` changed only by the target; `en` and `zh-TW` | AC-11. `P` holds both additions and no marker; no R3 line; the R4 lines are exactly, in order: git status, resolve, `pnpm install`, `NEW`, build and test, commit | Red: no such line. Pins text, count, and place against its two neighbours |
-| 0006-S1 | **U5, a moved range that is not crossing** (cycle 4) | the same, range = `NT` plus the stray page `platform/guide/mine.md` | AC-11. R6 lists one move; `NEW` once; `D120` absent | Guard, MU9: "crossing" is the base's layout, not the range's |
+| 0006-S1 | **U5, a moved range that is not crossing** (cycle 4) | the same, range = `NT` plus the stray page `platform/guide/mine.md` | AC-11. R6 lists one move; `NEW` once; `D120` absent | Guard, MU9: "crossing" is the base's layout, not the range's. No lockfile |
 | 0006-S1 | **U6** (cycle 5). Conflicting merge | the same with `RO2`, no lockfile; `en` and `zh-TW` | AC-11. R3 is exactly one UP-A1 line naming `P`; `P` holds `<<<<<<< range`; R4 exactly: git status, resolve, 0006 D16's line, `NEW`, build and test, commit | Guard once U5 is green, MU5 |
-| 0006-S1 | **U7** (cycle 6). Every other way `P` can go: twelve cases, below | the same, `en` | AC-11. No stdout line contains `redirects:generate`, the case's own evidence below holds, and the fixture is checked first: `P` is in the base and target archives, with the stated bytes, exactly where the case says (for (a), (b), (d) and (h) the output alone could not tell a mis-built fixture) | Guard, MU3, MU4, MU10–MU12 |
+| 0006-S1 | **U7** (cycle 6). `P` in every other merge row, with P-3 and P-5 for the pre-checks: thirteen cases, below | the same, no lockfile, `en` | AC-11. No stdout line contains `redirects:generate`, the case's own evidence below holds, and the fixture is checked first: `P` is in the base and target archives, with the stated bytes, exactly where the case says (for (a), (b), (d) and (h) the output alone could not tell a mis-built fixture) | Guard, MU3, MU4, MU10–MU12. Pre-checks not tested with `P`: P-4 (UP-A8), P-6 (UP-A10), P-8 (UP-A14), P-9 and P-10 (UP-A15); each leaves the path before the merge table, as P-3 and P-5 do |
 | 0006-S1 | **U8** (cycle 7). Crossing and M12 on `P` | the same; range and base `LB`, target `NT`, `P` = `RO1` or `RO2`/`RB`/`RT`; `RO2` also in `zh-TW` | AC-11. The stdout lines containing `redirects:generate` are exactly `[D120]`, directly before build and test; with `RO2`, UP-A1 names `P` | Red after cycle 4, whose minimal code does not look at `crossing` yet; MU6 afterwards |
-| 0005-S3 | **C5** (cycle 8) | `README.md`, `README.en.md`, the upgrade section | AC-16. Says: when both sides changed `P` differently, R4 says so, and the file is settled by `pnpm redirects:generate`, after the other conflicts, not by hand; the crossing sentence stays, and the text tells the two lines apart: a crossing run prints only its own, never both; the `--from` note covers no `range.json` and one without `upstream` | Read at stage 6; no test pins these sentences today |
+| 0006-S1 | **U8, a crossing run that moves nothing** (cycle 7) | the same; range `NT` + `RO1`, base `LB` + `RB`, target `NT` + `RT` (0010 U81's shape); `en` | AC-11. The stdout lines containing `redirects:generate` are exactly `[D120]`; the R6 lines are exactly `R6: moved to the locale-folder layout: 0 paths`; `P` holds both additions; no R3 line | Red with U8 after cycle 4; MU13 afterwards. Without it, a condition on "crossing and moved" would pass every other row and print both lines |
+| 0005-S3 | **C5** (cycle 8) | `README.md`, `README.en.md`, the upgrade section | AC-16. Says: when both sides changed `P` differently, R4 says so, and the file is settled by `pnpm redirects:generate`, after the other conflicts, not by hand; the crossing sentence stays, and the text tells the two lines apart: a crossing run prints only its own, never both; the `--from` note covers no `range.json` and one without `upstream` | Read at stage 6; no test pins the upgrade section's sentences today |
 | 0005-S3 | **C2**, the `upstream` sentence only (T-0088 closes the row) | both, "The setup record and the primary locale" | AC-16. The sentence stays and names UP-E04 | Read at stage 6. The other C2 sentences stay for T-0087 and T-0088 |
 | 0005-S3 | **C11**, the UP-E06 sentence only (T-0088 closes the row) | both, "Moving to the locale folders" | AC-16. Says UP-E04; no "until epic 0011" in that sentence. `git grep -n "UP-E06" -- README.md README.en.md` prints nothing | Step 7 stays for T-0088 |
-| 0005-S3 | **C12**, this ticket's sentences (T-0087 closes the row) | both, where the three rows above describe UP-E04 or the R4 line | AC-16. Say they need the create-wxl release after 4.0.0 | Read at stage 6 |
+| 0005-S3 | **C12**, this ticket's sentences (T-0087 closes the row) | both, where the three rows above describe UP-E04 or the R4 line | AC-16. Say they need the create-wxl release after 4.0.0, because both commands take the published version | Read at stage 6 |
 | 0005-S3 | **C10**, on what this ticket changes | `README.md` | AC-16. `python3 scripts/prose-audit/run.py README.md` reports no blocking finding | — |
 | 0006-S1 | **Contract**: every other upgrade test stays as it is | create-wxl's suite | AC-11. 0006 U26, U72, U76 (exact R4 lists), 0010 U3, U9, U93, U138 pass unedited | U26's run holds a clean and a conflicting M12 on other paths |
+| 0005-S3 | **Contract, documents**: the tests that read the READMEs stay as they are and stay green | `create-wxl/test/upstream-config.test.mjs` (U5: neither README holds `"upstream":`); `tests/unit/site/sentence-map.test.ts` (E1, Z1, E2, Z2 word for word) | AC-16. Both pass unedited after cycle 8 | The new sentences write the key as `upstream`, never as a JSON line, and leave E1 and Z1, the two "is generated from the challenges" sentences, alone |
 
 **U7's cases** (`o` range, `b` base, `t` target; "—" means absent):
 
@@ -101,8 +104,9 @@ the master session has settled this table and D13 and D14 are confirmed by the u
 | (j) binary: the target holds a NUL | `RO1`/`RB`/`RT`+NUL | M11 | bytes `RO1`; UP-A2 names `P` |
 | (k) another file named `_redirects`, at the root, conflicts; `P` as (c) | — | M12 elsewhere | UP-A1 names `"_redirects"`; `P` is `RT` |
 | (l) `P` is a tracked symbolic link (skipped on win32) | link/`RB`/`RT` | P-3 | still a link; UP-A7 names `P` |
+| (m) `P` is untracked and ignored: the range's `.gitignore` gains `/platform/public/_redirects` | `RO1`/`RB`/`RT` | P-5 | `git ls-files` does not list `P` before the run; bytes `RO1`; UP-A9 names `P` |
 
-(h)–(l) are not named by U7; they follow from D13's "when M12 handled". A range without the file on any side is every
+(h)–(m) are not named by U7; they follow from D13's "when M12 handled". A range without the file on any side is every
 existing report test. Not tested: `P` with CRLF line endings, because the line follows the merge row and 0006
 U56 already covers how CRLF picks the row; an own `upstream` against an inherited one, because no JSON text can make the two differ.
 
@@ -120,8 +124,9 @@ U56 already covers how CRLF picks the row; an own `upstream` against an inherite
 | MU8 | the line after "build and test" | U5, U6 |
 | MU9 | `crossing` replaced by "the range was moved" | U5, moved range |
 | MU10 | the line whenever the plan holds any op for `P`, a delete included | U7 (h) |
-| MU11 | the line decided from the three texts (`o` ≢ `b` and `b` ≢ `t`), not from the merge row | U7 (d), (e), (f), (g), (j), (l) |
+| MU11 | the line decided from the three texts (`o` ≢ `b` and `b` ≢ `t`), not from the merge row | U7 (d), (e), (f), (g), (j), (l), (m) |
 | MU12 | the line whenever the run is not crossing, or whenever the range changed `P` | U7 (a), (b) |
+| MU13 | the line left out only when the run is crossing **and** the range was moved | U8, a crossing run that moves nothing |
 
 ### Cycles
 
@@ -151,7 +156,7 @@ expected R4 list or count changes, because no existing fixture has `P` (`git gre
   explicit mark instead. No other ticket of this epic names this file.
 - **Add** `upgrade-move-record.test.mjs`, `upgrade-ignored-record.test.mjs` and the new `upgrade-redirects-line.test.mjs`.
 - `upgrade-messages.test.mjs`, `upgrade-report.test.mjs` and `upgrade-move-report.test.mjs` need no edit.
-- Comments that become untrue change with the code: `upgrade.mjs` step 5 (J2, J4), `upgrade-report.mjs` "five conditional lines" (twice), `upgrade-base.test.mjs`'s header.
+- Comments that become untrue change with the code: `upgrade.mjs` step 5 (J2, J4), `upgrade-report.mjs` "five conditional lines" (twice), `merge-plan.mjs`'s docstring of `planMerge`, which spells out the shape of an op, `upgrade-base.test.mjs`'s header.
 
 ### Stage 8
 
@@ -237,6 +242,22 @@ R5: 如果要撤銷整個升級，請在做其他變更之前執行 git checkout
 
 - mutation 原本編為 M1–M9，和合併表的列名 M4–M12 撞名，改為 MU。
 - U7 的 (a)(b)(d)(e)(f)(g)(h)(j)(l) 原本沒有任何 mutation 能讓它變紅，補上 MU10–MU12。
+
+### 2026-12-26 — master 的反例清單與處置（draft 3）
+
+master 派的獨立審查者讀 `8b383a4` 後列出 M-1 到 M-7。每一項都先對照程式確認，七項都成立並採用。這裡的 M-n 是清單編號，不是合併表的列。
+
+| 編號 | 對照結果 | 處置 |
+|---|---|---|
+| M-1（P1） | 成立。`create-wxl/src/upgrade.mjs:716` 的 `crossing` 只看 base；0010 U81 做得出「跨版面但沒有搬家」。原本的 U8 兩邊都搬家，U5 的搬家案例又不是跨版面，所以分不出「跨版面」與「跨版面而且搬家」 | U8 多一列，加 MU13 |
+| M-2（P2） | 成立。P-2 之後的前置檢查原本只有 P-3 有案例 | 補 (m)（P-5），改寫 U7 的說法，並列出沒測的 P-4、P-6、P-8、P-9、P-10 |
+| M-3（P2） | 成立，但原因稍有不同：U5 的 `pnpm-lock.yaml` 在 base 也有，是 M5 的更新，不是新增。R2 的數字一樣會錯 | Conventions 與 U5 搬家列、U7 明寫沒有 lockfile |
+| M-4（P2） | 成立，`traceability.md:509` 有這半句 | C12 補上理由 |
+| M-5（P2） | 成立，兩個測試都實際讀過。`upstream-config.test.mjs` 不准兩份 README 出現 `"upstream":`；`sentence-map.test.ts` 逐字釘住 E1、Z1、E2、Z2 | 新增一列文件的 Contract：兩個測試不改，而且保持綠 |
+| M-6（P2） | 成立。`makeDeps` 沒有預設的 `tmpRoot`，`expectNW` 會讀它 | Conventions 註明 U1、U2 要自己建 `tmpRoot`，並先呼叫 `captureBefore` |
+| M-7（附記） | 成立。`merge-plan.mjs:391-396` 寫死了 op 的形狀 | 加進「Comments that become untrue」 |
+
+數量：表從 17 列變 19 列，U7 從 12 個案例變 13 個，mutation 從 12 個變 13 個；循環仍是 8 個，要改寫的既有測試仍是 3 個。
 
 ### 2026-12-26 — 等使用者確認
 
