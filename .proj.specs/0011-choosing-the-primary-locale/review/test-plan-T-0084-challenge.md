@@ -1,4 +1,4 @@
-<!-- harness-challenger 的回報原文，2026-12-26；處置寫在 T-0084 的 Comments。除了這一行，內容未改動。 -->
+<!-- harness-challenger 的回報原文，2026-12-26，讀的是 `f2fc36f` 加上未 commit 的 test plan 初稿；處置寫在 T-0084 的 Comments。除了這一行，內容未改動。 -->
 
 ## T-0084 測試計畫（stage 5）對抗性審查
 

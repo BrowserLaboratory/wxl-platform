@@ -19,7 +19,8 @@
  * and the tree disagree.
  *
  * Full mode reads the primary locale `P` from `range.json` first (D123), then checks the
- * layout of `platform/` (D19), then writes the file; every challenge's rules follow D58 from
+ * layout of `platform/` (D19), refuses a `_redirects` that is a link or behind one (spec 0011, D24),
+ * then writes the file; `redirectsFor` gives the same text for a given `P` without writing; every challenge's rules follow D58 from
  * its declaration `platform/challenge/<slug>/challenge.yaml` and its briefs
  * `platform/<locale>/challenge/<slug>/index.md`.
  *
@@ -378,8 +379,8 @@ function formatRules(rows: ReadonlyArray<[string, string]>): string[] {
 
 /**
  * The complete contents of `platform/public/_redirects` for a given repository root. `P` is read
- * first, before any challenge (D123). The layout check is `writeRedirects`'s: this function is
- * also called on index snapshots and by guards (D19).
+ * first, before any challenge (D123). The layout check is `writeRedirects`'s and
+ * `redirectsFor`'s: this function is also called on index snapshots and by guards (D19).
  */
 export function generateRedirects(root: string, options: GenerateOptions = {}): string {
   return generateFor(root, readPrimaryLocale(join(root, 'range.json')), options)

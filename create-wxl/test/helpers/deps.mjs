@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { createHash } from 'node:crypto'
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -40,6 +40,7 @@ export function makePackageDir() {
   return { packageDir, redirectsFiles }
 }
 const DEFAULT_PACKAGE = makePackageDir()
+process.once('exit', () => rmSync(DEFAULT_PACKAGE.packageDir, { recursive: true, force: true }))
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && !(value instanceof EventEmitter)

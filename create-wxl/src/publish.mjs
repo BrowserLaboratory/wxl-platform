@@ -1,12 +1,12 @@
 // "Package and publishing" (traceability.md 0005-S2): `prepareDist` carries the type-stripped
 // engine, the type-stripped redirects generator (spec 0011, D11), the package source record and
-// `LICENSE` into `dist/`; `checkPublish` (X1-X9) refuses a
-// release that does not match upstream's pushed tag, and (X9, spec 0009) one that is not running in
-// upstream's publish workflow for that tag.
+// `LICENSE` into `dist/`; `checkPublish` (X1-X9) refuses a release that does not match upstream's
+// pushed tag, and (X9, spec 0009) one that is not running in upstream's publish workflow for that tag.
 
 import { rm, mkdir, readFile, readdir, writeFile, cp, mkdtemp } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { dirname, join, posix, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
@@ -49,7 +49,7 @@ export const CHECK_EXPLANATIONS = {
   X4: 'the working tree is not clean',
   X5: "create-wxl's yaml dependency is not an exact version equal to the lockfile's",
   X6: "the pushed tag on GitHub does not resolve to HEAD",
-  X7: "the release's git archive fails an entry rule or a pristine (P1-P4) rule, or its _redirects is wrong",
+  X7: "the release's git archive fails an entry rule, a pristine (P1-P4) rule or the _redirects check",
   X8: 'dist/ or LICENSE does not match HEAD',
   X9: 'not running in the upstream publish workflow for this version',
   X10: 'the redirects generator has an import that dist/ cannot carry',
@@ -73,27 +73,14 @@ function repoRootOf(root) {
 
 /** The redirects generator (spec 0011, D11), whose copy and every module it reaches go to
  * `dist/redirects/`, at their repository paths with `.ts` replaced by `.mjs`. */
-const REDIRECTS_ENTRY = 'scripts/generate-redirects.ts'
+const REDIRECTS_SOURCE = 'scripts/generate-redirects.ts'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Space or comments between two tokens. */
 const GAP = String.raw`(?:\s|\/\*[^]*?\*\/|\/\/[^\n]*\n)*`
-/** Where a statement can begin: a line, or after `;` or `}` on one. */
-const START = String.raw`(?:^|[;}])${GAP}`
-
-/** A static import or re-export in type-stripped source: group 1 is everything before the quoted
- * specifier, group 3 the specifier. */
-const STATIC_IMPORT = new RegExp(
-  String.raw`(${START}(?:import\b${GAP}(?:[^'"();=]*?\bfrom\b${GAP})?|export\b${GAP}(?:\*|\{)[^'"();=]*?\bfrom\b${GAP}))(['"])([^'"\n]+)\2`,
-  'gm',
-)
-/** What is left of an import or re-export that `STATIC_IMPORT` did not read: refused, never shipped. */
-const UNREAD_IMPORT = new RegExp(
-  String.raw`${START}(?:import\b(?!${GAP}\.)|export\b${GAP}(?:\*|\{[^}]*\}${GAP}from\b))`,
-  'm',
-)
+/** Fails closed: `import(` in a comment or a string counts too. */
 const DYNAMIC_IMPORT = new RegExp(String.raw`\bimport\b${GAP}\(`)
 
 /** X10 (spec 0011 L7): the copy can carry only static imports of `node:*`, `yaml` and the repository's
@@ -102,39 +89,85 @@ function unpackableImport(path, what) {
   return new PublishError(['X10'], `X10 (${CHECK_EXPLANATIONS.X10}): ${path}: ${what}`)
 }
 
+const READ_IMPORTS = `
+  import { SourceTextModule } from 'node:vm'
+  process.stdin.setEncoding('utf8')
+  let input = ''
+  for await (const chunk of process.stdin) input += chunk
+  const imports = JSON.parse(input).map((text) => {
+    const parsed = new SourceTextModule(text)
+    return parsed.moduleRequests?.map((request) => request.specifier) ?? parsed.dependencySpecifiers
+  })
+  process.stdout.write(JSON.stringify(imports))
+`
+
+/** The specifiers each JavaScript text imports or re-exports from statically, as Node's own parser
+ * reads them; nothing is run or resolved. In a child process, because the parser's class needs a flag. */
+function staticImports(texts) {
+  const args = ['--no-warnings', '--experimental-vm-modules', '--input-type=module', '-e', READ_IMPORTS]
+  const child = spawnSync(process.execPath, args, { input: JSON.stringify(texts), encoding: 'utf8' })
+  if (child.status !== 0) throw new Error(`the redirects generator's imports could not be read: ${child.stderr}`)
+  return JSON.parse(child.stdout).map((specifiers) => new Set(specifiers))
+}
+
+/** `specifier` of the module `path` as a repository path, or `undefined` when it stays as it is
+ * (`node:*`, `yaml`). Throws X10 for any other. */
+function reachedModule(repoRoot, path, specifier) {
+  if (specifier === 'yaml' || specifier.startsWith('node:')) return undefined
+  const target = posix.join(posix.dirname(path), specifier)
+  if (!/^\.\.?\/.*\.ts$/.test(specifier) || target.startsWith('../') || !existsSync(join(repoRoot, target))) {
+    throw unpackableImport(path, JSON.stringify(specifier))
+  }
+  return target
+}
+
+const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+const toCopyName = (name) => name.replace(/\.ts$/, '.mjs')
+
 /**
  * What `prepareDist` puts under `dist/redirects/`: path to bytes, in UTF-16 order of the paths.
- * Imports are read after type stripping, so a type-only import adds nothing. Throws X10; writes
- * nothing.
+ * Imports are read after type stripping, so a type-only import adds nothing. Throws X10 for an import
+ * the copies cannot carry, and whatever reading or stripping a source throws; writes nothing.
  */
 async function buildRedirectsCopies(repoRoot, module) {
-  const copies = new Map()
-  const pending = [REDIRECTS_ENTRY]
+  const copies = new Map() // source path -> { text, imports: the specifiers the copy must have }
+  let pending = [REDIRECTS_SOURCE]
   while (pending.length > 0) {
-    const path = pending.pop()
-    const copyPath = path.replace(/\.ts$/, '.mjs')
-    if (copies.has(copyPath)) continue
-    const stripped = module.stripTypeScriptTypes(await readFile(join(repoRoot, path), 'utf8'), { mode: 'strip' })
-    if (DYNAMIC_IMPORT.test(stripped)) throw unpackableImport(path, 'a dynamic import()')
-    const text = stripped.replace(STATIC_IMPORT, (statement, head, quote, specifier) => {
-      if (specifier === 'yaml' || specifier.startsWith('node:')) return statement
-      const target = posix.join(posix.dirname(path), specifier)
-      if (!/^\.\.?\/.*\.ts$/.test(specifier) || target.startsWith('../') || !existsSync(join(repoRoot, target))) {
-        throw unpackableImport(path, JSON.stringify(specifier))
-      }
-      pending.push(target)
-      return `${head}${quote}${specifier.replace(/\.ts$/, '.mjs')}${quote}`
-    })
-    if (UNREAD_IMPORT.test(stripped.replace(STATIC_IMPORT, ';'))) {
-      throw unpackableImport(path, 'an import that cannot be read')
+    const texts = []
+    for (const path of pending) {
+      const source = await readFile(join(repoRoot, path), 'utf8')
+      const text = module.stripTypeScriptTypes(source, { mode: 'strip' })
+      if (DYNAMIC_IMPORT.test(text)) throw unpackableImport(path, 'a dynamic import()')
+      texts.push(text)
     }
-    copies.set(copyPath, Buffer.from(text, 'utf8'))
+    const reached = new Set()
+    for (const [i, specifiers] of staticImports(texts).entries()) {
+      let text = texts[i]
+      const imports = new Set()
+      for (const specifier of specifiers) {
+        const target = reachedModule(repoRoot, pending[i], specifier)
+        imports.add(target === undefined ? specifier : toCopyName(specifier))
+        if (target === undefined) continue
+        reached.add(target)
+        const quoted = new RegExp(String.raw`(\b(?:from|import)\b${GAP})(['"])${escapeRegExp(specifier)}\2`, 'g')
+        text = text.replace(quoted, (_, head, quote) => `${head}${quote}${toCopyName(specifier)}${quote}`)
+      }
+      copies.set(pending[i], { text, imports })
+    }
+    pending = [...reached].filter((path) => !copies.has(path))
   }
-  return new Map([...copies].sort(([a], [b]) => byCodeUnit(a, b)))
+
+  // The renaming is by pattern, so the parser has the last word on what the copies import.
+  const entries = [...copies].sort(([a], [b]) => byCodeUnit(toCopyName(a), toCopyName(b)))
+  for (const [i, found] of staticImports(entries.map(([, { text }]) => text)).entries()) {
+    const [path, { imports }] = entries[i]
+    if (!isDeepStrictEqual(found, imports)) throw unpackableImport(path, 'an import that cannot be renamed')
+  }
+  return new Map(entries.map(([path, { text }]) => [toCopyName(path), Buffer.from(text, 'utf8')]))
 }
 
 /** X8's part about `dist/redirects/` (spec 0011 L9): its files and `redirectsFiles` are exactly what
- * `prepareDist` gives for the sources in the working tree, which X4 has shown to be `HEAD`'s. */
+ * `prepareDist` gives for the sources in the working tree, which X4 has shown to be clean. */
 async function assertRedirectsCopies({ root, repoRoot, module }) {
   const expected = await buildRedirectsCopies(repoRoot, module)
   const { redirectsFiles } = JSON.parse(await readFile(join(root, 'dist', 'source.json'), 'utf8'))
@@ -149,7 +182,8 @@ async function assertRedirectsCopies({ root, repoRoot, module }) {
   }
 }
 
-/** X7's part about the short links (spec 0011 L9, D12), with the copies X8's part has just checked:
+/** X7's part about the short links (spec 0011 L9, D12), with the copies X8's part has just checked
+ * (`importFresh` renews the module it names, not that module's own imports):
  * the release's committed `_redirects` is the generator's text for the default primary locale, which
  * create-wxl leaves as downloaded, and the generator accepts the release for every other locale. */
 async function assertReleaseRedirects(root, releaseDir) {
@@ -341,8 +375,8 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
   // L9): in numeric order a missing copy would be reported as X7.
   try {
     await assertRedirectsCopies({ root, repoRoot, module })
-  } catch {
-    throw new PublishError(['X8'])
+  } catch (err) {
+    throw new PublishError(['X8'], `X8 (dist/redirects/ does not match HEAD: ${err.message})`)
   }
 
   // X7: the release's own `git archive` passes entry rules 1-5 (rule 2's comment equal to
@@ -367,8 +401,8 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
     await applyPackageJson(fsp, archiveTmpDir)
     await writeRangeJson(fsp, archiveTmpDir, { repository: engineModule.UPSTREAM_SLUG, version: v, commit: head })
     await assertReleaseRedirects(root, archiveTmpDir)
-  } catch {
-    throw new PublishError(['X7'])
+  } catch (err) {
+    throw new PublishError(['X7'], `X7 (${CHECK_EXPLANATIONS.X7}): ${err.message}`)
   } finally {
     if (archiveTmpDir) await rm(archiveTmpDir, { recursive: true, force: true })
   }
@@ -385,8 +419,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
       throw new Error('commit mismatch')
     }
     const engineBytes = await readFile(join(root, 'dist', 'fork-init.mjs'))
-    const actualEngineSha256 = createHash('sha256').update(engineBytes).digest('hex')
-    if (actualEngineSha256 !== source.engineSha256) {
+    if (sha256(engineBytes) !== source.engineSha256) {
       throw new Error('engine hash mismatch')
     }
     const packageLicense = await readFile(join(root, 'LICENSE'))

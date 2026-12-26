@@ -146,7 +146,7 @@ describe('bin', () => {
     ['altered, saying so when it is loaded', 'en_US', 'en', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
     ['missing', 'zh_TW.UTF-8', 'zh-TW', (path) => rm(path)],
     ['missing', 'en_US', 'en', (path) => rm(path)],
-  ])("the redirects generator's copy %s (LANG=%s) -> CW-E13, and it is not loaded", async (_label, langValue, expectedLang, breakCopy) => {
+  ])("the redirects generator's copy %s (LANG=%s) -> CW-E13 and nothing else", async (_label, langValue, expectedLang, breakCopy) => {
     const pkg = await getPackage()
     await breakCopy(join(pkg.distPath, GENERATOR_COPY))
 

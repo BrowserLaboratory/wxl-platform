@@ -32,17 +32,20 @@ export const GENERATOR_SOURCES = [
   'scripts/generate-redirects.ts',
 ]
 
-/** The fixture's `platform/`: two home pages, one page more, a challenge in both locales and one only
- * in the default locale. */
+/** The fixture's `platform/`: two home pages, a top-level page and a folder of pages, and challenges in
+ * both locales and in only one, so each kind of rule is there. */
 const PLATFORM_FILES = {
   'platform/en/index.md': '# Home\n',
   'platform/zh-TW/index.md': '# 首頁\n',
+  'platform/zh-TW/about.md': '# 關於\n',
   'platform/zh-TW/guide/notes.md': '# 筆記\n',
   'platform/challenge/one/challenge.yaml': 'title: One\nnumber: 1\n',
   'platform/en/challenge/one/index.md': '# One\n',
   'platform/zh-TW/challenge/one/index.md': '# 一\n',
   'platform/challenge/two/challenge.yaml': 'title: Two\nnumber: 2\n',
   'platform/zh-TW/challenge/two/index.md': '# 二\n',
+  'platform/challenge/three/challenge.yaml': 'title: Three\nnumber: 3\n',
+  'platform/en/challenge/three/index.md': '# Three\n',
 }
 
 const IDENTITY = ['-c', 'user.name=WXL Fixture', '-c', 'user.email=fixture@example.invalid']

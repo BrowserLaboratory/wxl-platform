@@ -15,7 +15,7 @@ import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractI
 import { runUpgrade } from './upgrade.mjs'
 
 /** The redirects generator's copy, relative to the package's `dist/redirects/` (spec 0011, D11). */
-const REDIRECTS_ENTRY = 'scripts/generate-redirects.mjs'
+const REDIRECTS_COPY = 'scripts/generate-redirects.mjs'
 
 /** True when `file`, read through `deps.fs`, has the SHA-256 `expected`. */
 async function hasSha256(deps, file, expected) {
@@ -29,7 +29,8 @@ async function hasSha256(deps, file, expected) {
 }
 
 /** Step 2's package source record check (D2): the engine against `source.engineSha256`, and the
- * redirects generator's copies under `deps.packageDir` against `source.redirectsFiles` (spec 0011 L8). */
+ * redirects generator's copies, in `dist/redirects/` under `deps.packageDir`, against
+ * `source.redirectsFiles` (spec 0011 L8). */
 async function validateSourceRecord(deps) {
   const source = deps.source
   if (!source || typeof source !== 'object') return false
@@ -41,7 +42,7 @@ async function validateSourceRecord(deps) {
   if (!(await hasSha256(deps, deps.engineFile, source.engineSha256))) return false
 
   const files = source.redirectsFiles
-  if (!files || typeof files !== 'object' || !Object.hasOwn(files, REDIRECTS_ENTRY)) return false
+  if (!files || typeof files !== 'object' || !Object.hasOwn(files, REDIRECTS_COPY)) return false
   for (const [path, expected] of Object.entries(files)) {
     if (!(await hasSha256(deps, join(deps.packageDir, 'dist', 'redirects', path), expected))) return false
   }

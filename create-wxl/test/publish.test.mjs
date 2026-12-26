@@ -1,5 +1,5 @@
 // 0005-S2 ("Package and publishing", traceability.md): `prepareDist` builds the type-stripped
-// engine, the package source record and the `LICENSE` copy; `checkPublish` (X1-X9) refuses a
+// engine and redirects generator (spec 0011), the package source record and the `LICENSE` copy; `checkPublish` (X1-X9) refuses a
 // release that does not match upstream's pushed tag; its X9 is spec 0009's (K1-K4 against the
 // injected `env`). Deviation from T-0025's approved test plan table
 // (recorded in T-0025's "increment plan confirmed" comment): this file is `.mjs`, not `.ts` --
@@ -30,6 +30,7 @@ import { makePublishGitStub } from './helpers/publish-git-stub.mjs'
 import { buildArchiveRaw } from './helpers/archive.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { generateRedirects } from '../../scripts/generate-redirects.ts'
+import { LOCALES } from '../../.vitepress/locales.ts'
 
 function runNode(args, { cwd } = {}) {
   return new Promise((resolvePromise, reject) => {
@@ -240,7 +241,7 @@ describe('prepareDist: the redirects generator (spec 0011 L6)', () => {
     expect(Object.entries(source.redirectsFiles ?? {})).toEqual(hashes)
   })
 
-  it.each(['en', 'zh-TW'])('the copy runs under plain node and gives the real generator\'s text for %s', { timeout: 30000 }, async (locale) => {
+  it.each([...LOCALES])('the copy runs under plain node and gives the real generator\'s text for %s', { timeout: 30000 }, async (locale) => {
     const entry = pathToFileURL(join(redirectsDir, 'scripts/generate-redirects.mjs')).href
     const probe = `
       import { redirectsFor } from ${JSON.stringify(entry)}
@@ -348,11 +349,12 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
     ['an import whose names are all types', "import { type Z } from './more.ts'", './more.mjs'],
     ['a re-export by name', "export { z } from './more.ts'", './more.mjs'],
     ['a re-export of everything', "export * from './more.ts'", './more.mjs'],
+    ['an import with comments inside', "import { z /* (a note) */ } from /* here */ './more.ts'", './more.mjs'],
   ])('%s packs the module and is renamed', async (_name, line, renamed) => {
     await prepareWith(line)
     expect(await packed()).toEqual(WITH_MORE)
     const copy = await readFile(join(fixture.createWxlDir, 'dist/redirects/scripts/challenge-numbers.mjs'), 'utf8')
-    expect(copy.split('\n')[0]).toContain(`from '${renamed}'`)
+    expect(copy.split('\n')[0]).toMatch(new RegExp(`from .*'${renamed}'$`))
   })
 
   it.each([
@@ -366,8 +368,9 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
     ['a re-export of a package', "export * from 'tar'", 'tar'],
     ['an import over several lines', "import {\n  x,\n} from\n  'tar'", 'tar'],
     ['a second statement on the line', "const a = 1; import { x } from 'tar'", 'tar'],
-    ['an import the walk cannot read', "import { x /* (a note) */ } from 'tar'", 'cannot be read'],
-    ['a re-export the walk cannot read', "export { x /* (a note) */ } from 'tar'", 'cannot be read'],
+    ['an import with a comment in its braces', "import { x /* (a note) */ } from 'tar'", 'tar'],
+    ['an import after the end of a comment', "export const q = 1 /* note\n*/ import 'tar'", 'tar'],
+    ['a re-export under a string name', "export { \"}\" as x } from 'tar'", 'tar'],
     // Stricter than a list of allowed names (revision 4.2).
     ['a relative .ts file that does not exist', "import { x } from './gone.ts'", './gone.ts'],
     ['a dynamic import of a package', "const x = () => import('tar')", 'import()'],
@@ -388,7 +391,8 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
 
   it.each([
     ['an import type of a package', "import type { Pack } from 'tar'"],
-    ['a comment that quotes an import', "// was: import { x } from 'tar'\n/**\n * import { x } from 'tar'\n */"],
+    ['a comment that quotes an import', "// was; import { x } from 'tar'\n/*\nimport { z } from './more.ts'\n*/"],
+    ['a property named import', 'export const o = {\n  import: 1,\n}'],
   ])('%s is not an import', async (_name, lines) => {
     await prepareWith(lines)
     expect(await packed()).toEqual(ALL)

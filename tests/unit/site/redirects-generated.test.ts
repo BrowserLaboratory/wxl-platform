@@ -875,7 +875,8 @@ describe('redirectsFor (0010-S24; spec 0011 L1, D11)', () => {
 const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
 const NOT_A_DIRECTORY = 'redirects: platform/public is not a directory'
 
-const WINDOWS = process.platform === 'win32' // a link to a file needs a privilege there
+// A link to a file needs a privilege on Windows; create-wxl's suite tests a linked folder there.
+const WINDOWS = process.platform === 'win32'
 
 describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D24)', () => {
   let root: string
@@ -926,7 +927,8 @@ describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D
     })
 
     it.skipIf(WINDOWS)('platform/public a link to a folder that holds _redirects', () => {
-      writeFile(root, '../real', '_redirects', 'kept\n')
+      mkdirSync(join(root, 'real'))
+      writeFileSync(join(root, 'real', '_redirects'), 'kept\n')
       symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
       expect(call).toThrow(new Error(NOT_A_DIRECTORY))
       expect(readFileSync(join(root, 'real', '_redirects'), 'utf8')).toBe('kept\n')
@@ -1004,6 +1006,7 @@ describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D
       expect(run.stderr.split('\n')[0]).toBe(NOT_A_FILE)
       expect(run.status).toBe(1)
       expect(run.stdout).toBe('')
+      expect(readdirSync(join(publicDir(), '_redirects'))).toEqual([])
     })
 
     it('control: platform/public missing keeps its own message', () => {

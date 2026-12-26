@@ -16,7 +16,7 @@ fresh range because `yaml` is not installed there. The prototype behind D10 meas
 
 **Decisions to show the user, and have confirmed, before implementing:** D10 (settled: option A), D11, D12, D24.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist. L8's last clause (the import itself failing: CW-E16) and `loadRedirects()` are T-0087's (revision 4.1).
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.2. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist. L8's last clause (the import itself failing: CW-E16) and `loadRedirects()` are T-0087's (revision 4.1).
 
 ## Deliverable
 
@@ -34,7 +34,7 @@ publish check covers them. What create-wxl creates does not change yet.
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [x] AC-5: L1 (closed by T-0087)
+- [x] AC-5: L1 only; T-0087 closes AC-5 with L2–L5
 - [x] AC-6: L6–L9 (closed here; L8's failing import is T-0087's)
 - [x] AC-18: L13 (closed here)
 - [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
@@ -418,9 +418,41 @@ c7 r20 X8's part after X7 | create-wxl/src/publish.mjs | changed=True | exit=1 |
     ! AssertionError: expected [ 'X7' ] to deeply equal [ 'X8' ]
 ```
 
+## Stage 6 review
+
+Two `harness-reviewer` passes (Standards, Spec) on `f2fc36f..60cc7af`, 2026-12-27: 41 findings, none
+high, 5 medium. Reports: `review/code-review-T-0084.md`; what was done about each:
+`review/code-review-T-0084-disposition.md` (both under the spec's folder).
+
+- **The walk over imports was replaced** (P-1). The patterns let `/* … */ import 'tar'` and
+  `export { "}" as x } from 'tar'` through. Red: 5 of the new cases failed. Now Node's own parser lists
+  the imports (`vm.SourceTextModule` in a child process), and reads the renamed copies once more.
+- **Cases beyond the approved table**, all in rows 14 and 16: an import with a comment in its braces, an
+  import after the end of a comment, a re-export under a string name, an import with comments inside
+  that is packed, and a property named `import`.
+- **Row 8's case "`_redirects` a link"** was green when cycle 3 began too, not only the directory's.
+- **Mutations**, all 40 red on the code of this commit, `40/40`:
+  `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0084.py 1/4` (then `2/4`,
+  `3/4`, `4/4`), each in its own copy of the checkout. The script holds every replacement; the log above
+  is from the code of `667532a`.
+- **Tests:** in `create-wxl/`, `npx vitest run test/publish.test.mjs test/bin.test.mjs
+  test/run-preflight.test.mjs` gives 241 passed; `npx vitest run
+  tests/unit/site/redirects-generated.test.ts`, 167. The runs quoted in the coverage report were the
+  same create-wxl command on Node 22.22.3 (238), and `node node_modules/vitest/vitest.mjs run
+  tests/unit/site/redirects-generated.test.ts tests/unit/site/redirects.test.ts
+  tests/unit/scripts/create-challenge-run.test.ts` on Node 22.22.3 (280), and on Node 24.22.3 with
+  `tests/pre-commit-sh.test.ts` added (542).
+- **Self-check of revisions 4.1 and 4.2** (`docs/agents/review.md`): X8's part before X7 changes only
+  which id a broken copy gets, and only when X7 would fail too. Comparing contents excludes nothing a
+  good package has, since `prepareDist` runs right before it. X10's stricter cases exclude none of the
+  seven modules. None contradicts another row.
+- **Open for the master session or the user:** the cases of one row were written and run red together
+  (S-3); T-0087's file does not name its part of L8 (S-4); when this test plan was listed for the user
+  (S-22).
+
 ## 給使用者（zh-TW）
 
-先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。D10 已由使用者選定選項 A，不用再等。
+先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。有兩個後果：靶場的 `_redirects` 或 `platform/public` 如果是連結，`pnpm dev`、`pnpm build` 會停下並說明原因；create-wxl 發布前，會多檢查 release 帶的 `_redirects` 是否正確，以及英文版的頁面是否齊全，不對就不發布。D10 已由使用者選定選項 A，不用再等。
 
 ## Comments
 

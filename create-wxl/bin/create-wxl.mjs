@@ -4,10 +4,9 @@
 // importing anything else (a too-old Node must not crash trying to parse a later module instead
 // of reporting CW-E01 cleanly); everything else is imported dynamically only after that check.
 //
-// Step 2's package source record check (`dist/source.json`'s fields, the engine's hash and those of
-// the redirects generator's copies, which this file never loads) lives
-// entirely inside `run()`'s own step 2 (`src/run.mjs`), not here: this file's own `try`/`catch`
-// below only covers LOADING `dist/` -- a missing file, invalid JSON, or an engine that fails to
+// Step 2's package source record check (`dist/source.json`'s fields, the engine's hash and the hashes
+// of the redirects generator's copies, which this file never loads) lives entirely inside `run()`'s
+// own step 2 (`src/run.mjs`), not here: this file's own `try`/`catch` below only covers LOADING `dist/` -- a missing file, invalid JSON, or an engine that fails to
 // import at all (a syntax error) -- and turns any of those into `source: null`, `engine:
 // undefined`. `run()` then does argv parsing, the `--no-setup` conflict check and
 // `CREATE_WXL_COMMIT`'s grammar BEFORE it ever looks at `source` (Command grammar: "Argument
