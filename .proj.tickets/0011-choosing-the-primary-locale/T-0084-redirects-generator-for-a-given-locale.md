@@ -2,7 +2,7 @@
 id: T-0084
 title: "The redirects generator gives the file for a given locale, refuses links, and ships in create-wxl"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -615,3 +615,11 @@ PR #117 在 `eab12b228c73eada7b8b7c028b56ce89dc43e243`（已併入 `main` 的 `b
 | `fork-init-cross-os (ubuntu-latest, 22)`（160771838110） | create-wxl | 47 個檔案，1,331 通過，6 跳過 |
 
 `build`、`site-smoke`、`challenge-verify`、`prose-audit`、macOS 與 Ubuntu（Node 24）的 `fork-init-cross-os` 也都通過。log 只有跳過的數量，沒有逐一核對是哪些測試。這補上併入 `main` 之後的根目錄全套，也讓第 13 列（junction）第一次在 Windows 的 CI 上執行。之後的 commit 只加這段紀錄。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #117](https://github.com/BrowserLaboratory/wxl-platform/pull/117) 以 squash 合併到 `main`，commit `2be31a235f0efda2f1a448c965285d55e979030e`，時間 2026-12-26T19:50:58Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head `58c0b7f6b5bf6c190d6ae9ad3111b56dbd348ea9` 與 `2be31a2` 的 tree 都是 `1ca08d95d2fc3ab37caf328a0baf8ba4a3a46ebc`（`git rev-parse <commit>^{tree}`），`git diff --stat 58c0b7f 2be31a2` 沒有輸出。
+- **master 核對之後的變更**：`git diff --stat 7f667f9 58c0b7f` 只有 4 個檔案：`spec.en.md`、`spec.zh-TW.md`、`traceability.md` 與本票。產品程式與測試沒有變，所以 master 對 `7f667f9` 的核對仍適用。
+- **CI**：PR 在 `58c0b7f` 的 10 項檢查全部通過（`gh pr checks 117`；Quality Gates 是 run 51999019857）。RP0 的 (a)、(b) 在第 8 階段紀錄，(c) 在上一段，都齊了。`main` 在 `2be31a2` 的 push CI（run 51999813763）在寫這段時還在跑，結果沒有記在這裡。
+- 票改為 `done`。留給別張票的：L13 的 `create:translation` 由 T-0086、fork:init 由 T-0088 驗證；L8 的 CW-E16 與 `loadRedirects()` 由 T-0087 驗證，它的票檔還沒寫到這一項；AC-5 由 T-0087 收尾。
