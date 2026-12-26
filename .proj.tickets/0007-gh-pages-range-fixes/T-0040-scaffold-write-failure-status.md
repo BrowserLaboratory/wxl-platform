@@ -39,3 +39,7 @@ A failing scaffold write ends with a documented status and message, and the teac
 建題時如果寫入題目骨架寫到一半失敗（例如磁碟滿了、沒有權限），`create:challenge` 現在會因為未捕捉的例外以 1 結束，但結束狀態 1 的意思是「什麼都沒寫」，實際上已經留下部分檔案。這張票要替這種情況定一個明確的結束狀態與訊息，並告訴老師留下了哪些檔案。
 
 ## Comments
+
+### 2026-12-26 — epic 0011 看過，不收
+
+spec 0011 的 D21：`create:translation` 有自己的單一寫入，不共用 `create:challenge` 的寫入路徑，也不修改 `create-challenge.ts`。`revisit_when` 不變。

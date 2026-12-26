@@ -38,3 +38,7 @@ Every menu in the four wxl-create skill files answers with words, or the files s
 wxl-create 的 Step 2 已改成用文字回覆，但 Step 1 的選項與確認選單、Step 7 仍用數字。這張票要決定是否全部改成文字，或寫明 Step 2 以外為什麼可以用數字，並讓四份 skill 檔一致。
 
 ## Comments
+
+### 2026-12-26 — 由 epic 0011 的 T-0089 接手
+
+spec 0011 的 D20 決定全部改用文字。這張票維持 `pending`，等 T-0089 合併之後改為 `done`。
