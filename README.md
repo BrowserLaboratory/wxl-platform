@@ -218,6 +218,7 @@ pnpm range:upgrade
 
 - 已經是目標版本的靶場不會升級，所以即使還有舊版面的頁面也不會搬；建置會以 PL-E08 指出這些頁面，請照下面「搬到語系資料夾」一節自己搬。第 7 步只在靶場原本由舊版面的程式碼建置（根網址是英文）、`range.json` 也還沒有 `primaryLocale` 時才做；本來就是新版面、只留著零星舊頁面的靶場跳過第 7 步，主語系維持不變（沒有記的話就是 `zh-TW`）。
 - 從舊版面的上游版本（發布版或 `--from <commit>` 指定的 commit 都算）升級時，報告的 R4 多一行：執行 `pnpm redirects:generate`，因為 `_redirects` 依靶場的主語系產生。報告的注意項目有 UP-A12 時，R4 再多一行：出現 UP-A12 是預期的，照它的說明重新執行 `pnpm fork:init`。
+- 從其他上游版本升級時，如果你和上游都改過 `platform/public/_redirects`、而且改得不同，報告的 R4 也多一行：等其他衝突都處理完，再執行 `pnpm redirects:generate`。這個檔是自動產生的，不管是哪一種升級、有沒有衝突標記，都不要手動合併。這一行和上一點的 `pnpm redirects:generate` 不會同時出現。它需要 create-wxl 4.0.0 之後的發布版，因為 `pnpm range:upgrade` 與 `npx create-wxl@latest` 執行的都是已發布的版本。
 - 三件事同時成立，升級才在 `range.json` 記下 `"primaryLocale": "en"`：從舊版面的上游版本升級、靶場自己還在舊版面而搬了家、`range.json` 還沒有 `primaryLocale`。有記的話 R6 會多一行說明。
 - 已經記下的 `primaryLocale` 不會被改。它是別的語系時，靶場裡只有英文說明頁的題目都要補上那個語系的說明頁，`pnpm challenge:validate` 與 pre-commit hook 才會放行。
 - 不是從舊版面的上游版本升級、卻搬了家的靶場（例如新版面的靶場裡還留著舊版面的頁面，或 `--from` 指到新版面的上游版本），主語系維持不變，沒有記的話就是 `zh-TW`；搬進來的英文說明頁同樣要補上那個語系的說明頁。
@@ -228,7 +229,7 @@ pnpm range:upgrade
 npx --yes create-wxl@latest upgrade
 ```
 
-> 靶場若不是由 `npm create wxl` 建立（沒有 `range.json`），加上 `--from <版本>` 指出它從哪一版上游建立。
+> 靶場若沒有記下上游版本（沒有 `range.json`，或檔案裡沒有 `upstream`；例如不是由 `npm create wxl` 建立的靶場），加上 `--from <版本>` 指出它從哪一版上游建立。
 
 ### 設定紀錄與主語系
 
@@ -240,7 +241,7 @@ npx --yes create-wxl@latest upgrade
 - 除了上面升級一節所說記下 `en` 的情況，在 epic 0011 之前沒有工具代勞：老師要改主語系，就自己編輯這個檔案。
 - 翻譯語系的首頁只能連到該翻譯自己有的頁面，連結從該語系的首頁寫起、不帶語系代號；違反時建置以 PL-E12 中止。
 - 重跑 `pnpm fork:init --site-name` 的靶場，兩個語系的首頁都要留著，因為 `fork:init` 仍然要求兩份首頁都在。
-- `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`。
+- `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
 
 #### 之後改主語系
 
@@ -267,7 +268,7 @@ npx --yes create-wxl@latest upgrade
 7. **在 `range.json` 加上 `"primaryLocale": "en"`**（沒有這個檔就建立它），讓英文維持在根網址。沒有 `range.json`、或檔案裡沒有這個 key 的 fork，現在根網址放的是繁體中文，即使它沒有自己的頁面要搬也一樣。
 8. **執行 `pnpm build`**。
 
-根目錄有了 `range.json`，這個樹就算靶場：上游專用的測試會略過它，和任何靶場一樣。沒有 `upstream` 欄位的 `range.json`，`pnpm range:upgrade` 只能帶 `--from <版本>`，否則會停在 UP-E06（原因是 `upstream`），在 epic 0011 之前都是如此。還沒 commit 的 `range.json` 只影響本機建置。
+根目錄有了 `range.json`，這個樹就算靶場：上游專用的測試會略過它，和任何靶場一樣。沒有 `upstream` 欄位的 `range.json`，`pnpm range:upgrade` 只能帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。還沒 commit 的 `range.json` 只影響本機建置。
 
 `smoke-fixtures/` 是保留名稱。頁面搬進 `platform/en/smoke-fixtures/` 之類的資料夾（手動搬或升級搬都一樣）後，正式建置不會發布它們。
 

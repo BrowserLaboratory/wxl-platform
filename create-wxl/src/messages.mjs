@@ -275,8 +275,8 @@ export const en = {
     `; install a newer git from https://git-scm.com/downloads.`,
   'UP-E03': ({ reason }) => `UP-E03: the range is not clean (${jsonValue(reason)}); run git status to see what changed.`,
   'UP-E04': () =>
-    `UP-E04: no range.json was found and no --from was given; pass --from <version> or --from <commit>, ` +
-    `or run this in a range made with create-wxl, which always has a range.json.`,
+    `UP-E04: this range does not record which upstream version it came from (range.json is missing or has no "upstream"), ` +
+    `and no --from was given; pass --from <version> or --from <commit>.`,
   'UP-E05': ({ rangeRepository, sourceRepository }) =>
     `UP-E05: range.json's upstream.repository ${jsonValue(rangeRepository)} does not match the upstream repository ${jsonValue(sourceRepository)}.`,
   'UP-E06': ({ reason }) => `UP-E06: range.json is invalid (${jsonValue(reason)}).`,
@@ -481,8 +481,8 @@ export const zhTW = {
     `；請到 https://git-scm.com/downloads 安裝較新版本。`,
   'UP-E03': ({ reason }) => `UP-E03：靶場不乾淨（${jsonValue(reason)}）；請執行 git status 查看變更內容。`,
   'UP-E04': () =>
-    `UP-E04：找不到 range.json，也沒有帶 --from；請帶上 --from <version> 或 --from <commit>，` +
-    `或是在用 create-wxl 建出來的靶場（一定會有 range.json）裡執行。`,
+    `UP-E04：這個靶場沒有記下它從哪一版上游建立（沒有 range.json，或裡面沒有 "upstream"），也沒有帶 --from；` +
+    `請帶上 --from <version> 或 --from <commit>。`,
   'UP-E05': ({ rangeRepository, sourceRepository }) =>
     `UP-E05：range.json 的 upstream.repository ${jsonValue(rangeRepository)} 與上游的 repository ${jsonValue(sourceRepository)} 不一致。`,
   'UP-E06': ({ reason }) => `UP-E06：range.json 不合法（${jsonValue(reason)}）。`,
