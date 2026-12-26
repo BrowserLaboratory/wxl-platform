@@ -45,11 +45,11 @@ No V row. Terminal, throwaway clone: `pnpm redirects:generate` with `platform/pu
 
 ## Test plan (stage 5)
 
-**Status: second draft, proposed, not approved.** Written 2026-12-26 on
+**Status: approved by the master session on 2026-12-27 under the user's standing authorization; the user
+has not read this table.** Written 2026-12-26 on
 `tickets/T-0084/redirects-generator-for-a-given-locale` (base `f2fc36f`), from `spec.en.md` and
-`traceability.md` revision 4.1. The second draft answers the master session's list M-1 to M-11
-(Comments). No test and no product code is written until the master session settles this table. Rows 24
-and 25 wait for the user's decision; if the answer is no, they are dropped.
+`traceability.md` revision 4.2. The second draft answers the master session's list M-1 to M-11
+(Comments). Rows 24 and 25 follow the user's answers of 2026-12-27.
 
 The six claimed rows (L1, L6, L7, L8, L9, L13) become the 25 table rows below, in 9 `/tdd` cycles.
 "Red" says what makes the test fail: **first** means it fails on the code as it stands when its cycle
@@ -88,8 +88,8 @@ suite, which ranges run too, so they use temporary trees only. P, R and B exist 
 | 21 | 8 | 0005-S2 | L9: X7, the default locale's file | integration; P; the committed tree changed, then a new release | `checks` equals `['X7']` | `_redirects` with one rule removed; with only its last newline removed; missing; `platform/zh-TW/index.md` deleted and `_redirects` left as it was, so the default's own `redirectsFor` throws (PL-E10) while the file still equals the text | first. Mutation: catch the default's error and skip the comparison |
 | 22 | 8 | 0005-S2 | L9: X7, every other listed locale | same | `checks` equals `['X7']` when `platform/en/index.md` is deleted and `_redirects` still equals the default's text | the default passes, so only the second clause can fail it | first. Mutation: check the default only |
 | 23 | 9 | 0005-S2 | L9: a good release still passes | P | the existing "passes when X1–X9 all hold" (both tag kinds) and the CI checkout shape (0009 K12) pass, with the generator's sources and a platform tree in the fixture | both suites' other cases stay green | mutation: compare with the text for `en` |
-| 24 | 7 | 0005-S2 | **Waits for the user (Q-A).** X8 compares contents with `HEAD`, not only hashes and names | as row 20 | `checks` equals `['X8']` | a generator copy altered and its hash updated to match; `dist/fork-init.mjs` altered and `engineSha256` updated to match (only if TB1's "both" means the engine and the generator) | first: both pass today |
-| 25 | 5 | 0005-S2 | **Waits for the user (Q-B).** X10 is stricter than L7's text | as row 16 | `checks` equals `['X10']`; no `dist/` | a relative `.ts` that does not exist; one outside the repository; `import('tar')`; `import('node:fs')` | first |
+| 24 | 7 | 0005-S2 | L9: X8 compares the copies' contents with `HEAD`, not only hashes and names | as row 20 | `checks` equals `['X8']` | a generator copy altered and its hash updated to match (the engine keeps 0005's check: no case) | first: passes today |
+| 25 | 5 | 0005-S2 | L7: X10's stricter cases (revision 4.2) | as row 16 | `checks` equals `['X10']`; no `dist/` | a relative `.ts` that does not exist; one outside the repository; `import('tar')`; `import('node:fs')` | first |
 
 ### Cycles
 
@@ -122,11 +122,9 @@ Inside a cycle each case is still one test, then its code.
 4. **Readings of the spec.** Settled: (a) X8's part about the copies runs before X7 uses them, because
    in numeric order a missing copy would be reported as X7, against L9 (revision 4.1). (b) The layout
    check runs before D24's: D11 names it first, and `writeRedirects` keeps D19's order.
-   Waiting for the user: **Q-A**, whether X8 compares contents with `HEAD` (L9's text compares hashes
-   and the set of names; TB1 says the publish check "compares both with `HEAD`"), and if so whether the
-   engine is included (row 24). **Q-B**, whether X10 is stricter than L7's text: a relative import that
-   does not exist or leaves the repository, and every dynamic `import()` (row 25). The confirmation of
-   D11, D12 and D24, which this ticket requires before implementation, is waiting too.
+   Settled by the user on 2026-12-27 (Comments): (c) X8 compares the generator's copies with `HEAD` by
+   content (row 24), and not the engine. (d) X10 also covers a relative import that does not exist or
+   leaves the repository, and every dynamic `import()` (row 25). D11, D12 and D24 are confirmed.
 5. **Not tested, and why.** `create:translation` and fork:init (L13) are T-0086's and T-0088's. A link
    put in place between the check and the write is not caught. A hard link is a regular file to
    `lstat`. `pnpm redirects:generate` itself, rather than the script it runs, is stage 8's.
@@ -254,3 +252,11 @@ master session 依使用者的常設授權（2026-12-26 原話：「授權不變
 這三項寫成 spec 第 4.1 版的勘誤。T-0087 的票檔不在本票範圍，沒有改，需要由 master 補上 L8 的那一句。
 
 仍待使用者決定：Q-A（X8 是否比內容、是否包含 engine）、Q-B（X10 是否比 L7 更嚴），以及 D11、D12、D24 的確認。
+
+### 2026-12-27 — 使用者的決定，階段 2 開始
+
+以下由 master session 轉述，使用者沒有在本 session 直接回答。master 在 2026-12-26 列出五項並問：「第 1～4 項都照我的建議，並且可以刪掉 `frosty-merkle-0a3de1` worktree 嗎？」五項是：(1) D13、D14 照 spec；(2) X8 只對產生器副本比內容、引擎維持現狀，X10 從嚴；(3) D11、D12、D24 照 spec（D24 的代價——`_redirects` 或 `platform/public` 是連結的既有靶場 `pnpm build` 會停下——已寫明）；(4) OQ-009 沿用「not measured」加 mutation 與紅燈紀錄；(5) 磁碟空間。使用者 2026-12-27 回答：「都照建議並刪除」。
+
+對本票的意思：D11、D12、D24 已確認；第 24 列只留產生器副本的案例；第 25 列保留；coverage report table 填「not measured」。spec 第 4.2 版補上 L7、L9 與 TB1 的勘誤。test plan 第 2 稿由 master 依常設授權定案，使用者沒有親自看過。
+
+候選票（沒有開）：`dist/fork-init.mjs` 被改、`engineSha256` 也同步改時，`checkPublish` 抓不到。
