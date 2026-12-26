@@ -18,18 +18,19 @@ import { makeTmpRoot } from './helpers/tmp.mjs'
 /** P-05/S-13: the package's OWN `dist/` must be untouched by a broken run, not only the cwd --
  * `null` means `dist/` itself does not exist (the (a) scenario breaks it that way on purpose). */
 async function distSnapshot(distPath) {
-  let names
+  let found
   try {
-    names = (await readdir(distPath)).sort()
+    found = await readdir(distPath, { recursive: true, withFileTypes: true })
   } catch {
     return null
   }
   const entries = []
-  for (const name of names) {
-    const bytes = await readFile(join(distPath, name))
-    entries.push({ name, sha256: createHash('sha256').update(bytes).digest('hex') })
+  for (const entry of found) {
+    if (entry.isDirectory()) continue
+    const path = join(entry.parentPath, entry.name)
+    entries.push({ path, sha256: createHash('sha256').update(await readFile(path)).digest('hex') })
   }
-  return entries
+  return entries.sort((a, b) => (a.path < b.path ? -1 : 1))
 }
 
 const BIN_SOURCE_PATH = fileURLToPath(new URL('../bin/create-wxl.mjs', import.meta.url))
@@ -132,6 +133,31 @@ describe('bin', () => {
       // sides, not only the cwd.
       const distAfter = await distSnapshot(pkg.distPath)
       expect(distAfter).toEqual(distBefore)
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  })
+
+  // Spec 0011 L8. The argv is control (d)'s: were the check missing, the run would stop at CW-E04
+  // instead of going on to the download.
+  const GENERATOR_COPY = 'redirects/scripts/generate-redirects.mjs'
+  it.each([
+    ['altered, saying so when it is loaded', 'zh_TW.UTF-8', 'zh-TW', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
+    ['altered, saying so when it is loaded', 'en_US', 'en', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
+    ['missing', 'zh_TW.UTF-8', 'zh-TW', (path) => rm(path)],
+    ['missing', 'en_US', 'en', (path) => rm(path)],
+  ])("the redirects generator's copy %s (LANG=%s) -> CW-E13 and nothing else", async (_label, langValue, expectedLang, breakCopy) => {
+    const pkg = await getPackage()
+    await breakCopy(join(pkg.distPath, GENERATOR_COPY))
+
+    const cwd = await makeTmpRoot('create-wxl-bin-cwd-')
+    try {
+      await writeFile(join(cwd, 'already-here'), 'x')
+      const result = await spawnBin(pkg.binPath, ['already-here'], { cwd, env: envFor(langValue) })
+
+      expect(result.stderr).toBe(MESSAGES_BY_LANG[expectedLang]['CW-E13']() + '\n')
+      expect(result.stdout).toBe('')
+      expect(result.code).toBe(1)
     } finally {
       await rm(cwd, { recursive: true, force: true })
     }

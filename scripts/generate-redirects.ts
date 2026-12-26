@@ -19,7 +19,8 @@
  * and the tree disagree.
  *
  * Full mode reads the primary locale `P` from `range.json` first (D123), then checks the
- * layout of `platform/` (D19), then writes the file; every challenge's rules follow D58 from
+ * layout of `platform/` (D19), refuses a `_redirects` that is a link or behind one (spec 0011, D24),
+ * then writes the file; `redirectsFor` gives the same text for a given `P` without writing; every challenge's rules follow D58 from
  * its declaration `platform/challenge/<slug>/challenge.yaml` and its briefs
  * `platform/<locale>/challenge/<slug>/index.md`.
  *
@@ -47,7 +48,7 @@
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches.
  */
 
-import { writeFileSync, existsSync, statSync, readdirSync, readFileSync } from 'node:fs'
+import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -378,17 +379,43 @@ function formatRules(rows: ReadonlyArray<[string, string]>): string[] {
 
 /**
  * The complete contents of `platform/public/_redirects` for a given repository root. `P` is read
- * first, before any challenge (D123). The layout check is `writeRedirects`'s: this function is
- * also called on index snapshots and by guards (D19).
+ * first, before any challenge (D123). The layout check is `writeRedirects`'s and
+ * `redirectsFor`'s: this function is also called on index snapshots and by guards (D19).
  */
 export function generateRedirects(root: string, options: GenerateOptions = {}): string {
   return generateFor(root, readPrimaryLocale(join(root, 'range.json')), options)
 }
 
 /**
+ * D24 (spec 0011): the file is never written through a link, so `platform/public` must be a directory
+ * and `_redirects` in it a regular file, both looked at with `lstat`, unless they do not exist. The
+ * layout check does not look inside `platform/public/`.
+ */
+function refuseLinkedTarget(root: string): void {
+  const publicDir = lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false })
+  if (publicDir === undefined) return
+  if (!publicDir.isDirectory()) throw new Error('redirects: platform/public is not a directory')
+  const target = lstatSync(join(root, 'platform', 'public', '_redirects'), { throwIfNoEntry: false })
+  if (target !== undefined && !target.isFile()) {
+    throw new Error('redirects: platform/public/_redirects is not a regular file')
+  }
+}
+
+/**
+ * The complete contents of `platform/public/_redirects` for the primary locale `primary`, without
+ * reading `range.json` and without writing (spec 0011, D11): fork:init asks before it writes
+ * `range.json`. The layout check runs first and D24's refusal second, as in `writeRedirects`.
+ */
+export function redirectsFor(root: string, primary: Locale): string {
+  checkSourceLayout(join(root, 'platform'), primary)
+  refuseLinkedTarget(root)
+  return generateFor(root, primary, {})
+}
+
+/**
  * `generateRedirects` for a primary locale the caller has read: the full mode reads it from the
- * working tree's `range.json`, `--staged` from the index's (D67, D114). Internal, so the exported
- * signature carries no seam parameter.
+ * working tree's `range.json`, `--staged` from the index's (D67, D114). Internal: `redirectsFor` is
+ * the export that takes the locale.
  */
 function generateFor(
   root: string,
@@ -425,13 +452,15 @@ function generateFor(
 /**
  * Rewrite `platform/public/_redirects` (the full mode; the CLI and `create:challenge` go through it).
  *
- * `P` is read first, then the layout check runs on `platform/` (D19, D123); generation then
+ * `P` is read first, then the layout check runs on `platform/` (D19, D123), then a linked or
+ * otherwise irregular target is refused (spec 0011, D24); generation then
  * throws on an inconsistent tree, so a refusal leaves whatever was on disk untouched rather
  * than writing a partial file.
  */
 export function writeRedirects(root: string, options: GenerateOptions = {}): string {
   const primary = readPrimaryLocale(join(root, 'range.json'))
   checkSourceLayout(join(root, 'platform'), primary)
+  refuseLinkedTarget(root)
   const content = generateRedirects(root, options)
   const target = join(root, 'platform', 'public', '_redirects')
   writeFileSync(target, content, 'utf-8')
@@ -666,7 +695,8 @@ if (isDirectRun) {
     } else {
       // The primary locale is read first (D123): a range.json fault is the first stderr line.
       readPrimaryLocale(join(root, 'range.json'))
-      if (!existsSync(join(root, 'platform', 'public'))) {
+      // `lstat`, so a dangling link is not taken for a missing folder: `writeRedirects` refuses it (D24).
+      if (lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false }) === undefined) {
         console.error(`platform/public not found under ${root}`)
         process.exit(1)
       }

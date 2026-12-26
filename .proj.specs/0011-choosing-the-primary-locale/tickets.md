@@ -40,6 +40,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 
 | Row | Claimed by | Parts elsewhere |
 |---|---|---|
+| L8 | T-0084 | the import failing after the check (CW-E16), with `loadRedirects()`, in T-0087 (revision 4.1) |
 | L13 | T-0084 | `create:translation` in T-0086; fork:init in T-0088 |
 | F14 | T-0088 | create-wxl's copy in T-0087 |
 | C2 | T-0088 | the `upstream` sentence in T-0085; create-wxl's flag in T-0087 |

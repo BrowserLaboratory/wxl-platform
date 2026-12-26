@@ -1,13 +1,14 @@
 // 0005-S2 ("Package and publishing", traceability.md): `prepareDist` builds the type-stripped
-// engine, the package source record and the `LICENSE` copy; `checkPublish` (X1-X9) refuses a
+// engine and redirects generator (spec 0011), the package source record and the `LICENSE` copy; `checkPublish` (X1-X9) refuses a
 // release that does not match upstream's pushed tag; its X9 is spec 0009's (K1-K4 against the
 // injected `env`). Deviation from T-0025's approved test plan table
 // (recorded in T-0025's "increment plan confirmed" comment): this file is `.mjs`, not `.ts` --
 // vitest's `include` (`vitest.config.mjs:6`) only collects `test/**/*.test.mjs`.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile, writeFile, appendFile, cp, mkdir, rm, stat, readdir, symlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join, relative, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import * as realModule from 'node:module'
@@ -23,9 +24,13 @@ import {
   runFixtureGit,
   cloneDetachedAtTag,
   cleanupClone,
+  GENERATOR_SOURCES,
 } from './helpers/publish-fixture.mjs'
 import { makePublishGitStub } from './helpers/publish-git-stub.mjs'
 import { buildArchiveRaw } from './helpers/archive.mjs'
+import { makeTmpRoot } from './helpers/tmp.mjs'
+import { generateRedirects } from '../../scripts/generate-redirects.ts'
+import { LOCALES } from '../../.vitepress/locales.ts'
 
 function runNode(args, { cwd } = {}) {
   return new Promise((resolvePromise, reject) => {
@@ -101,6 +106,7 @@ describe('prepareDist', () => {
         version: rootPkg.version,
         commit: head,
         engineSha256: expectedSha256,
+        redirectsFiles: expect.any(Object), // its own describe below
       })
 
       const licenseExpected = await readFile(join(fixture.dir, 'LICENSE'))
@@ -165,6 +171,248 @@ describe('prepareDist', () => {
   })
 })
 
+/** Every file under `dir`, as sorted `/`-separated paths relative to it; `[]` when it is missing. */
+async function filesUnder(dir) {
+  let entries
+  try {
+    entries = await readdir(dir, { recursive: true, withFileTypes: true })
+  } catch (err) {
+    if (err.code === 'ENOENT') return []
+    throw err
+  }
+  return entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .sort()
+}
+
+describe('prepareDist: the redirects generator (spec 0011 L6)', () => {
+  // The packed files, and each source's relative imports, written out: the walk must find them.
+  const COPIES = {
+    '.vitepress/challenge/shortLink.mjs': [],
+    '.vitepress/layout-error.mjs': [],
+    '.vitepress/locales.mjs': [],
+    '.vitepress/primary-locale.mjs': ['./locales', './layout-error'],
+    '.vitepress/source-layout.mjs': ['./locales', './layout-error'],
+    'scripts/challenge-numbers.mjs': ['../.vitepress/challenge/shortLink'],
+    'scripts/generate-redirects.mjs': [
+      './challenge-numbers',
+      '../.vitepress/challenge/shortLink',
+      '../.vitepress/locales',
+      '../.vitepress/primary-locale',
+      '../.vitepress/source-layout',
+      '../.vitepress/layout-error',
+    ],
+  }
+
+  let fixture
+  let redirectsDir
+  beforeAll(async () => {
+    fixture = await makePublishFixture()
+    redirectsDir = join(fixture.createWxlDir, 'dist/redirects')
+    await mkdir(redirectsDir, { recursive: true })
+    await writeFile(join(redirectsDir, 'stale.mjs'), 'stale')
+    await prepareDist({ root: fixture.createWxlDir, module: realModule })
+  }, 30000)
+  afterAll(async () => {
+    if (fixture) await cleanupFixture(fixture)
+  })
+
+  it('writes exactly the generator and the modules it reaches, a stale file gone', async () => {
+    expect(await filesUnder(redirectsDir)).toEqual(Object.keys(COPIES))
+  })
+
+  it.each(Object.entries(COPIES))('%s is its source, type-stripped, with only its relative imports renamed', async (copy, imports) => {
+    const source = await readFile(join(fixture.dir, copy.replace(/\.mjs$/, '.ts')), 'utf8')
+    let expected = realModule.stripTypeScriptTypes(source, { mode: 'strip' })
+    for (const specifier of imports) {
+      expect(expected.split(`from '${specifier}.ts'`)).toHaveLength(2)
+      expected = expected.replace(`from '${specifier}.ts'`, `from '${specifier}.mjs'`)
+    }
+    expect(await readFile(join(redirectsDir, copy), 'utf8')).toBe(expected)
+  })
+
+  it('source.json maps each path, in UTF-16 order, to the SHA-256 of the file', async () => {
+    const source = JSON.parse(await readFile(join(fixture.createWxlDir, 'dist/source.json'), 'utf8'))
+    const hashes = []
+    for (const path of Object.keys(COPIES)) {
+      hashes.push([path, createHash('sha256').update(await readFile(join(redirectsDir, path))).digest('hex')])
+    }
+    expect(Object.entries(source.redirectsFiles ?? {})).toEqual(hashes)
+  })
+
+  it.each([...LOCALES])('the copy runs under plain node and gives the real generator\'s text for %s', { timeout: 30000 }, async (locale) => {
+    const entry = pathToFileURL(join(redirectsDir, 'scripts/generate-redirects.mjs')).href
+    const probe = `
+      import { redirectsFor } from ${JSON.stringify(entry)}
+      process.stdout.write(redirectsFor(${JSON.stringify(fixture.dir)}, ${JSON.stringify(locale)}))
+    `
+    const child = await runNode(['--input-type=module', '-e', probe], { cwd: tmpdir() })
+    expect(child.stderr).toBe('')
+
+    await writeFile(join(fixture.dir, 'range.json'), JSON.stringify({ primaryLocale: locale }))
+    try {
+      expect(child.stdout).toBe(generateRedirects(fixture.dir))
+    } finally {
+      await rm(join(fixture.dir, 'range.json'))
+    }
+  })
+
+  // The root suite does not run on Windows in CI, so this is also D24's evidence there: a junction
+  // needs no privilege, and `lstat` calls it a symbolic link.
+  it('the copy refuses a linked platform/public (L13, D24)', { timeout: 30000 }, async () => {
+    const tree = await makeTmpRoot('create-wxl-redirects-link-')
+    try {
+      await mkdir(join(tree, 'platform/zh-TW'), { recursive: true })
+      await writeFile(join(tree, 'platform/zh-TW/index.md'), '# x\n')
+      await mkdir(join(tree, 'real'))
+      await symlink(join(tree, 'real'), join(tree, 'platform/public'), 'junction')
+      const entry = pathToFileURL(join(redirectsDir, 'scripts/generate-redirects.mjs')).href
+      const probe = `
+        import { redirectsFor } from ${JSON.stringify(entry)}
+        try { redirectsFor(${JSON.stringify(tree)}, 'zh-TW') } catch (err) { process.stdout.write(err.message) }
+      `
+      const child = await runNode(['--input-type=module', '-e', probe])
+      expect(child.stderr).toBe('')
+      expect(child.stdout).toBe('redirects: platform/public is not a directory')
+      expect(await readdir(join(tree, 'real'))).toEqual([])
+    } finally {
+      await rm(tree, { recursive: true, force: true })
+    }
+  })
+
+  it('npm pack lists every copy, the dot-folder ones included', { timeout: 60000 }, async () => {
+    const cache = await makeTmpRoot('create-wxl-npm-cache-')
+    try {
+      const result = await new Promise((resolvePromise, reject) => {
+        // `npm` is `npm.cmd` on Windows, which needs a shell; every argument is a constant.
+        const child = spawn('npm', ['pack', '--dry-run', '--json', '--ignore-scripts', '--offline'], {
+          cwd: fixture.createWxlDir,
+          env: { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false' },
+          shell: process.platform === 'win32',
+        })
+        let stdout = ''
+        let stderr = ''
+        child.stdout.on('data', (chunk) => (stdout += chunk))
+        child.stderr.on('data', (chunk) => (stderr += chunk))
+        child.on('error', reject)
+        child.on('close', (code) => resolvePromise({ code, stdout, stderr }))
+      })
+      expect(result.code, result.stderr).toBe(0)
+      const packed = JSON.parse(result.stdout)[0].files.map((file) => file.path)
+      expect(packed).toEqual(expect.arrayContaining(Object.keys(COPIES).map((path) => `dist/redirects/${path}`)))
+    } finally {
+      await rm(cache, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", () => {
+  let fixture
+  let numbersPath
+  let numbersSource
+  beforeAll(async () => {
+    fixture = await makePublishFixture()
+    numbersPath = join(fixture.dir, 'scripts/challenge-numbers.ts')
+    numbersSource = await readFile(numbersPath, 'utf8')
+    await writeFile(join(fixture.dir, 'scripts/more.ts'), 'export type Z = string\nexport const z: Z = "z"\n')
+  }, 30000)
+  afterAll(async () => {
+    if (fixture) await cleanupFixture(fixture)
+  })
+
+  /** `prepareDist` with `lines` put before `scripts/challenge-numbers.ts`. */
+  async function prepareWith(lines) {
+    await writeFile(numbersPath, `${lines}\n${numbersSource}`)
+    return prepareDist({ root: fixture.createWxlDir, module: realModule })
+  }
+  async function expectX10(lines, named) {
+    const err = await prepareWith(lines).then(() => undefined, (e) => e)
+    expect(err).toBeInstanceOf(PublishError)
+    expect(err.checks).toEqual(['X10'])
+    expect(err.message).toContain(`X10 (${CHECK_EXPLANATIONS.X10})`)
+    expect(err.message).toContain('scripts/challenge-numbers.ts')
+    expect(err.message).toContain(named)
+    await expect(stat(join(fixture.createWxlDir, 'dist'))).rejects.toMatchObject({ code: 'ENOENT' })
+  }
+  const packed = () => filesUnder(join(fixture.createWxlDir, 'dist/redirects'))
+  const ALL = GENERATOR_SOURCES.map((path) => path.replace(/\.ts$/, '.mjs'))
+  const WITH_MORE = [...ALL, 'scripts/more.mjs'].sort()
+
+  it('an import type of a module adds nothing', async () => {
+    await prepareWith("import type { Z } from './more.ts'")
+    expect(await packed()).toEqual(ALL)
+  })
+
+  it.each([
+    // Type stripping leaves `import { } from './more.ts'`, which still loads the module.
+    ['an import whose names are all types', "import { type Z } from './more.ts'", './more.mjs'],
+    ['a re-export by name', "export { z } from './more.ts'", './more.mjs'],
+    ['a re-export of everything', "export * from './more.ts'", './more.mjs'],
+    ['an import with comments inside', "import { z /* (a note) */ } from /* here */ './more.ts'", './more.mjs'],
+  ])('%s packs the module and is renamed', async (_name, line, renamed) => {
+    await prepareWith(line)
+    expect(await packed()).toEqual(WITH_MORE)
+    const copy = await readFile(join(fixture.createWxlDir, 'dist/redirects/scripts/challenge-numbers.mjs'), 'utf8')
+    expect(copy.split('\n')[0]).toMatch(new RegExp(`from .*'${renamed}'$`))
+  })
+
+  it.each([
+    // `tar` is create-wxl's own dependency, so Node would resolve it.
+    ['a package other than yaml', "import { x } from 'tar'", 'tar'],
+    ['a built-in module without node:', "import fs from 'fs'", 'fs'],
+    ['a subpath of yaml', "import { x } from 'yaml/util'", 'yaml/util'],
+    ['a relative .js file', "import { x } from './more.js'", './more.js'],
+    ['a relative JSON file', "import x from './x.json' with { type: 'json' }", './x.json'],
+    ['a side-effect import', "import 'tar'", 'tar'],
+    ['a re-export of a package', "export * from 'tar'", 'tar'],
+    ['an import over several lines', "import {\n  x,\n} from\n  'tar'", 'tar'],
+    ['a second statement on the line', "const a = 1; import { x } from 'tar'", 'tar'],
+    ['an import with a comment in its braces', "import { x /* (a note) */ } from 'tar'", 'tar'],
+    ['an import after the end of a comment', "export const q = 1 /* note\n*/ import 'tar'", 'tar'],
+    ['a re-export under a string name', "export { \"}\" as x } from 'tar'", 'tar'],
+    // Stricter than a list of allowed names (revision 4.2).
+    ['a relative .ts file that does not exist', "import { x } from './gone.ts'", './gone.ts'],
+    ['a dynamic import of a package', "const x = () => import('tar')", 'import()'],
+    ['a dynamic import of a built-in module', "const x = () => import('node:fs')", 'import()'],
+  ])('X10: %s; no dist/ is left', async (_name, lines, named) => {
+    await expectX10(lines, named)
+  })
+
+  it('X10: a relative .ts file outside the repository, though it exists; no dist/ is left', async () => {
+    const outside = `${fixture.dir}-outside.ts`
+    await writeFile(outside, 'export const x = 1\n', { flag: 'wx' })
+    try {
+      await expectX10(`import { x } from '../../${basename(outside)}'`, basename(outside))
+      // Node reads a backslash in a specifier as a slash, on every system.
+      await expectX10(`import { x } from './..\\\\..\\\\${basename(outside)}'`, basename(outside))
+    } finally {
+      await rm(outside)
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('X10: a relative .ts file that is a link; no dist/ is left', async () => {
+    const link = join(fixture.dir, 'scripts/linked.ts')
+    const outside = join(fixture.home, 'linked-to.ts')
+    await writeFile(outside, 'export const x = 1\n')
+    await symlink(outside, link)
+    try {
+      await expectX10("import { x } from './linked.ts'", './linked.ts')
+    } finally {
+      await rm(link)
+    }
+  })
+
+  it.each([
+    ['an import type of a package', "import type { Pack } from 'tar'"],
+    ['a comment that quotes an import', "// was; import { x } from 'tar'\n/*\nimport { z } from './more.ts'\n*/"],
+    ['a property named import', 'export const o = {\n  import: 1,\n}'],
+  ])('%s is not an import', async (_name, lines) => {
+    await prepareWith(lines)
+    expect(await packed()).toEqual(ALL)
+  })
+})
+
 /** An `env` in which 0009's K1-K4 all hold for `release` (traceability.md 0009 "The new X9"):
  * upstream's `publish-npm.yml` running for tag `v<V>`. The slug comes from the engine through
  * `buildRelease`, never spelled here (0005's Seams note). */
@@ -175,6 +423,27 @@ function upstreamEnv(release) {
     GITHUB_WORKFLOW_REF: `${release.upstreamSlug}/.github/workflows/publish-npm.yml@refs/tags/v${release.version}`,
     ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example.invalid/request',
   }
+}
+
+/** The fixture's own `platform/` as hand-built archive entries under `prefix`, parents first. */
+async function platformEntries(fixture, prefix) {
+  const files = (await filesUnder(join(fixture.dir, 'platform'))).map((path) => `platform/${path}`)
+  const dirs = new Set()
+  for (const file of files) {
+    const parts = file.split('/')
+    for (let i = 1; i < parts.length; i++) dirs.add(`${parts.slice(0, i).join('/')}/`)
+  }
+  return [
+    ...[...dirs].sort().map((path) => ({ path: `${prefix}${path}`, type: 'dir', mode: 0o755 })),
+    ...(await Promise.all(
+      files.map(async (path) => ({
+        path: `${prefix}${path}`,
+        type: 'file',
+        mode: 0o644,
+        content: await readFile(join(fixture.dir, path), 'utf8'),
+      })),
+    )),
+  ]
 }
 
 describe('checkPublish', () => {
@@ -489,6 +758,8 @@ describe('checkPublish', () => {
           content: '# Open Questions\n\nTrack here.\n\n---\n\n## OQ-001 — Example?\n',
         },
         { path: `${prefix}package.json`, type: 'file', mode: 0o644, content: JSON.stringify({ name: 'x', version: '1.0.0' }) + '\n' },
+        // X7 also compares `_redirects` with the generator's text for this tree (spec 0011 L9).
+        ...(await platformEntries(fixture, prefix)),
       ]
       const hostileRawArchive = buildArchiveRaw(
         [...pristineEntries, { path: `${prefix}evil-link`, type: 'symlink', mode: 0o777, linkpath: 'elsewhere' }],
@@ -523,6 +794,35 @@ describe('checkPublish', () => {
           env: upstreamEnv(release),
         }),
       ).resolves.toBeUndefined()
+    } finally {
+      await cleanupFixture(fixture)
+    }
+  })
+
+  it("escapes an entry's path in X7's message", { timeout: 30000 }, async () => {
+    const fixture = await makePublishFixture()
+    try {
+      const release = await buildRelease(fixture, { tag: 'lightweight' })
+      const prefix = `${release.upstreamSlug.split('/')[1]}-${release.head}/`
+      const stub = makePublishGitStub(fixture.env)
+      stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+      const archive = buildArchiveRaw(
+        [
+          { path: prefix, type: 'dir', mode: 0o755 },
+          { path: `${prefix}\u001b[31mred`, type: 'file', mode: 0o644, content: 'x' },
+        ],
+        { comment: release.head },
+      )
+      const err = await checkPublish({
+        root: fixture.createWxlDir,
+        module: realModule,
+        runGit: stub.runGit,
+        archive: async () => archive,
+        env: upstreamEnv(release),
+      }).then(() => undefined, (e) => e)
+      expect(err?.checks).toEqual(['X7'])
+      expect(err.message).toContain('\\u001b[31mred')
+      expect(err.message).not.toContain('\u001b')
     } finally {
       await cleanupFixture(fixture)
     }
@@ -766,6 +1066,106 @@ describe('checkPublish', () => {
       })
 
       expect(archiveCalls).toEqual([{ commit: release.head, name }])
+    } finally {
+      await cleanupFixture(fixture)
+    }
+  })
+})
+
+describe("checkPublish X8: the redirects generator's copies (spec 0011 L9)", () => {
+  const GENERATOR = 'scripts/generate-redirects.mjs'
+  const OTHER = '.vitepress/challenge/shortLink.mjs'
+  let fixture
+  let release
+  let distDir
+  let keptDist
+  beforeAll(async () => {
+    fixture = await makePublishFixture()
+    release = await buildRelease(fixture, { tag: 'lightweight' })
+    distDir = join(fixture.createWxlDir, 'dist')
+    keptDist = join(fixture.home, 'dist-as-prepared')
+    await cp(distDir, keptDist, { recursive: true })
+  }, 30000)
+  afterAll(async () => {
+    if (fixture) await cleanupFixture(fixture)
+  })
+
+  const copy = (path) => join(distDir, 'redirects', path)
+  const sha256Of = (text) => createHash('sha256').update(text).digest('hex')
+  async function editRecord(edit) {
+    const path = join(distDir, 'source.json')
+    const source = JSON.parse(await readFile(path, 'utf8'))
+    edit(source)
+    await writeFile(path, JSON.stringify(source, null, 2) + '\n')
+  }
+
+  it.each([
+    ['a copy altered', () => appendFile(copy(OTHER), '// altered\n')],
+    ['a copy missing', () => rm(copy(OTHER))],
+    ['the generator altered so that it throws when loaded', () => writeFile(copy(GENERATOR), "throw new Error('loaded')\n")],
+    ['a file more than the record', () => writeFile(copy('scripts/extra.mjs'), '// extra\n')],
+    ['a file more, recorded', async () => {
+      await writeFile(copy('scripts/extra.mjs'), '// extra\n')
+      await editRecord((source) => { source.redirectsFiles['scripts/extra.mjs'] = sha256Of('// extra\n') })
+    }],
+    ['a file and its entry both missing', async () => {
+      await rm(copy(OTHER))
+      await editRecord((source) => { delete source.redirectsFiles[OTHER] })
+    }],
+    ['redirectsFiles absent', () => editRecord((source) => { delete source.redirectsFiles })],
+    ['a copy altered and its hash updated to match', async () => {
+      const text = (await readFile(copy(OTHER), 'utf8')) + '// altered\n'
+      await writeFile(copy(OTHER), text)
+      await editRecord((source) => { source.redirectsFiles[OTHER] = sha256Of(text) })
+    }],
+  ])('%s', { timeout: 30000 }, async (_name, change) => {
+    await rm(distDir, { recursive: true })
+    await cp(keptDist, distDir, { recursive: true })
+    await change()
+    const stub = makePublishGitStub(fixture.env)
+    stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+    const err = await checkPublish({
+      root: fixture.createWxlDir,
+      module: realModule,
+      runGit: stub.runGit,
+      archive: ({ name }) => gitArchiveOf(fixture, { name }),
+      env: upstreamEnv(release),
+    }).then(() => undefined, (e) => e)
+    expect(err?.checks).toEqual(['X8'])
+  })
+})
+
+describe("checkPublish X7: the release's _redirects (spec 0011 L9, D12)", () => {
+  const redirects = (f) => join(f.dir, 'platform/public/_redirects')
+  const edit = (change) => async (f) => {
+    const before = await readFile(redirects(f), 'utf8')
+    const after = change(before)
+    expect(after).not.toBe(before)
+    await writeFile(redirects(f), after)
+  }
+
+  it.each([
+    ['one rule removed', edit((text) => text.replace(/^\/c\/001 .*\n/m, ''))],
+    ['its last newline removed', edit((text) => text.replace(/\n$/, ''))],
+    ['_redirects missing', (f) => rm(redirects(f))],
+    // The default locale's own text cannot be made; the file still equals what the challenges give.
+    ["the default locale's home page missing", (f) => rm(join(f.dir, 'platform/zh-TW/index.md'))],
+    // The default locale is right, so only the other one can fail.
+    ["another listed locale's home page missing", (f) => rm(join(f.dir, 'platform/en/index.md'))],
+  ])('%s', { timeout: 30000 }, async (_name, mutate) => {
+    const fixture = await makePublishFixture()
+    try {
+      const release = await buildRelease(fixture, { mutate, tag: 'lightweight' })
+      const stub = makePublishGitStub(fixture.env)
+      stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+      const err = await checkPublish({
+        root: fixture.createWxlDir,
+        module: realModule,
+        runGit: stub.runGit,
+        archive: ({ name }) => gitArchiveOf(fixture, { name }),
+        env: upstreamEnv(release),
+      }).then(() => undefined, (e) => e)
+      expect(err?.checks).toEqual(['X7'])
     } finally {
       await cleanupFixture(fixture)
     }

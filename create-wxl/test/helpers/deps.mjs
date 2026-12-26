@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { createHash } from 'node:crypto'
-import { readFileSync, mkdtempSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import * as fsp from 'node:fs/promises'
 import { vi } from 'vitest'
 import * as engineModule from '../../../scripts/fork-init.ts'
@@ -23,6 +23,24 @@ export const PACKAGE_VERSION = '3.0.0'
 // read by any production code today -- `questions.mjs`' `~` handling never expands it -- but
 // pinned here so a later ticket that does read it cannot silently inherit the real `$HOME`).
 const DEFAULT_HOME = mkdtempSync(join(tmpdir(), 'create-wxl-test-home-'))
+
+/** A package folder holding only what step 2 reads under `dist/redirects/` (spec 0011 L8), with its
+ * `redirectsFiles`. The files are stand-ins, not copies of the generator, so a change to the generator
+ * cannot break a `run` test. Made on the spot: a committed `dist/` would be ignored by git. */
+export function makePackageDir() {
+  const packageDir = mkdtempSync(join(tmpdir(), 'create-wxl-test-package-'))
+  const redirectsFiles = {}
+  for (const path of ['.vitepress/locales.mjs', 'scripts/generate-redirects.mjs']) {
+    const target = join(packageDir, 'dist/redirects', path)
+    const content = `// stand-in for ${path}\n`
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, content)
+    redirectsFiles[path] = createHash('sha256').update(content).digest('hex')
+  }
+  return { packageDir, redirectsFiles }
+}
+const DEFAULT_PACKAGE = makePackageDir()
+process.once('exit', () => rmSync(DEFAULT_PACKAGE.packageDir, { recursive: true, force: true }))
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && !(value instanceof EventEmitter)
@@ -59,7 +77,9 @@ export function makeDeps(overrides = {}) {
       version: PACKAGE_VERSION,
       commit: FIXED_COMMIT,
       engineSha256: ENGINE_SHA256,
+      redirectsFiles: DEFAULT_PACKAGE.redirectsFiles,
     },
+    packageDir: DEFAULT_PACKAGE.packageDir,
     engine: {
       parseForkInitArgs: vi.fn(engineModule.parseForkInitArgs),
       runForkInit: vi.fn(engineModule.runForkInit),

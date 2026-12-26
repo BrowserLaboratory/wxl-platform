@@ -1,7 +1,8 @@
 // Fixture builder for 0005-S2 (`publish.test.mjs`): a temporary git repository holding real-file
 // copies of the files `prepareDist`/`checkPublish` read (T-0025 ticket Notes, "S2 fixture"):
 // both manifests, both `.gitignore` files, `LICENSE`, the engine, the root `pnpm-lock.yaml`,
-// `CHANGELOG.md` and `.proj.specs/OPEN-QUESTIONS.md`. `create-wxl/node_modules` is linked to the
+// `CHANGELOG.md` and `.proj.specs/OPEN-QUESTIONS.md`; since spec 0011 also the redirects generator's
+// sources and a small `platform/` tree with its `_redirects`. `create-wxl/node_modules` is linked to the
 // real one (so the generated engine resolves `yaml`), excluded through `.git/info/exclude` rather
 // than a tracked `.gitignore` entry (the Notes' trap: `node_modules/` only matches a directory,
 // not a symlink, and the link would otherwise make X4 ("working tree clean") fail on the "all
@@ -9,15 +10,43 @@
 // `GIT_CONFIG_NOSYSTEM=1`, never inheriting the real environment's git configuration.
 
 import { mkdir, writeFile, readFile, cp, rm, symlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import * as realModule from 'node:module'
 import { prepareDist } from '../../src/publish.mjs'
+import { generateRedirects } from '../../../scripts/generate-redirects.ts'
 import { makeTmpRoot } from './tmp.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const REAL_CREATE_WXL_NODE_MODULES = fileURLToPath(new URL('../../node_modules', import.meta.url))
+
+/** The redirects generator and every module it reaches (spec 0011 L6), as repository paths. */
+export const GENERATOR_SOURCES = [
+  '.vitepress/challenge/shortLink.ts',
+  '.vitepress/layout-error.ts',
+  '.vitepress/locales.ts',
+  '.vitepress/primary-locale.ts',
+  '.vitepress/source-layout.ts',
+  'scripts/challenge-numbers.ts',
+  'scripts/generate-redirects.ts',
+]
+
+/** The fixture's `platform/`: two home pages, a top-level page and a folder of pages, and challenges in
+ * both locales and in only one, so each kind of rule is there. */
+const PLATFORM_FILES = {
+  'platform/en/index.md': '# Home\n',
+  'platform/zh-TW/index.md': '# 首頁\n',
+  'platform/zh-TW/about.md': '# 關於\n',
+  'platform/zh-TW/guide/notes.md': '# 筆記\n',
+  'platform/challenge/one/challenge.yaml': 'title: One\nnumber: 1\n',
+  'platform/en/challenge/one/index.md': '# One\n',
+  'platform/zh-TW/challenge/one/index.md': '# 一\n',
+  'platform/challenge/two/challenge.yaml': 'title: Two\nnumber: 2\n',
+  'platform/zh-TW/challenge/two/index.md': '# 二\n',
+  'platform/challenge/three/challenge.yaml': 'title: Three\nnumber: 3\n',
+  'platform/en/challenge/three/index.md': '# Three\n',
+}
 
 const IDENTITY = ['-c', 'user.name=WXL Fixture', '-c', 'user.email=fixture@example.invalid']
 
@@ -111,6 +140,18 @@ export async function makePublishFixture() {
   await cp(join(REPO_ROOT, 'scripts/fork-init.ts'), join(dir, 'scripts/fork-init.ts'))
   await cp(join(REPO_ROOT, 'create-wxl/package.json'), join(dir, 'create-wxl/package.json'))
   await cp(join(REPO_ROOT, 'create-wxl/.gitignore'), join(dir, 'create-wxl/.gitignore'))
+
+  for (const path of GENERATOR_SOURCES) {
+    await mkdir(dirname(join(dir, path)), { recursive: true })
+    await cp(join(REPO_ROOT, path), join(dir, path))
+  }
+  for (const [path, content] of Object.entries(PLATFORM_FILES)) {
+    await mkdir(dirname(join(dir, path)), { recursive: true })
+    await writeFile(join(dir, path), content)
+  }
+  // From the repository's own generator, never from the packed copy the tests check.
+  await mkdir(join(dir, 'platform/public'), { recursive: true })
+  await writeFile(join(dir, 'platform/public/_redirects'), generateRedirects(dir))
 
   await linkNodeModules(dir)
 

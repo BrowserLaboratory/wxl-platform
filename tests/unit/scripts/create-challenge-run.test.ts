@@ -15,8 +15,10 @@ import {
   readdirSync,
   rmSync,
   existsSync,
-  statSync,
   chmodSync,
+  lstatSync,
+  readlinkSync,
+  symlinkSync,
 } from 'node:fs'
 import { platform, tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
@@ -473,10 +475,15 @@ describe('run: the generator refuses the tree after keygen, P = en (Y84)', () =>
 // ─── C09 ────────────────────────────────────────────────────────────────────
 
 describe('run: _redirects cannot be written', () => {
-  it('ends with status 2 and W1 carrying the write error', () => {
-    const root = makeRoot({ seed: null })
+  // A directory was C09's fixture; D24 (spec 0011) refuses one before the write, so the write's own
+  // error is shown with a file that cannot be opened for writing.
+  it('ends with status 2 and W1 carrying the write error', (ctx) => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) {
+      return ctx.skip('mode 0444 does not stop a write here')
+    }
+    const root = makeRoot({ seed: SENTINEL })
     const target = join(root, ...REDIRECTS)
-    mkdirSync(target)
+    chmodSync(target, 0o444)
     // Measured on this platform, not hard-coded: the error writing that path gives.
     let writeError = ''
     try {
@@ -490,7 +497,63 @@ describe('run: _redirects cannot be written', () => {
     expect(run(ARGV, h.deps)).toBe(2)
     expect(h.err()).toContain(writeError)
     expectW1(h.err())
-    expect(statSync(target).isDirectory()).toBe(true)
+    expect(readRedirects(root)).toBe(SENTINEL)
+    expectScaffold(root, 'zh-TW')
+  })
+})
+
+// ─── Spec 0011 L13 ──────────────────────────────────────────────────────────
+
+describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
+  const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
+
+  it.skipIf(process.platform === 'win32')('a link: status 2, W1 with the refusal, the target unchanged', () => {
+    const root = makeRoot({ seed: null })
+    const outside = join(root, 'outside.txt')
+    const link = join(root, ...REDIRECTS)
+    writeFileSync(outside, SENTINEL)
+    symlinkSync(outside, link)
+    const h = harness(root)
+
+    expect(run(ARGV, h.deps)).toBe(2)
+    expect(h.err()).toContain(NOT_A_FILE)
+    expectW1(h.err())
+    expect(lstatSync(link).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(link)).toBe(outside)
+    expect(readFileSync(outside, 'utf-8')).toBe(SENTINEL)
+    expectScaffold(root, 'zh-TW')
+  })
+
+  it('a directory: status 2, W1 with the refusal, the directory unchanged', () => {
+    const root = makeRoot({ seed: null })
+    const target = join(root, ...REDIRECTS)
+    mkdirSync(target)
+    const h = harness(root)
+
+    expect(run(ARGV, h.deps)).toBe(2)
+    expect(h.err()).toContain(NOT_A_FILE)
+    expectW1(h.err())
+    expect(readdirSync(target)).toEqual([])
+    expectScaffold(root, 'zh-TW')
+  })
+
+  it.skipIf(process.platform === 'win32')('platform/public a link: status 2, W1 with the refusal, the folder unchanged', () => {
+    const root = makeRoot({ seed: null })
+    const link = join(root, 'platform', 'public')
+    const real = join(root, 'real')
+    rmSync(link, { recursive: true })
+    mkdirSync(real)
+    writeFileSync(join(real, '_redirects'), SENTINEL)
+    symlinkSync(real, link)
+    const h = harness(root)
+
+    expect(run(ARGV, h.deps)).toBe(2)
+    expect(h.err()).toContain('redirects: platform/public is not a directory')
+    expectW1(h.err())
+    expect(lstatSync(link).isSymbolicLink()).toBe(true)
+    expect(readlinkSync(link)).toBe(real)
+    expect(readdirSync(real)).toEqual(['_redirects'])
+    expect(readFileSync(join(real, '_redirects'), 'utf-8')).toBe(SENTINEL)
     expectScaffold(root, 'zh-TW')
   })
 })

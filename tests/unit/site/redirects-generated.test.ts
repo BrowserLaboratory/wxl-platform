@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync, lstatSync, readdirSync, readlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -9,6 +9,7 @@ import {
   writeRedirects,
   indexSlugs,
   redirectsHeader,
+  redirectsFor,
 } from '../../../scripts/generate-redirects'
 
 // `platform/public/_redirects` is a public commitment: the paths in it are printed on
@@ -780,6 +781,238 @@ describe('generateRedirects', () => {
       setPrimary(root, primary)
       challenge(root, '005', 5, [primary])
       expect(numbered(generateRedirects(root)).map((r) => r.from)).toEqual(['/c/005', '/en/c/005', '/zh/c/005', '/zh-TW/c/005'])
+    })
+  })
+})
+
+/** L1 (spec 0011): the tree `redirectsFor` is asked about, both home pages included. */
+function localeTree(root: string): void {
+  challenge(root, 'both', 1, ['en', 'zh-TW'])
+  challenge(root, 'only-en', 2, ['en'])
+  challenge(root, 'only-zh', 3, ['zh-TW'])
+  for (const locale of BOTH) {
+    writeFile(root, locale, 'index.md')
+    writeFile(root, locale, 'about.md')
+    writeFile(root, locale, 'guide/notes.md')
+  }
+}
+
+/** Every path under `root` with its kind, its bytes or link target, and its modification time; no link is followed. */
+function treeState(root: string): string[] {
+  const out: string[] = []
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name)
+      const stat = lstatSync(path)
+      const what = stat.isSymbolicLink()
+        ? `link ${readlinkSync(path)}`
+        : stat.isDirectory() ? 'dir' : `file ${readFileSync(path).toString('base64')}`
+      out.push(`${path} ${what} ${stat.mtimeMs}`)
+      if (stat.isDirectory()) walk(path)
+    }
+  }
+  walk(root)
+  return out
+}
+
+describe('redirectsFor (0010-S24; spec 0011 L1, D11)', () => {
+  const roots: string[] = []
+  const makeRoot = (): string => {
+    const root = mkdtempSync(join(tmpdir(), 'redirects-for-'))
+    roots.push(root)
+    return root
+  }
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['en', 'absent', undefined],
+    ['en', 'naming zh-TW', 'zh-TW'],
+    ['zh-TW', 'absent', undefined],
+    ['zh-TW', 'naming en', 'en'],
+  ] as Array<[Primary, string, Primary | undefined]>)('L1: for %s, with range.json %s, gives what generateRedirects gives once range.json names it', (primary, _name, recorded) => {
+    const named = makeRoot()
+    localeTree(named)
+    setPrimary(named, primary)
+    const root = makeRoot()
+    localeTree(root)
+    if (recorded !== undefined) setPrimary(root, recorded)
+
+    expect(redirectsFor(root, primary)).toBe(generateRedirects(named))
+  })
+
+  it('D11: a page outside the locale folders is PL-E08', () => {
+    const root = makeRoot()
+    localeTree(root)
+    writeFile(root, '.', 'stray.md')
+    expect(() => redirectsFor(root, 'zh-TW')).toThrow(/^PL-E08:[^]*"platform\/stray\.md"/)
+  })
+
+  it('D11: the layout is checked for the given locale, not the recorded one', () => {
+    const root = makeRoot()
+    writeFile(root, 'zh-TW', 'index.md')
+    expect(() => redirectsFor(root, 'en')).toThrow(/^PL-E10: .*"platform\/en\/index\.md" is missing\.$/)
+    expect(redirectsFor(root, 'zh-TW')).toBe(generateRedirects(root))
+  })
+
+  it.each([
+    ['_redirects holding other bytes', true],
+    ['platform/public/ missing', false],
+  ])('L1: nothing is written, with %s', (_name, withPublic) => {
+    const root = makeRoot()
+    localeTree(root)
+    if (withPublic) writeFile(root, 'public', '_redirects', 'kept\n')
+    const before = treeState(root)
+
+    expect(redirectsFor(root, 'en')).toContain('/en/c/001')
+    expect(treeState(root)).toEqual(before)
+  })
+})
+
+/** D24's two refusals. */
+const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
+const NOT_A_DIRECTORY = 'redirects: platform/public is not a directory'
+
+// A link to a file needs a privilege on Windows; create-wxl's suite tests a linked folder there.
+const WINDOWS = process.platform === 'win32'
+
+describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D24)', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'redirects-link-'))
+    localeTree(root)
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const refusers: Array<[string, () => unknown]> = [
+    ['writeRedirects', () => writeRedirects(root)],
+    ['redirectsFor', () => redirectsFor(root, 'zh-TW')],
+  ]
+
+  describe.each(refusers)('%s', (_name, call) => {
+    const target = (): string => join(root, 'platform', 'public', '_redirects')
+
+    it.skipIf(WINDOWS)('_redirects a link to a file outside platform/', () => {
+      writeFileSync(join(root, 'outside.txt'), 'kept\n')
+      mkdirSync(join(root, 'platform', 'public'))
+      symlinkSync(join(root, 'outside.txt'), target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readFileSync(join(root, 'outside.txt'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('_redirects a relative link to a file beside it', () => {
+      writeFile(root, 'public', 'real.txt', 'kept\n')
+      symlinkSync('real.txt', target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readFileSync(join(root, 'platform', 'public', 'real.txt'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('_redirects a dangling link', () => {
+      mkdirSync(join(root, 'platform', 'public'))
+      symlinkSync(join(root, 'gone.txt'), target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(existsSync(join(root, 'gone.txt'))).toBe(false)
+    })
+
+    it('_redirects a directory', () => {
+      mkdirSync(target(), { recursive: true })
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readdirSync(target())).toEqual([])
+    })
+
+    it.skipIf(WINDOWS)('platform/public a link to a folder that holds _redirects', () => {
+      mkdirSync(join(root, 'real'))
+      writeFileSync(join(root, 'real', '_redirects'), 'kept\n')
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readFileSync(join(root, 'real', '_redirects'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('platform/public a link to an empty folder', () => {
+      mkdirSync(join(root, 'real'))
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readdirSync(join(root, 'real'))).toEqual([])
+    })
+
+    it.skipIf(WINDOWS)('platform/public a dangling link', () => {
+      symlinkSync(join(root, 'gone'), join(root, 'platform', 'public'))
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(existsSync(join(root, 'gone'))).toBe(false)
+    })
+
+    it('platform/public a regular file', () => {
+      writeFileSync(join(root, 'platform', 'public'), 'kept\n')
+      expect(call).toThrow(new Error(NOT_A_DIRECTORY))
+      expect(readFileSync(join(root, 'platform', 'public'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('the layout check speaks first: a stray page and a linked platform/public give PL-E08', () => {
+      mkdirSync(join(root, 'real'))
+      symlinkSync(join(root, 'real'), join(root, 'platform', 'public'))
+      writeFile(root, '.', 'stray.md')
+      expect(call).toThrow(/^PL-E08:/)
+    })
+  })
+
+  it.skipIf(WINDOWS)('generateRedirects, which writes nothing, still gives the text beside a link (the hook and the committed-file guard use it)', () => {
+    writeFileSync(join(root, 'outside.txt'), 'kept\n')
+    const text = generateRedirects(root)
+    mkdirSync(join(root, 'platform', 'public'))
+    symlinkSync(join(root, 'outside.txt'), join(root, 'platform', 'public', '_redirects'))
+    expect(generateRedirects(root)).toBe(text)
+  })
+
+  describe('the redirects:generate command', () => {
+    const generate = () =>
+      spawnSync(
+        process.execPath,
+        ['--experimental-strip-types', resolve(__dirname, '../../../scripts/generate-redirects.ts'), '--root', root],
+        { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } },
+      )
+    const publicDir = (): string => join(root, 'platform', 'public')
+
+    const cases: Array<[string, string, () => void, () => void]> = [
+      ['_redirects a link', NOT_A_FILE, () => {
+        writeFileSync(join(root, 'outside.txt'), 'kept\n')
+        mkdirSync(publicDir())
+        symlinkSync(join(root, 'outside.txt'), join(publicDir(), '_redirects'))
+      }, () => expect(readFileSync(join(root, 'outside.txt'), 'utf8')).toBe('kept\n')],
+      ['platform/public a link', NOT_A_DIRECTORY, () => {
+        mkdirSync(join(root, 'real'))
+        symlinkSync(join(root, 'real'), publicDir())
+      }, () => expect(readdirSync(join(root, 'real'))).toEqual([])],
+      ['platform/public a dangling link', NOT_A_DIRECTORY, () => symlinkSync(join(root, 'gone'), publicDir()),
+        () => expect(existsSync(join(root, 'gone'))).toBe(false)],
+    ]
+    it.skipIf(WINDOWS).each(cases)('%s: exit 1 with the refusal', (_name, message, setup, unchanged) => {
+      setup()
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(message)
+      expect(run.status).toBe(1)
+      expect(run.stdout).toBe('')
+      unchanged()
+    })
+
+    it('_redirects a directory: exit 1 with the refusal', () => {
+      mkdirSync(join(publicDir(), '_redirects'), { recursive: true })
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(NOT_A_FILE)
+      expect(run.status).toBe(1)
+      expect(run.stdout).toBe('')
+      expect(readdirSync(join(publicDir(), '_redirects'))).toEqual([])
+    })
+
+    it('control: platform/public missing keeps its own message', () => {
+      const run = generate()
+      expect(run.stderr.split('\n')[0]).toBe(`platform/public not found under ${root}`)
+      expect(run.status).toBe(1)
     })
   })
 })
