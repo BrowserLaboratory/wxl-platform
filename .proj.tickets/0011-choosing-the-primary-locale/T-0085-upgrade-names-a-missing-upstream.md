@@ -2,7 +2,7 @@
 id: T-0085
 title: "The upgrade says when the upstream version is not recorded, and that _redirects is regenerated"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -31,9 +31,9 @@ line when M12 handled `_redirects`. 0010 U143's test and the texts pinned for UP
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-11: U1–U8 (closed here)
-- [ ] AC-16: C5 (closed by T-0088)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] AC-11: U1–U8 (closed here)
+- [x] AC-16: C5 (closed by T-0088)
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -43,6 +43,9 @@ No V row of its own (V4 runs in T-0088). Terminal, packed tarball: `upgrade` in 
 
 Draft 3 (2026-12-26, after the challenger and the master session's list; see Comments), against `f2fc36f`. **Not approved yet**: no test and no product code is written until
 the master session has settled this table and D13 and D14 are confirmed by the user.
+
+**Settled (2026-12-27):** draft 3, by the master session under the user's standing authorization; the user has not read
+the plan itself. D13 and D14 were confirmed by the user. Both in Comments, 2026-12-27.
 
 ### Conventions
 
@@ -263,3 +266,56 @@ master 派的獨立審查者讀 `8b383a4` 後列出 M-1 到 M-7。每一項都�
 
 - **D13**：兩邊都改過 `platform/public/_redirects`、而且改得不同時，報告的 R4 多一行，請老師重新產生這個檔，不要手動合併。跨版面升級仍只印 0010 D120 的那一行。合併方式不變。
 - **D14**：沒帶 `--from` 時，沒有 `range.json` 和 `range.json` 沒有 `upstream` 都回報 UP-E04，用同一段新文字。`upstream` 存在但格式錯，仍是 UP-E06。
+
+### 2026-12-27 — test plan 定案，D13、D14 由使用者確認
+
+- **test plan**：第 3 稿（`cdf3418`）由 master session 依使用者的常設授權定案。使用者沒有親自看過 test plan。
+- **D13、D14**：由 master session 轉述，不是使用者直接在這個 session 說的。master 在 2026-12-26 列出五項並問：「第 1～4 項都照我的建議，並且可以刪掉 `frosty-merkle-0a3de1` worktree 嗎？」第 1 項是「D13、D14 照 spec（T-0085）」，並寫明代價：D13 在合併乾淨、內容已正確時也會多一行；D14 的訊息不會指出是沒有 `range.json` 還是沒有 `upstream`。使用者 2026-12-27 回答：「都照建議並刪除」。
+- **OQ-009**：同一次回答的第 4 項，記在 `.proj.specs/OPEN-QUESTIONS.md`。下面的 coverage report table 因此填「not measured」。
+
+### 2026-12-27 — 第 5 階段：紅綠紀錄
+
+環境：macOS、Node v24.22.3、git 2.54.0、vitest 4.1.6，開始時資料碟剩 13 GiB。動工前的基準（`cdf3418`）：create-wxl 套件 1234 通過、2 略過、0 失敗；brief 說會失敗的「on win32, finds git.exe …」在這台機器的這個環境通過。
+
+| 循環 | 紅 | 綠 |
+|---|---|---|
+| 1（U1） | 2 個失敗：印出舊文字 | `upgrade-base` 33 個全過 |
+| 2（U2、U143、D15 案例） | 6 個失敗，都是印出 UP-E06 而不是 UP-E04 | 三個檔案 65 個全過 |
+| 3（U3、U4） | 一開始就過（guard） | 56 個全過；MU1、MU2 |
+| 4（U5） | 2 個失敗：R4 少一行（5 行對 6 行） | 2 個全過；搬家案例一開始就過（MU9） |
+| 5（U6） | 一開始就過（guard） | 5 個全過；MU5 |
+| 6（U7，13 個案例） | 一開始就過（guard） | 18 個全過；MU3、MU4、MU10–MU12 |
+| 7（U8，4 個案例） | 4 個失敗：兩行都印出來 | 22 個全過；MU6、MU13 |
+| 8（README） | 沒有自動化測試 | `git grep -n "UP-E06" -- README.md README.en.md` 沒有輸出；prose audit 0 個 blocking、8 個 advisory |
+
+紅燈與綠燈的重現：把 `create-wxl/src` 還原到 `cdf3418`（`git checkout cdf3418 -- create-wxl/src`），在 `create-wxl/` 執行 `npx vitest run test/upgrade-base.test.mjs test/upgrade-move-record.test.mjs test/upgrade-ignored-record.test.mjs test/upgrade-redirects-line.test.mjs`；再還原回來執行一次。循環 7 的紅只在循環 4 的程式上出現，之後由 MU6 重現。
+
+**Mutation**：13 個都用 Python 套用，確認檔案的 SHA-256 變了、看到指名的列轉紅，再還原並確認雜湊相同。
+
+| Id | 實際轉紅 |
+|---|---|
+| MU1 | U3 `null` |
+| MU2 | U4；0010 U90 (4) |
+| MU3 | U7 (c)、(i)、(k) |
+| MU4 | U7 (k)；0006 U26 兩個語言 |
+| MU5 | U6 兩個語言 |
+| MU6 | U8 四個案例 |
+| MU7 | U5 三個案例 |
+| MU8 | U5、U6 各兩個語言 |
+| MU9 | U5 的搬家案例；U8 沒有搬家的案例 |
+| MU10 | U7 (c)、(h)、(i)、(k) |
+| MU11 | U7 (d)、(e)、(f)、(g)、(j)、(l)、(m) |
+| MU12 | 拆成兩個執行。「不是跨版面就印」：U7 十三個案例全部；「靶場改過就印」：U7 (b)、(d)、(e)、(f)、(g)、(j)、(l)、(m) |
+| MU13 | 只有 U8 沒有搬家的案例 |
+
+MU9 第一次套用時用了沒有定義的變數，22 個測試全部因 `ReferenceError` 失敗，不算數；上表是改正後重做的結果。
+
+### 2026-12-27 — Coverage report（第 5 階段結束）
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0006-S1, step 5 | `upgrade-base` U1, U2 (6), U3 (4 new, 11 kept); `upgrade-move-record` U143, U4; `upgrade-ignored-record` (n) | not measured (OQ-009); MU1, MU2 | AC-11 | — |
+| 0006-S1, report R4 | `upgrade-redirects-line` U5 (3), U6 (2), U7 (13), U8 (4) | not measured; MU3–MU13 | AC-11 | `P` under P-4, P-6, P-8, P-9, P-10; `P` with CRLF: the plan says why. (l) is skipped on win32 |
+| 0005-S3, documents | `upstream-config.test.mjs`, `sentence-map.test.ts`, unedited | not applicable | AC-16 (C5; parts of C2, C10, C11, C12) | what the new sentences say: read at stage 6 |
+
+套件（HEAD `e3d1ea0`）：create-wxl 1266 通過、2 略過、0 失敗；根目錄只跑讀 README、GLOSSARY 或 `messages.mjs` 的 9 個檔案，2911 通過、1 略過、0 失敗。根目錄全套由 CI 跑。
