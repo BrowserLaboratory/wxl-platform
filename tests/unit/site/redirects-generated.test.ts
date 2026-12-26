@@ -871,6 +871,62 @@ describe('redirectsFor (0010-S24; spec 0011 L1, D11)', () => {
   })
 })
 
+/** D24's two refusals. */
+const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
+const NOT_A_DIRECTORY = 'redirects: platform/public is not a directory'
+
+const WINDOWS = process.platform === 'win32' // a link to a file needs a privilege there
+
+describe('_redirects is never written through a link (0010-S24; spec 0011 L13, D24)', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'redirects-link-'))
+    localeTree(root)
+  })
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const refusers: Array<[string, () => unknown]> = [
+    ['writeRedirects', () => writeRedirects(root)],
+    ['redirectsFor', () => redirectsFor(root, 'zh-TW')],
+  ]
+
+  describe.each(refusers)('%s', (_name, call) => {
+    const target = (): string => join(root, 'platform', 'public', '_redirects')
+
+    it.skipIf(WINDOWS)('_redirects a link to a file outside platform/', () => {
+      writeFileSync(join(root, 'outside.txt'), 'kept\n')
+      mkdirSync(join(root, 'platform', 'public'))
+      symlinkSync(join(root, 'outside.txt'), target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readFileSync(join(root, 'outside.txt'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('_redirects a relative link to a file beside it', () => {
+      writeFile(root, 'public', 'real.txt', 'kept\n')
+      symlinkSync('real.txt', target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readFileSync(join(root, 'platform', 'public', 'real.txt'), 'utf8')).toBe('kept\n')
+    })
+
+    it.skipIf(WINDOWS)('_redirects a dangling link', () => {
+      mkdirSync(join(root, 'platform', 'public'))
+      symlinkSync(join(root, 'gone.txt'), target())
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(existsSync(join(root, 'gone.txt'))).toBe(false)
+    })
+
+    it('_redirects a directory', () => {
+      mkdirSync(target(), { recursive: true })
+      expect(call).toThrow(new Error(NOT_A_FILE))
+      expect(readdirSync(target())).toEqual([])
+    })
+  })
+})
+
 describe('the committed _redirects', () => {
   const REPO_ROOT = resolve(__dirname, '../../..')
   const materialised: string[] = []

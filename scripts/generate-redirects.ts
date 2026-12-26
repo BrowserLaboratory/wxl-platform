@@ -47,7 +47,7 @@
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches.
  */
 
-import { writeFileSync, existsSync, statSync, readdirSync, readFileSync } from 'node:fs'
+import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -386,12 +386,25 @@ export function generateRedirects(root: string, options: GenerateOptions = {}): 
 }
 
 /**
+ * D24 (spec 0011): the file is never written through a link, so what stands at its path, looked at
+ * with `lstat`, must be a regular file or nothing. The layout check does not look inside
+ * `platform/public/`.
+ */
+function refuseLinkedTarget(root: string): void {
+  const target = lstatSync(join(root, 'platform', 'public', '_redirects'), { throwIfNoEntry: false })
+  if (target !== undefined && !target.isFile()) {
+    throw new Error('redirects: platform/public/_redirects is not a regular file')
+  }
+}
+
+/**
  * The complete contents of `platform/public/_redirects` for the primary locale `primary`, without
  * reading `range.json` and without writing (spec 0011, D11): fork:init asks before it writes
- * `range.json`. The layout check runs first, as in `writeRedirects`.
+ * `range.json`. The layout check runs first and D24's refusal second, as in `writeRedirects`.
  */
 export function redirectsFor(root: string, primary: Locale): string {
   checkSourceLayout(join(root, 'platform'), primary)
+  refuseLinkedTarget(root)
   return generateFor(root, primary, {})
 }
 
@@ -435,13 +448,15 @@ function generateFor(
 /**
  * Rewrite `platform/public/_redirects` (the full mode; the CLI and `create:challenge` go through it).
  *
- * `P` is read first, then the layout check runs on `platform/` (D19, D123); generation then
+ * `P` is read first, then the layout check runs on `platform/` (D19, D123), then a linked or
+ * otherwise irregular target is refused (spec 0011, D24); generation then
  * throws on an inconsistent tree, so a refusal leaves whatever was on disk untouched rather
  * than writing a partial file.
  */
 export function writeRedirects(root: string, options: GenerateOptions = {}): string {
   const primary = readPrimaryLocale(join(root, 'range.json'))
   checkSourceLayout(join(root, 'platform'), primary)
+  refuseLinkedTarget(root)
   const content = generateRedirects(root, options)
   const target = join(root, 'platform', 'public', '_redirects')
   writeFileSync(target, content, 'utf-8')
