@@ -6,6 +6,7 @@
 
 import { rm, mkdir, readFile, writeFile, cp, mkdtemp } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { dirname, join, posix, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
@@ -36,7 +37,7 @@ function importFresh(path) {
 }
 
 /** One short, human-readable line per check id (0005 traceability.md "Package and publishing"'s
- * own table; X9's from spec 0009 K13), so a maintainer reading `prepare-dist.mjs`'s or
+ * own table; X9's from spec 0009 K13; X10 is `prepareDist`'s, spec 0011 L7), so a maintainer reading `prepare-dist.mjs`'s or
  * `check-publish.mjs`'s failure output does not have to go look the id up before knowing what
  * failed. */
 export const CHECK_EXPLANATIONS = {
@@ -50,6 +51,7 @@ export const CHECK_EXPLANATIONS = {
   X7: "the release's git archive fails an entry rule or a pristine (P1-P4) rule",
   X8: 'dist/ or LICENSE does not match HEAD',
   X9: 'not running in the upstream publish workflow for this version',
+  X10: 'the redirects generator has an import that dist/ cannot carry',
 }
 
 /** `checks` is always an array (even with one element, D1): every caller asserts
@@ -75,14 +77,34 @@ const REDIRECTS_ENTRY = 'scripts/generate-redirects.ts'
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
+/** Space or comments between two tokens. */
+const GAP = String.raw`(?:\s|\/\*[^]*?\*\/|\/\/[^\n]*\n)*`
+/** Where a statement can begin: a line, or after `;` or `}` on one. */
+const START = String.raw`(?:^|[;}])${GAP}`
+
 /** A static import or re-export in type-stripped source: group 1 is everything before the quoted
  * specifier, group 3 the specifier. */
-const STATIC_IMPORT =
-  /(^\s*(?:import\s*(?:[\w$]+\s*,?\s*)?(?:\*\s*as\s+[\w$]+|\{[^}]*\})?\s*from\s*|import\s*|export\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*))(['"])([^'"\n]+)\2/gm
+const STATIC_IMPORT = new RegExp(
+  String.raw`(${START}(?:import\b${GAP}(?:[^'"();=]*?\bfrom\b${GAP})?|export\b${GAP}(?:\*|\{)[^'"();=]*?\bfrom\b${GAP}))(['"])([^'"\n]+)\2`,
+  'gm',
+)
+/** What is left of an import or re-export that `STATIC_IMPORT` did not read: refused, never shipped. */
+const UNREAD_IMPORT = new RegExp(
+  String.raw`${START}(?:import\b(?!${GAP}\.)|export\b${GAP}(?:\*|\{[^}]*\}${GAP}from\b))`,
+  'm',
+)
+const DYNAMIC_IMPORT = new RegExp(String.raw`\bimport\b${GAP}\(`)
+
+/** X10 (spec 0011 L7): the copy can carry only static imports of `node:*`, `yaml` and the repository's
+ * own `.ts` files. */
+function unpackableImport(path, what) {
+  return new PublishError(['X10'], `X10 (${CHECK_EXPLANATIONS.X10}): ${path}: ${what}`)
+}
 
 /**
  * What `prepareDist` puts under `dist/redirects/`: path to bytes, in UTF-16 order of the paths.
- * Imports are read after type stripping, so a type-only import adds nothing. Writes nothing.
+ * Imports are read after type stripping, so a type-only import adds nothing. Throws X10; writes
+ * nothing.
  */
 async function buildRedirectsCopies(repoRoot, module) {
   const copies = new Map()
@@ -92,11 +114,19 @@ async function buildRedirectsCopies(repoRoot, module) {
     const copyPath = path.replace(/\.ts$/, '.mjs')
     if (copies.has(copyPath)) continue
     const stripped = module.stripTypeScriptTypes(await readFile(join(repoRoot, path), 'utf8'), { mode: 'strip' })
+    if (DYNAMIC_IMPORT.test(stripped)) throw unpackableImport(path, 'a dynamic import()')
     const text = stripped.replace(STATIC_IMPORT, (statement, head, quote, specifier) => {
-      if (!/^\.\.?\/.*\.ts$/.test(specifier)) return statement
-      pending.push(posix.join(posix.dirname(path), specifier))
+      if (specifier === 'yaml' || specifier.startsWith('node:')) return statement
+      const target = posix.join(posix.dirname(path), specifier)
+      if (!/^\.\.?\/.*\.ts$/.test(specifier) || target.startsWith('../') || !existsSync(join(repoRoot, target))) {
+        throw unpackableImport(path, JSON.stringify(specifier))
+      }
+      pending.push(target)
       return `${head}${quote}${specifier.replace(/\.ts$/, '.mjs')}${quote}`
     })
+    if (UNREAD_IMPORT.test(stripped.replace(STATIC_IMPORT, ';'))) {
+      throw unpackableImport(path, 'an import that cannot be read')
+    }
     copies.set(copyPath, Buffer.from(text, 'utf8'))
   }
   return new Map([...copies].sort(([a], [b]) => byCodeUnit(a, b)))

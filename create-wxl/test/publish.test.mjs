@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { readFile, writeFile, mkdir, rm, stat, readdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative, sep } from 'node:path'
+import { basename, join, relative, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import * as realModule from 'node:module'
@@ -325,6 +325,15 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
     await writeFile(numbersPath, `${lines}\n${numbersSource}`)
     return prepareDist({ root: fixture.createWxlDir, module: realModule })
   }
+  async function expectX10(lines, named) {
+    const err = await prepareWith(lines).then(() => undefined, (e) => e)
+    expect(err).toBeInstanceOf(PublishError)
+    expect(err.checks).toEqual(['X10'])
+    expect(err.message).toContain(`X10 (${CHECK_EXPLANATIONS.X10})`)
+    expect(err.message).toContain('scripts/challenge-numbers.ts')
+    expect(err.message).toContain(named)
+    await expect(stat(join(fixture.createWxlDir, 'dist'))).rejects.toMatchObject({ code: 'ENOENT' })
+  }
   const packed = () => filesUnder(join(fixture.createWxlDir, 'dist/redirects'))
   const ALL = GENERATOR_SOURCES.map((path) => path.replace(/\.ts$/, '.mjs'))
   const WITH_MORE = [...ALL, 'scripts/more.mjs'].sort()
@@ -344,6 +353,45 @@ describe("prepareDist: the redirects generator's imports (spec 0011 L6, L7)", ()
     expect(await packed()).toEqual(WITH_MORE)
     const copy = await readFile(join(fixture.createWxlDir, 'dist/redirects/scripts/challenge-numbers.mjs'), 'utf8')
     expect(copy.split('\n')[0]).toContain(`from '${renamed}'`)
+  })
+
+  it.each([
+    // `tar` is create-wxl's own dependency, so Node would resolve it.
+    ['a package other than yaml', "import { x } from 'tar'", 'tar'],
+    ['a built-in module without node:', "import fs from 'fs'", 'fs'],
+    ['a subpath of yaml', "import { x } from 'yaml/util'", 'yaml/util'],
+    ['a relative .js file', "import { x } from './more.js'", './more.js'],
+    ['a relative JSON file', "import x from './x.json' with { type: 'json' }", './x.json'],
+    ['a side-effect import', "import 'tar'", 'tar'],
+    ['a re-export of a package', "export * from 'tar'", 'tar'],
+    ['an import over several lines', "import {\n  x,\n} from\n  'tar'", 'tar'],
+    ['a second statement on the line', "const a = 1; import { x } from 'tar'", 'tar'],
+    ['an import the walk cannot read', "import { x /* (a note) */ } from 'tar'", 'cannot be read'],
+    ['a re-export the walk cannot read', "export { x /* (a note) */ } from 'tar'", 'cannot be read'],
+    // Stricter than a list of allowed names (revision 4.2).
+    ['a relative .ts file that does not exist', "import { x } from './gone.ts'", './gone.ts'],
+    ['a dynamic import of a package', "const x = () => import('tar')", 'import()'],
+    ['a dynamic import of a built-in module', "const x = () => import('node:fs')", 'import()'],
+  ])('X10: %s; no dist/ is left', async (_name, lines, named) => {
+    await expectX10(lines, named)
+  })
+
+  it('X10: a relative .ts file outside the repository, though it exists; no dist/ is left', async () => {
+    const outside = `${fixture.dir}-outside.ts`
+    await writeFile(outside, 'export const x = 1\n')
+    try {
+      await expectX10(`import { x } from '../../${basename(outside)}'`, basename(outside))
+    } finally {
+      await rm(outside)
+    }
+  })
+
+  it.each([
+    ['an import type of a package', "import type { Pack } from 'tar'"],
+    ['a comment that quotes an import', "// was: import { x } from 'tar'\n/**\n * import { x } from 'tar'\n */"],
+  ])('%s is not an import', async (_name, lines) => {
+    await prepareWith(lines)
+    expect(await packed()).toEqual(ALL)
   })
 })
 
