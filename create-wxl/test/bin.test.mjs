@@ -138,6 +138,31 @@ describe('bin', () => {
     }
   })
 
+  // Spec 0011 L8. The argv is control (d)'s: were the check missing, the run would stop at CW-E04
+  // instead of going on to the download.
+  const GENERATOR_COPY = 'redirects/scripts/generate-redirects.mjs'
+  it.each([
+    ['altered, saying so when it is loaded', 'zh_TW.UTF-8', 'zh-TW', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
+    ['altered, saying so when it is loaded', 'en_US', 'en', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
+    ['missing', 'zh_TW.UTF-8', 'zh-TW', (path) => rm(path)],
+    ['missing', 'en_US', 'en', (path) => rm(path)],
+  ])("the redirects generator's copy %s (LANG=%s) -> CW-E13, and it is not loaded", async (_label, langValue, expectedLang, breakCopy) => {
+    const pkg = await getPackage()
+    await breakCopy(join(pkg.distPath, GENERATOR_COPY))
+
+    const cwd = await makeTmpRoot('create-wxl-bin-cwd-')
+    try {
+      await writeFile(join(cwd, 'already-here'), 'x')
+      const result = await spawnBin(pkg.binPath, ['already-here'], { cwd, env: envFor(langValue) })
+
+      expect(result.stderr).toBe(MESSAGES_BY_LANG[expectedLang]['CW-E13']() + '\n')
+      expect(result.stdout).toBe('')
+      expect(result.code).toBe(1)
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  })
+
   it('control (d): dist/ intact, target an existing file -> CW-E04, not CW-E13, no network', async () => {
     const pkg = await getPackage()
 

@@ -1,4 +1,4 @@
-import { dirname, resolve as resolvePath } from 'node:path'
+import { dirname, join, resolve as resolvePath } from 'node:path'
 import { createHash } from 'node:crypto'
 import { messages, cwE12FinishingCommandsList } from './messages.mjs'
 import { jsonValue } from './text.mjs'
@@ -14,8 +14,22 @@ import { VERSION_RE, COMMIT_RE } from './patterns.mjs'
 import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine } from './run-shared.mjs'
 import { runUpgrade } from './upgrade.mjs'
 
-/** Step 2's package source record check (D2): `deps.engineFile` is read through `deps.fs` and its
- * SHA-256 compared with `source.engineSha256`. */
+/** The redirects generator's copy, relative to the package's `dist/redirects/` (spec 0011, D11). */
+const REDIRECTS_ENTRY = 'scripts/generate-redirects.mjs'
+
+/** True when `file`, read through `deps.fs`, has the SHA-256 `expected`. */
+async function hasSha256(deps, file, expected) {
+  let bytes
+  try {
+    bytes = await deps.fs.readFile(file)
+  } catch {
+    return false
+  }
+  return createHash('sha256').update(bytes).digest('hex') === expected
+}
+
+/** Step 2's package source record check (D2): the engine against `source.engineSha256`, and the
+ * redirects generator's copies under `deps.packageDir` against `source.redirectsFiles` (spec 0011 L8). */
 async function validateSourceRecord(deps) {
   const source = deps.source
   if (!source || typeof source !== 'object') return false
@@ -24,14 +38,14 @@ async function validateSourceRecord(deps) {
   if (!VERSION_RE.test(source.version)) return false
   if (typeof source.commit !== 'string' || !COMMIT_RE.test(source.commit)) return false
 
-  let engineBytes
-  try {
-    engineBytes = await deps.fs.readFile(deps.engineFile)
-  } catch {
-    return false
+  if (!(await hasSha256(deps, deps.engineFile, source.engineSha256))) return false
+
+  const files = source.redirectsFiles
+  if (!files || typeof files !== 'object' || !Object.hasOwn(files, REDIRECTS_ENTRY)) return false
+  for (const [path, expected] of Object.entries(files)) {
+    if (!(await hasSha256(deps, join(deps.packageDir, 'dist', 'redirects', path), expected))) return false
   }
-  const actualSha256 = createHash('sha256').update(engineBytes).digest('hex')
-  return actualSha256 === source.engineSha256
+  return true
 }
 
 /**

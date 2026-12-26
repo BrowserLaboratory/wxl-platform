@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { rm } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { run } from '../src/run.mjs'
-import { makeDeps, FIXED_COMMIT, ENGINE_SHA256, PACKAGE_VERSION } from './helpers/deps.mjs'
+import { makeDeps, makePackageDir, FIXED_COMMIT, ENGINE_SHA256, PACKAGE_VERSION } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { snapshotTree } from './helpers/snapshot.mjs'
@@ -106,6 +107,63 @@ describe('package source record', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe("the redirects generator's copies (spec 0011 L8)", () => {
+  const GENERATOR = 'scripts/generate-redirects.mjs'
+  const OTHER = '.vitepress/locales.mjs'
+  const fileOf = (pkg, path) => join(pkg.packageDir, 'dist/redirects', path)
+
+  async function expectCwE13(breakPackage, argv) {
+    const tmpRoot = await makeTmpRoot()
+    const pkg = makePackageDir()
+    try {
+      const redirectsFiles = await breakPackage(pkg)
+      const { exitCode, ioHelper, deps, calls, before, after } = await runPreflightCase(
+        tmpRoot,
+        { packageDir: pkg.packageDir, source: { redirectsFiles } },
+        argv,
+      )
+      expect(ioHelper.stderrText).toBe(en['CW-E13']() + '\n')
+      expect(exitCode).toBe(1)
+      expect(deps.checkpoint).not.toHaveBeenCalled()
+      expect(deps.fetchArchive).not.toHaveBeenCalled()
+      expect(calls).toEqual([])
+      expect(after).toEqual(before)
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true })
+      await rm(pkg.packageDir, { recursive: true, force: true })
+    }
+  }
+
+  /** Breaks the package on disk and leaves the record as it is. */
+  const onDisk = (change) => async (pkg) => {
+    await change(pkg)
+    return pkg.redirectsFiles
+  }
+
+  it.each([
+    ['the generator altered', onDisk((pkg) => writeFile(fileOf(pkg, GENERATOR), '// altered\n'))],
+    ['the generator missing', onDisk((pkg) => rm(fileOf(pkg, GENERATOR)))],
+    ['another module altered', onDisk((pkg) => writeFile(fileOf(pkg, OTHER), '// altered\n'))],
+    ['another module missing', onDisk((pkg) => rm(fileOf(pkg, OTHER)))],
+    ['a hash that is not a string', (pkg) => ({ ...pkg.redirectsFiles, [OTHER]: 1 })],
+    ['redirectsFiles absent', () => undefined],
+    ['redirectsFiles null', () => null],
+    ['redirectsFiles empty', () => ({})],
+    ['redirectsFiles an array', () => []],
+    ['redirectsFiles a string', () => 'x'],
+    ['redirectsFiles without the generator', (pkg) => ({ [OTHER]: pkg.redirectsFiles[OTHER] })],
+  ])('%s -> CW-E13, exit 1, nothing written', async (_label, breakPackage) => {
+    await expectCwE13(breakPackage, ['range', '--no-setup'])
+  })
+
+  it.each([
+    ['create with its setup flags', ['range', '--author', 'Ada', '--repo', 'ada/r', '--host', 'github-pages']],
+    ['upgrade', ['upgrade']],
+  ])('%s checks them too', async (_label, argv) => {
+    await expectCwE13(onDisk((pkg) => writeFile(fileOf(pkg, GENERATOR), '// altered\n')), argv)
   })
 })
 

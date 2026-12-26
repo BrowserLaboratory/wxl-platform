@@ -4,7 +4,8 @@
 // importing anything else (a too-old Node must not crash trying to parse a later module instead
 // of reporting CW-E01 cleanly); everything else is imported dynamically only after that check.
 //
-// Step 2's package source record check (`dist/source.json`'s fields and the engine's hash) lives
+// Step 2's package source record check (`dist/source.json`'s fields, the engine's hash and those of
+// the redirects generator's copies, which this file never loads) lives
 // entirely inside `run()`'s own step 2 (`src/run.mjs`), not here: this file's own `try`/`catch`
 // below only covers LOADING `dist/` -- a missing file, invalid JSON, or an engine that fails to
 // import at all (a syntax error) -- and turns any of those into `source: null`, `engine:
@@ -101,6 +102,7 @@ async function main() {
     source,
     engine,
     engineFile: join(packageRoot, 'dist', 'fork-init.mjs'),
+    packageDir: packageRoot,
     fetchArchive: async (repository, ref, { signal } = {}) => {
       const response = await fetch(`https://codeload.github.com/${repository}/tar.gz/${ref}`, { signal })
       const body = new Uint8Array(await response.arrayBuffer())
