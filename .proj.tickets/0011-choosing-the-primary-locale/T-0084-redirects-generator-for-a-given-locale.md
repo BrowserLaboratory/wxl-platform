@@ -464,6 +464,21 @@ candidates, all low; an independent pass confirmed none as a security defect. Fo
 Red first: the link and the escaping cases failed before the change. Then `npx vitest run
 test/publish.test.mjs` in `create-wxl/`: 128 passed.
 
+## Stage 8 record
+
+`review/stage8-T-0084.md` (under the spec's folder), on the terminal, at `2d8ac07`, with `main` merged in
+(`b1711d0`, T-0085). All 22 rows gave the expected exit code and text:
+
+- `pnpm redirects:generate` with `_redirects` a link, a directory, or `platform/public` a link or a
+  dangling link: exit 1 with D24's text, the target unchanged. `pnpm build` stops the same way.
+- Ranges created from the tarballs of this branch and of `main` are identical, with setup and with
+  `--no-setup`.
+- The packed generator gives, on `git archive HEAD`, the repository generator's text for `en` and
+  `zh-TW`, and the committed file for `zh-TW`; with one copy altered, create and `upgrade` stop with
+  CW-E13.
+- RP0 (a) and (b) as `docs/agents/release.md` states. RP0 (c), the pull request's CI, is recorded in
+  Comments.
+
 ## 給使用者（zh-TW）
 
 先做沒有人讀取的前置部分。轉址產生器多一個「給我主語系、回傳檔案內容」的函式，不再穿過符號連結寫檔，並隨 create-wxl 一起打包、核對雜湊。做完之後 `npm create wxl` 建出來的靶場還跟現在一樣。有兩個後果：靶場的 `_redirects` 或 `platform/public` 如果是連結，`pnpm dev`、`pnpm build` 會停下並說明原因；create-wxl 發布前，會多檢查 release 帶的 `_redirects` 是否正確，以及英文版的頁面是否齊全，不對就不發布。D10 已由使用者選定選項 A，不用再等。
