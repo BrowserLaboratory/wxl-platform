@@ -386,9 +386,19 @@ export function generateRedirects(root: string, options: GenerateOptions = {}): 
 }
 
 /**
+ * The complete contents of `platform/public/_redirects` for the primary locale `primary`, without
+ * reading `range.json` and without writing (spec 0011, D11): fork:init asks before it writes
+ * `range.json`. The layout check runs first, as in `writeRedirects`.
+ */
+export function redirectsFor(root: string, primary: Locale): string {
+  checkSourceLayout(join(root, 'platform'), primary)
+  return generateFor(root, primary, {})
+}
+
+/**
  * `generateRedirects` for a primary locale the caller has read: the full mode reads it from the
- * working tree's `range.json`, `--staged` from the index's (D67, D114). Internal, so the exported
- * signature carries no seam parameter.
+ * working tree's `range.json`, `--staged` from the index's (D67, D114). Internal: `redirectsFor` is
+ * the export that takes the locale.
  */
 function generateFor(
   root: string,

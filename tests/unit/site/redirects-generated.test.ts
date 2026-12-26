@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, symlinkSync, lstatSync, readdirSync, readlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -9,6 +9,7 @@ import {
   writeRedirects,
   indexSlugs,
   redirectsHeader,
+  redirectsFor,
 } from '../../../scripts/generate-redirects'
 
 // `platform/public/_redirects` is a public commitment: the paths in it are printed on
@@ -781,6 +782,92 @@ describe('generateRedirects', () => {
       challenge(root, '005', 5, [primary])
       expect(numbered(generateRedirects(root)).map((r) => r.from)).toEqual(['/c/005', '/en/c/005', '/zh/c/005', '/zh-TW/c/005'])
     })
+  })
+})
+
+/** L1 (spec 0011): the tree `redirectsFor` is asked about, both home pages included. */
+function localeTree(root: string): void {
+  challenge(root, 'both', 1, ['en', 'zh-TW'])
+  challenge(root, 'only-en', 2, ['en'])
+  challenge(root, 'only-zh', 3, ['zh-TW'])
+  for (const locale of BOTH) {
+    writeFile(root, locale, 'index.md')
+    writeFile(root, locale, 'about.md')
+    writeFile(root, locale, 'guide/notes.md')
+  }
+}
+
+/** Every path under `root` with its kind, its bytes or link target, and its modification time; no link is followed. */
+function treeState(root: string): string[] {
+  const out: string[] = []
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name)
+      const stat = lstatSync(path)
+      const what = stat.isSymbolicLink()
+        ? `link ${readlinkSync(path)}`
+        : stat.isDirectory() ? 'dir' : `file ${readFileSync(path).toString('base64')}`
+      out.push(`${path} ${what} ${stat.mtimeMs}`)
+      if (stat.isDirectory()) walk(path)
+    }
+  }
+  walk(root)
+  return out
+}
+
+describe('redirectsFor (0010-S24; spec 0011 L1, D11)', () => {
+  const roots: string[] = []
+  const makeRoot = (): string => {
+    const root = mkdtempSync(join(tmpdir(), 'redirects-for-'))
+    roots.push(root)
+    return root
+  }
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['en', 'absent', undefined],
+    ['en', 'naming zh-TW', 'zh-TW'],
+    ['zh-TW', 'absent', undefined],
+    ['zh-TW', 'naming en', 'en'],
+  ] as Array<[Primary, string, Primary | undefined]>)('L1: for %s, with range.json %s, gives what generateRedirects gives once range.json names it', (primary, _name, recorded) => {
+    const named = makeRoot()
+    localeTree(named)
+    setPrimary(named, primary)
+    const root = makeRoot()
+    localeTree(root)
+    if (recorded !== undefined) setPrimary(root, recorded)
+
+    expect(redirectsFor(root, primary)).toBe(generateRedirects(named))
+  })
+
+  it('D11: a page outside the locale folders is PL-E08', () => {
+    const root = makeRoot()
+    localeTree(root)
+    writeFile(root, '.', 'stray.md')
+    expect(() => redirectsFor(root, 'zh-TW')).toThrow(/^PL-E08:[^]*"platform\/stray\.md"/)
+  })
+
+  it('D11: the layout is checked for the given locale, not the recorded one', () => {
+    const root = makeRoot()
+    writeFile(root, 'zh-TW', 'index.md')
+    expect(() => redirectsFor(root, 'en')).toThrow(/^PL-E10: .*"platform\/en\/index\.md" is missing\.$/)
+    expect(redirectsFor(root, 'zh-TW')).toBe(generateRedirects(root))
+  })
+
+  it.each([
+    ['_redirects holding other bytes', true],
+    ['platform/public/ missing', false],
+  ])('L1: nothing is written, with %s', (_name, withPublic) => {
+    const root = makeRoot()
+    localeTree(root)
+    if (withPublic) writeFile(root, 'public', '_redirects', 'kept\n')
+    const before = treeState(root)
+
+    expect(redirectsFor(root, 'en')).toContain('/en/c/001')
+    expect(treeState(root)).toEqual(before)
   })
 })
 
