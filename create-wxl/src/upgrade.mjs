@@ -258,9 +258,9 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
   // (`lstat`: absent, or a regular file) and J3 (parses as JSON, and is an object); J2, J4, J5 and
   // J6 do not apply with `--from` (U09, D17). Absent `--from`, read the base from `range.json`. J2
   // (inc 11; 0011 D14): without `--from`, an absent `range.json` or one with no own `upstream` key
-  // is UP-E04, not a bug. Full J1/J3/J4/J5
-  // validation of the no-`--from` path (U10) is the `else` branch below; J6 (the recorded commit
-  // is the commit of tag `v<version>`, D11) is checked in step 7, on the tag's own archive. After
+  // is UP-E04, not a bug. Full J1/J3/J4/J5 validation of the no-`--from` path (U10) is the `else`
+  // branch below; J6 (the recorded commit is the commit of tag `v<version>`, D11) is checked in
+  // step 7, on the tag's own archive. After
   // J1-J5, with or without `--from`, D15 refuses an untracked `range.json` the range ignores.
   let baseCommit
   let baseVersion
@@ -291,8 +291,8 @@ async function runUpgradeBody(parsed, io, deps, t2, lang2, guard, { hasOverride,
       io.stderr.write(t2['UP-E04']() + '\n')
       return 1
     }
-    // J4 (inc 14): a present `upstream` must be a non-null, non-array object with a string `repository`, a
-    // `version` matching `VERSION_RE` and a `commit` matching `COMMIT_RE` -- the first broken
+    // J4 (inc 14): a present `upstream` must be a non-null, non-array object with a string
+    // `repository`, a `version` matching `VERSION_RE` and a `commit` matching `COMMIT_RE` -- the first broken
     // field is reported, in that order (traceability.md "Base from range.json" J4).
     const { upstream } = rangeJsonResult.value
     let j4Token

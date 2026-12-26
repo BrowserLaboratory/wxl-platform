@@ -403,7 +403,7 @@ keep the column and state "Not measured" by policy.
 
 **Revisit when.** A ticket needs a measured number to decide, or test tooling is next changed.
 
-**Update on 2026-12-27.** The user decided this for epic 0011 only: its coverage report tables keep "not
+**Update on 2026-12-27 (epic 0011).** The user decided this for this epic only: its coverage report tables keep "not
 measured", and each seam carries its mutation results and its red-then-green record instead. Adding a
 coverage provider, if it is wanted, gets a ticket of its own. The master session listed five items,
 the fourth being 「OQ-009：沿用『not measured』加 mutation 與紅燈紀錄」, and asked: 「第 1～4 項都照我的建議，並且可以刪掉

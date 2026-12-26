@@ -1,4 +1,4 @@
-// T-0081 criterion 6: range.json of a run that is not crossing (bytes compared as
+// T-0081 criterion 6, and 0011 U2 (in place of U143) and U4: `range.json` (bytes compared as
 // `JSON.stringify(expected, null, 2) + '\n'`).
 
 import { describe, it, expect } from 'vitest'

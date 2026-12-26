@@ -171,13 +171,6 @@ describe('U67: an untracked range.json that the range ignores (D15)', () => {
     expectRefusal(await runCase({ fixture }), 'UP-E04')
   })
 
-  it('(n) no upstream, ignored, no --from -> UP-E04 (0011 U2: the missing key precedes D15 too)', async () => {
-    const fixture = await makeFixtureRange({ rangeJson: { primaryLocale: 'en' }, beforeCommit: IGNORE_RECORD })
-    const result = await runCase({ fixture })
-    expectRefusal(result, 'UP-E04')
-    expect(result.ioHelper.stderrText).not.toContain('UP-E13')
-  })
-
   it('(k) not JSON and ignored -> UP-E06 not-json (J3 precedes D15)', async () => {
     const fixture = await makeFixtureRange({ rangeJsonRaw: '{\n', beforeCommit: IGNORE_RECORD })
     const result = await runCase({ fixture })
@@ -191,5 +184,12 @@ describe('U67: an untracked range.json that the range ignores (D15)', () => {
       beforeCommit: IGNORE_RECORD,
     })
     expectRefusal(await runCase({ fixture }), 'UP-E05')
+  })
+
+  it('(n) no upstream, ignored, no --from -> UP-E04 (0011 U2: the missing key precedes D15 too)', async () => {
+    const fixture = await makeFixtureRange({ rangeJson: { primaryLocale: 'en' }, beforeCommit: IGNORE_RECORD })
+    const result = await runCase({ fixture })
+    expectRefusal(result, 'UP-E04')
+    expect(result.ioHelper.stderrText).not.toContain('UP-E13')
   })
 })

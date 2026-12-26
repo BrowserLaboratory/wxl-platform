@@ -1,7 +1,7 @@
 // 0011 U5-U8 (D13): report R4's line on `platform/public/_redirects`, printed when merge row M12
 // handled that file in a run that is not crossing. The merge inputs are texts, not the generator's
 // output: only the row they reach matters here. Every expected line is a literal copied from 0011's
-// "Canonical strings" or from 0006 and 0010.
+// "Canonical strings", or from 0006 and 0010, their tickets included.
 
 import { describe, it, expect } from 'vitest'
 import { lstat, mkdir, readFile, symlink } from 'node:fs/promises'
@@ -20,7 +20,8 @@ const RB = HEAD_RULES + SLUG_RULE + OLD_RULE
 const RT = HEAD_RULES + ADDED_UPSTREAM + SLUG_RULE + OLD_RULE
 /** Merges with RB and RT cleanly. */
 const RO1 = RB + ADDED_IN_RANGE
-/** Conflicts with RB and RT: the range opens other pages from the rules upstream adds beside. */
+/** Conflicts with RB and RT: the range changes rules 001 and 002 and drops the last one; upstream
+ * inserts 003 right after 002. */
 const RO2 = '# rules\n/c/001 /zh-TW/a/ 302\n/c/002 /zh-TW/b/ 302\n' + SLUG_RULE
 const MERGED = RT + ADDED_IN_RANGE
 
@@ -117,7 +118,9 @@ describe('U6: not crossing, the merge of _redirects conflicts', () => {
 describe('U7: not crossing, any other row for _redirects -> no line', () => {
   const BINARY = RT + '\0'
   /** `o`, `b` and `t` are the file in the range, the base and the target; `null` is absent. `after`
-   * is the file once the run is done, `r2` the counts and `r3` the attention items. */
+   * is the file once the run is done, `r2` the counts and `r3` the attention items. `other` is a
+   * second `_redirects`, at the root; `extra` adds files to the range; `tracked` says whether git
+   * tracks the file (by default, when the range has it); `prepare` changes the built range. */
   const CASES = [
     ['(a) changed by nobody', { o: RB, b: RB, t: RB, after: RB, r2: [0, 0, 0], r3: [] }],
     ['(b) changed only by the range', { o: RO1, b: RB, t: RB, after: RO1, r2: [0, 0, 0], r3: [] }],
@@ -210,8 +213,9 @@ describe('U8: crossing, M12 on _redirects -> the crossing line alone (0010 D120)
     await withMoveRun(
       { range: { ...LB, [P]: o }, base: { ...LB, [P]: RB }, target: { ...NT, [P]: RT }, rangeJson: recordFor(BASE_COMMIT) },
       upgrade(lang),
-      async (_fixture, result) => {
+      async (fixture, result) => {
         expectCrossingLineAlone(result, lang)
+        if (r3.length === 0) expect(await textAt(fixture, P)).toBe(MERGED) // both sides' rules: M12 ran
         expect(attentionOf(result)).toEqual(r3)
       },
     )

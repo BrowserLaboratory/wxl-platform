@@ -14,7 +14,7 @@ soon as upstream adds a challenge; report R4 says so only in a crossing run.
 
 **Decisions to show the user, and have confirmed, before implementing:** D13, D14.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. It also carries the UP-E06 sentence of C11, the `upstream` sentence of C2 and C12's note where C5 and C11 need it. D13 does not depend on D10.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. It also carries the UP-E06 sentence of C11, the `upstream` sentence of C2 and C12's note where C2, C5 and C11 need it. D13 does not depend on D10.
 
 ## Deliverable
 
@@ -41,10 +41,9 @@ No V row of its own (V4 runs in T-0088). Terminal, packed tarball: `upgrade` in 
 
 ## Test plan (stage 5)
 
-Draft 3 (2026-12-26, after the challenger and the master session's list; see Comments), against `f2fc36f`. **Not approved yet**: no test and no product code is written until
-the master session has settled this table and D13 and D14 are confirmed by the user.
+Draft 3 (2026-12-26, after the challenger and the master session's list; see Comments), against `f2fc36f`.
 
-**Settled (2026-12-27):** draft 3, by the master session under the user's standing authorization; the user has not read
+**Settled (2026-12-27):** draft 3, by the master session under the user's standing authorization of 2026-11-15, restated 2026-12-26 for all of epic 0011; the user has not read
 the plan itself. D13 and D14 were confirmed by the user. Both in Comments, 2026-12-27.
 
 ### Conventions
@@ -158,6 +157,7 @@ expected R4 list or count changes, because no existing fixture has `P` (`git gre
   file, but it hangs the line on an accident of how the object is built, and a tidy-up of the ops would drop the line without a word in the code. The plan says it with an
   explicit mark instead. No other ticket of this epic names this file.
 - **Add** `upgrade-move-record.test.mjs`, `upgrade-ignored-record.test.mjs` and the new `upgrade-redirects-line.test.mjs`.
+- **Add** `.proj.specs/OPEN-QUESTIONS.md`: OQ-009's update, in a commit of its own (the user's decision, Comments 2026-12-27).
 - `upgrade-messages.test.mjs`, `upgrade-report.test.mjs` and `upgrade-move-report.test.mjs` need no edit.
 - Comments that become untrue change with the code: `upgrade.mjs` step 5 (J2, J4), `upgrade-report.mjs` "five conditional lines" (twice), `merge-plan.mjs`'s docstring of `planMerge`, which spells out the shape of an op, `upgrade-base.test.mjs`'s header.
 
@@ -180,7 +180,7 @@ are out of bounds. The nearest evidence is the local run in Comments, repeated o
 
 ### 2026-12-26 — 階段 1：現在的 `upgrade` 實際輸出（`f2fc36f`）
 
-做法：在暫存區用 `run()`（`create-wxl/src/run.mjs`）、真的 git，和兩份 `git archive` 產生的壓縮檔執行，沒有連 npm registry 或 GitHub。base 是 `v4.0.0`（`b49efa7`）；target 是在 `v4.0.0` 上多一道 11 號題目的暫時 commit，版本號以 4.1.0 代入。靶場由 `create-wxl range --no-setup` 建立後 `git init`。這是本機模擬，不是 packed tarball，也不是第 8 階段的證據。
+做法：在暫存資料夾用 `run()`（`create-wxl/src/run.mjs`）、真的 git，和兩份 `git archive` 產生的壓縮檔執行，沒有連 npm registry 或 GitHub。base 是 `v4.0.0`（`b49efa7`）；target 是在 `v4.0.0` 上多一道 11 號題目的暫時 commit，版本號以 4.1.0 代入。靶場由 `create-wxl range --no-setup` 建立後 `git init`。這是本機模擬，不是 packed tarball，也不是第 8 階段的證據。
 
 沒有 `range.json`（結束碼 1）：
 
@@ -238,7 +238,7 @@ R5: 如果要撤銷整個升級，請在做其他變更之前執行 git checkout
 | F7 | `RO1`、`RO2` 的合併結果只在 git 2.54.0 量過 | 不改：U5、U6 自己就斷言「沒有標記」與「有標記」，CI 的 git 結果不同就會變紅；0006 U17 的 M12 fixture 也是這樣依賴 git |
 | F11 | 不改 `merge-plan.mjs` 也做得到：看 op 有沒有自己的 `report` key | 部分採用：改掉「一定要改」的說法並寫明這個做法；仍用明確的標記，理由在「Corrections」 |
 | F13 | C5 沒說清楚 R4 的兩行不會同時出現 | 採用：寫進 C5 的驗收條件 |
-| F15 | 循環 2 把三個測試綁在一起 | 採用：拆成三步，並寫明三者共用一個實作 |
+| F15 | 循環 2 把三個測試綁在一起 | 部分採用：寫明三組測試共用一個實作，先全部看紅，再一起轉綠 |
 | F2–F6、F8–F10、F12、F14、F16 | 站得住 | 不改 |
 
 自查另外改了兩處，challenger 沒有提到：
@@ -248,7 +248,7 @@ R5: 如果要撤銷整個升級，請在做其他變更之前執行 git checkout
 
 ### 2026-12-26 — master 的反例清單與處置（draft 3）
 
-master 派的獨立審查者讀 `8b383a4` 後列出 M-1 到 M-7。每一項都先對照程式確認，七項都成立並採用。這裡的 M-n 是清單編號，不是合併表的列。
+（下表的行號都指 `f2fc36f`，和 `8b383a4` 的程式相同。）master 派的獨立審查者讀 `8b383a4` 後列出 M-1 到 M-7。每一項都先對照程式確認，七項都成立並採用。這裡的 M-n 是清單編號，不是合併表的列。
 
 | 編號 | 對照結果 | 處置 |
 |---|---|---|
@@ -275,7 +275,7 @@ master 派的獨立審查者讀 `8b383a4` 後列出 M-1 到 M-7。每一項都�
 
 ### 2026-12-27 — 第 5 階段：紅綠紀錄
 
-環境：macOS、Node v24.22.3、git 2.54.0、vitest 4.1.6，開始時資料碟剩 13 GiB。動工前的基準（`cdf3418`）：create-wxl 套件 1234 通過、2 略過、0 失敗；brief 說會失敗的「on win32, finds git.exe …」在這台機器的這個環境通過。
+環境：macOS、Node v24.22.3、git 2.54.0、vitest 4.1.6，開始時資料碟剩 13 GiB。動工前的基準（`cdf3418`）：create-wxl 套件 1234 通過、2 略過、0 失敗；master 的交辦說明說會失敗的「on win32, finds git.exe …」在這台機器的這個環境通過。
 
 | 循環 | 紅 | 綠 |
 |---|---|---|
@@ -319,3 +319,39 @@ MU9 第一次套用時用了沒有定義的變數，22 個測試全部因 `Refer
 | 0005-S3, documents | `upstream-config.test.mjs`, `sentence-map.test.ts`, unedited | not applicable | AC-16 (C5; parts of C2, C10, C11, C12) | what the new sentences say: read at stage 6 |
 
 套件（HEAD `e3d1ea0`）：create-wxl 1266 通過、2 略過、0 失敗；根目錄只跑讀 README、GLOSSARY 或 `messages.mjs` 的 9 個檔案，2911 通過、1 略過、0 失敗。根目錄全套由 CI 跑。
+
+### 2026-12-27 — 第 6 階段：code review 與處置
+
+原文：`.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0085.md`（範圍 `f2fc36f..e167761`）。Standards 25 項（medium 3、low 22），Spec 15 項（都是 low），沒有 high。只做一輪修正。處置由這個 session 決定，要列給使用者看；「不改」的每一項都寫了理由。
+
+| 發現 | 處置 |
+|---|---|
+| S1（medium） | 修正。mutation 的腳本與執行方式存進 `review/mutations-T-0085.md`，並從那份檔案重跑；套件指令列在下面。動工前的觀察用的是暫時 commit，**無法照原樣重現**；第 8 階段的紀錄會附上能重做的步驟 |
+| S3＝F9（medium） | 修正：刪掉「Not approved yet」 |
+| S6＝F3（medium） | 修正：README 改說「停在 UP-E04」這個行為需要新的發布版，不是錯誤碼本身 |
+| S2、S4、S10、S11 | 修正：補上行號的 commit、授權日期；F15 的處置改為「部分採用」；改掉撞名的詞。「階段 1」是 master 的說法，保留 |
+| S5 | 不改紀錄，**列給使用者**：D13、D14 的確認是一次回答五項裡的一項，而且由 master 轉述 |
+| S7＝F1 | 修正：中文改成舉例 |
+| S8 | 試過、範圍不變：把這張票與 `review/` 的三份檔案一起交給 `scripts/prose-audit/run.py`，它只掃了 `README.md`（0 個 blocking、9 個 advisory），因為 `.proj.*` 不在它的對外文件範圍裡 |
+| S9 | 修正三處用語，並在檔頭寫明 |
+| J1、J2、J4、J7、J8、J11、J13、F8、F14 | 修正：註解、檔頭與排列 |
+| F7 | 修正：U8 的乾淨案例加上合併後的內容 |
+| F4 | 修正：README 寫明不管哪一種升級都不要手動合併 |
+| F11、F12、F13 | 修正：Context、下面的檔案清單、Files |
+| J14＝F10 | 不改：勾選是實作者的判斷，C5 的句子已在這個階段由兩軸讀過，發現也已修正 |
+| F15 | 第 8 階段處理 |
+| F2 | 不改：那幾句只談 `pnpm range:upgrade`，單數才正確；兩個指令都談的那一點照 C12 寫 |
+| F5 | 不改：README 用的是 D13 自己的說法，差別只在 base 沒有這個檔或檔案是二進位等情況 |
+| F6 | 不改：只寫 `--from <版本>` 是既有的說法，不在這張票的列裡 |
+| J3、J5、J6、J9、J10 | 不改：只關係到程式品質，不影響行為；J9 的重複是 test plan 規定的 |
+| J12 | 不改：worktree 名稱在 master 的問題原句裡，引用要逐字 |
+
+循環紀錄補充（F12）：循環 3 跑的是 `upgrade-base` 與 `upgrade-move-record`，所以總數比循環 2 少；循環 4 是先寫兩個語言的測試、轉綠之後，再加搬家案例。
+
+修正後重跑（在 repo 根目錄，資料碟剩 13 GiB）：
+
+- `pnpm --dir create-wxl test`（分成 `--shard=1/2`、`--shard=2/2` 兩份執行）：1266 通過、2 略過、0 失敗。
+- `npx vitest run tests/unit/site/{sentence-map,glossary,redirects,redirects-generated,source-layout}.test.ts tests/unit/scripts/{upstream-guard,fork-init}.test.ts tests/unit/i18n/page-list.test.ts tests/unit/workflows/toolchain-parity.test.ts`：2911 通過、1 略過、0 失敗。
+- 14 次 mutation 執行都轉紅並還原，轉紅的列和上面的表相同。
+
+**Spec 勘誤**（不在這張票改，交給 master）：0011 的「Overridden contracts」沒寫明 0006 UP-E04 那列的「a range made with create-wxl has `range.json`」一併取消；U2 與 U3 的 `{}` 意思不同；D13 括號裡的簡述也涵蓋 M9、M11；C12 的 both commands 用在只提一個指令的句子不通；V4 的 `npx` 寫法在 npm 11 不能用；跨版面又有衝突時，0010 D120 的那一行沒有提醒不要手動合併；U7 的輸入欄沒列 M5、M6、M11 與前置檢查。

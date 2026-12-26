@@ -1,6 +1,6 @@
 # T-0085 test plan 的反方檢查（draft 1）
 
-`harness-challenger`（claude-opus-4-8）在 2026-12-26 對 `f2fc36f` 上的 draft 1 所寫的原文；唯一的改動是把本機 worktree 的絕對路徑改成相對路徑。它的行號指 draft 1，M1–M9 是 draft 2 的 MU1–MU9。處置在票 T-0085 的 Comments。
+`harness-challenger`（claude-opus-4-8）在 2026-12-26 對 `f2fc36f` 上的 draft 1 所寫的原文；改動只有兩種：把本機 worktree 的絕對路徑改成相對路徑，並依 `AGENTS.md`「Language」修正三處用語。它的行號指 draft 1，M1–M9 是 draft 2 的 MU1–MU9。處置在票 T-0085 的 Comments。
 
 ---
 
@@ -70,7 +70,7 @@ mutation 設計無瑕疵，且都在「最終碼」上評估（plan ticket:54-56
 **F8（holds，信心中高）沒找到第四個會壞的既有測試。**
 - missing-upstream→UP-E06 的行為測試只有兩個：`upgrade-base.test.mjs:241`（U10 `{}`，token 'upstream'）與 `upgrade-move-record.test.mjs:47-52`（U143）。兩個都已列入。
 - `upgrade-ignored-record.test.mjs` 的 (d) symlink→UP-E06 `not-a-file`（`:96-106`，J1 先於一切）與 (k) not-json→UP-E06（`:174-179`）token 不同、不受 D14 影響。✓
-- `upgrade-messages.test.mjs:166` 只對 UP-E04 做 `startsWith` 檢查，新文案仍以 `UP-E04` 開頭；`:168` 的 UP-E06 是 message 渲染測試（token 'upstream' 仍存在於 `{upstream:'nope'}` 等情形）→ 兩者都不用改。✓ plan 說它「需不用編」正確。
+- `upgrade-messages.test.mjs:166` 只對 UP-E04 做 `startsWith` 檢查，新文案仍以 `UP-E04` 開頭；`:168` 的 UP-E06 是 message 渲染測試（token 'upstream' 仍存在於 `{upstream:'nope'}` 等情形）→ 兩者都不用改。✓ plan 說它「不需要編」正確。
 - `upgrade-messages.test.mjs:279-322` 的 R4 行文案測試 fixture（`:289` ops 只有 `package.json`、無 crossing、無 `_redirects`）→ 不觸發 NEW → 不受影響。✓
 - `upgrade-report.test.mjs:404` 的「31 codes startsWith」不受影響。
 - **沒有測試 `toEqual` planMerge 的 ops 形狀**（只有 `:20` import `ANCHOR_PATHS`、`:527` 的註解；無直接呼叫 planMerge 斷言 ops 的測試）→ 即使照 plan 改 `merge-plan.mjs` 加標記（additive），既有全流程測試看的是 stdout，`countsFromOps`/`buildReport` 忽略未知鍵 → 不會多壞一個測試。因此「只有三個既有測試改」在 merge-plan 被編的前提下也仍成立。
@@ -88,7 +88,7 @@ mutation 設計無瑕疵，且都在「最終碼」上評估（plan ticket:54-56
 - 更簡單做法：在 `upgrade.mjs`（已持有 `planResult.ops`）或 `buildReport`（已收 `ops` 與 `crossing`）計算
   `ops.some(op => op.path==='platform/public/_redirects' && op.action==='write' && Object.prototype.hasOwnProperty.call(op,'report'))`，
   條件 `!crossing && 該值` 時才印 NEW。**不需動 `merge-plan.mjs`**，縮小變更面、讓「Contract：其他測試不動」更穩。
-- 代價：此法依賴「自有 `report` 鍵即 M12」的隱性慣例（值為 `undefined` 時語意不自明）；若日後把 ops 形狀正規化成「所有寫入都帶 `report`」會悄悄失效。plan 的 merge-plan 顯式標記在穩健性上較佳，但「must/no simpler way」仍不成立。
+- 代價：此法依賴「自有 `report` 鍵即 M12」的隱性慣例（值為 `undefined` 時語意不自明）；若日後把 ops 形狀正規化成「所有寫入都帶 `report`」會悄悄失效。plan 的 merge-plan 明確標記在穩健性上較佳，但「must/no simpler way」仍不成立。
 - 怎麼定案：先用 own-key 掃描實作並跑全套件；全綠即證明 merge-plan 編輯非必要。由 parent 決定要穩健性還是小變更面。
 - 註：Corrections 中「新增 `upgrade-move-record.test.mjs`、`upgrade-ignored-record.test.mjs`、`upgrade-redirects-line.test.mjs`，且 messages/report/move-report 不需編」這部分是對的（原 ticket Files 漏列前兩者、誤列 move-report）。
 
@@ -126,7 +126,7 @@ mutation 設計無瑕疵，且都在「最終碼」上評估（plan ticket:54-56
 - (a) own-key 掃描（上述）—— 成本：依賴隱性慣例，須以 M3/M4/M7 guard 保護（plan 已有這些 guard，恰好可同時守住此法）。
 - (b) 以 attention 的 UP-A1 偵測衝突 M12 —— 不可行，因 **clean** M12 不產生 attention，無法涵蓋 U5。這反而說明為何需要看 ops/`report` 鍵，而非 attention。
 - (c) 讓 `runMergeFile`/`classify` 對 `_redirects` 回傳專屬標記 —— 等價於編 merge-plan，無額外好處。
-由 parent 在「最小變更面」與「顯式標記的可讀性/穩健性」之間取捨。
+由 parent 在「最小變更面」與「明確標記的可讀性/穩健性」之間取捨。
 
 ---
 

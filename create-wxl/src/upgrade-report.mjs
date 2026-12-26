@@ -6,13 +6,13 @@
 // advice plus six conditional lines, in print order: D16's `|||||||` line (R3 holds UP-A1); the
 // crossing line (a crossing run whose R3 holds UP-A12, U103); `pnpm install` (the run wrote
 // `package.json` or `pnpm-lock.yaml`); the redirects line (every crossing run, directly before
-// `R4: build and test`, D120, U138), or, in a run that is not crossing, the line on a `_redirects`
-// that merge row M12 handled (same place, 0011 D13); and the deploy-tag push
+// `R4: build and test`, D120, U138), or, in a run that is not crossing, the line on a
+// `platform/public/_redirects` that merge row M12 handled (same place, 0011 D13); and the deploy-tag push
 // (`.github/workflows/deploy.yml` exists).
 
 import { jsonValue, posixCommand } from './text.mjs'
 
-/** The short-link rules `pnpm redirects:generate` writes (0011 D13). */
+/** The redirect rules `pnpm redirects:generate` writes: short links and old addresses (0011 D13). */
 const REDIRECTS_PATH = 'platform/public/_redirects'
 
 /** D14 (T-0063): the restore commands, in order -- `checkout` first, so a missing or changed
@@ -64,7 +64,7 @@ function wroteDependencyFile(ops) {
  * D16's `|||||||` line (R3 holds UP-A1); the crossing line (a crossing run whose R3 holds UP-A12,
  * U103); `pnpm install` (the run wrote `package.json` or `pnpm-lock.yaml`); the redirects line
  * (every crossing run, directly before `R4: build and test`, D120, U138) or, when not crossing, the
- * line on a `_redirects` M12 handled (same place, 0011 D13); the `v*` tag push
+ * line on a `platform/public/_redirects` M12 handled (same place, 0011 D13); the `v*` tag push
  * (`.github/workflows/deploy.yml` exists). */
 function buildR4Lines(lang2, { ops, attention, hasDeployWorkflow, crossing = false }) {
   const zh = lang2 === 'zh-TW'
