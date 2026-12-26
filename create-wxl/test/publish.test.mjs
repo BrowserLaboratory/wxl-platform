@@ -6,7 +6,7 @@
 // vitest's `include` (`vitest.config.mjs:6`) only collects `test/**/*.test.mjs`.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { readFile, writeFile, mkdir, rm, stat, readdir, symlink } from 'node:fs/promises'
+import { readFile, writeFile, appendFile, cp, mkdir, rm, stat, readdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -999,6 +999,69 @@ describe('checkPublish', () => {
     } finally {
       await cleanupFixture(fixture)
     }
+  })
+})
+
+describe("checkPublish X8: the redirects generator's copies (spec 0011 L9)", () => {
+  const GENERATOR = 'scripts/generate-redirects.mjs'
+  const OTHER = '.vitepress/challenge/shortLink.mjs'
+  let fixture
+  let release
+  let distDir
+  let keptDist
+  beforeAll(async () => {
+    fixture = await makePublishFixture()
+    release = await buildRelease(fixture, { tag: 'lightweight' })
+    distDir = join(fixture.createWxlDir, 'dist')
+    keptDist = join(fixture.home, 'dist-as-prepared')
+    await cp(distDir, keptDist, { recursive: true })
+  }, 30000)
+  afterAll(async () => {
+    if (fixture) await cleanupFixture(fixture)
+  })
+
+  const copy = (path) => join(distDir, 'redirects', path)
+  const sha256Of = (text) => createHash('sha256').update(text).digest('hex')
+  async function editRecord(edit) {
+    const path = join(distDir, 'source.json')
+    const source = JSON.parse(await readFile(path, 'utf8'))
+    edit(source)
+    await writeFile(path, JSON.stringify(source, null, 2) + '\n')
+  }
+
+  it.each([
+    ['a copy altered', () => appendFile(copy(OTHER), '// altered\n')],
+    ['a copy missing', () => rm(copy(OTHER))],
+    ['the generator altered so that it throws when loaded', () => writeFile(copy(GENERATOR), "throw new Error('loaded')\n")],
+    ['a file more than the record', () => writeFile(copy('scripts/extra.mjs'), '// extra\n')],
+    ['a file more, recorded', async () => {
+      await writeFile(copy('scripts/extra.mjs'), '// extra\n')
+      await editRecord((source) => { source.redirectsFiles['scripts/extra.mjs'] = sha256Of('// extra\n') })
+    }],
+    ['a file and its entry both missing', async () => {
+      await rm(copy(OTHER))
+      await editRecord((source) => { delete source.redirectsFiles[OTHER] })
+    }],
+    ['redirectsFiles absent', () => editRecord((source) => { delete source.redirectsFiles })],
+    ['a copy altered and its hash updated to match', async () => {
+      const text = (await readFile(copy(OTHER), 'utf8')) + '// altered\n'
+      await writeFile(copy(OTHER), text)
+      await editRecord((source) => { source.redirectsFiles[OTHER] = sha256Of(text) })
+    }],
+  ])('%s', { timeout: 30000 }, async (_name, change) => {
+    await rm(distDir, { recursive: true })
+    await cp(keptDist, distDir, { recursive: true })
+    await change()
+    const stub = makePublishGitStub(fixture.env)
+    stub.setLsRemote(`${release.head}\trefs/tags/${release.tagName}\n`)
+    const err = await checkPublish({
+      root: fixture.createWxlDir,
+      module: realModule,
+      runGit: stub.runGit,
+      archive: ({ name }) => gitArchiveOf(fixture, { name }),
+      env: upstreamEnv(release),
+    }).then(() => undefined, (e) => e)
+    expect(err?.checks).toEqual(['X8'])
   })
 })
 

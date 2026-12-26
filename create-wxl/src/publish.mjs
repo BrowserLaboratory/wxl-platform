@@ -4,7 +4,7 @@
 // release that does not match upstream's pushed tag, and (X9, spec 0009) one that is not running in
 // upstream's publish workflow for that tag.
 
-import { rm, mkdir, readFile, writeFile, cp, mkdtemp } from 'node:fs/promises'
+import { rm, mkdir, readFile, readdir, writeFile, cp, mkdtemp } from 'node:fs/promises'
 import * as fsp from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join, posix, resolve } from 'node:path'
@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
+import { isDeepStrictEqual } from 'node:util'
 import { parse as parseYaml } from 'yaml'
 import { parseArchive, ArchiveParseError } from './archive.mjs'
 import { checkEntryRules, ArchiveRuleError } from './archive-rules.mjs'
@@ -132,6 +133,22 @@ async function buildRedirectsCopies(repoRoot, module) {
   return new Map([...copies].sort(([a], [b]) => byCodeUnit(a, b)))
 }
 
+/** X8's part about `dist/redirects/` (spec 0011 L9): its files and `redirectsFiles` are exactly what
+ * `prepareDist` gives for the sources in the working tree, which X4 has shown to be `HEAD`'s. */
+async function assertRedirectsCopies({ root, repoRoot, module }) {
+  const expected = await buildRedirectsCopies(repoRoot, module)
+  const { redirectsFiles } = JSON.parse(await readFile(join(root, 'dist', 'source.json'), 'utf8'))
+  const hashes = Object.fromEntries([...expected].map(([path, bytes]) => [path, sha256(bytes)]))
+  if (!isDeepStrictEqual(redirectsFiles, hashes)) throw new Error('redirectsFiles mismatch')
+
+  const dir = join(root, 'dist', 'redirects')
+  const files = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => !entry.isDirectory())
+  if (files.length !== expected.size) throw new Error('dist/redirects/ holds other files')
+  for (const [path, bytes] of expected) {
+    if (!bytes.equals(await readFile(join(dir, path)))) throw new Error(`${path} mismatch`)
+  }
+}
+
 /**
  * "Package and publishing" steps 1-5: remove `dist/` and the package's own `LICENSE` copy first
  * (so a later step never leaves a stale one behind on failure); fail (D1) unless
@@ -200,7 +217,8 @@ function resolvedLockfileVersion(lockfileDoc, depName) {
 
 /**
  * `checkPublish` (run by `prepublishOnly` right after its own `prepareDist`, and by the publish
- * workflow's gate step): X1-X8 in order (0005 traceability.md "Package and publishing"), then X9
+ * workflow's gate step): X1-X8 in order (0005 traceability.md "Package and publishing"), except that
+ * X8's part about the redirects generator's copies comes before X7 (spec 0011 L9), then X9
  * (spec 0009 "The new X9": K1-K4 read from `env`, which production passes as `process.env`), each
  * check throwing `PublishError` naming only its own id on failure.
  */
@@ -305,6 +323,14 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
     throw new PublishError(['X6'])
   }
 
+  // X8's part about the redirects generator's copies, here because X7 is about to use them (spec 0011
+  // L9): in numeric order a missing copy would be reported as X7.
+  try {
+    await assertRedirectsCopies({ root, repoRoot, module })
+  } catch {
+    throw new PublishError(['X8'])
+  }
+
   // X7: the release's own `git archive` passes entry rules 1-5 (rule 2's comment equal to
   // `HEAD`) and the pristine rules P1-P4. `archive({ commit, name })` takes the commit and name
   // `checkPublish` already resolved, rather than re-deriving them itself. It returns the same
@@ -332,7 +358,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
     if (archiveTmpDir) await rm(archiveTmpDir, { recursive: true, force: true })
   }
 
-  // X8: `dist/` and `LICENSE` are the ones matching `HEAD` -- `checkPublish` never rebuilds them
+  // The rest of X8: `dist/` and `LICENSE` are the ones matching `HEAD` -- `checkPublish` never rebuilds them
   // itself (that is `prepublishOnly`'s own `prepare-dist.mjs` step, run right before this). Any
   // failure reading or parsing these files, or `source.json` not being a plain object, is X8.
   try {
