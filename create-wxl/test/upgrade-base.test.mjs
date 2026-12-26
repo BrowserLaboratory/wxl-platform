@@ -1,5 +1,6 @@
 // 0006-S1 step 5's base resolution (traceability.md "Step order" row 5): a valid `range.json`
-// names the base (U06), its absence without `--from` is UP-E04 (U07), `--from <version>`/
+// names the base (U06), its absence, or a missing `upstream` key, without `--from` is UP-E04
+// (0011 U1, U2, in place of U07), `--from <version>`/
 // `--from <commit>` resolve the base directly whether or not `range.json` exists and `--from`
 // wins when both are present (U08, U09), every J1/J3/J4 shape failure of `range.json` without
 // `--from` is UP-E06 with its token (U10), and J5's repository comparison (U11). T-0061: a base
@@ -17,6 +18,7 @@ import { makeTmpRoot } from './helpers/tmp.mjs'
 import { makeFixtureRange } from './helpers/fixture-range.mjs'
 import { makeRefFetchArchive, pristineArchive } from './helpers/ref-fetch-archive.mjs'
 import { snapshotTree } from './helpers/snapshot.mjs'
+import { captureBefore, expectNW, cleanupMoveFixture } from './helpers/move-fixtures.mjs'
 import { PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
 import { createSpawnGitRunner } from '../src/git-runner.mjs'
 import { jsonValue } from '../src/text.mjs'
@@ -238,8 +240,12 @@ describe('U10: J1/J3/J4 failures, without --from', () => {
     ['J3: not valid JSON', 'not-json', { rangeJsonRaw: '{not json' }],
     ['J3: a JSON array', 'not-object', { rangeJsonRaw: '[]\n' }],
     ['J3: literal null', 'not-object', { rangeJsonRaw: 'null\n' }],
-    ['J4: missing upstream', 'upstream', { rangeJson: {} }],
     ['J4: upstream not an object', 'upstream', { rangeJson: { upstream: 'nope' } }],
+    // 0011 U3 (D14): present and wrong stays UP-E06; only a missing key is UP-E04.
+    ['0011 U3: upstream null', 'upstream', { rangeJson: { upstream: null } }],
+    ['0011 U3: upstream 5', 'upstream', { rangeJson: { upstream: 5 } }],
+    ['0011 U3: upstream []', 'upstream', { rangeJson: { upstream: [] } }],
+    ['0011 U3: upstream {}', 'upstream.repository', { rangeJson: { upstream: {} } }],
     [
       'J4: upstream.repository not a string',
       'upstream.repository',
@@ -362,26 +368,37 @@ describe('U11: repository comparison (J5)', () => {
   })
 })
 
-describe('U07: no range.json, no --from -> UP-E04', () => {
-  it('exit 1, UP-E04, fetchArchive not called, nothing written', async () => {
-    const fixture = await makeFixtureRange()
-    try {
-      const deps = makeDeps({ cwd: fixture.root, env: fixture.env, runGit: vi.fn(createSpawnGitRunner()) })
-      const before = await snapshotTree(fixture.root)
-      const ioHelper = makeIo()
-      const exitCode = await run(['upgrade'], ioHelper.io, deps)
-      const after = await snapshotTree(fixture.root)
+// 0011 U1 and U2 (D14; they replace 0006 U07 and U10's "missing upstream"): one text for every
+// range that does not record its upstream version, copied from 0011's "Canonical strings".
+const UP_E04 = {
+  en: 'UP-E04: this range does not record which upstream version it came from (range.json is missing or has no "upstream"), and no --from was given; pass --from <version> or --from <commit>.\n',
+  'zh-TW': 'UP-E04：這個靶場沒有記下它從哪一版上游建立（沒有 range.json，或裡面沒有 "upstream"），也沒有帶 --from；請帶上 --from <version> 或 --from <commit>。\n',
+}
 
+describe('0011 U1, U2: the upstream version is not recorded, no --from -> UP-E04', () => {
+  const INPUTS = [
+    ['no range.json', {}],
+    ['{"primaryLocale":"en"}', { rangeJson: { primaryLocale: 'en' } }],
+    ['{}', { rangeJson: {} }],
+  ]
+  const cases = INPUTS.flatMap(([label, fixtureArgs]) => Object.keys(UP_E04).map((lang) => [label, lang, fixtureArgs]))
+
+  it.each(cases)('%s, %s: the whole text, exit 1, nothing downloaded or written', async (_label, lang, fixtureArgs) => {
+    const fixture = await makeFixtureRange(fixtureArgs)
+    const tmpRoot = await makeTmpRoot('create-wxl-upgrade-tmp-')
+    try {
+      const deps = makeDeps({ cwd: fixture.root, tmpRoot, env: fixture.env, runGit: vi.fn(createSpawnGitRunner()) })
+      const before = await captureBefore(fixture)
+      const ioHelper = makeIo()
+      const exitCode = await run(['upgrade', '--lang', lang], ioHelper.io, deps)
+
+      expect(ioHelper.stderrText).toBe(UP_E04[lang])
+      expect(ioHelper.stdoutText).toBe('')
       expect(exitCode).toBe(1)
-      expect(ioHelper.stderrText).toMatch(/^UP-E04/m)
-      // F23 (stage 6 disposition): the message names both --from forms (traceability.md Codes).
-      expect(ioHelper.stderrText).toContain('--from <version>')
-      expect(ioHelper.stderrText).toContain('--from <commit>')
       expect(deps.fetchArchive).not.toHaveBeenCalled()
-      expect(after).toEqual(before)
+      await expectNW(before, fixture, tmpRoot)
     } finally {
-      await rm(fixture.root, { recursive: true, force: true })
-      await rm(fixture.env.HOME, { recursive: true, force: true })
+      await cleanupMoveFixture(fixture, tmpRoot)
     }
   })
 })

@@ -44,14 +44,31 @@ describe('U93: not a crossing run', () => {
   }
 })
 
-describe('U143: a record with only primaryLocale', () => {
-  it('{"primaryLocale":"en"}, no --from -> UP-E06 ("upstream"), exit 1, nothing written', async () => {
+describe('U143, as 0011 U2 replaces it (D14): a record with only primaryLocale', () => {
+  it('{"primaryLocale":"en"}, no --from -> UP-E04, exit 1, nothing written', async () => {
     await withMoveRun({ range: LB, base: LB, target: NT, rangeJson: { primaryLocale: 'en' } }, {}, async (fixture, result, before) => {
-      expect(result.stderr).toBe('UP-E06: range.json is invalid ("upstream").\n')
+      expect(result.stderr).toBe(
+        'UP-E04: this range does not record which upstream version it came from (range.json is missing or has no "upstream"), and no --from was given; pass --from <version> or --from <commit>.\n',
+      )
       expect(result.stdout).toBe('')
       expect(result.exitCode).toBe(1)
       await expectNW(before, fixture, result.tmpRoot)
       expect(result.fetchArchive).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('0011 U4: --from supplies the upstream version a record does not hold', () => {
+  it('{"primaryLocale":"en"}, --from 3.0.0 -> exit 0; upstream added first, primaryLocale unchanged', async () => {
+    const options = { range: NT, base: NT, target: NT, rangeJson: { primaryLocale: 'en' } }
+    await withMoveRun(options, { argv: ['upgrade', '--from', '3.0.0'] }, async (fixture, result) => {
+      expect(result.stderr).toBe('')
+      expect(result.exitCode).toBe(0)
+      expect(result.stdoutLines.filter((l) => l.startsWith('R3:'))).toEqual([])
+      const bytes = await readFile(join(fixture.root, 'range.json'), 'utf8')
+      expect(bytes).toBe(JSON.stringify({ upstream: recordFor(FIXED_COMMIT, '3.1.0').upstream, primaryLocale: 'en' }, null, 2) + '\n')
+      const status = await verifyGit(['status', '--porcelain=v1', '--untracked-files=all'], { cwd: fixture.root, env: fixture.env })
+      expect(status.stdout).toBe(' M range.json\n')
     })
   })
 })
