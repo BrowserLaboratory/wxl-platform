@@ -2,7 +2,7 @@
 id: T-0085
 title: "The upgrade says when the upstream version is not recorded, and that _redirects is regenerated"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -370,3 +370,12 @@ MU9 第一次套用時用了沒有定義的變數，22 個測試全部因 `Refer
 - RP0：(a) `repository` 正確；(b) `check-publish.mjs` exit 1，`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`；(c) PR 的 CI，見下一段。
 
 提醒 T-0088：V4 要用 `npx --yes --package <tarball> create-wxl upgrade`。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #115](https://github.com/BrowserLaboratory/wxl-platform/pull/115) 以 squash 合併到 `main`，commit `7e7aa95c08df963a346c29f7f42535de84f964be`，時間 2026-12-26T19:08:18Z。由 master session 依使用者的常設授權（2026-11-15，2026-12-26 重申涵蓋整個 epic 0011）合併，要列給使用者看。
+- **tree 比對**：核准的 head `de601a9d932fad099ec07edd2376fe7278a2f7dc` 與 `7e7aa95c` 的 tree 都是 `3eb99199a18b320b20564612d91b42bac41285a5`（`git rev-parse <commit>^{tree}`），`git diff --stat de601a9 7e7aa95c` 沒有輸出。
+- **CI 與 RP0 (c)**：PR 在 `de601a9` 的 10 項檢查全部通過（`gh pr checks 115`；Quality Gates 是 run 51993876203），這就是 `docs/agents/release.md` 的 RP0 (c)，所以 RP0 的 (a)、(b)、(c) 都齊了。根目錄全套在 `test` job：155 個檔案，7523 通過、8 略過，含 `tests/unit/workflows/`。`main` 在 `7e7aa95c` 的 push CI（run 51994725792）在寫這段時還在跑，結果沒有記在這裡。
+- **各作業系統的 create-wxl 套件**（同一個 run 的 `fork-init-cross-os`）：macOS 1266 通過、2 略過；Ubuntu（Node 22 與 24）各 1262 通過、6 略過；Windows 1219 通過、48 略過。`upgrade-redirects-line.test.mjs` 在 macOS 與 Ubuntu 是 22 個全跑，Windows 略過 1 個，也就是 U7 (l) 的符號連結案例，和 test plan 寫的相同。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：讀過產品程式的 diff；在自己的副本重跑 create-wxl 套件，1266 通過、2 略過；三個自寫的 mutation——拿掉 `!crossing`、把 `op.merged` 放寬成任何寫入、把 `upstream: null` 當成沒有 upstream——分別讓 4、3、1 個測試轉紅。
+- 票改為 `done`。留給別張票的：C2、C11 由 T-0088 收尾，C12 由 T-0087 收尾；第 6 階段列出的 spec 勘誤交給 master。
