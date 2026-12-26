@@ -16,7 +16,7 @@ fresh range because `yaml` is not installed there. The prototype behind D10 meas
 
 **Decisions to show the user, and have confirmed, before implementing:** D10 (settled: option A), D11, D12, D24.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4. L13's `create:translation` case is asserted in T-0086 and its fork:init case in T-0088, where those commands exist. L8's last clause (the import itself failing: CW-E16) and `loadRedirects()` are T-0087's (revision 4.1).
 
 ## Deliverable
 
@@ -45,12 +45,13 @@ No V row. Terminal, throwaway clone: `pnpm redirects:generate` with `platform/pu
 
 ## Test plan (stage 5)
 
-**Status: proposed, not approved.** Written 2026-12-26 on
+**Status: second draft, proposed, not approved.** Written 2026-12-26 on
 `tickets/T-0084/redirects-generator-for-a-given-locale` (base `f2fc36f`), from `spec.en.md` and
-`traceability.md` revision 4. No test and no product code is written until the master session settles
-this table.
+`traceability.md` revision 4.1. The second draft answers the master session's list M-1 to M-11
+(Comments). No test and no product code is written until the master session settles this table. Rows 24
+and 25 wait for the user's decision; if the answer is no, they are dropped.
 
-The six claimed rows (L1, L6, L7, L8, L9, L13) become the 23 table rows below, in 9 `/tdd` cycles.
+The six claimed rows (L1, L6, L7, L8, L9, L13) become the 25 table rows below, in 9 `/tdd` cycles.
 "Red" says what makes the test fail: **first** means it fails on the code as it stands when its cycle
 begins; **mutation** means it passes as soon as its cycle's code exists, so it is shown to fail by the
 named change, applied and reverted (platform-notes: apply it with Python and confirm that the file changed).
@@ -68,25 +69,27 @@ suite, which ranges run too, so they use temporary trees only. P, R and B exist 
 | 2 | 1 | 0010-S24 | L1: nothing is written | same | paths, bytes and modification times of the whole tree are the same after the call | `_redirects` holding sentinel bytes; `platform/public/` missing (the text is still returned, and the folder is not made) | mutation: write the file, or make the folder, before returning |
 | 3 | 1 | 0010-S24 | L1, D11: the layout check comes first, for the given `P` | same | throws PL-E08 on a page outside the locale folders; throws PL-E10 naming `platform/en/index.md` for `en` on a tree that has only the zh-TW home page, and returns the text for `zh-TW` on it | `range.json` absent, so checking the recorded locale instead of `P` would pass | first: row 1's smallest code has no layout check. Mutation: pass the recorded locale to it |
 | 4 | 2 | 0010-S24 | L13: `_redirects` is not a regular file | unit; G; POSIX for links | `writeRedirects` and `redirectsFor` each throw `redirects: platform/public/_redirects is not a regular file`; the target's bytes are unchanged; a dangling link's target is not created | a link to a file outside `platform/`; a relative link to a file in the same folder; a dangling link; a directory | first: today `writeRedirects` writes through both kinds of link (measured, Comments) and gives `EISDIR` for the directory. Mutation: `stat` or `existsSync` instead of `lstat` |
-| 5 | 2 | 0007-S4 | L13: `create:challenge`, `_redirects` a link or a directory | unit; CC | status 2; stderr holds W1 and D24's text; the scaffold stays; the link's target is unchanged | the directory case **replaces 0007 C09's fixture** (Notes 1) | first: status 0 and the target overwritten; for the directory, `EISDIR`'s text |
+| 5 | 2 | 0007-S4 | L13: `create:challenge`, `_redirects` a link or a directory | unit; CC | status 2; stderr holds W1 and D24's text; the scaffold stays; `_redirects` is still the same link (`lstat`, `readlink`) and its target, read at its own path, is unchanged (Notes 10) | the directory case **replaces 0007 C09's fixture** (Notes 1) | first: status 0 and the target overwritten; for the directory, `EISDIR`'s text |
 | 6 | 2 | 0007-S4 | 0007 C09's intent is kept: the write itself fails | unit; CC; POSIX, skipped as root | status 2; stderr holds W1 and the write's own error, measured as the existing test does | `_redirects` a regular file of mode 0444 | mutation: swallow the write error |
-| 7 | 3 | 0010-S24 | L13: `platform/public` is not a directory | unit; G; links as row 4 | both functions throw `redirects: platform/public is not a directory`; the linked folder gains no file | a link to a folder that holds a regular `_redirects`; a link to an empty folder; a dangling link; a regular file; a link on a tree that also has a page outside the locale folders gives PL-E08 (Notes 4e) | first: today the first two are written through. Mutation: check only `_redirects` |
-| 8 | 3 | 0010-S24 (command line) | L13: `redirects:generate` | G; the script spawned with `--root`, as the existing S11 case | exit 1; the first stderr line is D24's text; stdout is empty; the target is unchanged | `_redirects` a link; `platform/public` a link; `platform/public` a **dangling** link; control: `platform/public` missing keeps `platform/public not found under <root>` | first: exit 0 for the first two; the dangling one prints `platform/public not found` because the command asks `existsSync` first (measured) |
-| 9 | 3 | 0007-S4 | L13: `create:challenge`, `platform/public` a link | unit; CC | as row 5, with the other text; the linked folder is unchanged | — | first: status 0 |
+| 7 | 3 | 0010-S24 | L13: `platform/public` is not a directory | unit; G; links as row 4 | both functions throw `redirects: platform/public is not a directory`; the linked folder gains no file | a link to a folder that holds a regular `_redirects`; a link to an empty folder; a dangling link; a regular file; a link on a tree that also has a page outside the locale folders gives PL-E08 (Notes 4b) | first: today the first two are written through. Mutation: check only `_redirects`. The PL-E08 case is green from the start; its mutation puts D24's check before the layout check, once in each function |
+| 8 | 3 | 0010-S24 (command line) | L13: `redirects:generate` | G; the script spawned with `--root`, as the existing S11 case | exit 1; the first stderr line is D24's text; stdout is empty; the target is unchanged | `_redirects` a link; `_redirects` a **directory**; `platform/public` a link; `platform/public` a **dangling** link; control: `platform/public` missing keeps `platform/public not found under <root>` | first: exit 0 for `_redirects` and `platform/public` as links to something that exists; the directory gives `EISDIR`'s text; the dangling one prints `platform/public not found` because the command asks `existsSync` first (measured) |
+| 9 | 3 | 0007-S4 | L13: `create:challenge`, `platform/public` a link | unit; CC | as row 5, with the other text; `platform/public` is still the same link, and the folder it names is unchanged, both checked as in row 5 | — | first: status 0 |
 | 10 | 3 | 0010-S24 | D24's limit: only the two named functions refuse | unit; G | `generateRedirects(root)` still returns the text on a tree whose `_redirects` is a link | the hook and the committed-file guard use this path | mutation: put the check in `generateFor` |
-| 11 | 4 | 0005-S2 | L6: the package holds the stripped generator | integration; P; Node >= 22.13 | the files under `dist/redirects/` are exactly the seven literal paths of Notes 3; each one's text is `stripTypeScriptTypes` of its source with only its literal list of specifiers changed; `source.json` equals the schema, `redirectsFiles`' keys are that list in UTF-16 order and each value is the SHA-256 of the file read back | keys use `/` on Windows; a stale file under `dist/redirects/` is gone; the string `'generate-redirects.ts'` in the direct-run test is **not** rewritten; the existing `toStrictEqual` on `source.json` gains the field | first: no `dist/redirects/`. Mutation: replace every `.ts'` |
+| 11 | 4 | 0005-S2 | L6: the package holds the stripped generator | integration; P; Node >= 22.13 | the files under `dist/redirects/` are exactly the seven literal paths of Notes 3; each one's text is `stripTypeScriptTypes` of its source with only its literal list of specifiers changed; `source.json` equals the schema, `redirectsFiles`' keys are that list in UTF-16 order and each value is the SHA-256 of the file read back | keys use `/` on Windows; a stale file under `dist/redirects/` is gone (a guard: `prepareDist` already removes all of `dist/` first); the string `'generate-redirects.ts'` in the direct-run test is **not** rewritten; the existing `toStrictEqual` on `source.json` gains the field | first: no `dist/redirects/`. Mutation: replace every `.ts'`; for the stale file, drop the `rm` of `dist/` |
 | 12 | 4 | 0005-S2 | L6: the copy runs and gives L1's text | same; a child `node` without flags, its working directory elsewhere | for each listed locale, `redirectsFor` of the copy, imported by `file:` URL, equals the real `.ts` generator's `generateRedirects` on the fixture tree with `range.json` naming that locale | the tree is the fixture repository's; `yaml` resolves from the package's `node_modules`; both home pages exist | first. Mutation: leave one specifier as `.ts` |
 | 13 | 4 | 0005-S2 | L6, L13 on Windows: the copy refuses a link | same; every OS of `fork-init-cross-os` | the copy's `redirectsFor` throws `redirects: platform/public is not a directory` when `platform/public` is a junction (`symlink(…, 'junction')`; a plain link elsewhere) | the root suite does not run on Windows, so this is the only Windows evidence for D24 | mutation: `stat` instead of `lstat` |
-| 14 | 4 | 0005-S2 | L6: the set is what remains after stripping | same; one fixture, sources rewritten per case | `import type { Z } from './only-types.ts'` added to `scripts/challenge-numbers.ts` adds no entry; `import { type Z } from './only-types.ts'` adds `scripts/only-types.mjs`, because stripping leaves `import { } from` (measured) | both forms | mutation: walk the unstripped source |
+| 14 | 4 | 0005-S2 | L6: the set is what remains after stripping | same; one fixture, sources rewritten per case | `import type { Z } from './only-types.ts'` added to `scripts/challenge-numbers.ts` adds no entry; `import { type Z } from './only-types.ts'` adds `scripts/only-types.mjs`, because stripping leaves `import { } from` (measured). A relative re-export, `export { z } from './more.ts'` or `export * from './more.ts'`, adds `scripts/more.mjs`, its specifier is rewritten, and it is not X10 | both type-only forms; both re-export forms, one at a time | mutation: walk the unstripped source; for the re-exports, look for `import` statements only |
 | 15 | 4 | 0005-S2 | L6: npm packs them | same; `npm pack --dry-run --json --ignore-scripts`, its cache in a temporary folder | the listed paths include every key of `redirectsFiles` under `dist/redirects/`, `.vitepress/` ones included | `shell: true` on Windows for `npm.cmd`, with constant arguments; a guard only: `files` already names `dist` | mutation: narrow `files` to `dist/*.mjs` |
-| 16 | 5 | 0005-S2 | L7: an unexpected import | integration; P; one fixture, `scripts/challenge-numbers.ts` rewritten per case | throws `PublishError` with `checks` equal to `['X10']`; `dist/` does not exist; `CHECK_EXPLANATIONS.X10` exists and is in the message | `from 'tar'` (a real dependency of create-wxl, so it would resolve); `from 'fs'`; `from 'yaml/util'`; `from './x.js'`; `from './x.json'`; side-effect `import 'tar'`; `export * from 'tar'`; an import over several lines; a second statement on the same line; `import('tar')`; a relative `.ts` that does not exist or lies outside the repository (Notes 4). Controls: `import type … from 'tar'` and a comment holding `from 'tar'` pass | first: no X10. Mutation: write the files before the walk ends |
+| 16 | 5 | 0005-S2 | L7: an unexpected import | integration; P; one fixture, `scripts/challenge-numbers.ts` rewritten per case | throws `PublishError` with `checks` equal to `['X10']`; `dist/` does not exist; `CHECK_EXPLANATIONS.X10` exists and is in the message | `from 'tar'` (a real dependency of create-wxl, so it would resolve); `from 'fs'`; `from 'yaml/util'`; `from './x.js'`; `from './x.json'`; side-effect `import 'tar'`; `export * from 'tar'`; an import over several lines; a second statement on the same line. Controls: `import type … from 'tar'` and a comment holding `from 'tar'` pass | first: no X10. Mutation: write the files before the walk ends |
 | 17 | 6 | 0005-S1 | L8: step 2 checks the generator's copies | unit; R | CW-E13, exit 1, stdout empty, no write call, no download, tree unchanged | an altered file; a missing file; the **second** entry altered; a value that is not a string; `redirectsFiles` absent, `null`, `{}`, an array, a string; without `scripts/generate-redirects.mjs` (its other entries valid) | first: each run goes on past step 2 |
 | 18 | 6 | 0005-S1 | L8: in every mode | unit; R | row 17's result for one altered file | create with setup flags; `--no-setup`; `upgrade` | first. Mutation: check only when creating |
-| 19 | 6 | 0005-S1 (the `bin`) | L8: the real `bin`, and the generator is not imported | integration; B; spawned | the copy altered to write a marker to stderr when it is loaded: stderr is exactly CW-E13's line in each language, exit 1; the copy removed: the same. Control (d), which exists: an intact package still reaches CW-E04 | the marker makes "not imported" observable although nothing calls the generator yet | first: the run reaches step 3. Mutation: import the copy beside the engine |
-| 20 | 7 | 0005-S2 | L9: X8, the copies | integration; P; one release, `dist/` restored per case | `checks` equals `['X8']` | a copy altered; altered with its hash updated to match; a copy missing; an extra file; an entry and its file both removed; an extra file with an entry; `redirectsFiles` absent; a copy that throws when loaded | first: all pass today. Mutation: compare with the record only, not with `HEAD` |
-| 21 | 8 | 0005-S2 | L9: X7, the default locale's file | integration; P; the committed tree changed, then a new release | `checks` equals `['X7']` | `_redirects` with one rule removed; with only its last newline removed; missing | first |
+| 19 | 6 | 0005-S1 (the `bin`) | L8: the real `bin`, and the generator is not imported | integration; B; spawned with control (d)'s argv, `['already-here']` naming an existing file | the copy altered to write a marker to stderr when it is loaded: stderr is exactly CW-E13's line in each language, exit 1; the copy removed: the same. Control (d), which exists: an intact package still reaches CW-E04 | the marker makes "not imported" observable although nothing calls the generator yet; with this argv neither the red run nor a mutation reaches the download | first: CW-E04 from step 4. Mutation: import the copy beside the engine |
+| 20 | 7 | 0005-S2 | L9: X8, the copies | integration; P; one release, `dist/` restored per case | `checks` equals `['X8']` | a copy altered; a copy missing; an extra file; an entry and its file both removed; an extra file with an entry; `redirectsFiles` absent; a copy that throws when loaded | first: all pass today. Mutation: compare with the record only, not with the set `prepareDist` gives at `HEAD`; for the missing copy, run X8 after X7 |
+| 21 | 8 | 0005-S2 | L9: X7, the default locale's file | integration; P; the committed tree changed, then a new release | `checks` equals `['X7']` | `_redirects` with one rule removed; with only its last newline removed; missing; `platform/zh-TW/index.md` deleted and `_redirects` left as it was, so the default's own `redirectsFor` throws (PL-E10) while the file still equals the text | first. Mutation: catch the default's error and skip the comparison |
 | 22 | 8 | 0005-S2 | L9: X7, every other listed locale | same | `checks` equals `['X7']` when `platform/en/index.md` is deleted and `_redirects` still equals the default's text | the default passes, so only the second clause can fail it | first. Mutation: check the default only |
 | 23 | 9 | 0005-S2 | L9: a good release still passes | P | the existing "passes when X1–X9 all hold" (both tag kinds) and the CI checkout shape (0009 K12) pass, with the generator's sources and a platform tree in the fixture | both suites' other cases stay green | mutation: compare with the text for `en` |
+| 24 | 7 | 0005-S2 | **Waits for the user (Q-A).** X8 compares contents with `HEAD`, not only hashes and names | as row 20 | `checks` equals `['X8']` | a generator copy altered and its hash updated to match; `dist/fork-init.mjs` altered and `engineSha256` updated to match (only if TB1's "both" means the engine and the generator) | first: both pass today |
+| 25 | 5 | 0005-S2 | **Waits for the user (Q-B).** X10 is stricter than L7's text | as row 16 | `checks` equals `['X10']`; no `dist/` | a relative `.ts` that does not exist; one outside the repository; `import('tar')`; `import('node:fs')` | first |
 
 ### Cycles
 
@@ -96,10 +99,10 @@ suite, which ranges run too, so they use temporary trees only. P, R and B exist 
 | 2 | 4–6 | the `_redirects` half of D24 |
 | 3 | 7–10 | the `platform/public` half, and the command line's order |
 | 4 | 11–15 | `prepareDist` writes `dist/redirects/`; the publish fixture gains the generator's sources and a small platform tree |
-| 5 | 16 | X10 |
+| 5 | 16, 25 | X10 |
 | 6 | 17–19 | step 2's check, `deps.packageDir` in `bin`, and `helpers/deps.mjs`'s default package folder |
-| 7 | 20 | X8 |
-| 8 | 21, 22 | X7 |
+| 7 | 20, 24 | X8's part about the copies, placed before X7 |
+| 8 | 21, 22 | X7; the hand-built archive of the symbolic-link test gains a platform tree (Notes 7) |
 | 9 | 23 | no code: the whole create-wxl suite and the affected root files, once |
 
 Inside a cycle each case is still one test, then its code.
@@ -107,21 +110,23 @@ Inside a cycle each case is still one test, then its code.
 ### Notes on the plan
 
 1. **0007 C09 changes.** Its fixture makes `_redirects` a directory and expects the write's own error.
-   D24 refuses the directory before the write, so that expectation cannot hold. Traceability 0011's
-   "Overridden contracts" does not list C09. Rows 5 and 6 keep both halves.
+   D24 refuses the directory before the write, so that expectation cannot hold. Traceability
+   revision 4.1 lists the change. Row 5 takes the directory, and row 6 keeps the write failure.
 2. **L8's last clause cannot be tested here.** "The failing import: CW-E16, as L4" needs a caller of
    `loadRedirects()` and the CW-E16 text; both are T-0087's (`messages.mjs` is not in this ticket's
    files). The plan leaves `loadRedirects` itself to T-0087 too, because nothing here could turn a
-   test of it red. `tickets.md` does not list L8 among the rows split between tickets.
+   test of it red. Settled 2026-12-26; `tickets.md` and L8 say so since revision 4.1.
 3. **The seven files**, under `dist/redirects/`: `.vitepress/challenge/shortLink.mjs`,
    `.vitepress/layout-error.mjs`, `.vitepress/locales.mjs`, `.vitepress/primary-locale.mjs`,
    `.vitepress/source-layout.mjs`, `scripts/challenge-numbers.mjs`, `scripts/generate-redirects.mjs`.
-4. **Readings of the spec this plan makes.** (a) X8's part about the copies runs before X7 uses them;
-   in numeric order a missing copy would be reported as X7, against L9. (b) X8 also compares contents
-   with what `prepareDist` gives at `HEAD` (TB1), not only the set of names. (c) X10 also covers a
-   relative import that does not exist or leaves the repository, which L7 does not mention. (d) Any
-   dynamic `import()` is X10, because its specifier cannot be rewritten safely. (e) The layout check runs before
-   D24's: D11 names it first, and `writeRedirects` keeps D19's order.
+4. **Readings of the spec.** Settled: (a) X8's part about the copies runs before X7 uses them, because
+   in numeric order a missing copy would be reported as X7, against L9 (revision 4.1). (b) The layout
+   check runs before D24's: D11 names it first, and `writeRedirects` keeps D19's order.
+   Waiting for the user: **Q-A**, whether X8 compares contents with `HEAD` (L9's text compares hashes
+   and the set of names; TB1 says the publish check "compares both with `HEAD`"), and if so whether the
+   engine is included (row 24). **Q-B**, whether X10 is stricter than L7's text: a relative import that
+   does not exist or leaves the repository, and every dynamic `import()` (row 25). The confirmation of
+   D11, D12 and D24, which this ticket requires before implementation, is waiting too.
 5. **Not tested, and why.** `create:translation` and fork:init (L13) are T-0086's and T-0088's. A link
    put in place between the check and the write is not caught. A hard link is a regular file to
    `lstat`. `pnpm redirects:generate` itself, rather than the script it runs, is stage 8's.
@@ -134,14 +139,27 @@ Inside a cycle each case is still one test, then its code.
    with it every publish and `bin` test); `bin.test.mjs`'s `distSnapshot`, which reads each entry of
    `dist/` as a file and so fails on the new folder `dist/redirects/` (cycle 4: make it recursive);
    `publish.test.mjs`'s exact `source.json`; `create-challenge-run.test.ts`'s C09.
+   `publish.test.mjs`'s "fails naming X7 (a symbolic link entry …)" builds its archive by hand without
+   `platform/`, so in cycle 8 its control would fail, and its hostile case could fail for the wrong
+   reason: `pristineEntries` gains the fixture repository's own `platform/` files, its two home pages,
+   its challenge and its `_redirects`, read from the fixture by one helper. The fixture writes that
+   `_redirects` with the real `.ts` generator, not with the packed copy under test.
    `helpers/deps.mjs` gives every `run` test a default package folder: a stub file and its computed
-   hash, not a copy of the generator, so a change to the generator cannot break those tests.
+   hash, not a copy of the generator, so a change to the generator cannot break those tests. It is made
+   in a temporary folder when the module loads, as `DEFAULT_HOME` is, and never committed: both
+   `.gitignore` files ignore a `dist/` at any depth, so a checkout would not have it.
 8. **Order inside `prepareDist`.** It writes the engine early and does not clean up on an error, so
    the walk over the generator's imports has to finish before anything is written to `dist/`. The
-   walk is one helper that `checkPublish` calls too, to compare without writing.
+   walk is one helper that `checkPublish` calls too, without writing. `checkPublish` runs it on the
+   working tree's sources after X4, which has shown the tree to be clean at `HEAD`, and does not call
+   `archive()` for it: "calls archive() with the already-resolved commit and name" allows one call.
 9. **Stage 8, proposed additions:** the packed copy's `redirectsFor` for each listed locale on
    `git archive HEAD` of the real repository (X7's new half otherwise first runs on a release tag), and
    `docs/agents/release.md`'s RP0, which applies to a ticket that changes `create-wxl/`.
+10. **Links in `create-challenge-run.test.ts`.** Its `snapshot()` reads every entry that is not a
+    directory, so a link to a folder gives `EISDIR` and a dangling one `ENOENT` (measured). Rows 5 and
+    9 therefore check the link with `lstat` and `readlink` and read the target at its own path; they
+    do not call `snapshot()` on a tree that holds a link.
 
 ## 給使用者（zh-TW）
 
@@ -195,7 +213,7 @@ Windows：這台機器跑不了 Windows，所以只有間接證據。`create-wxl
 | C-5 | 待裁示 | 成立，與 Notes 1 相同。需要在「Overridden contracts」補一列 |
 | C-6 | 部分採納 | 預設值放在 `makeDeps`，其他測試檔不必改；`source` 的覆寫是合併，不會蓋掉新欄位。它提到的 `run.test.mjs` 不存在。預設用替身檔加上計算出的雜湊，不綁真正的產生器（Notes 7） |
 | C-7 | 採納 | `publish-fixture.mjs` 寫進 Notes 7 |
-| C-8 | 待裁示 | 成立，Notes 4c、4d 是比 L7 更嚴的讀法 |
+| C-8 | 待裁示 | 成立，Notes 4c、4d 是比 L7 更嚴的讀法（第 2 稿改列為 Q-B、第 25 列） |
 | C-9 | 採納 | 第 1、12 列寫明兩個首頁都要存在 |
 | C-10 | 採納 | Notes 8 |
 | C-11 | 不改 | 第 11 列的路徑與 specifier 清單本來就是寫死的字面值，沒有重算；行為由第 12 列驗證 |
@@ -203,6 +221,36 @@ Windows：這台機器跑不了 Windows，所以只有間接證據。`create-wxl
 | C-13 | 記錄 | 量級相同，不影響 D10；spec 的數字不改 |
 | C-14 | 採納 | 第 3 列改成先紅 |
 | C-15 | 採納 | 第 15 列標明只是防回歸 |
-| C-16 | 採納 | 先做版面檢查：Notes 4e，並在第 7 列加一個案例 |
+| C-16 | 採納 | 先做版面檢查：第 2 稿的 Notes 4b，並在第 7 列加一個案例 |
 
 處置時自己另外找到一項，challenger 沒有提到：`bin.test.mjs` 的 `distSnapshot` 會把 `dist/` 底下每個項目當檔案讀，多了 `dist/redirects/` 資料夾就會失敗（Notes 7）。
+
+### 2026-12-26 — master 的反例清單（M-1～M-11）與第 2 稿
+
+master 另派獨立審查者唯讀檢查 `59697cc`。每一項都先對照程式確認，再改計畫。列數由 23 變成 25：新增的第 24、25 列是把「待使用者決定」的案例從第 20、16 列拆出來，其餘改動都在原有的列裡。
+
+| # | 確認結果 | 處置 |
+|---|---|---|
+| M-1 | 成立：`pristineEntries` 沒有 `platform/`，對照組在 cycle 8 會轉紅 | Notes 7：從 fixture repository 讀出 `platform/` 的檔案加進去 |
+| M-2 | 成立：`writeRedirects` 現在就先做版面檢查；`redirectsFor` 在循環 1 之後也是 | 第 7 列改用「D24 檢查移到版面檢查之前」的 mutation，兩個函式各一次 |
+| M-3 | 成立；另外量到轉出語句去掉型別後原樣留下 | 第 14 列加兩種相對轉出 |
+| M-4 | 成立：原型量到指令對目錄印 `EISDIR` | 第 8 列加目錄案例 |
+| M-5 | 成立：刪掉首頁不影響 `generateRedirects` 的內容，只有版面檢查會丟錯 | 第 21 列加案例與 mutation |
+| M-6 | 成立：該測試斷言 `archive()` 恰好一次呼叫 | Notes 8：用工作樹的原始碼重算，在 X4 之後，不呼叫 `archive()` |
+| M-7 | TB1 的「both」兩種讀法都說得通 | 待使用者決定：第 24 列、Q-A，不定案 |
+| M-8 | 成立：兩個 `.gitignore` 的 `dist/` 都沒有開頭的 `/` | Notes 7：載入時建在暫存資料夾，不 commit |
+| M-9 | 成立：只有產生器被改壞時，舊的 argv 在紅燈階段會走到下載 | 第 19 列改用 control (d) 的 argv，紅燈停在 CW-E04 |
+| M-10 | 成立：`prepareDist` 一開始就刪掉整個 `dist/` | 第 11 列標成防回歸，並補 mutation |
+| M-11 | 成立：實測為 `EISDIR` 與 `ENOENT` | 第 5、9 列與 Notes 10 |
+
+### 2026-12-26 — master 定案的三項
+
+master session 依使用者的常設授權（2026-12-26 原話：「授權不變：所有建議我都同意，權限授權到 epic 0011 完成，每一項核准仍要列給我看。」）定案，並說明已列給使用者看。以下由 master 轉述，使用者沒有在本 session 直接回答：
+
+1. L8 的「import 失敗 → CW-E16」與 `loadRedirects()` 移到 T-0087。
+2. 0007 C09 補進「Overridden contracts」，並保留唯讀檔的寫入失敗測試。
+3. X8 的副本檢查排在 X7 之前。
+
+這三項寫成 spec 第 4.1 版的勘誤。T-0087 的票檔不在本票範圍，沒有改，需要由 master 補上 L8 的那一句。
+
+仍待使用者決定：Q-A（X8 是否比內容、是否包含 engine）、Q-B（X10 是否比 L7 更嚴），以及 D11、D12、D24 的確認。
