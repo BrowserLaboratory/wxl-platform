@@ -1,6 +1,7 @@
 # Spec 0011: Choosing the primary locale, and starting a translation
 
-Status: revision 4 (2026-12-26). Revision 4 records the user's choice for D10 and changes no rule.
+Status: revision 4.1 (2026-12-26). Revision 4 records the user's choice for D10 and changes no rule.
+Revision 4.1 holds three errata in `traceability.md` (L8, L9, 0007 C09); no other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
