@@ -2,7 +2,7 @@
 id: T-0084
 title: "The redirects generator gives the file for a given locale, refuses links, and ships in create-wxl"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -26,7 +26,7 @@ publish check covers them. What create-wxl creates does not change yet.
 
 ## Files
 
-`scripts/generate-redirects.ts`, `create-wxl/src/publish.mjs`, `create-wxl/src/run.mjs`, `create-wxl/bin/create-wxl.mjs`; tests: `redirects-generated.test.ts`, `create-challenge-run.test.ts`, `publish.test.mjs`, `run-preflight.test.mjs`, `create-wxl/test/helpers/deps.mjs`.
+`scripts/generate-redirects.ts`, `create-wxl/src/publish.mjs`, `create-wxl/src/run.mjs`, `create-wxl/bin/create-wxl.mjs`; tests: `redirects-generated.test.ts`, `create-challenge-run.test.ts`, `publish.test.mjs`, `run-preflight.test.mjs`, `create-wxl/test/helpers/deps.mjs`; and, found by the test plan, `bin.test.mjs` and `helpers/publish-fixture.mjs`.
 
 **Shares files with:** T-0087 (`run.mjs`, `helpers/deps.mjs`): ordered by `blocked_by`. None with T-0085, so the two can run at the same time.
 
@@ -34,10 +34,10 @@ publish check covers them. What create-wxl creates does not change yet.
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-5: L1 (closed by T-0087)
-- [ ] AC-6: L6–L9 (closed here)
-- [ ] AC-18: L13 (closed here)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] AC-5: L1 (closed by T-0087)
+- [x] AC-6: L6–L9 (closed here; L8's failing import is T-0087's)
+- [x] AC-18: L13 (closed here)
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -158,6 +158,265 @@ Inside a cycle each case is still one test, then its code.
     directory, so a link to a folder gives `EISDIR` and a dangling one `ENOENT` (measured). Rows 5 and
     9 therefore check the link with `lstat` and `readlink` and read the target at its own path; they
     do not call `snapshot()` on a tree that holds a link.
+
+## Coverage report (stage 5)
+
+Written 2026-12-27 at `667532a`. No coverage provider is installed (OQ-009; the user's answer of
+2026-12-27 keeps "not measured" with red and mutation records).
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0010-S24, `redirectsFor`, `writeRedirects`, the command | `redirects-generated.test.ts`: 8 tests for L1 and D11, 24 for L13 | not measured | AC-5 (L1), AC-18 | a link put in place between the check and the write; the links on Windows, which row 13 covers for `platform/public` only |
+| 0007-S4, `create:challenge` | `create-challenge-run.test.ts`: 3 tests for L13, 1 for the write failure (C09) | not measured | AC-18 | the write failure on Windows and as root |
+| 0005-S2, `prepareDist` | `publish.test.mjs`: 13 tests for L6, 21 for L6's walk and L7 | not measured | AC-6 | — |
+| 0005-S2, `checkPublish` | `publish.test.mjs`: 8 tests for X8, 5 for X7, and the tests of a good release | not measured | AC-6 | the real release archive: stage 8 |
+| 0005-S1, `run` | `run-preflight.test.mjs`: 13 tests for L8 | not measured | AC-6 | CW-E16 (T-0087) |
+| 0005-S1, the `bin` | `bin.test.mjs`: 4 tests for L8 | not measured | AC-6 | — |
+
+Suites: `pnpm --dir create-wxl test` on Node 24.22.3 (JSON reporter): 46 files, 1298 passed, 0 failed,
+2 skipped (both existed before: a Windows-only case and a case-insensitive file system). On Node
+22.22.3 the three changed create-wxl files give 238 passed, and the three redirects and
+create-challenge files 280 passed. On Node 24 the latter with `tests/pre-commit-sh.test.ts` give 542
+passed. The full root suite is in the stage 8 record.
+
+### Red, then green
+
+The commits are on this branch, one per cycle. **Deviation from `/tdd`:** inside a cycle, the cases of
+one table row were written together and run red together, not one test at a time.
+
+| Cycle | Red on | Green in |
+|---|---|---|
+| 1 | row 1: 4 failed, `redirectsFor is not a function`; row 3: 2 failed, nothing thrown | `531b908` |
+| 2 | rows 4, 5: 10 failed (written through, or `EISDIR`'s text) | `f7b25fd` |
+| 3 | rows 7–9: 11 failed; row 8's directory case was green already, from cycle 2 | `0aa8211` |
+| 4 | rows 11, 12: 12 failed, no `dist/redirects/` | `49b1182` |
+| 5 | rows 16, 25: 13 failed; then 2 more, added because the first version let an import with a comment in its braces through | `59ad5a9` |
+| 6 | rows 17–19: 17 failed; the `bin` cases stopped at CW-E04, without a download | `46cc950` |
+| 7 | rows 20, 24: 8 failed, no error | `7c45b7e` |
+| 8 | rows 21, 22: 5 failed, no error; with the code, the symbolic-link test's control failed as M-1 foresaw, and was given a platform tree | `667532a` |
+| 9 | no code: the suites above | — |
+
+### Mutations
+
+Each was applied with Python to the file named, the change confirmed, the tests run, and the file
+restored byte for byte. `!` lines are the first error texts. Two entries are not evidence: "makes the
+folder" failed for want of an import and was redone, and "default's error caught, comparison skipped"
+survived because the loop over every locale still throws for the default, so the behaviour is the same;
+the entry after it removes that too and fails. "Only with setup" made existing `bin` tests reach for the
+network with the fixture's commit; it changed nothing there.
+
+```text
+c1 r1 reads range.json | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  3 failed | 5 passed | 135 skipped (143) | restored=True
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for en, with range.json absent, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for en, with range.json naming zh-TW, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for zh-TW, with range.json naming en, gives what generateRedirects gives once range.json names it
+c1 r2 writes the file | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 7 passed | 135 skipped (143) | restored=True
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: nothing is written, with _redirects holding other bytes
+c1 r2 makes the folder | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  7 failed | 1 passed | 135 skipped (143) | restored=True
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > D11: the layout is checked for the given locale, not the recorded one
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for en, with range.json absent, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for en, with range.json naming zh-TW, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for zh-TW, with range.json absent, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: for zh-TW, with range.json naming en, gives what generateRedirects gives once range.json names it
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: nothing is written, with _redirects holding other bytes
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > L1: nothing is written, with platform/public/ missing
+c1 r3 recorded locale | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 7 passed | 135 skipped (143) | restored=True
+    FAIL  tests/unit/site/redirects-generated.test.ts > redirectsFor (0010-S24; spec 0011 L1, D11) > D11: the layout is checked for the given locale, not the recorded one
+c1 r2 makes the folder (redo) | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 7 passed | 135 skipped (143) | restored=True
+    redirectsFor (0010-S24; spec 0011 L1, D11) > L1: nothing is written, with platform/public/ missing
+    ! AssertionError: expected [ …(29) ] to deeply equal [ …(28) ]
+c2 r4/r5 stat | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  7 failed | 188 passed (195) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a link to a file outside platform/
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a relative link to a file beside it
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a link to a file outside platform/
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a relative link to a file beside it
+    run: _redirects is not a regular file (0011 L13, D24) > a link: status 2, W1 with the refusal, the target unchanged
+    ! AssertionError: expected +0 to be 2 // Object.is equality
+    ! AssertionError: expected function to throw an error, but it didn't
+c2 r4 existsSync first | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  2 failed | 193 passed (195) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a dangling link
+    ! AssertionError: expected function to throw an error, but it didn't
+c2 r6 swallow write error | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 43 passed (44) | restored=True
+    run: _redirects cannot be written > ends with status 2 and W1 carrying the write error
+    ! AssertionError: expected +0 to be 2 // Object.is equality
+c3 r7/r9 check only _redirects | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  11 failed | 201 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > platform/public a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > platform/public a link to a folder that holds _redirects
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > platform/public a link to an empty folder
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > platform/public a regular file
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > the redirects:generate command > platform/public a dangling link: exit 1 with the refusal
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > the redirects:generate command > platform/public a link: exit 1 with the refusal
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > platform/public a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > platform/public a link to a folder that holds _redirects
+    (+3)
+    ! AssertionError: expected '' to be 'redirects: platform/public is not a d…' // Object.is equality
+    ! AssertionError: expected 'ENOENT: no such file or directory, op…' to be 'redirects: platform/public is not a d…' // Object.is equality
+    ! AssertionError: expected +0 to be 2 // Object.is equality
+c3 r7 D24 before layout, writeRedirects | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 211 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > the layout check speaks first: a stray page and a linked platform/public give
+    ! AssertionError: expected [Function] to throw error matching /^PL-E08:/ but got 'redirects: platform/public is not a d…'
+c3 r7 D24 before layout, redirectsFor | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 211 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > the layout check speaks first: a stray page and a linked platform/public give P
+    ! AssertionError: expected [Function] to throw error matching /^PL-E08:/ but got 'redirects: platform/public is not a d…'
+c3 r8 command asks existsSync | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 211 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > the redirects:generate command > platform/public a dangling link: exit 1 with the refusal
+    ! AssertionError: expected 'platform/public not found under /var/…' to be 'redirects: platform/public is not a d…' // Object.is equality
+c3 r8 no _redirects check | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  12 failed | 200 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a directory
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a link to a file outside platform/
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > redirectsFor > _redirects a relative link to a file beside it
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > the redirects:generate command > _redirects a directory: exit 1 with the refusal
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > the redirects:generate command > _redirects a link: exit 1 with the refusal
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a dangling link
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > writeRedirects > _redirects a directory
+    (+4)
+    ! AssertionError: expected '' to be 'redirects: platform/public/_redirects…' // Object.is equality
+    ! AssertionError: expected 'EISDIR: illegal operation on a direct…' to be 'redirects: platform/public/_redirects…' // Object.is equality
+    ! AssertionError: expected 'Error: platform/public/_redirects was…' to contain 'redirects: platform/public/_redirects…'
+c3 r10 check in generateFor | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 211 passed (212) | restored=True
+    _redirects is never written through a link (0010-S24; spec 0011 L13, D24) > generateRedirects, which writes nothing, still gives the text beside a link (the hook and the 
+    ! Error: redirects: platform/public/_redirects is not a regular file
+c4 r11 replace every .ts' | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 20 passed | 72 skipped (93) | restored=True
+    prepareDist: the redirects generator (spec 0011 L6) > scripts/generate-redirects.mjs is its source, type-stripped, with only its relative imports renamed
+    ! AssertionError: expected '/**\n * generate-redirects.ts\n *\n *…' to be '/**\n * generate-redirects.ts\n *\n *…' // Object.is equality
+c4 r11 stale file kept | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  3 failed | 18 passed | 72 skipped (93) | restored=True
+    prepareDist > throws D1 having removed dist/ and LICENSE first
+    prepareDist > writes source.json, an importable fork-init.mjs and LICENSE, clearing stale dist first
+    prepareDist: the redirects generator (spec 0011 L6) > writes exactly the generator and the modules it reaches, a stale file gone
+    ! AssertionError: expected [ …(8) ] to deeply equal [ …(7) ]
+    ! AssertionError: promise resolved "Buffer[ 115, 116, 97, 108, 101 ]" instead of rejecting
+    ! AssertionError: promise resolved "Stats{ dev: 16777233, …(13) }" instead of rejecting
+c4 r12 one specifier left .ts | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  6 failed | 15 passed | 72 skipped (93) | restored=True
+    prepareDist: the redirects generator (spec 0011 L6) > .vitepress/primary-locale.mjs is its source, type-stripped, with only its relative imports renamed
+    prepareDist: the redirects generator (spec 0011 L6) > .vitepress/source-layout.mjs is its source, type-stripped, with only its relative imports renamed
+    prepareDist: the redirects generator (spec 0011 L6) > scripts/generate-redirects.mjs is its source, type-stripped, with only its relative imports renamed
+    prepareDist: the redirects generator (spec 0011 L6) > the copy refuses a linked platform/public (L13, D24)
+    prepareDist: the redirects generator (spec 0011 L6) > the copy runs under plain node and gives the real generator's text for en
+    prepareDist: the redirects generator (spec 0011 L6) > the copy runs under plain node and gives the real generator's text for zh-TW
+    ! AssertionError: expected '/**\n * generate-redirects.ts\n *\n *…' to be '/**\n * generate-redirects.ts\n *\n *…' // Object.is equality
+    ! AssertionError: expected '// Primary locale (seam 0010-S1; D2, …' to be '// Primary locale (seam 0010-S1; D2, …' // Object.is equality
+    ! AssertionError: expected '// The layout check (seam 0010-S2): `…' to be '// The layout check (seam 0010-S2): `…' // Object.is equality
+c4 r13 stat | scripts/generate-redirects.ts | changed=True | exit=1 | Tests  1 failed | 20 passed | 72 skipped (93) | restored=True
+    prepareDist: the redirects generator (spec 0011 L6) > the copy refuses a linked platform/public (L13, D24)
+    ! AssertionError: expected '' to be 'redirects: platform/public is not a d…' // Object.is equality
+c4 r14 re-exports ignored | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  2 failed | 19 passed | 72 skipped (93) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > a re-export by name packs the module and is renamed
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > a re-export of everything packs the module and is renamed
+    ! AssertionError: expected [ …(7) ] to deeply equal [ …(8) ]
+c4 r15 files narrowed (fixture copies this manifest) | create-wxl/package.json | changed=True | exit=1 | Tests  1 failed | 20 passed | 72 skipped (93) | restored=True
+    prepareDist: the redirects generator (spec 0011 L6) > npm pack lists every copy, the dot-folder ones included
+    ! AssertionError: expected [ 'LICENSE', …(2) ] to deeply equal ArrayContaining{…}
+c5 r16 files written before the walk | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  15 failed | 23 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a built-in module without node:; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a dynamic import of a built-in module; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a dynamic import of a package; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a package other than yaml; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a re-export of a package; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a re-export the walk cannot read; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a relative .js file; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a relative .ts file outside the repository, though it exists; no dist/ is left
+    (+7)
+    ! AssertionError: promise resolved "Stats{ dev: 16777233, …(13) }" instead of rejecting
+c4 r14/c5 r16 walk unstripped source | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  2 failed | 36 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > an import type of a module adds nothing
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > an import type of a package is not an import
+    ! AssertionError: expected [ …(8) ] to deeply equal [ …(7) ]
+    ! Error: ENOENT: no such file or directory, open '/private/var/folders/z3/gp_vxt9j4vv4gmf09pmkprvr0000gn/T/create-wxl-publish-BhEvHN/tar.ts'
+c5 r25 existence not checked | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 37 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a relative .ts file that does not exist; no dist/ is left
+    ! AssertionError: expected Error: ENOENT: no such file or directory,… { …(4) } to be an instance of PublishError
+c5 r25 repository boundary not checked | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 37 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a relative .ts file outside the repository, though it exists; no dist/ is left
+    ! AssertionError: expected undefined to be an instance of PublishError
+c5 r25 dynamic import allowed | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  2 failed | 36 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a dynamic import of a built-in module; no dist/ is left
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a dynamic import of a package; no dist/ is left
+    ! AssertionError: expected undefined to be an instance of PublishError
+c5 r16 yaml subpath allowed | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 37 passed | 72 skipped (110) | restored=True
+    prepareDist: the redirects generator's imports (spec 0011 L6, L7) > X10: a subpath of yaml; no dist/ is left
+    ! AssertionError: expected undefined to be an instance of PublishError
+c6 r17 only the generator checked | create-wxl/src/run.mjs | changed=True | exit=1 | Tests  3 failed | 112 passed (115) | restored=True
+    the redirects generator's copies (spec 0011 L8) > a hash that is not a string -> CW-E13, exit 1, nothing written
+    the redirects generator's copies (spec 0011 L8) > another module altered -> CW-E13, exit 1, nothing written
+    the redirects generator's copies (spec 0011 L8) > another module missing -> CW-E13, exit 1, nothing written
+    ! AssertionError: expected 'Next: cd range\nNext: pnpm install, t…' to be '' // Object.is equality
+c6 r17 no required entry | create-wxl/src/run.mjs | changed=True | exit=1 | Tests  3 failed | 112 passed (115) | restored=True
+    the redirects generator's copies (spec 0011 L8) > redirectsFiles an array -> CW-E13, exit 1, nothing written
+    the redirects generator's copies (spec 0011 L8) > redirectsFiles empty -> CW-E13, exit 1, nothing written
+    the redirects generator's copies (spec 0011 L8) > redirectsFiles without the generator -> CW-E13, exit 1, nothing written
+    ! AssertionError: expected 'Next: cd range\nNext: pnpm install, t…' to be '' // Object.is equality
+c6 r18 not for upgrade | create-wxl/src/run.mjs | changed=True | exit=1 | Tests  1 failed | 114 passed (115) | restored=True
+    the redirects generator's copies (spec 0011 L8) > upgrade checks them too
+    ! AssertionError: expected 'CW-E14: an unexpected error happened:…' to be 'CW-E13: the create-wxl package is bro…' // Object.is equality
+c6 r18 only with setup | create-wxl/src/run.mjs | changed=True | exit=1 | Tests  27 failed | 88 passed (115) | restored=True
+    bin > control (f): dist/ removed entirely, LANG=zh_TW.UTF-8 with --lang en still prints CW-E13 in zh-TW
+    bin > control (f): dist/fork-init.mjs has a syntax error, LANG=zh_TW.UTF-8 with --lang en still prints CW-E13 in zh-TW
+    bin > dist/ removed entirely (LANG=en_US) -> CW-E13
+    bin > dist/ removed entirely (LANG=zh_TW.UTF-8) -> CW-E13
+    bin > dist/fork-init.mjs altered (hash mismatch, via run step 2) (LANG=en_US) -> CW-E13
+    bin > dist/fork-init.mjs altered (hash mismatch, via run step 2) (LANG=zh_TW.UTF-8) -> CW-E13
+    bin > dist/fork-init.mjs has a syntax error (import fails, bin's own catch) (LANG=en_US) -> CW-E13
+    bin > dist/fork-init.mjs has a syntax error (import fails, bin's own catch) (LANG=zh_TW.UTF-8) -> CW-E13
+    (+19)
+    ! AssertionError: expected 'CW-E07: downloading "https://codeload…' to be 'CW-E13: the create-wxl package is bro…' // Object.is equality
+    ! AssertionError: expected 'CW-E07：下載 "https://codeload.github.co…' to be 'CW-E13：套件已損壞，請改用 npm create wxl@lates…' // Object.is equality
+    ! AssertionError: expected 'CW-E08: the archive broke entry rule …' to match /^CW-E13/m
+c6 r19 bin loads the copy beside the engine | create-wxl/bin/create-wxl.mjs | changed=True | exit=1 | Tests  2 failed | 113 passed (115) | restored=True
+    bin > the redirects generator's copy altered, saying so when it is loaded (LANG=en_US) -> CW-E13, and it is not loaded
+    bin > the redirects generator's copy altered, saying so when it is loaded (LANG=zh_TW.UTF-8) -> CW-E13, and it is not loaded
+    ! AssertionError: expected 'LOADEDCW-E13: the create-wxl package …' to be 'CW-E13: the create-wxl package is bro…' // Object.is equality
+    ! AssertionError: expected 'LOADEDCW-E13：套件已損壞，請改用 npm create wxl…' to be 'CW-E13：套件已損壞，請改用 npm create wxl@lates…' // Object.is equality
+c6 r19 bin gives no packageDir | create-wxl/bin/create-wxl.mjs | changed=True | exit=1 | Tests  5 failed | 110 passed (115) | restored=True
+    bin > control (d): dist/ intact, target an existing file -> CW-E04, not CW-E13, no network
+    bin > the redirects generator's copy altered, saying so when it is loaded (LANG=en_US) -> CW-E13, and it is not loaded
+    bin > the redirects generator's copy altered, saying so when it is loaded (LANG=zh_TW.UTF-8) -> CW-E13, and it is not loaded
+    bin > the redirects generator's copy missing (LANG=en_US) -> CW-E13, and it is not loaded
+    bin > the redirects generator's copy missing (LANG=zh_TW.UTF-8) -> CW-E13, and it is not loaded
+    ! AssertionError: expected 'CW-E14: an unexpected error happened:…' to be 'CW-E13: the create-wxl package is bro…' // Object.is equality
+    ! AssertionError: expected 'CW-E14：發生未預期的錯誤："The \"path\" argumen…' to be 'CW-E13：套件已損壞，請改用 npm create wxl@lates…' // Object.is equality
+    ! AssertionError: expected false to be true // Object.is equality
+c7 r20/r24 record only | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  3 failed | 115 passed (118) | restored=True
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a copy altered and its hash updated to match
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a file and its entry both missing
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a file more, recorded
+    ! AssertionError: expected undefined to deeply equal [ 'X8' ]
+c7 r20 files not listed | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 117 passed (118) | restored=True
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a file more than the record
+    ! AssertionError: expected undefined to deeply equal [ 'X8' ]
+c7 r20 copies not read | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  2 failed | 116 passed (118) | restored=True
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a copy altered
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > the generator altered so that it throws when loaded
+    ! AssertionError: expected undefined to deeply equal [ 'X8' ]
+c8 r21 default's error caught, comparison skipped | create-wxl/src/publish.mjs | changed=True | exit=0 | Tests  123 passed (123) | restored=True
+c8 r21 idem, and the loop skips the default | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 122 passed (123) | restored=True
+    checkPublish X7: the release's _redirects (spec 0011 L9, D12) > the default locale's home page missing
+    ! AssertionError: expected undefined to deeply equal [ 'X7' ]
+c8 r22 default only | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  1 failed | 122 passed (123) | restored=True
+    checkPublish X7: the release's _redirects (spec 0011 L9, D12) > another listed locale's home page missing
+    ! AssertionError: expected undefined to deeply equal [ 'X7' ]
+c9 r23 compared with en | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  44 failed | 79 passed (123) | restored=True
+    checkPublish > calls archive() with the already-resolved commit and name, not a second derivation
+    checkPublish > fails naming X7 (a symbolic link entry, with the P1-P4 files otherwise present)
+    checkPublish > fails naming X8 (LICENSE gains a character)
+    checkPublish > fails naming X8 (dist/fork-init.mjs altered after the fact)
+    checkPublish > fails naming X8 (dist/source.json commit changed)
+    checkPublish > fails naming X8 when the package LICENSE is missing
+    checkPublish > passes when X1-X9 all hold (annotated tag)
+    checkPublish > passes when X1-X9 all hold (lightweight tag)
+    (+36)
+    ! AssertionError: expected [ 'X7' ] to deeply equal [ 'X8' ]
+    ! AssertionError: expected [ 'X7' ] to deeply equal [ 'X9' ]
+    ! AssertionError: promise rejected "PublishError: X7 (the release's git archi… { checks: [ '…' ] }" instead of resolving
+c7 r20 X8's part after X7 | create-wxl/src/publish.mjs | changed=True | exit=1 | Tests  3 failed | 120 passed (123) | restored=True
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a copy missing
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > a file and its entry both missing
+    checkPublish X8: the redirects generator's copies (spec 0011 L9) > the generator altered so that it throws when loaded
+    ! AssertionError: expected [ 'X7' ] to deeply equal [ 'X8' ]
+```
 
 ## 給使用者（zh-TW）
 
