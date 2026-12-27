@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { writeRedirects } from './generate-redirects.ts'
 import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
 import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
+import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
+import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 
 export const SKELETON_NOTE: Record<Locale, string> = {
   en: "> TODO: This page is not translated yet; the text below is the primary locale's. Translate the title, the description and the body, then delete this paragraph.",
@@ -63,7 +65,22 @@ export function run(argv: string[], deps: RunDeps): number {
   }
   const { slug, locale } = args
 
-  const primary = readPrimaryLocale(join(root, 'range.json'))
+  let primary: Locale
+  try {
+    primary = readPrimaryLocale(join(root, 'range.json'))
+    checkSourceLayout(join(root, 'platform'), primary)
+  } catch (e) {
+    const { message } = e as Error
+    err(e instanceof SiteLayoutError ? `${message}\n` : `Error: ${message}\n`)
+    return 1
+  }
+
+  const refuse = (reason: string): number => {
+    err(`Error: ${reason}\n`)
+    return 1
+  }
+  if (locale === primary) return refuse(`${locale} is this range's primary locale; its brief is not a translation.`)
+
   const source = readFileSync(join(root, `platform/${primary}/challenge/${slug}/index.md`))
   const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
 

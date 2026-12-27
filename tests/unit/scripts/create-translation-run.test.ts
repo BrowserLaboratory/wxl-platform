@@ -363,18 +363,28 @@ interface Refusal {
   err: string | ((root: string) => string)
   /** Links and other things a tree of files cannot say; runs before the first snapshot. */
   prepare?: (root: string) => void
+  /** A path that becomes a link to a folder, or a file with a good brief, outside the root. */
+  link?: [path: string, to: 'folder' | 'file']
   /** A path whose mode is changed for the run only, and that mode. */
   mode?: [path: string, mode: number]
   skip?: boolean
 }
 
-/** Status 1, nothing on stdout, exactly `err` on stderr, and nothing written (NW). */
+/** Status 1, nothing on stdout, exactly `err` on stderr, and nothing written (NW), behind a link either. */
 function refuses(name: string, c: Refusal): void {
-  it.skipIf(c.skip === true || (c.mode !== undefined && NO_MODES))(name, () => {
+  it.skipIf(c.skip === true || (c.mode !== undefined && NO_MODES) || (c.link !== undefined && NO_LINKS))(name, () => {
     const P = c.P ?? 'zh-TW'
     const root = makeRoot(P, c.tree)
     c.prepare?.(root)
+    const outside = tempDir()
+    put(outside, { 'folder/kept.txt': 'kept\n', file: HEAD + BODY })
+    if (c.link !== undefined) {
+      const at = join(root, c.link[0])
+      mkdirSync(dirname(at), { recursive: true })
+      symlinkSync(join(outside, c.link[1]), at)
+    }
     const before = snapshot(root)
+    const outsideBefore = snapshot(outside)
     const restricted = c.mode === undefined ? undefined : join(root, c.mode[0])
     const normal = restricted === undefined ? 0 : lstatSync(restricted).mode & 0o777
     let outcome: Outcome
@@ -388,6 +398,7 @@ function refuses(name: string, c: Refusal): void {
     }
     expect(outcome).toEqual({ status: 1, out: '', err })
     expect(snapshot(root)).toEqual(before)
+    expect(snapshot(outside)).toEqual(outsideBefore)
   })
 }
 
@@ -522,4 +533,178 @@ it('D15 (33): the codes in the usage line and in reason 3 come from the locale l
     vi.doUnmock('../../../.vitepress/locales')
     vi.resetModules()
   }
+})
+
+// ─── Rows 12–14: range.json, the layout, the primary locale (T1, T12) ───────
+
+refuses('T1 (12): reason 4: range.json is a folder', {
+  tree: { 'range.json': null },
+  err: 'PL-E01: range.json is not a regular file; the build reads "primaryLocale" from range.json at the repository root and does not follow a symbolic link.\n',
+})
+
+refuses('T1 (12): reason 4: range.json is a link', {
+  link: ['range.json', 'file'],
+  err: 'PL-E01: range.json is not a regular file; the build reads "primaryLocale" from range.json at the repository root and does not follow a symbolic link.\n',
+})
+
+refuses('T1 (12): reason 4: range.json cannot be read', {
+  tree: { 'range.json': '{}' },
+  mode: ['range.json', 0o000],
+  err: 'PL-E02: range.json could not be read (EACCES).\n',
+})
+
+refuses('T1 (12): reason 4: range.json: not JSON', {
+  tree: { 'range.json': '{' },
+  err: 'PL-E03: range.json is not valid JSON.\n',
+})
+
+refuses('T1 (12): reason 4: range.json: not an object', {
+  tree: { 'range.json': '[]' },
+  err: 'PL-E04: range.json does not hold a JSON object.\n',
+})
+
+refuses('T1 (12): reason 4: range.json: a primaryLocale that is not a string', {
+  tree: { 'range.json': '{"primaryLocale":7}' },
+  err: 'PL-E05: "primaryLocale" in range.json is not a string: 7.\n',
+})
+
+refuses('T1 (12): reason 4: range.json: a primaryLocale that is not listed', {
+  tree: { 'range.json': '{"primaryLocale":"ja"}' },
+  err: 'PL-E06: "primaryLocale" in range.json is "ja", which is not on the locale list: en, zh-TW.\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: the target folder is a link', {
+  link: ['platform/en/challenge/sample', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/en/challenge/sample"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: the challenge folder of the target locale is a link', {
+  tree: { [briefOf('en', 'other')]: undefined },
+  prepare: (root) => rmSync(join(root, 'platform/en/challenge'), { recursive: true, force: true }),
+  link: ['platform/en/challenge', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/en/challenge"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: the folder of the target locale is a link', {
+  tree: { [briefOf('en', 'other')]: undefined, 'platform/en/index.md': undefined },
+  prepare: (root) => rmSync(join(root, 'platform/en'), { recursive: true, force: true }),
+  link: ['platform/en', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/en"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: the primary brief is a link', {
+  tree: { [briefOf('zh-TW')]: undefined },
+  link: ['platform/zh-TW/challenge/sample/index.md', 'file'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/zh-TW/challenge/sample/index.md"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: a page outside the locale folders', {
+  tree: { 'platform/guide.md': '# Guide\n' },
+  err: 'PL-E08: these pages are outside the locale folders. Every page lives in platform/<locale>/ for a locale on the locale list (en, zh-TW); a range on the old layout moves its pages as README.en.md describes in "Moving to the locale folders" (README.md: 「搬到語系資料夾」):\n' +
+    '  "platform/guide.md"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: an entry named like a locale', {
+  tree: { 'platform/en/en': null },
+  err: 'PL-E09: these entries of a locale folder are named like a locale on the locale list (en, zh-TW); their URLs would collide with that locale\'s prefix:\n' +
+    '  "platform/en/en/"\n',
+})
+
+refuses('T1 (12): P = zh-TW: reason 4: no home page for the primary locale', {
+  tree: { 'platform/zh-TW/index.md': undefined },
+  err: 'PL-E10: the primary locale zh-TW has no home page: "platform/zh-TW/index.md" is missing.\n',
+})
+
+refuses('T1 (12): P = en: reason 4: the target folder is a link', {
+  P: 'en',
+  link: ['platform/zh-TW/challenge/sample', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/zh-TW/challenge/sample"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: the challenge folder of the target locale is a link', {
+  P: 'en',
+  tree: { [briefOf('zh-TW', 'other')]: undefined },
+  prepare: (root) => rmSync(join(root, 'platform/zh-TW/challenge'), { recursive: true, force: true }),
+  link: ['platform/zh-TW/challenge', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/zh-TW/challenge"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: the folder of the target locale is a link', {
+  P: 'en',
+  tree: { [briefOf('zh-TW', 'other')]: undefined, 'platform/zh-TW/index.md': undefined },
+  prepare: (root) => rmSync(join(root, 'platform/zh-TW'), { recursive: true, force: true }),
+  link: ['platform/zh-TW', 'folder'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/zh-TW"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: the primary brief is a link', {
+  P: 'en',
+  tree: { [briefOf('en')]: undefined },
+  link: ['platform/en/challenge/sample/index.md', 'file'],
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/en/challenge/sample/index.md"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: a page outside the locale folders', {
+  P: 'en',
+  tree: { 'platform/guide.md': '# Guide\n' },
+  err: 'PL-E08: these pages are outside the locale folders. Every page lives in platform/<locale>/ for a locale on the locale list (en, zh-TW); a range on the old layout moves its pages as README.en.md describes in "Moving to the locale folders" (README.md: 「搬到語系資料夾」):\n' +
+    '  "platform/guide.md"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: an entry named like a locale', {
+  P: 'en',
+  tree: { 'platform/zh-TW/en': null },
+  err: 'PL-E09: these entries of a locale folder are named like a locale on the locale list (en, zh-TW); their URLs would collide with that locale\'s prefix:\n' +
+    '  "platform/zh-TW/en/"\n',
+})
+
+refuses('T1 (12): P = en: reason 4: no home page for the primary locale', {
+  P: 'en',
+  tree: { 'platform/en/index.md': undefined },
+  err: 'PL-E10: the primary locale en has no home page: "platform/en/index.md" is missing.\n',
+})
+
+refuses('T1 (13): reason 4: no platform/', {
+  prepare: (root) => rmSync(join(root, 'platform'), { recursive: true }),
+  err: (root) => `Error: ${messageOf(() => lstatSync(join(root, 'platform')))}\n`,
+})
+
+refuses('T1 (13): reason 4: platform is a file', {
+  prepare: (root) => {
+    rmSync(join(root, 'platform'), { recursive: true })
+    writeFileSync(join(root, 'platform'), 'a file\n')
+  },
+  err: (root) => `Error: ${messageOf(() => readdirSync(join(root, 'platform'), { withFileTypes: true }))}\n`,
+})
+
+refuses('T1 (13): reason 4: a folder below platform/ cannot be read', {
+  tree: { 'platform/en/shut': null },
+  mode: ['platform/en/shut', 0o000],
+  err: (root) => `Error: ${messageOf(() => readdirSync(join(root, 'platform/en/shut'), { withFileTypes: true }))}\n`,
+})
+
+refuses('T1 (14): P = zh-TW: reason 5: --locale zh-TW', {
+  argv: argvFor('zh-TW'),
+  err: "Error: zh-TW is this range's primary locale; its brief is not a translation.\n",
+})
+
+refuses('T1 (14): P = en: reason 5: --locale en', {
+  P: 'en',
+  argv: argvFor('en'),
+  err: "Error: en is this range's primary locale; its brief is not a translation.\n",
+})
+
+refuses('T12 (14): a range changed from zh-TW to en: --locale en', {
+  P: 'en',
+  tree: { [briefOf('en')]: undefined, [briefOf('zh-TW')]: HEAD + BODY },
+  argv: argvFor('en'),
+  err: "Error: en is this range's primary locale; its brief is not a translation.\n",
 })
