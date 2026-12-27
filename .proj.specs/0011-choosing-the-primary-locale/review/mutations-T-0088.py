@@ -82,7 +82,7 @@ BEATS = """      if (args.primaryLocale !== undefined && args.siteName !== undef
 ONLY_READ = """      if (args.primaryLocale !== undefined || args.siteName !== undefined) {
         const record = readRangeJson(abs(RANGE_JSON_REL))
 """
-OLD = '        if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined) {\n'
+OLD = '        if (legacyHome) {\n'
 # Tests of create-wxl's own suite, which runs this engine.
 PUBLISH = ['publish', '-t', 'an importable fork-init']
 CREATE = ['engine-apply', '-t', 'W17']
@@ -151,20 +151,20 @@ M = {
     'MB4': ('a skipped page named in a warning', [(CONTINUE, CONTINUE.replace('continue //', '{ warnings.push(`${file} is missing`); continue } //'))], ['H2: by record', 'H3: by record']),
     'MB5': ("a missing translation's page created", [(CONTINUE, CONTINUE.replace('continue //', '{ homeWrites.push({ file, next: "---\\n---\\n", raw: "" }); continue } //'))], ['H2: by record', 'H3: by record']),
     'MB6': ("an unusable translation's page skipped", [("          if (candidates.length !== 1) {\n            return treeError(`A7:", "          if (candidates.length !== 1 && locale !== primary) continue\n          if (candidates.length !== 1) {\n            return treeError(`A7:")], ["H5: a translation's page is broken"]),
-    'MB7': ("the old layout only when the primary page is missing", [(OLD, OLD.replace('!== undefined) {', "!== undefined && !existsSync(abs(`platform/${primary}/index.md`))) {"))], ['H6: with both locale pages']),
+    'MB7': ("the old layout only when the primary page is missing", [(OLD, "        if (legacyHome && !existsSync(abs(`platform/${primary}/index.md`))) {\n")], ['H6: with both locale pages']),
     'MB8': ('the old layout refused in every run', [("      // ── A7 (home-page hero name), whenever", "      if (existsSync(abs('platform/index.md'))) return treeError('A7: platform/index.md is outside')\n      // ── A7 (home-page hero name), whenever")], ['H8: neither flag: the old layout']),
     'MB9': ('an unusable record taken as the default', [(ONLY_READ, ONLY_READ.replace('readRangeJson(abs(RANGE_JSON_REL))', "(() => { try { return readRangeJson(abs(RANGE_JSON_REL)) } catch { return null } })()"))], ['H7: not JSON', 'H7: a folder']),
     'MB10': ('an unlisted recorded value taken as the default', [("  if (!isListed(value.primaryLocale)) throw new RangeJsonError(", "  if (!isListed(value.primaryLocale)) return DEFAULT_PRIMARY_LOCALE\n  if (value === null) throw new RangeJsonError(")], ['H7: a recorded number', 'H7: recorded: fr']),
-    'MB11': ('range.json read in every run', [(ONLY_READ, ONLY_READ.replace('if (args.primaryLocale !== undefined || args.siteName !== undefined) {', '{'))], ['H8: neither flag: range.json']),
+    'MB11': ('range.json read in every run', [(ONLY_READ, ONLY_READ.replace('if (args.primaryLocale !== undefined || args.siteName !== undefined) {', '{'))], ['H8: neither flag: range.json does']),
     'MB12': ('A11 before A7', moved('      // ── A11 (`_redirects`', "      // The config's final content: read byte-preserving", '      // ── A7 (home-page hero name), whenever'), ['H4: en by flag, not A11', 'order: the old layout before A11']),
     'MB13': ('existsSync for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (existsSync(abs(file)))')], ["H5: a home page's folder may not be searched: zh-TW", "H5: a home page's folder may not be searched: en"]),
-    'MB14': ('existsSync for platform/index.md', [('if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined)', 'if (existsSync(abs(LEGACY_HOME_REL)))')], ['H6: a dangling link']),
+    'MB14': ('existsSync for platform/index.md', [('legacyHome = lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined', 'legacyHome = existsSync(abs(LEGACY_HOME_REL))')], ['H6: a dangling link']),
     'MB15': ("A10's fourth case whenever --site-name is given", [('          ' + EDITED, '          if (args.siteName !== undefined) recordedPrimaryLocale(record)\n          ' + EDITED)], ['D6, D9: both flags: an unlisted record is repaired']),
     'MB16': ('A10 before A6', moved('      // ── A10 (`range.json`, spec 0011 D6-D7, D9)', '      // ── A7 (home-page hero name), whenever', '      // ── A6 (site title), whenever'), ['order: A6 before A10']),
     'MB17': ('the old layout after "is missing"', lambda t: (lambda part: t.replace(part, '').replace("      // ── A8 (range address): --origin, or derived", '      if (args.siteName !== undefined) {\n' + part + "      }\n      // ── A8 (range address): --origin, or derived"))(block(t, '        // D25: said by name', '        const newNameLiteral')), ['order: the old layout before a missing home page', 'H6: alone']),
     'MB18': ('the old layout after A8', lambda t: (lambda part: t.replace(part, '').replace("      // ── A11 (`_redirects`", '      if (args.siteName !== undefined) {\n' + part + "      }\n      // ── A11 (`_redirects`"))(block(t, '        // D25: said by name', '        const newNameLiteral')), ['order: the old layout before A8']),
     'MB19': ('with the flag, A7 before A10', [("      let rangeWrite: { next", "      if (args.primaryLocale !== undefined && args.siteName !== undefined && !existsSync(abs(`platform/${args.primaryLocale}/index.md`))) {\n        return treeError(`A7: platform/${args.primaryLocale}/index.md is missing`)\n      }\n      let rangeWrite: { next")], ['order: A10 before a missing home page, with the flag']),
-    'MB20': ('no D25 in a dry run', [(OLD, OLD.replace('if (lstat', 'if (!args.dryRun && lstat'))], ['H6: alone']),
+    'MB20': ('no D25 in a dry run', [(OLD, '        if (legacyHome && !args.dryRun) {\n')], ['H6: alone']),
     'MB20b': ('no A10 in a dry run', [(ONLY_READ, ONLY_READ.replace('args.siteName !== undefined', '(args.siteName !== undefined && !args.dryRun)'))], ['H7: not JSON', 'H2: by record']),
     'MB20c': ('both home pages required in a dry run', [(CONTINUE, CONTINUE.replace(') continue', ' && !args.dryRun) continue'))], ['H2: by record', 'H3: by record']),
     'MB21': ('lstat for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (lstatSync(abs(file), { throwIfNoEntry: false }) !== undefined)')], ['H2, H4: a dangling link']),

@@ -1161,7 +1161,8 @@ function readRangeJson(path: string): RangeJson | null {
   return { raw: bytes.toString('latin1'), value: value as Record<string, unknown> }
 }
 
-/** The primary locale the file records; the default when it has no such key. */
+/** The primary locale the file records; the default when it has no such key. Throws `RangeJsonError` for
+ *  a value that is not on the locale list. */
 function recordedPrimaryLocale({ value }: RangeJson): Locale {
   if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE
   if (!isListed(value.primaryLocale)) throw new RangeJsonError(`"primaryLocale" must be one of: ${LOCALES.join(', ')}`)
@@ -1513,7 +1514,7 @@ export function runForkInit(
       // ── A mode: only the identity anchors (A1–A9, traceability.md) and the workflow — the doc
       //   anchors (A2–A5), the config's A9 line, A6 (site title) and A7 (home-page hero name) when
       //   --site-name is given, A8 (range address) when --origin is given or derived, and, only with
-      //   --primary-locale, A10 (`range.json`) and A11 (`_redirects`, spec 0011). No tree walk —
+      //   --primary-locale, A10 (`range.json`, which --site-name alone reads) and A11 (`_redirects`; spec 0011). No tree walk —
       //   every other file is byte-identical (T3).
       //
       //   Every CHECKED read/content computation below happens before anything is written —
@@ -1522,7 +1523,8 @@ export function runForkInit(
       //   the only place a write failure (T55) can still occur. A read failure that is not one of
       //   this function's own checks (e.g. a doc-anchor path that is a directory) is not caught
       //   here: it propagates as an uncaught exception, same as it did before this restructuring
-      //   — T2 governs only "the file does not exist", never any other read failure. ──
+      //   — T2 governs only "the file does not exist", never any other read failure. A home page is the
+      //   exception: A7 names one that is there and cannot be read (spec 0011, D9). ──
       const anchorsByFile = new Map<string, DocAnchor[]>()
       for (const anchor of DOC_ANCHORS) {
         if (!anchorsByFile.has(anchor.file)) anchorsByFile.set(anchor.file, [])
@@ -1537,7 +1539,7 @@ export function runForkInit(
         // ASCII, which latin1 decodes identically to utf8, so the matching below is unaffected. A
         // read failure other than "the file does not exist" (e.g. the path is a directory) is NOT
         // caught here (T2): it throws, uncaught, before any write in this run — same as every
-        // other anchor file's read failure, which this ticket leaves untouched.
+        // other anchor file's read failure but a home page's (A7, spec 0011 D9).
         const raw: string | null = existsSync(abs(file)) ? readFileSync(abs(file)).toString('latin1') : null
         if (raw === null) {
           for (const anchor of anchors) warnings.push(`${anchor.id}: ${file} is missing`)
@@ -1602,7 +1604,14 @@ export function runForkInit(
       const homeWrites: Array<{ file: string; next: string; raw: string }> = []
       if (args.siteName !== undefined) {
         // D25: said by name, or a range on the old layout with one locale's page would be renamed by half.
-        if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined) {
+        // `lstat`: whatever stands at that path, a dangling link too, is a page to move.
+        let legacyHome = false
+        try {
+          legacyHome = lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined
+        } catch {
+          // `platform/` may not be looked into: the first home page below says so.
+        }
+        if (legacyHome) {
           return treeError(
             `A7: ${LEGACY_HOME_REL} is outside the locale folders; move the range to the locale folders first ` +
               `(README.en.md, "Moving to the locale folders")`,

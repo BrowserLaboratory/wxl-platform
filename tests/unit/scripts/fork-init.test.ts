@@ -1899,14 +1899,15 @@ describe('runForkInit — anchor mode: code anchor errors (A6–A8)', () => {
   }
 
   it('A7: when only one home page is broken, the other (valid) one is not written either', () => {
-    writeFileSync(join(root, 'platform/en/index.md'), FM(['hero:', '  tagline: x'].join('\n')))
+    // The second of the two in the order they are read, so that the first one's edit is already planned.
+    writeFileSync(join(root, 'platform/zh-TW/index.md'), FM(['hero:', '  tagline: x'].join('\n')))
     pinMtimes(root)
-    const zhBefore = readFileSync(join(root, 'platform/zh-TW/index.md'))
+    const enBefore = readFileSync(join(root, 'platform/en/index.md'))
     const before = snapshotTree(root)
     const res = runForkInit(parseForkInitArgs(SITE_NAME_ARGS), { projectRoot: root })
     expect(res.exitCode).toBe(1)
     assertNothingWritten(before)
-    expect(readFileSync(join(root, 'platform/zh-TW/index.md'))).toEqual(zhBefore)
+    expect(readFileSync(join(root, 'platform/en/index.md'))).toEqual(enBefore)
   })
 
   const A8_CASES: Array<[string, string | null]> = [
@@ -4999,9 +5000,8 @@ describe(
       expect(res.stdout).not.toContain('platform/zh-TW')
       expect(readFileSync(join(root, 'platform/en/index.md'), 'utf8')).toContain('  name: "New Name"')
       expect(existsSync(join(root, 'platform/zh-TW/index.md'))).toBe(false)
-      const inBoth = (rel: string) => snapshotTree(root).find((f) => f.path === rel)
-      expect(inBoth('range.json')).toEqual(before.find((f) => f.path === 'range.json'))
-      expect(readFileSync(join(root, 'range.json'), 'utf8')).toBe(rangeJsonBody)
+      const recordIn = (tree: ReturnType<typeof snapshotTree>) => tree.find((f) => f.path === 'range.json')
+      expect(recordIn(snapshotTree(root))).toEqual(recordIn(before))
     })
 
     // 0010-S48 (U152), overridden by 0011 D9 (H3): the primary locale is zh-TW by default, so the range
@@ -5873,45 +5873,22 @@ const homeName = (root: string, locale: Locale) => /^ {2}name: (.*)$/m.exec(text
 const recordOf = (locale: Locale) =>
   `{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  },\n  "primaryLocale": "${locale}"\n}\n`
 
-it('H1: both home pages, no range.json', () => {
-  const root = localeFixture()
-  const result = fork(root, [...SITE_NAME])
-  expect(result.exitCode, result.message).toBe(0)
-  expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
-  expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
-})
+/** Both home pages are there: both are renamed, whatever the primary locale is. */
+function renamesBoth(name: string, files: Files, argv: string[] = []) {
+  it(`H1: ${name}`, () => {
+    const root = localeFixture(files)
+    const result = fork(root, [...SITE_NAME, ...argv])
+    expect(result.exitCode, result.message).toBe(0)
+    expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
+    expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
+  })
+}
 
-it('H1: both home pages, a record without the key', () => {
-  const root = localeFixture({ [RANGE_JSON_REL]: '{"upstream":{}}' })
-  const result = fork(root, [...SITE_NAME])
-  expect(result.exitCode, result.message).toBe(0)
-  expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
-  expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
-})
-
-it('H1: both home pages, the record says en', () => {
-  const root = localeFixture({ [RANGE_JSON_REL]: recordOf('en') })
-  const result = fork(root, [...SITE_NAME])
-  expect(result.exitCode, result.message).toBe(0)
-  expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
-  expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
-})
-
-it('H1: both home pages, the record says zh-TW', () => {
-  const root = localeFixture({ [RANGE_JSON_REL]: recordOf('zh-TW') })
-  const result = fork(root, [...SITE_NAME])
-  expect(result.exitCode, result.message).toBe(0)
-  expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
-  expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
-})
-
-it('H1: both home pages, --primary-locale en', () => {
-  const root = localeFixture()
-  const result = fork(root, [...SITE_NAME, '--primary-locale', 'en'])
-  expect(result.exitCode, result.message).toBe(0)
-  expect([homeName(root, 'en'), homeName(root, 'zh-TW')]).toEqual(['"X"', '"X"'])
-  expect(result.changedFiles).toEqual(expect.arrayContaining([homeOf('en'), homeOf('zh-TW')]))
-})
+renamesBoth('both home pages, no range.json', {})
+renamesBoth('both home pages, a record without the key', { [RANGE_JSON_REL]: '{"upstream":{}}' })
+renamesBoth('both home pages, the record says en', { [RANGE_JSON_REL]: recordOf('en') })
+renamesBoth('both home pages, the record says zh-TW', { [RANGE_JSON_REL]: recordOf('zh-TW') })
+renamesBoth('both home pages, --primary-locale en', {}, ['--primary-locale', 'en'])
 
 /** The other locale's home page is gone: skipped without a word, and not created. */
 function skips(row: string, name: string, primary: Locale, files: Files, argv: string[] = []) {
@@ -5919,8 +5896,10 @@ function skips(row: string, name: string, primary: Locale, files: Files, argv: s
   it(`${row}: ${name}`, () => {
     const root = localeFixture({ [homeOf(other)]: null, ...files })
     const twin = localeFixture({ [homeOf(other)]: null, ...files })
+    const record = treeState(root)[RANGE_JSON_REL]
     const result = fork(root, [...SITE_NAME, ...argv])
     expect(result.exitCode, result.message).toBe(0)
+    if (argv.length === 0) expect(treeState(root)[RANGE_JSON_REL]).toBe(record) // F11
     expect(homeName(root, primary)).toBe('"X"')
     expect(existsSync(join(root, homeOf(other)))).toBe(false)
     expect([result.message, ...result.warnings].join()).not.toContain(`platform/${other}`)
@@ -6076,26 +6055,29 @@ refusesRecord('recorded: an object', '{"primaryLocale":{"en":1}}', UNLISTED)
 
 refusesRecord('recorded: a secret', '{"primaryLocale":"SECRET"}', UNLISTED)
 
-it('H7: inside __proto__ is no record', () => {
+it('H3: a primaryLocale inside __proto__ is not the record', () => {
   const root = localeFixture({ [RANGE_JSON_REL]: '{"__proto__":{"primaryLocale":"fr"}}', [homeOf('en')]: null })
   expect(fork(root, SITE_NAME).exitCode).toBe(0)
   expect(homeName(root, 'zh-TW')).toBe('"X"')
 })
 
-it('H8: neither flag: range.json is not read', () => {
+it('H8: neither flag: range.json does not matter', () => {
   for (const files of [
     { [RANGE_JSON_REL]: '{ not JSON' },
     { [RANGE_JSON_REL]: '\uFEFF{}' },
     { [RANGE_JSON_REL]: '[]' },
+    { [RANGE_JSON_REL]: '' },
     { [RANGE_JSON_REL]: '{"primaryLocale":5}' },
+    { [RANGE_JSON_REL]: '{"primaryLocale":"fr"}' },
+    { [RANGE_JSON_REL]: '{"primaryLocale":"EN"}' },
+    { [RANGE_JSON_REL]: '{"primaryLocale":null}' },
     { [`${RANGE_JSON_REL}/file`]: '' },
   ]) {
     const root = localeFixture(files)
     const before = treeState(root)
     expect(fork(root, []).exitCode).toBe(0)
-    for (const [path, state] of Object.entries(before)) {
-      if (path.startsWith(RANGE_JSON_REL)) expect(treeState(root)[path]).toBe(state)
-    }
+    const recordState = (state: Record<string, string>) => Object.entries(state).filter(([path]) => path.startsWith(RANGE_JSON_REL))
+    expect(recordState(treeState(root))).toEqual(recordState(before))
   }
 })
 
@@ -6179,12 +6161,14 @@ doesBoth('an unlisted record is repaired: null', { [RANGE_JSON_REL]: '{"primaryL
 /** A home page that is there and cannot be read (D9): neither skipped nor called missing. */
 function expectUnreadable(root: string, locale: Locale) {
   const before = treeState(root)
-  const result = fork(root, SITE_NAME)
-  expect(result.exitCode).toBe(1)
-  // Which code the system gives is its own business.
-  expect(result.message).toMatch(new RegExp(`^A7: platform/${locale}/index\\.md could not be read \\([A-Z]+\\)$`))
-  expect([result.changedFiles, result.warnings]).toEqual([[], []])
-  expect(treeState(root)).toEqual(before)
+  for (const dryRun of [[], ['--dry-run']]) {
+    const result = fork(root, [...SITE_NAME, ...dryRun])
+    expect(result.exitCode).toBe(1)
+    // Which code the system gives is its own business.
+    expect(result.message).toMatch(new RegExp(`^A7: platform/${locale}/index\\.md could not be read \\(\\w+\\)$`))
+    expect([result.changedFiles, result.warnings]).toEqual([[], []])
+    expect(treeState(root)).toEqual(before)
+  }
 }
 
 for (const [locale, whose] of [['zh-TW', "the primary locale's"], ['en', "a translation's"]] as const) {
@@ -6197,19 +6181,64 @@ for (const [locale, whose] of [['zh-TW', "the primary locale's"], ['en', "a tran
   it.skipIf(NO_MODES)(`H5: a home page's folder may not be searched: ${locale}, ${whose}`, () => {
     const root = localeFixture()
     const folder = join(root, 'platform', locale)
-    // Listed, not searched: `treeState` still sees the names, and `rmSync` gets its mode back.
+    // Taken before the mode goes, and compared once it is back: `treeState` cannot look inside meanwhile.
     const before = treeState(root)
-    const { mtime } = statSync(folder)
+    const { mode } = statSync(folder)
     chmodSync(folder, 0o000)
-    let result: ForkInitResult
+    let results: ForkInitResult[]
     try {
-      result = fork(root, SITE_NAME)
+      results = [fork(root, SITE_NAME), fork(root, [...SITE_NAME, '--dry-run'])]
     } finally {
-      chmodSync(folder, 0o755)
+      chmodSync(folder, mode)
     }
-    expect(result.message).toBe(`A7: platform/${locale}/index.md could not be read (EACCES)`)
-    expect(result.exitCode).toBe(1)
-    expect(statSync(folder).mtime).toEqual(mtime)
+    for (const { exitCode, message } of results) {
+      expect([exitCode, message]).toEqual([1, `A7: platform/${locale}/index.md could not be read (EACCES)`])
+    }
     expect(treeState(root)).toEqual(before)
   })
 }
+
+it.skipIf(NO_MODES)('H5: platform/ itself may not be searched', () => {
+  const root = localeFixture()
+  const folder = join(root, 'platform')
+  const { mode } = statSync(folder)
+  chmodSync(folder, 0o000)
+  let result: ForkInitResult
+  try {
+    result = fork(root, SITE_NAME)
+  } finally {
+    chmodSync(folder, mode)
+  }
+  expect([result.exitCode, result.message]).toEqual([1, 'A7: platform/en/index.md could not be read (EACCES)'])
+})
+
+it.skipIf(NO_LINKS)("H2: a translation's page is a dangling link", () => {
+  const root = localeFixture({ [homeOf('zh-TW')]: null, [RANGE_JSON_REL]: recordOf('en') })
+  symlinkSync('nowhere', join(root, homeOf('zh-TW')))
+  const dry = fork(root, [...SITE_NAME, '--dry-run'])
+  const result = fork(root, SITE_NAME)
+  expect(result.exitCode, result.message).toBe(0)
+  expect(homeName(root, 'en')).toBe('"X"')
+  expect(dry.changedFiles).toEqual(result.changedFiles)
+  expect(lstatSync(join(root, homeOf('zh-TW'))).isSymbolicLink()).toBe(true)
+})
+
+needsHome('zh-TW by record, both missing', 'zh-TW', { [RANGE_JSON_REL]: recordOf('zh-TW'), [homeOf('en')]: null })
+
+needsHome('en by flag, both missing', 'en', { [homeOf('zh-TW')]: null }, ['--primary-locale', 'en'])
+
+it.skipIf(NO_LINKS)('H8: neither flag: a link at range.json is left alone', () => {
+  for (const target of ['nowhere', 'real.json']) {
+    const root = localeFixture({ 'real.json': '{"primaryLocale":"en"}' })
+    symlinkSync(target, join(root, RANGE_JSON_REL))
+    const before = treeState(root)
+    expect(fork(root, []).exitCode).toBe(0)
+    for (const rel of [RANGE_JSON_REL, 'real.json']) expect(treeState(root)[rel]).toBe(before[rel])
+  }
+})
+
+it.skipIf(NO_MODES)('H5: a home page without permission', () => {
+  const root = localeFixture()
+  chmodSync(join(root, homeOf('en')), 0o000)
+  expectRefusal(root, SITE_NAME, 'A7: platform/en/index.md could not be read (EACCES)')
+})
