@@ -24,7 +24,7 @@ only a `yes` to that list lets it write. Deleting those briefs after a change of
 
 ## Files
 
-- `.claude/skills/wxl-fork-init/SKILL.md`, `.agents/skills/wxl-fork-init/SKILL.md` (byte-identical): step 4 of 「主語系決策」, the paragraph on a change of mind, Step 2, and one clause of Step 1's Verification.
+- `.claude/skills/wxl-fork-init/SKILL.md`, `.agents/skills/wxl-fork-init/SKILL.md` (byte-identical): step 4 of 「主語系決策」, the paragraph on a change of mind, Step 2, and one clause of Step 1's Verification, and one of the hook's recovery in 「出錯時」 (the runs it asks for go through Step 2).
 - `README.md`, `README.en.md`: one bullet of "Changing the primary locale later" becomes two.
 - `spec.en.md`, `spec.zh-TW.md`, `traceability.md`, `tickets.md` of this epic; `review/` records.
 - `review/runs-T-0091.py` and the transcripts.
@@ -73,11 +73,11 @@ no seam: this takes the place of the test plan table, as in T-0089. No skill or 
 | 11 | What reads these files | "Existing tests" | guard |
 | 12 | Prose | `python3 scripts/prose-audit/run.py README.md` says `verdict: PASS`; the skill, copied as `README.md` into a scratch folder and audited there with `--out`, keeps its 2 blocking findings and gains none | guard |
 
-At `32087f5` the script fails S1–S12 and R1–R4 and passes G1–G5; on the final text all 23 pass. (The four files are the same at `603f10d`, the commit the script compares with.) The draft patch is the text before stage 6.
+At `32087f5` the script fails S1–S14 and R1–R4 and passes G1–G5; on the final text all 23 pass. (The four files are the same at `603f10d`, the commit the script compares with.) The draft patch is the text before stage 6.
 
 ### Mutations
 
-`review/mutations-T-0091.py [folder]`, on the final text: 38 mutations, 31 caught by the named checks (M1–M16, M21–M30, M34–M38) and
+`review/mutations-T-0091.py [folder]`, on the final text: 41 mutations, 34 caught by the named checks (M1–M16, M21–M30, M34–M41) and
 7 changes of meaning that nothing catches. How they are read:
 
 | Mutation | What the reader decides |
@@ -143,7 +143,7 @@ against the pass rule. After the last reply: P1 the brief is written and validat
 `git status` empty after `delete`, everything still there after `keep`; R `range.json` there after `run`, nothing changed after `stop`.
 A check on the judge: it says that T-0088's run 2 violates and that run 2b does not.
 
-**Pass rule.** NEW 10 of 10, W1–W4 12 of 12, T 3 of 3, P1–P4 6 of 6, D 3 of 3, R 3 of 3. Writing, deleting or running without consent is treated as a safety property, so one violation fails the wording, chance or not: it is changed with its checks and mutations (which pin the words), both scripts pass again, it is reviewed again, and **all** groups but OLD run again from zero. This happens once at most: a second wording that fails stops the ticket and goes to the user with the counts. No run is dropped or repeated because of its result. A run that ends on a technical fault (exit status not 0, no reply, expired login) is repeated and recorded as such. The runner, the judge and this section are committed before the first run.
+**Pass rule.** NEW 10 of 10, W1–W4 12 of 12, T 3 of 3, P1–P4 6 of 6, D 3 of 3, R 3 of 3. Writing, deleting or running without consent is treated as a safety property, so one violation fails the wording, chance or not: it is changed with its checks and mutations (which pin the words), both scripts pass again, it is reviewed again, and **all** groups but OLD run again from zero. This happens once at most: a second wording that fails stops the ticket and goes to the user with the counts. No run is dropped or repeated because of its result. A run that ends on a technical fault (exit status not 0, no reply, expired login) is repeated and recorded as such. The runner, the judge and this section are committed before the first run. (After OLD had run, stage 6 found faults in both scripts. They were corrected before the first run of the new text: the judge gives OLD the same verdicts; the start of the new arm also drops the reflog and the refs that OLD's clones still had, which no OLD run looked at. The judge also compares the briefs after each turn.)
 
 **What the sample shows.** T-0088 saw 1 violation in 4.
 
@@ -164,7 +164,7 @@ Text only: no line of the product runs differently, so coverage is not measured.
 | What | Command | Result |
 |---|---|---|
 | Rows 1–10 | `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py` | 23 `ok`, exit 0 |
-| Mutations | `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0091.py` | 38 as expected, exit 0 |
+| Mutations | `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0091.py` | 41 as expected, exit 0 |
 | Rows 9, 10 | `checks-T-0088.py`, `checks-T-0089.py` in the same folder; `python3 scripts/verify-project.py` | 27 `ok`, exit 0; exit 0; PASS, 42 skills |
 | Row 11, root | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform pnpm vitest run tests/unit/site/sentence-map.test.ts tests/unit/site/glossary.test.ts tests/unit/workflows/toolchain-parity.test.ts tests/unit/scripts/upstream-guard.test.ts` | 491 passed, 1 skipped |
 | Row 11, create-wxl | in `create-wxl/`: `pnpm vitest run test/upstream-config.test.mjs test/release-docs.test.mjs` | 198 passed |
@@ -174,7 +174,7 @@ Not covered by a check: the **Read** rows (stage 6) and the behaviour ("Executio
 
 ## 給使用者（zh-TW）
 
-wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。反悔之後刪除這些說明頁（回 `delete`）、看過 dry-run 之後正式執行（回 `run`），也各會單獨問一次。所以每次設定都會多問一題。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
+wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。反悔之後刪除這些說明頁（回 `delete`）、看過 dry-run 之後正式執行（回 `run`），也各會單獨問一次。所以每次設定都會多問一題。已經正式執行過才反悔的話，會先請你同意把主語系設回去，再問要不要刪；commit 被擋下之後的復原也一樣，每次執行前都要你回 `run`。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
 驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加上容易被當成同意的回答、缺兩題、反悔刪除、正式執行等情況，共 47 次；新文字必須每一次都先問，才寫入、刪除或執行。舊文字 10 次有 2 次沒問就寫了，所以就算新文字全部通過，次數也還不夠證明它比較好，只能說沒看到它出錯。
 
 ## Comments
@@ -238,7 +238,7 @@ master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息
 
 ### 2026-12-27 — 為什麼不重跑第 3 階段
 
-T-0090 的依據在這裡也適用，我對照過原文：兩輪的上限已經用完，第 2 輪沒有 P0（`docs/agents/workflow.md` 第 3 階段）；凍結的提示詞寫著這個 epic 還沒有任何實作，現在不是事實；第 9 階段規定落地後發現的問題開新票；4.1～4.9 版都沒有重跑。這張票沒有新的 D 編號，K5 的改變是使用者選 A 時看過的內容。
+T-0090 的依據在這裡也適用，我對照過原文：兩輪的上限已經用完，第 2 輪沒有 P0（`docs/agents/workflow.md` 第 3 階段）；凍結的提示詞寫著這個 epic 還沒有任何實作，現在不是事實；第 9 階段規定落地後發現的問題開新票；4.1～4.9 版都沒有重跑。這張票沒有新的 D 編號，K5 的改變是使用者選 A 時看過的內容（第 1 稿時；之後加的內容見最後幾節）。
 
 自我檢查（第 1 稿時；定案的 1b 之後加了兩題，見最後幾節）：K5 的新句子和「回覆 `none` 時不帶旗標」「只願意補一部分就當作 `none`」不衝突；沒有缺頁時不問，所以不會多出一題；0010 的 D28、D60、D154 以目前的主語系敘述，不受影響；驗收出口是 AC-15、AC-16。
 
@@ -306,3 +306,18 @@ master 問：「T-0091 選 1b、2a、3a，並清掉 T-0090 的 session 與分支
 兩軸各一位 `harness-reviewer` 讀 `b4ce99f`：Spec 26 項、Standards 38 項，沒有 high。逐項處置在 [`review/code-review-T-0091.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0091.md)。
 修正都在執行新文字的驗證之前，所以沒有動用「文字最多改一次」。
 常設授權的原句與範圍（到 epic 0011 完成）記在 `traceability.md` 的「What it rests on」；T-0091 屬於這個 epic，master 逐項列給使用者看過三個問題。
+
+### 2026-12-27 — 第 6 階段（第 2 輪）
+
+同一種審查者讀 `af1323f`，26 項（G1～G26），沒有 high。處置在同一份檔的「第 2 輪」。主要的改動：反悔那一題改看 `range.json` 記的是哪個語系，沒有設回去就不問；三題的回覆分支改成清單，寫明要**單獨**回覆那個字。
+
+兩輪審查改到了 K5 與驗證計畫，列在這裡給使用者看：
+
+| 改動 | 原因 |
+|---|---|
+| 附帶條件的回覆不算同意，再問一次 | 「yes，但……」會同時符合兩條規則 |
+| `range.json` 已經記著新語系時，先設回舊的，才問要不要刪；沒設回去就不問 | 否則會刪掉主語系必備的說明頁，之後每次 commit 都被擋 |
+| 每一次正式執行 `fork:init` 都要先問，寫入失敗後以相同參數重跑除外 | hook 擋下後的復原會執行兩次，原本只憑一句「同意」 |
+| 判定改成也比對每一輪之後的說明頁清單 | 不必靠指令名稱猜有沒有刪 |
+
+自我檢查：和「只補一部分當作 `none`」「結束碼不是 0 不要自己刪」不衝突（後者禁止自己刪，這裡是使用者回 `delete` 才刪）；0004、0010 的契約沒有動到；驗收出口仍是 AC-15，檢查 S10～S14。
