@@ -3,7 +3,8 @@
 //   node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs
 //       calls the script's `run` on one temporary range
 //   … --clone <dir>   runs `pnpm create:translation` itself in a throwaway clone that has the challenge
-//       `dist` (stage 8 says how to make it) and prints every run. It empties platform/en/challenge/ there.
+//       `dist` (stage 8 says how to make it) and prints every run. It deletes platform/en/challenge/ there and, for the
+//       last five cells, every other folder of platform/en/: with one of them reason 4 comes first.
 //   … --calls         only the file system calls underneath, on folders of their own
 // A cell is `ok` when the status and the kind of text are the expected ones and, unless a skeleton was
 // created, nothing under platform/ changed: no path, no byte, no link's target. Exit status 1 when any
@@ -17,7 +18,11 @@ import { pathToFileURL } from 'node:url'
 
 if (process.platform === 'win32' || process.getuid() === 0) throw new Error('run this as a normal user on POSIX')
 const at = process.argv.indexOf('--clone')
-const clone = at === -1 ? undefined : resolve(process.argv[at + 1])
+const clone = at === -1 ? undefined : resolve(process.argv[at + 1] ?? '.')
+// No real checkout has a challenge `dist`: this keeps the script from emptying one.
+if (clone && (clone === resolve('.') || !fs.existsSync(join(clone, 'platform/challenge/dist/challenge.yaml')))) {
+  throw new Error('--clone needs a throwaway clone, not this checkout, in which the challenge `dist` was made')
+}
 const BRIEF = '---\ntitle: T\nlayout: challenge\n---\n\n# T\n'
 const MODES = [0o755, 0o555, 0o444, 0o111, 0o000]
 const TARGETS = ['nothing', 'folder', 'file', 'link', 'dangling link']
@@ -137,6 +142,9 @@ console.log(`Node ${process.version}, ${process.platform}, uid ${process.getuid(
 for (const slug of [PLAIN, 'dist']) {
   cell(slug, 'platform/en/challenge', undefined, 'nothing')
   for (const mode of MODES) for (const target of TARGETS) cell(slug, 'platform/en/challenge', mode, target)
+}
+for (const item of fs.readdirSync(join(root, 'platform/en'), { withFileTypes: true })) {
+  if (item.isDirectory()) fs.rmSync(join(root, 'platform/en', item.name), { recursive: true })
 }
 for (const mode of MODES) cell(PLAIN, 'platform/en', mode, 'nothing')
 console.log(`| slug | closed folder and mode | target | status | text | platform/ | |\n|---|---|---|---|---|---|---|\n${table.join('\n')}\n\n${cells} cells, ${wrong} not ok`)

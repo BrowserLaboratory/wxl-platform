@@ -11,8 +11,8 @@ wording and no rule. Revision 4.7 records the user's answers to T-0089's questio
 elsewhere is reported, not fixed; a translation skeleton left unfinished is named, with `keep` or `delete` asked. Revision 4.8
 writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. Revision 4.9 records the user's
 answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.10
-records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T15 there; AC-13 and
-one sentence here); the user has confirmed its exact condition and its own text. No other text here changes.
+records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T9, T15 there; AC-13,
+one sentence and one line of Out of Scope here); the user has confirmed the exact condition and that it has a text of its own. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
@@ -250,6 +250,8 @@ status out.
   written for `sample`; both end with status 2, whose message names the folder to rename.
 - A flat page `platform/<locale>/challenge/<slug>.md`: it is not a brief, so `create:translation` does not
   take it for an existing translation and writes the brief beside it.
+- What another program does while `create:translation` runs can still make status 3's text wrong, and a failed write can leave empty
+  folders above the target. The user left both as they are (T-0090, questions 3 and 4).
 - Making the upgrade regenerate `_redirects` instead of merging it.
 - Other settings in the setup record (OQ-020), OQ-018, OQ-033, CT-10, T-0040.
 - Publishing a release (R39). A teacher gets the create-wxl half only from the next published

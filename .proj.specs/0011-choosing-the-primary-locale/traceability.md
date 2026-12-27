@@ -33,7 +33,8 @@ stops fork:init with a text of its own (D9, H5, "Canonical strings", 0004's unca
 existing text ("Schema: `range.json`"); wxl-fork-init's menu takes words, and the skill warns before it changes the primary locale (D22, K5).
 Revision 4.10 (2026-12-27) records the user's choice of option A for status 3's untrue message (T-0086, SEC-6; T-0090): when
 `create:translation` cannot tell whether something is at the target, it refuses instead of going on to fail with status 3 (D17,
-reason 8, T15, AC-13). The user then confirmed the exact condition and a text of its own instead of "Translation already exists" (T-0090, questions 1 and 2).
+reason 8, T15, AC-13; the type × boundary summary); T9 gains a case (AC-14). The user confirmed the exact condition and a text of its own instead of "Translation
+already exists" (T-0090, questions 1 and 2). The text's hint gained "on it or" after that, under the standing authorization (T-0090, M-10).
 
 **What it rests on.** The stage 1 decisions are in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md`: Q13, Q17, Q18; R3, R4 (2026-11-06); R23–R25
@@ -512,7 +513,7 @@ vulnerabilities) is not involved.
 | T12 | a range that changed its primary locale from `zh-TW` to `en` while one challenge has only its `zh-TW` brief; `--locale en`, `--locale zh-TW` | reason 5; reason 7 | AC-13 |
 | T13 | a brief with a relative link and an image beside it | status 0; the text copied as written, the image not copied | AC-12 |
 | T14 | the primary-locale brief exists and cannot be read: the file without read permission, or its folder with permission to list and none to look inside; both `P`; and with something at the target folder's path too | reason 9's first text with the error's code, status 1, no usage line, no file system message, nothing written; with the target taken, reason 8. A folder that cannot be listed stops the layout check first: reason 4 | AC-13 |
-| T15 | the target cannot be looked at: `platform/<L>/challenge/` can be listed and not entered, with a translation, a file, a link or nothing at the target; `platform/<L>/` the same, without `challenge/`; an `lstat` error that is not a missing permission (injected). A translation's folder, or a link, gets that far only under the slug `dist`, which the layout check skips; under another slug reason 4 comes first | reason 8's second text with the error's code, status 1, nothing written, no folder above the target made; before reason 9 and after reason 7. What can be looked at and not written is T9's | AC-13 |
+| T15 | the target cannot be looked at: `platform/<L>/challenge/` can be listed and not entered, with a translation, a file, a link or nothing at the target; `platform/<L>/` the same, without `challenge/` or any other folder that the layout check lists (with one, such as `guide/`, reason 4 comes first); an `lstat` error that is not a missing permission (injected). A translation's folder, or a link, gets that far only under the slug `dist`, which the layout check skips; under another slug reason 4 comes first | reason 8's second text with the error's code, status 1, nothing written, no folder above the target made; before reason 9 and after reason 7. What can be looked at and not written is T9's | AC-13 |
 
 ### Area K — skills (0005-S3 for K1, K5; reading at stage 6 for the rest)
 

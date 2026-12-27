@@ -83,6 +83,9 @@ T-0088 and T-0089 can land in either order; the later one closes AC-15 and AC-17
 | AC-17 | T-0088 | T-0086: V5; T-0089: V6; T-0087: V1–V2; T-0088: V3–V4 |
 | AC-18 | T-0084 | T-0084: L13 |
 
+Revision 4.10 adds T15 and a case of T9 after T-0086 closed its rows: T-0090 closes what was added, and AC-13 and AC-14 with it. T-0088 closed AC-15;
+T-0090 changes one sentence under K4 and checks that K1 and K4 still hold.
+
 ## Pending tickets looked at
 
 | Ticket | Result |

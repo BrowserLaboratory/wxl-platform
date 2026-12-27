@@ -1,6 +1,6 @@
 # T-0090 test plan 的反方檢查（harness-challenger 原文）
 
-審的是 `46b91ed` 的 test plan 第 1 稿與 spec 第 4.10 版。唯一的更動：把一處本機絕對路徑改成 repository 的相對路徑。處置寫在 T-0090 的 Comments。
+審的是 `46b91ed` 的 test plan 第 1 稿與 spec 第 4.10 版。更動兩處：把本機絕對路徑改成 repository 的相對路徑，把一個大陸用詞改成「交給」。處置寫在 T-0090 的 Comments。
 
 ---
 
@@ -71,7 +71,7 @@
 
 ### CH-7 第 6 列的 `node:fs` mock 複雜度風險 ——（問 c）
 - 位置：`T-0090...md:75`（第 6 列）、對照 `...run.test.ts:517`（D15(33) 的 module-mock 寫法）。
-- 證據（直接+推論）：第 6 列要「只讓 `lstat` of the target 丟 EIO」。但 `create-translation.ts` 及其相依（`source-layout.ts`、`challenge-validate.ts`、`primary-locale.ts`、`generate-redirects.ts`）都從 `node:fs` 取用 `lstatSync/readdirSync/readFileSync/mkdirSync`；要讓 `readPrimaryLocale`、`checkSourceLayout`、`checkBrief` 仍正常，mock 必須是「路徑感知的部分 mock」（只對 target 的 lstat 丟 EIO，其餘透傳真實 fs）。測試檔頂層 helper（`snapshot`/`put`）綁的是真 fs、動態 import 的 script 綁 mock，兩邊要並存。寫錯容易讓測試因錯誤理由過/不過。票只說「Tried in a scratch copy: the mock reaches the script」，是手測、非可重現 artifact。
+- 證據（直接+推論）：第 6 列要「只讓 `lstat` of the target 丟 EIO」。但 `create-translation.ts` 及其相依（`source-layout.ts`、`challenge-validate.ts`、`primary-locale.ts`、`generate-redirects.ts`）都從 `node:fs` 取用 `lstatSync/readdirSync/readFileSync/mkdirSync`；要讓 `readPrimaryLocale`、`checkSourceLayout`、`checkBrief` 仍正常，mock 必須是「路徑感知的部分 mock」（只對 target 的 lstat 丟 EIO，其餘交給真實 fs）。測試檔頂層 helper（`snapshot`/`put`）綁的是真 fs、動態 import 的 script 綁 mock，兩邊要並存。寫錯容易讓測試因錯誤理由過/不過。票只說「Tried in a scratch copy: the mock reaches the script」，是手測、非可重現 artifact。
 - 影響：row 6 同時守 MN8/MN9/MN10（EIO 分支、碼寫入、檢查在建父層之前的 NW），若 mock 走偏，這三個保證一起失真。
 - 信心：中低。嚴重度：P2。
 - 定案觀察：實作後確認 mock 僅擾動 target 的 lstat；跑 MN8/MN9/MN10 三個 mutation 確認 row 6 各自變紅。

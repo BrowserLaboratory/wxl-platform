@@ -46,14 +46,14 @@ Surface: a terminal, the real `pnpm create:translation` in a throwaway clone of 
 normal user. No browser surface: no page changes.
 
 **Setup.** Clone, `git checkout` the head, `node_modules` by `cp -Rc`, `pnpm create:challenge --name dist --backend flask
---difficulty easy --title Dist`: it gives `dist` a number of its own, a declaration and a zh-TW brief. Then empty
+--difficulty easy --title Dist` (exit status 0): it gives `dist` a number of its own, a declaration and a zh-TW brief. Then empty
 `platform/en/challenge/`, because any other translation folder in it gives reason 4 first. A translation, a file or a
 link at the target holds, or points to, bytes that are compared afterwards.
 
 **A. The matrix.** `review/probe-T-0090.mjs --clone <clone>` runs the command for `staff-only` and `dist` in each of 57
 cells and prints command, exit status, stdout and stderr of each. Pass: `57 cells, 0 not ok`, exit status 0. A cell is `ok`
 only when status and whole text are those revision 4.10 expects and, except where a skeleton is created, nothing under
-`platform/` and nothing a link points to changed. At `8096c39` the same script (without `--clone`) finds 8 cells not ok.
+`platform/` and nothing a link points to changed. Before the change it finds 8 cells not ok (Coverage report).
 
 **B. The order a teacher meets.** Each run is recorded on its own:
 
@@ -64,12 +64,13 @@ only when status and whole text are those revision 4.10 expects and, except wher
 | B3 | the target gone, `challenge/` empty and 0444 | `staff-only` | 1, text 2 |
 | B4 | as B3, the mode put back | `staff-only` | 0; `pnpm challenge:validate staff-only` exits 0 |
 | B5 | after B4 | `staff-only` | 1, already exists |
+| B6 | before A: the clone as it is, without `platform/en/challenge/`, `platform/en/` 0444 | `staff-only` | 1, reason 4 on one of its other folders |
 
 RP0 (a)–(c) apply: `scripts/` and `tests/` change. The PR's `test` job is the only run on Linux; its skip count goes into the record.
 
 ## Test plan (stage 5)
 
-Draft 3 (2026-12-27), against `8096c39`, from revision 4.10, after the challenger's twelve findings and the master's twelve (Comments). **Settled** by the master session under the user's standing authorization; the user has not read this table row by row.
+Draft 3 (2026-12-27), against `8096c39`, from revision 4.10, after the challenger's twelve findings and the master's twelve (Comments). **Settled** by the master session under the user's standing authorization of 2026-12-26 (「授權不變：所有建議我都同意，權限授權到 epic 0011 完成，每一項核准仍要列給我看。」); the user has not read this table row by row.
 
 ### Conventions
 
@@ -89,7 +90,7 @@ Draft 3 (2026-12-27), against `8096c39`, from revision 4.10, after the challenge
 | 3 | 0011-S1 | **T15**: nothing at the target (question 1) | CT; slug `sample`; the empty folder put back | as row 1: the text does not claim that something is there | the control: status 3 today | guard: MN6 |
 | 4 | 0011-S1 | **T15**: a link, and a dangling link, at the target | CT; slug `dist`; the first with `link`, the dangling one made in `prepare`, with the empty folder put back; both skipped where `NO_LINKS` | as row 1; what the link points to is unchanged | under `sample` a link is PL-E07, which T1 (12) holds | guard: MN1 |
 | 5 | 0011-S1 | **T15**: the folder further up is the closed one | CT; `platform/en/` mode 0444, no `challenge/` in it | as row 1 | the folder directly above the target does not exist, and that cannot be seen either | guard: MN7 |
-| 6 | 0011-S1 | **T15**: an error that is not a missing permission | CT; `node:fs` mocked so that `lstat` of the target alone throws `EIO`, every other call passed to the real one; the script imported anew, as D15 (33) does with the locale list; no `platform/en/`. Its own `it`, because `refuses` calls the script imported at the top: both sinks given, a snapshot by hand before and after | status 1, stdout empty, text 2 with `EIO`; `platform/en/` still does not exist, NW | runs as root. Tried in a scratch copy: the mock reaches the script | first: cycle 1's code knows `EACCES` only. Then MN8, MN9, MN10 |
+| 6 | 0011-S1 | **T15**: an error that is not a missing permission | CT; `node:fs` mocked so that `lstat` of the target alone throws `EIO`, every other call passed to the real one; the script imported anew, as D15 (33) does with the locale list; no `platform/en/`. Its own `it`, because `refuses` calls the script imported at the top: both sinks given, a snapshot by hand before and after | status 1, stdout empty, text 2 with `EIO`; `platform/en/` still does not exist, NW | runs as root | first: cycle 1's code knows `EACCES` only. Then MN8, MN9, MN10 |
 | 7 | 0011-S1 | **T15**, T2: its place in the order | CT; mode 0444, the empty folder put back, with (a) an empty primary brief; (b) no primary brief | (a) text 2, not reason 9; (b) reason 7 | the same place as reason 8's first text | guard: (a) MN11, (b) MN12 |
 | 8 | 0011-S1 | **T9**: a folder that can be entered and not written into stays status 3 | CT; mode 0555, the empty folder put back; its own `it`, with the same order of snapshot and `chmod` | status 3, today's text whole with `EACCES`; NW | the border between "cannot tell" and "cannot write". Today no case makes this with a real permission | guard: MN15 |
 | 9 | 0011-S1 | **Contract**: what T-0086 pinned stays | CT's 155 cases; the root suite | all pass; `git diff --numstat 8096c39 -- <CT>` shows 0 deleted lines | T9 (23) with `platform/en` and `platform/en/challenge` as files; T3 (18a), (18b) for the race; T4 (3) for missing parents | guard: MN4, MN5, MN14 |
@@ -153,7 +154,7 @@ Inside a cycle each case is one test, then its code. A guard passes when it is w
 
 ### Existing tests
 
-**None turns red.** T-0086 recorded D7 and D8 as "No case", and a scratch copy with the planned code passed all 155 cases of CT. Its assertions on status 3's text (`notWritten`, T9 (23) and (24)) stay as they are.
+**None turns red.** T-0086 recorded D7 and D8 as "No case"; all 155 cases of CT pass unedited (Coverage report). Its assertions on status 3's text (`notWritten`, T9 (23) and (24)) stay as they are.
 
 **Must stay green, unedited:** CT; `create-challenge-run.test.ts`; `redirects-generated.test.ts`; `tests/challenge-validate.test.ts`; `sentence-map.test.ts` (it reads the wxl-create files); then the whole root suite. `create-wxl/` neither ships nor imports the script; its suite runs in CI.
 
@@ -171,9 +172,10 @@ Inside a cycle each case is one test, then its code. A guard passes when it is w
 
 - **A race** can still make status 3's text untrue: something appears after the look, and `mkdir` then fails with a code other than `EEXIST`, so permissions have to change in the same instant. Another program can also put a file into the folder this run has just made; if the write then fails, "delete it" covers that file too. From reading the code; not produced. Question 3.
 - **Empty folders above the target** (T-0086, N-1) can still stay after status 3 and after a race. The new refusal makes none. Question 4.
-- **A translation folder under any slug but `dist`, or beside any other translation**, never reached the untrue message: the layout check cannot list it and stops with reason 4, whose text is true. Measured.
-- **Linux**: the errors of `lstat` and `mkdir` were measured in a container as a normal user and equal macOS's in all 25 combinations; the command itself was not run there before CI. **Windows** is not verified: the root suite does not run there.
-- **A target that is there and refuses to be looked at itself**, by an access list on it: `lstat` fails while the folder above is open. Before, the exclusive `mkdir` found it and the text was "already exists"; now it is text 2, still status 1 and still true. Measured on macOS (`lstat` `EACCES`, `mkdir` `EEXIST`); expected on Windows, not run. Hence "on it or on the folders above it". No case: access lists are not portable.
+- **A translation folder under any slug but `dist`, or beside any other translation**, never reached the untrue message: the layout check cannot list it and stops with reason 4, whose text is true. Measured. The same holds for a closed `platform/<L>/` with any other folder in it, such as `guide/`.
+- **Linux**: the errors of `lstat` and `mkdir` were measured in a container as a normal user and equal macOS's in all 25 combinations (`review/probe-calls-T-0090.py` holds both commands); the command itself was not run there before CI. **Windows** is not verified: the root suite does not run there.
+- **A target that is there and refuses to be looked at itself**, by an access list on it: `lstat` fails while the folder above is open. Before, the exclusive `mkdir` found it and the text was "already exists"; now it is text 2, still status 1 and still true. Measured on macOS (`lstat` `EACCES`, `mkdir` `EEXIST`; `review/probe-calls-T-0090.py`); expected on Windows, not run. Hence "on it or on the folders above it". No case: access lists are not portable.
+- **A passing fault of the disk or the network** (`EIO`, `ESTALE`): it used to count as "nothing there", and the run could still succeed; now it refuses and can be run again. That is what 1a says.
 - **File systems that do not tell an entry's type** (`DT_UNKNOWN`): Node then looks at every entry while listing, which mode 0444 forbids, so the layout check would stop with reason 4 and rows 1, 2 and 4 would be red there. From Node's design, not produced; the PR's CI run shows whether its runner is affected.
 - **`refuses` puts back `mode & 0o777`**: under a temporary folder with setgid, the restored mode would differ from the snapshot's. macOS's and the runner's have none; the helper is T-0086's and is not edited.
 - **Step 8 after this change**: its "cannot tell" branch of exit status 3 is reached only in a race. In item 2, whether an agent sees a translation in a folder of mode 0444 depends on its tool (`ls` shows the name, `test -e` does not); at worst it offers the locale and the command answers with text 2.
@@ -182,14 +184,14 @@ Inside a cycle each case is one test, then its code. A guard passes when it is w
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| 0011-S1, `run`: the target cannot be looked at (rows 1–7) | 10 new cases; MN1–MN13 | not measured (OQ-009) | AC-13: T15 | an access list on the target, `DT_UNKNOWN`, Windows ("Limits") |
+| 0011-S1, `run`: the target cannot be looked at (rows 1–7) | 10 new cases; MN1–MN3, MN6–MN13 | not measured (OQ-009) | AC-13: T15 | an access list on the target, `DT_UNKNOWN`, Windows ("Limits") |
 | 0011-S1, `run`: status 3's border (row 8) | 1 new case; MN15 | not measured | AC-14: T9 | the race |
 | 0011-S1, what T-0086 pinned (row 9) | its 155 cases, no line deleted; MN4, MN5, MN14 | not measured | regression | — |
 | the text of the four skill files (rows 11, 12) | the two `git grep` commands, `checks-T-0089.py`; MS1, MS2 | not measured (Markdown) | AC-15: K1, K4 | the meaning: read at stage 6 |
 
 Red and green of each case: [`review/tdd-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/tdd-T-0090.md).
 All 17 mutations on the finished code: `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0090.py` prints `17 of 17 count`.
-`node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs` prints `57 cells, 0 not ok`; at `63cecaf` it printed `57 cells, 8 not ok`.
+`node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs` prints `57 cells, 0 not ok`; with the code before the change it prints `57 cells, 8 not ok`: put `git show 63cecaf:scripts/create-translation.ts` in its place in a throwaway copy and run it there.
 
 ## 給使用者（zh-TW）
 
@@ -239,7 +241,7 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 沒有 `challenge/`、把權限放在 `platform/<L>/` 上時：0444 與 0555 是 3（屬實），0111 與 0000 是理由 4。
 
 - 0444 時 `lstat` 丟 `EACCES`，`readdir` 看得到名字，`mkdir` 目標丟 `EACCES`。上層路徑穿過檔案時 `lstat` 丟 `ENOTDIR`。
-- Linux（容器、uid 1000、`python3` 呼叫同樣的系統呼叫）25 種組合的錯誤碼都與 macOS 相同。
+- Linux（容器、uid 1000、`python3` 呼叫同樣的系統呼叫，指令在 `review/probe-calls-T-0090.py` 的檔頭）25 種組合的錯誤碼都與 macOS 相同。
 - 在副本裡套上計畫中的程式再量一次：原本七格 0444（含沒有東西的對照）與 `platform/<L>/` 0444 那格都變成結束碼 1 與新訊息，其他格不變，沒有「不實」。這一次是手動套用的丟棄式修改，repository 裡沒有能重現它的檔案；階段 2 寫完程式後，用同一個量測腳本重跑才算數。
 
 ### 2026-12-27 — 為什麼不重跑第 3 階段
@@ -277,7 +279,7 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 
 | 選項 | 代價 |
 |---|---|
-| **2a（建議）：另立一則**，`Could not check for an existing translation (<code>): <path>. Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.` | 多一則標準字串 |
+| **2a（建議）：另立一則**，`Could not check for an existing translation (<code>): <path>. Fix the cause, such as a missing permission on the folders above it, then run the command again.`（使用者回答之後，M-10 把提示改成 `on it or on the folders above it`） | 多一則標準字串 |
 | 2b：沿用 `Translation already exists: <path>` | 字串不變；搭配 1a 時，目標不存在也說「已存在」，是另一句不實的話，而且沒有提到權限 |
 
 **問題 3：結束碼 3 的訊息要不要改？** 改完之後，只有競態才會讓它說錯（見 Limits）。
@@ -359,7 +361,7 @@ master 派的獨立審查者沒有攻破規則本身；12 項都是 P2。逐項�
 | M-2 出口條件太弱，`--calls` 會改變要量的狀態 | 成立 | 重寫量測腳本：57 格各比對狀態碼、整段文字，以及 `platform/` 與連結目標有沒有變；`--calls` 改在另外的資料夾上量。對現在的程式會找出 8 格不符 |
 | M-3 `tickets.md` 與票矛盾 | 成立 | 跨票表加 T9；AC-14、AC-15 補上 T-0090；票的 AC-14 改寫 |
 | M-4 T15 含狀態 3 的句子 | 成立 | 移到 T9，T15 只留「見 T9」 |
-| M-5 空資料夾沒有放回來 | 成立（`create-translation-run.test.ts:389`） | 第 3、4、7、8 列寫明 |
+| M-5 空資料夾沒有放回來 | 成立（`63cecaf` 的 `tests/unit/scripts/create-translation-run.test.ts:389`） | 第 3、4、7、8 列寫明 |
 | M-6 `DT_UNKNOWN` | 未證實 | 寫進 Limits，CI 跑完再記結果 |
 | M-7 setgid | 未證實 | 寫進 Limits；不改既有 helper，第 9 列要求既有案例零刪改 |
 | M-8 問題 5 的說明與文字不一致 | 成立 | 說明改成「只換這一句」；新句子保留它指的是訊息的哪一句 |
@@ -368,6 +370,10 @@ master 派的獨立審查者沒有攻破規則本身；12 項都是 P2。逐項�
 | M-11 `synced_from_sha` | 相符：`git rev-parse HEAD:….en.md` 是 `36e75c31b4c5cee5a55a01828b94a909b0899df4` | 不用改 |
 | M-12 第 6 列漏了 stdout 與快照 | 成立 | Scope 寫明 |
 
-M-10 改的是標準字串，依使用者的常設授權核准，要列給使用者看。
+M-10 改的是標準字串，而且在使用者回答問題 2 之後。依使用者的常設授權核准；開 PR 時的回報會列給使用者看。
 
 master 說明：這十二項處理完之後，第 3 稿即依使用者的常設授權定案，不再送一輪；使用者沒有親自逐列看過。數量不變：12 列（11 個案例）、17 個 mutation、5 個循環。
+
+### 2026-12-27 — 第 6 階段
+
+兩位獨立的審查者讀的是 `433105d`：Standards 24 項、Spec 15 項，沒有高嚴重度。處置與原文在 [`review/code-review-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0090.md)。產品程式與 skill 檔沒有改動；第 8 階段的計畫因 P-1 修正，並新增 B6。

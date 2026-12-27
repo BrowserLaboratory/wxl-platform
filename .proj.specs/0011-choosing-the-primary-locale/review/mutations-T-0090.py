@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """T-0090's 17 mutations (test plan, "Mutations") on the finished code. Each is applied to a temporary copy,
-seen to change it, checked, and undone; the checkout is only read. From the repository root:
+seen to change it, checked, and undone. Nothing in the checkout is written but vitest's cache in node_modules/. From the repository root:
 
     python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0090.py [id …]
 
@@ -51,7 +51,7 @@ MUTATIONS = {
     'MN12': ('looked at before reason 7', ['T15 (7b)'], [(BRIEF, ""), (LOOK, LOOK + BRIEF)]),
     'MN13': ("the file system's own message", CLOSED, [(SECOND, "    return refuse((e as Error).message)\n")]),
     'MN14': ('EEXIST no longer reason 8', ['T3 (18a)', 'T3 (18b)'], [(LAST, "    return failed(e)\n")]),
-    'MN15': ('a folder that cannot be written into refuses as well', ['T9 (8)'], [(FS, "import { accessSync, existsSync, lstatSync,"), ("  try {\n    if (isTaken(", "  try {\n    if (existsSync(dirname(join(root, folderRel)))) accessSync(dirname(join(root, folderRel)), 2)\n    if (isTaken(")]),
+    'MN15': ('a folder that cannot be written into refuses as well', ['T9 (mode 0555)'], [(FS, "import { accessSync, existsSync, lstatSync,"), ("  try {\n    if (isTaken(", "  try {\n    if (existsSync(dirname(join(root, folderRel)))) accessSync(dirname(join(root, folderRel)), 2)\n    if (isTaken(")]),
 }
 
 def make_copy(parent, n):
@@ -130,13 +130,16 @@ def skill():
 
 def main(ids):
     ids = ids or [*MUTATIONS, 'MS']
+    if unknown := [i for i in ids if i not in MUTATIONS and i != 'MS']:
+        raise SystemExit(f'no such mutation: {unknown}')
     results = []
     with tempfile.TemporaryDirectory() as parent:
         copies = queue.Queue()
         made = [make_copy(os.path.realpath(parent), n) for n in range(JOBS)]
         passed, red = tests(made[0])
         print(f'unchanged: {passed} green, {len(red)} red')
-        results.append(not red)
+        if red or not passed:
+            return 1
         for copy in made:
             copies.put(copy)
         with ThreadPoolExecutor(JOBS) as pool:
@@ -147,7 +150,7 @@ def main(ids):
         for ok, line in skill():
             print(line)
             results.append(ok)
-    print(f'{sum(results) - 1} of {len(results) - 1} count')
+    print(f'{sum(results)} of {len(results)} count')
     return 0 if all(results) else 1
 
 
