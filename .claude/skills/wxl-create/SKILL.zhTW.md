@@ -187,7 +187,7 @@ Please reply with the option's name or a custom value.
      - **exit status 0**：翻譯骨架已建立，繼續第 5 點。
      - **exit status 1**：指令拒絕了，沒有寫入翻譯。把錯誤轉述給使用者，換下一個語系。
      - **exit status 2**：翻譯骨架已建立，但 `platform/public/_redirects` 沒有重新產生。把訊息轉述給使用者，繼續第 5 點，並告訴使用者 commit 之前必須先讓 `pnpm redirects:generate` 執行成功。
-     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。無法判斷它在不在，或列不出裡面有什麼時，保留它並說明原因，不詢問，換下一個語系。其他情況先保留，列出裡面有什麼（包含隱藏檔）。告訴使用者：訊息說那是這次建的、要刪除，但這不一定準；沒有權限查看 `platform/<L>/challenge/` 裡面時，指令無法判斷那個資料夾是不是本來就在。裡面有 `index.md` 時，說明留著它會讓這道題目每份翻譯的 `pnpm challenge:validate <slug>` 都可能失敗。詢問之後換下一個語系：
+     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。無法判斷它在不在，或列不出裡面有什麼時，保留它並說明原因，不詢問，換下一個語系。其他情況先保留，列出裡面有什麼（包含隱藏檔）。訊息會說那是這次建的、要刪除；告訴使用者不要只憑這句話就刪除，因為指令執行的時候，別的程式可能在裡面放了東西。裡面有 `index.md` 時，說明留著它會讓這道題目每份翻譯的 `pnpm challenge:validate <slug>` 都可能失敗。詢問之後換下一個語系：
 
        ```
        📋 platform/<L>/challenge/<slug> holds: <its entries, or nothing>. Delete it?
