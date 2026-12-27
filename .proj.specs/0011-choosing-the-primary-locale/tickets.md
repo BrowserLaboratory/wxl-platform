@@ -55,6 +55,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | C11 | T-0088 | the UP-E06 sentence in T-0085 |
 | C12 | T-0087 | T-0085's own sentences |
 | K6 | T-0089 | T-0088 runs it for the two wxl-fork-init files |
+| T9 | T-0086 | its case of a folder that cannot be written into, in T-0090 (revision 4.10) |
 | K1, K4 | T-0089 | one sentence of Step 8 item 4 in T-0090 (its question 5) |
 
 ## Acceptance criteria
@@ -76,8 +77,8 @@ T-0088 and T-0089 can land in either order; the later one closes AC-15 and AC-17
 | AC-11 | T-0085 | T-0085: U1–U8 |
 | AC-12 | T-0086 | T-0086: T4–T7, T10–T11, T13 |
 | AC-13 | T-0090 | T-0086: T1–T3, T12, T14; T-0090: T15 (revision 4.10) |
-| AC-14 | T-0086 | T-0086: T8–T9 |
-| AC-15 | T-0088 | T-0089: K1–K4, K6; T-0088: K5 |
+| AC-14 | T-0090 | T-0086: T8–T9; T-0090: T9's case of revision 4.10 |
+| AC-15 | T-0088 | T-0089: K1–K4, K6; T-0088: K5; T-0090: one sentence under K4 |
 | AC-16 | T-0088 | T-0085: C5; T-0086: C8; T-0087: C1, C12; T-0088: C2–C4, C6–C7, C9–C11 |
 | AC-17 | T-0088 | T-0086: V5; T-0089: V6; T-0087: V1–V2; T-0088: V3–V4 |
 | AC-18 | T-0084 | T-0084: L13 |

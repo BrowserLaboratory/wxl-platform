@@ -1,59 +1,145 @@
-// The facts T-0090's records rest on: what `create:translation` answers for every state of the folder
-// above the target crossed with every kind of target, and whether its text is true. Temporary folders
-// only; permissions are put back before a folder is read again or deleted. From the repository root:
-//   node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs [--calls]
-// `--calls` adds the three file system calls underneath. As root, or on Windows, permissions stop
-// nothing and the table says nothing.
+// What `create:translation` answers for every state of the folder above the target crossed with every
+// kind of target, compared with what spec 0011 revision 4.10 expects. From the repository root:
+//   node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs
+//       calls the script's `run` on one temporary range
+//   … --clone <dir>   runs `pnpm create:translation` itself in a throwaway clone that has the challenge
+//       `dist` (stage 8 says how to make it) and prints every run. It empties platform/en/challenge/ there.
+//   … --calls         only the file system calls underneath, on folders of their own
+// A cell is `ok` when the status and the kind of text are the expected ones and, unless a skeleton was
+// created, nothing under platform/ changed: no path, no byte, no link's target. Exit status 1 when any
+// cell is not. Permissions are normal whenever this script reads or deletes. As root, or on Windows,
+// permissions stop nothing, so it refuses to run.
 import fs from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { dirname, join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-const { run } = await import(pathToFileURL(resolve('scripts/create-translation.ts')))
+if (process.platform === 'win32' || process.getuid() === 0) throw new Error('run this as a normal user on POSIX')
+const at = process.argv.indexOf('--clone')
+const clone = at === -1 ? undefined : resolve(process.argv[at + 1])
 const BRIEF = '---\ntitle: T\nlayout: challenge\n---\n\n# T\n'
-const YAML = 'number: 1\ndifficulty: easy\ncategory: web\nbackend: flask\napp: app.py\n'
-const code = (act) => { try { const r = act(); return r === undefined ? 'undefined' : 'ok' } catch (e) { return e.code } }
-
-const PARENTS = ['no folder', 0o755, 0o555, 0o444, 0o111, 0o000]
+const MODES = [0o755, 0o555, 0o444, 0o111, 0o000]
 const TARGETS = ['nothing', 'folder', 'file', 'link', 'dangling link']
-const name = (p) => (typeof p === 'number' ? p.toString(8).padStart(4, '0') : p)
+const show = (m) => (m === undefined ? 'no folder' : m.toString(8).padStart(4, '0'))
+const temp = () => fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'probe-T-0090-')))
+const put = (path, text) => { fs.mkdirSync(dirname(path), { recursive: true }); fs.writeFileSync(path, text) }
 
-/** One run: the folder whose mode changes is `at`; `slug` is the challenge. */
-function one(slug, parent, target, at = 'platform/en/challenge', bare = false) {
-  const root = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'probe-T-0090-')))
-  const put = (p, c) => { fs.mkdirSync(dirname(join(root, p)), { recursive: true }); fs.writeFileSync(join(root, p), c) }
-  put('platform/zh-TW/index.md', BRIEF); put('platform/en/index.md', BRIEF); put('platform/public/_redirects', '')
-  put(`platform/challenge/${slug}/challenge.yaml`, YAML); put(`platform/zh-TW/challenge/${slug}/index.md`, BRIEF)
-  const above = join(root, 'platform/en/challenge')
-  const path = join(above, slug)
-  if (parent !== 'no folder' && !bare) fs.mkdirSync(above)
-  if (target === 'folder') put(`platform/en/challenge/${slug}/index.md`, 'mine\n')
+/** Put `target` at `path`; links point into `outside`. */
+function place(path, target, outside) {
+  if (target === 'folder') put(join(path, 'index.md'), 'mine\n')
   if (target === 'file') fs.writeFileSync(path, 'mine\n')
-  if (target === 'link') fs.symlinkSync(join(root, 'platform/public'), path)
-  if (target === 'dangling link') fs.symlinkSync(join(root, 'nowhere'), path)
-  const before = target !== 'nothing'
-  if (typeof parent === 'number') fs.chmodSync(join(root, at), parent)
-  let err = ''
-  const calls = process.argv.includes('--calls')
-    ? [code(() => fs.lstatSync(path, { throwIfNoEntry: false })), code(() => fs.readdirSync(above)), code(() => fs.mkdirSync(above, { recursive: true }) ?? 'made'), before ? code(() => fs.mkdirSync(path)) : '-']
-    : []
-  const status = run(['--name', slug, '--locale', 'en'], { root, stdout: () => {}, stderr: (s) => { err += s } })
-  if (typeof parent === 'number') fs.chmodSync(join(root, at), 0o755)
-  const now = fs.lstatSync(path, { throwIfNoEntry: false }) !== undefined
-  const kept = !before || target === 'link' || target === 'dangling link' || fs.readFileSync(target === 'folder' ? join(path, 'index.md') : path, 'utf8') === 'mine\n'
-  fs.rmSync(root, { recursive: true, force: true })
-  const text = err.replaceAll(root, '<root>').trim().split('\n').slice(0, 2).join(' / ')
-  const truth = /this run made it/.test(text) ? (now && before ? 'FALSE' : now ? 'true' : 'true (nothing is there)')
-    : /Could not check for an existing/.test(text) ? 'true (claims neither)'
-    : /Translation already exists/.test(text) ? (before ? 'true' : 'FALSE') : '-'
-  return [slug, name(parent), target, status, truth, kept ? 'kept' : 'CHANGED', text.length > 118 ? `${text.slice(0, 118)}…` : text, ...calls]
+  if (target === 'link') fs.symlinkSync(join(outside, 'folder'), path)
+  if (target === 'dangling link') fs.symlinkSync(join(outside, 'nowhere'), path)
 }
 
-console.log(`Node ${process.version}, ${process.platform}, uid ${process.getuid?.()}`)
-const row = (cells) => console.log(`| ${cells.join(' | ')} |`)
-const head = ['slug', 'platform/en/challenge/', 'target', 'status', 'is the text true', 'target', 'first two lines of stderr', ...(process.argv.includes('--calls') ? ['lstat target', 'readdir above', 'mkdir above', 'mkdir target'] : [])]
-row(head); row(head.map(() => '---'))
-for (const slug of ['sample', 'dist']) for (const p of PARENTS) for (const t of TARGETS) if (p !== 'no folder' || t === 'nothing') row(one(slug, p, t))
-console.log('\nThe mode is on platform/en/ and platform/en/challenge/ does not exist:')
-row(head); row(head.map(() => '---'))
-for (const p of PARENTS.slice(1)) row(one('sample', p, 'nothing', 'platform/en', true))
+if (process.argv.includes('--calls')) {
+  const code = (act) => { try { return act() === undefined ? 'nothing there' : 'ok' } catch (e) { return e.code } }
+  console.log(`Node ${process.version}, ${process.platform}\n| folder above | target | lstat target | readdir above | mkdir target |\n|---|---|---|---|---|`)
+  for (const mode of MODES) for (const target of TARGETS) {
+    const d = temp()
+    const above = join(d, 'above')
+    fs.mkdirSync(above)
+    place(join(above, 'x'), target, d)
+    fs.chmodSync(above, mode)
+    const calls = [() => fs.lstatSync(join(above, 'x'), { throwIfNoEntry: false }), () => fs.readdirSync(above), () => fs.mkdirSync(join(above, 'x')) ?? 'made'].map(code)
+    fs.chmodSync(above, 0o755)
+    fs.rmSync(d, { recursive: true })
+    console.log(`| ${[show(mode), target, ...calls].join(' | ')} |`)
+  }
+  process.exit()
+}
+
+const root = clone ?? temp()
+const outside = temp()
+put(join(outside, 'folder/kept.txt'), 'kept\n')
+const PLAIN = clone ? 'staff-only' : 'sample'
+if (!clone) {
+  for (const home of ['zh-TW', 'en']) put(join(root, `platform/${home}/index.md`), BRIEF)
+  put(join(root, 'platform/public/_redirects'), '')
+  for (const [n, slug] of [PLAIN, 'dist'].entries()) {
+    put(join(root, `platform/challenge/${slug}/challenge.yaml`), `number: ${n + 1}\ndifficulty: easy\ncategory: web\nbackend: flask\napp: app.py\n`)
+    put(join(root, `platform/zh-TW/challenge/${slug}/index.md`), BRIEF)
+  }
+}
+const { run } = clone ? {} : await import(pathToFileURL(resolve('scripts/create-translation.ts')))
+const command = (slug) => {
+  if (!clone) {
+    let out = ''; let err = ''
+    const status = run(['--name', slug, '--locale', 'en'], { root, stdout: (s) => { out += s }, stderr: (s) => { err += s } })
+    return { status, out, err }
+  }
+  const r = spawnSync('pnpm', ['--silent', 'create:translation', '--name', slug, '--locale', 'en'], { cwd: clone, encoding: 'utf8' })
+  return { status: r.status, out: r.stdout, err: r.stderr }
+}
+
+/** Every path below `dir`, with type, mode and content; links are not followed. */
+function picture(dir, base = dir, found = []) {
+  for (const name of fs.readdirSync(dir).sort()) {
+    const path = join(dir, name)
+    const s = fs.lstatSync(path)
+    const what = s.isSymbolicLink() ? fs.readlinkSync(path) : s.isDirectory() ? 'folder' : fs.readFileSync(path, 'base64')
+    found.push(`${relative(base, path)} ${s.mode.toString(8)} ${what}`)
+    if (s.isDirectory()) picture(path, base, found)
+  }
+  return found
+}
+const everything = () => JSON.stringify([picture(join(root, 'platform')), picture(outside)])
+
+/** [status, kind of text] by revision 4.10. `closed` is the folder whose mode is changed. */
+function expected(slug, closed, mode, target) {
+  if (mode === undefined) return [0, 'created']
+  if (mode === 0o111 || mode === 0o000) return [1, 'reason 4']
+  if (closed === 'platform/en') return { 0o755: [0, 'created'], 0o555: [3, 'not written'], 0o444: [1, 'cannot tell'] }[mode]
+  if (slug !== 'dist' && target.endsWith('link')) return [1, 'PL-E07']
+  if (mode === 0o444) return slug !== 'dist' && target === 'folder' ? [1, 'reason 4'] : [1, 'cannot tell']
+  if (target !== 'nothing') return [1, 'exists']
+  return mode === 0o755 ? [0, 'created'] : [3, 'not written']
+}
+/** The kind of a whole text; `other` when it is none of the exact texts. */
+function kind(slug, { out, err }) {
+  const path = `platform/en/challenge/${slug}`
+  if (err === '' && out.startsWith('✓ Translation skeleton created:')) return 'created'
+  if (out !== '') return 'other'
+  if (err === `Error: Translation already exists: ${path}\n`) return 'exists'
+  if (err === `Error: Could not check for an existing translation (EACCES): ${path}. Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.\n`) return 'cannot tell'
+  if (err === `Error: ${path}/index.md could not be written (EACCES). If ${path}/ exists now, this run made it: delete it, fix the cause and run the command again.\n`) return 'not written'
+  if (err.startsWith('PL-E07: ')) return 'PL-E07'
+  if (/^Error: EACCES: permission denied, scandir '.*'\n$/.test(err)) return 'reason 4'
+  return 'other'
+}
+
+const above = join(root, 'platform/en/challenge')
+const redirects = fs.readFileSync(join(root, 'platform/public/_redirects'))
+let wrong = 0
+let cells = 0
+const table = []
+function cell(slug, closed, mode, target) {
+  fs.rmSync(above, { recursive: true, force: true })
+  fs.writeFileSync(join(root, 'platform/public/_redirects'), redirects)
+  if (mode !== undefined && closed !== 'platform/en') fs.mkdirSync(above)
+  place(join(above, slug), target, outside)
+  const before = everything()
+  const normal = mode === undefined ? 0 : fs.lstatSync(join(root, closed)).mode & 0o7777
+  if (mode !== undefined) fs.chmodSync(join(root, closed), mode)
+  let got
+  try { got = command(slug) } finally { if (mode !== undefined) fs.chmodSync(join(root, closed), normal) }
+  const same = everything() === before
+  const [status, text] = expected(slug, closed, mode, target)
+  const saw = kind(slug, got)
+  const ok = got.status === status && saw === text && same === (status !== 0)
+  cells += 1
+  if (!ok) wrong += 1
+  table.push(`| ${[slug, `${closed} ${show(mode)}`, target, got.status, saw, same ? 'unchanged' : 'changed', ok ? 'ok' : `NOT OK: expected ${status}, ${text}`].join(' | ')} |`)
+  if (clone) console.log(`# ${closed} ${show(mode)}, target: ${target}\n$ pnpm --silent create:translation --name ${slug} --locale en\nexit ${got.status}\nstdout: ${got.out.trim() || '(empty)'}\nstderr: ${got.err.trim().replaceAll(root, '<clone>') || '(empty)'}\nplatform/ and the links' target: ${same ? 'unchanged' : 'changed'}\n`)
+}
+console.log(`Node ${process.version}, ${process.platform}, uid ${process.getuid()}, ${clone ? 'pnpm in a clone' : '`run`'}\n`)
+for (const slug of [PLAIN, 'dist']) {
+  cell(slug, 'platform/en/challenge', undefined, 'nothing')
+  for (const mode of MODES) for (const target of TARGETS) cell(slug, 'platform/en/challenge', mode, target)
+}
+for (const mode of MODES) cell(PLAIN, 'platform/en', mode, 'nothing')
+console.log(`| slug | closed folder and mode | target | status | text | platform/ | |\n|---|---|---|---|---|---|---|\n${table.join('\n')}\n\n${cells} cells, ${wrong} not ok`)
+fs.rmSync(outside, { recursive: true })
+if (!clone) fs.rmSync(root, { recursive: true })
+process.exitCode = wrong === 0 ? 0 : 1
