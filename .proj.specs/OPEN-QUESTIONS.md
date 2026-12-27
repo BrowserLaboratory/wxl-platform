@@ -410,6 +410,10 @@ the fourth being 「OQ-009：沿用『not measured』加 mutation 與紅燈紀�
 `frosty-merkle-0a3de1` worktree 嗎？」 The user answered on 2026-12-27: 「都照建議並刪除」 (relayed by the master
 session to T-0085). The question stays open for later epics.
 
+**Update on 2026-12-28 (epic 0011 close-out).** All eight tickets, T-0084 to T-0091, closed with "not measured" (or "not
+applicable" for documents and skills) plus mutation results. No ticket's record says that a missing number
+held up a decision (read, not measured). The condition below was not met, and the user's decision covers epic 0011 only, so the status stays open.
+
 ---
 
 ## OQ-010 — Should tracked files be checked for local absolute paths?
@@ -688,6 +692,15 @@ AGENTS.md's pipeline table for that epic only. The throwaway branch is not a tic
 it, creating the temporary range and deleting both afterwards each need the user's approval. Hard
 rule 4 is not overridden. This entry stays open for the same reason as above.
 
+**A fifth override, on 2026-12-28 (epic 0011 close-out; spec 0011-choosing-the-primary-locale, "Overridden contracts").**
+The preview shows upstream's own site, where nothing of 0011 can be seen, so its stage 8 used local clones and packed
+packages. T-0087's V1 meets the first condition of "Revisit when": it made an `en` range with the packed create-wxl, built it, served it with `pnpm docs:preview` and drove it in a real browser,
+one challenge page with its Browser panel open (`.proj.specs/0011-choosing-the-primary-locale/review/stage8-T-0087.md`,
+rows V1(a) to V1(e) and X2). It shows nothing about a host: not Cloudflare's `_redirects`, not GitHub Pages.
+A draft ADR that would close this entry and OQ-022 is in
+`.proj.specs/0011-choosing-the-primary-locale/adr-drafts/stage-8-harness-by-surface.md`. The status stays open until the
+user decides on it.
+
 ---
 
 ## OQ-018 — Can GitHub Pages ranges under one owner be isolated from each other?
@@ -835,6 +848,12 @@ by the "Overridden contracts" row for 0005 in
 writes the file only when it is given the flag. Every other setting stays with this entry, and the
 status stays open.
 
+**Update on 2026-12-28 (epic 0011 close-out).** What the missing settings cost is now recorded: changing the primary
+locale with `fork:init` needs every original argument again, because no file holds them
+(`.proj.tickets/0011-choosing-the-primary-locale/T-0088-fork-init-sets-the-primary-locale.md:441`), and leaving out `--host` can install the GitHub Pages workflow
+again (`.claude/skills/wxl-fork-init/SKILL.md:105`). An agent that runs the skill has to gather them from the tree or
+from the user. Neither the settings half nor the setup page is scheduled, so the status stays open.
+
 ---
 
 ## OQ-021 — Do `npm create wxl -- <flags>` and `pnpm range:upgrade` work through the registry on the npm and pnpm versions teachers use?
@@ -898,6 +917,12 @@ and deployed, the same as any other range.
 
 **Revisit when.** Epic 0006 (the upgrade) or the setup-page epic adds a browser-facing
 surface of create-wxl's own, at which point that surface needs the usual browser-based stage 8.
+
+**Update on 2026-12-28 (epic 0011 close-out).** Epic 0011 verified create-wxl the same way (T-0084, T-0085, T-0087 and
+T-0088's V4: the packed tarball in a macOS terminal) and, for T-0087, also opened the range it made in a real browser.
+A draft ADR would settle this question together with OQ-017:
+`.proj.specs/0011-choosing-the-primary-locale/adr-drafts/stage-8-harness-by-surface.md`. The status stays open until the
+user decides on it.
 
 ---
 
@@ -1386,6 +1411,12 @@ in `challenge:validate` (so the hook and verify L1 run it); or keep the hand che
 
 **Revisit when.** A ticket next changes `challenge:validate` or the page-data assembly.
 
+**Update on 2026-12-28 (epic 0011 close-out).** One more way in: since T-0089 an agent may translate a brief, and nothing
+mechanical checks that the translation holds no flag
+(`.proj.specs/0011-choosing-the-primary-locale/review/security-T-0089.md:19`, SEC-8). It is C-11 in that epic's
+`candidate-tickets.md`. T-0086 exported `checkBrief` from `scripts/challenge-validate.ts` without changing
+what it checks, and did not take this question up. The status stays open.
+
 ---
 
 ## OQ-035 — Should CI build and test an English-primary site?
@@ -1543,3 +1574,27 @@ leave a range that fails `challenge:validate`.
 
 **Revisit when.** A ticket next changes the upgrade's discovery or step 9, or a teacher reports one of
 the cases. Related candidates: CT-07, CT-08.
+
+---
+
+## OQ-039 — How far do runs of a skill under the maintainer's own configuration stand for a teacher's machine?
+
+**Deferred on:** 2026-12-28
+**Status:** open
+
+**Reason.** Epic 0011 ran wxl-create and wxl-fork-init through separate `claude -p` sessions as stage 8 evidence
+(T-0088, T-0089, T-0091). All three records say that the sessions loaded the maintainer's global
+`CLAUDE.md`, and one of T-0088's loaded a user-level skill; a teacher has neither. Nobody has compared the two, and the user has not said whether that gap matters.
+
+**Evidence.** Verified by reading, all under `.proj.specs/0011-choosing-the-primary-locale/review/`: `skill-run-T-0088.md`
+("環境與做法": the global `CLAUDE.md` is loaded and shapes the messages; "過程中發現", item 3: an agent loaded the global
+`/tw-emoji-commit` instead of the project's); `skill-run-T-0091.md` ("能說和不能說的": one model, one language, user-level
+settings loaded); `security-T-0091.md` (SEC-18, N-3: rejected as a security matter, kept as a limit on validity).
+Inferred: a clean configuration could change how often an agent asks, in either direction.
+
+**Blocks.** Any claim that a run's violation rate holds for teachers. Options: run a small group under a clean
+configuration; or keep the limit as a sentence in every record of a run.
+
+**Not blocked.** Comparing two texts of a skill under one configuration, which is what T-0091 did.
+
+**Revisit when.** A skill ticket next plans runs, or a teacher reports an agent acting in a way the runs did not show.
