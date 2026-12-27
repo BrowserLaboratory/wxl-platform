@@ -33,7 +33,7 @@ stops fork:init with a text of its own (D9, H5, "Canonical strings", 0004's unca
 existing text ("Schema: `range.json`"); wxl-fork-init's menu takes words, and the skill warns before it changes the primary locale (D22, K5).
 Revision 4.10 (2026-12-27) records the user's choice of option A for status 3's untrue message (T-0086, SEC-6; T-0090): when
 `create:translation` cannot tell whether something is at the target, it refuses instead of going on to fail with status 3 (D17,
-reason 8, T15, AC-13). The exact condition and the text of its own are T-0090's proposals and wait for the user's answers.
+reason 8, T15, AC-13). The user then confirmed the exact condition and a text of its own instead of "Translation already exists" (T-0090, questions 1 and 2).
 
 **What it rests on.** The stage 1 decisions are in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md`: Q13, Q17, Q18; R3, R4 (2026-11-06); R23–R25

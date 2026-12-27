@@ -17,7 +17,7 @@ The user chose option A: refuse with status 1 (Comments).
 
 Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.10 (D17, reason 8, T15).
 
-**To be answered by the user before implementing:** questions 1–5 (Comments). The plan assumes the recommended answers.
+**Answered by the user (2026-12-27):** questions 1–5, all as recommended: 1a, 2a, 3a, 4a, 5a (Comments). The test plan is not settled yet.
 
 ## Deliverable
 
@@ -27,7 +27,7 @@ text that is true whatever is there, and writes nothing. wxl-create's Step 8 sto
 ## Files
 
 - `scripts/create-translation.ts`; `tests/unit/scripts/create-translation-run.test.ts` (cases added, none edited).
-- With question 5: `.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, one sentence each.
+- Question 5: `.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, one sentence each.
 - `spec.en.md`, `spec.zh-TW.md`, `traceability.md`, `tickets.md` of this epic; `review/` records. K4 is not edited: it does not hold the sentence that changes.
 - After the merge, in the landing record: a note in T-0086 (Limits, SEC-6) and in T-0089 (candidate tickets) that names this ticket.
 
@@ -296,3 +296,21 @@ Step 8 的結束碼 1 那一點不用改：「拒絕了，沒有寫入翻譯，�
 另外兩點：量測腳本原本不認得新訊息，已補上；「套上計畫中的程式再量一次」沒有可重現的檔案，已在該段註明。`checks-T-0089.py` 在 `8096c39` 的結束碼是 0，所以第 12 列的基準成立。
 
 第 2 稿的數量：12 列（第 1～8 列共 11 個案例）、17 個 mutation、5 個循環。
+
+### 2026-12-27 — 使用者回答五個問題（master session 轉述）
+
+master 把上面五個問題列成表，各附選項與建議。master 特別指出第 2 項偏離使用者先前選的 A 的原文（「當成已存在，以理由 8 拒絕」），理由是目標其實不存在時說「已有翻譯」，本身是另一句不實的話，需要使用者明確同意。
+
+master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息），並開 T-0091、清掉 T-0088 的 session 與分支嗎？」使用者回答：「都照建議」。
+
+| 問題 | 定案 |
+|---|---|
+| 1. 什麼情況拒絕 | 1a：無法判斷就拒絕 |
+| 2. 用哪則訊息 | 2a：另立 `Could not check for an existing translation (<code>): …`，使用者明確同意 |
+| 3. 結束碼 3 剩下的訊息 | 3a：不改 |
+| 4. 可能留下的上層空資料夾 | 4a：不處理 |
+| 5. wxl-create 的 Step 8 | 5a：四份檔各換一句 |
+
+- 沒有重跑第 3 階段的判斷，master 接受，並已列給使用者看。
+- **test plan 還沒定案**：master 派的獨立審查者正在找反例，清單回來後再修訂。定案之前不寫測試，也不改產品程式與 skill 檔。
+- T-0091 會同時進行，也會改 `traceability.md`（K5）與 `tickets.md`；後合併的那張票要併入 `main` 並處理衝突。

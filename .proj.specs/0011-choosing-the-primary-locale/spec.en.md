@@ -12,7 +12,7 @@ elsewhere is reported, not fixed; a translation skeleton left unfinished is name
 writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. Revision 4.9 records the user's
 answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.10
 records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T15 there; AC-13 and
-one sentence here); its exact condition and text wait for the user's answers. No other text here changes.
+one sentence here); the user has confirmed its exact condition and its own text. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
