@@ -10,7 +10,7 @@ ticket; a script compared the claims with the acceptance criteria index.
 |---|---|---|---|
 | T-0084 | The redirects generator gives the file for a given locale, refuses links, and ships in create-wxl | — | L1, L6–L9, L13 |
 | T-0085 | The upgrade says when the upstream version is not recorded, and that _redirects is regenerated | — | U1–U8, C5 |
-| T-0086 | pnpm create:translation starts a translation of a challenge | T-0084, T-0085 | T1–T13, C8, V5 |
+| T-0086 | pnpm create:translation starts a translation of a challenge | T-0084, T-0085 | T1–T14, C8, V5 |
 | T-0087 | npm create wxl asks for the primary locale and records it | T-0084, T-0085, T-0086 | W1–W18, L2–L5, C1, C12, V1, V2 |
 | T-0088 | pnpm fork:init sets the primary locale and needs only its home page | T-0084, T-0087 | F1–F16, H1–H8, L10–L12, K5, C2–C4, C6, C7, C9–C11, V3, V4 |
 | T-0089 | wxl-create offers translations and its menus take words | T-0086 | K1–K4, K6, V6 |
@@ -69,7 +69,7 @@ T-0088 and T-0089 can land in either order; the later one closes AC-15 and AC-17
 | AC-10 | T-0088 | T-0088: H1–H8 |
 | AC-11 | T-0085 | T-0085: U1–U8 |
 | AC-12 | T-0086 | T-0086: T4–T7, T10–T11, T13 |
-| AC-13 | T-0086 | T-0086: T1–T3, T12 |
+| AC-13 | T-0086 | T-0086: T1–T3, T12, T14 |
 | AC-14 | T-0086 | T-0086: T8–T9 |
 | AC-15 | T-0088 | T-0089: K1–K4, K6; T-0088: K5 |
 | AC-16 | T-0088 | T-0085: C5; T-0086: C8; T-0087: C1, C12; T-0088: C2–C4, C6–C7, C9–C11 |

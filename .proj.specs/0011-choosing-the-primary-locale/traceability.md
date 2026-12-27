@@ -15,7 +15,16 @@ generator's copies runs before X7 (L9); 0007 C09 joins "Overridden contracts".
 Revision 4.2 (2026-12-27) records the user's answers to T-0084's two questions: X8 compares the
 generator's copies with `HEAD` by content (L9) and TB1 says so; X10 is stricter than L7 said. It also states what D24
 does not cover, and that 0009 repeats the overridden order of X1–X8. Revision 4.3 (2026-12-27) adds one
-more strict case to L7: a relative import that is a link.
+more strict case to L7: a relative import that is a link. Revision 4.4 (2026-12-27) corrects text only,
+found by T-0085 and proposed with T-0086's test plan: D13, U2, U3, U7, C12, V4 and two rows of
+"Overridden contracts" (UP-E04, D120). No rule changes. Revision 4.5 (2026-12-27) records the user's answers
+to T-0086's four questions: `create:translation` refuses a primary-locale brief that exists and cannot be
+read with a text of its own (reason 9, T14, AC-13); reasons 1 to 3 are the argument errors, so reason 5
+prints no usage line; folder names that differ only in case, and a flat page beside the brief's folder,
+are left as they are (`spec.en.md`, Out of Scope). Revision 4.6 (2026-12-27) corrects wording found by
+T-0086's code review and security review, and no rule: "Trust boundaries" on links and on the terminal, what T14 and reason 4 say of a folder without permission, the file that
+appears before it is written (reason 8, D18), whose paths are printed with `/`, status 2's lines, and D13's
+"the same".
 
 **What it rests on.** The stage 1 decisions are in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md`: Q13, Q17, Q18; R3, R4 (2026-11-06); R23–R25
@@ -48,12 +57,12 @@ report's line.
 | D10 | R32, G9 | **Decided by the user on 2026-12-26: option A.** How `platform/public/_redirects` is made to match the primary locale in the run that records it: create-wxl and fork:init regenerate it in that same run, with the same generator. The master session asked 「D10 選 A 嗎？」, after listing options A, B and C with their costs and describing A as 「create-wxl 與 fork:init 在同一次執行裡用同一個產生器重新產生」; the user answered 「選 A」 (question and answer as the master session relayed them). The options and measurements are kept in "D10: the options". |
 | D11 | new, under D10 A | **One generator.** `scripts/generate-redirects.ts` stays the only source. It exports `redirectsFor(root, primary)`: the layout check, then the file's text for that primary locale, without writing. It reads the working tree, as `pnpm redirects:generate` does. create-wxl runs a type-stripped copy from its own package, imported only after step 2 has checked its hashes and only when it is needed; fork:init's command line passes the function to the engine (`runForkInit`'s option `redirectsFor`), so the engine's static imports do not grow. |
 | D12 | new, under D10 A | **create-wxl generates only for a locale other than the default.** The archive has no `range.json`, so its committed `_redirects` is already the default locale's; choosing `zh-TW` leaves it as downloaded. (An archive named by `CREATE_WXL_COMMIT` may carry a stale file, or a `range.json` of its own; that is accepted.) The publish check proves that the release's committed file equals the generator's output for the default, and that the generator accepts the release for every other listed locale. |
-| D13 | new | **The upgrade's reminder.** When 0006's merge row M12 handled `platform/public/_redirects` (both sides changed it, differently), report R4 gains a line saying the file is generated and is not merged by hand. A crossing run keeps 0010 D120's line instead, never both. An `en` range always differs from the base there, and the measured merge conflicts as soon as upstream adds a challenge; that cost exists since 0010 for every range whose challenges or primary locale differ. The merge itself does not change, and `ANCHOR_PATHS` (UP-A12) does not gain the file. |
+| D13 | new | **The upgrade's reminder.** When 0006's merge row M12 handled `platform/public/_redirects` (the base, the range and the target all have it as text, and no two are the same, line ends aside; a file absent from the base, M9, or a binary one, M11, is not this case), report R4 gains a line saying the file is generated and is not merged by hand. A crossing run keeps 0010 D120's line instead, never both. An `en` range always differs from the base there, and the measured merge conflicts as soon as upstream adds a challenge; that cost exists since 0010 for every range whose challenges or primary locale differ. The merge itself does not change, and `ANCHOR_PATHS` (UP-A12) does not gain the file. |
 | D14 | R25; new: wording | **UP-E04 covers a missing `upstream`.** Without `--from`, an absent `range.json` or one with no own `upstream` key is UP-E04, with one text for both. An `upstream` that is present and wrong stays UP-E06. |
 | D15 | Q17; new: name and flags | **The skeleton command is `pnpm create:translation --name <slug> --locale <code>`**, beside `create:challenge --name`. Both flags are required; `--locale` has no default, so a third locale changes nothing. It makes a skeleton and does not translate. |
 | D16 | new | **The skeleton is the primary-locale brief plus one TODO paragraph.** The brief's bytes are copied; the TODO paragraph, in the target locale's language, goes between the frontmatter and the body. The heading order and facts wxl-create Step 4 asks of a translation are thus right from the start. The brief must pass `challenge:validate`'s own check first, so the skeleton does too. Links and images are copied as written, and only `index.md` is copied: a relative one without a counterpart fails the build, an absolute one keeps opening the primary locale's page. |
 | D17 | new | **An existing translation is never touched.** If anything exists at `platform/<L>/challenge/<slug>` the command refuses with status 1. There is no overwrite flag. The last folder is created exclusively and the file is opened for creation only; finding either already there is reason 8. A run killed while writing can leave a partial skeleton, which the next run reports as existing: accepted. |
-| D18 | new | **Exit statuses:** 0 created and `_redirects` regenerated; 1 refused, nothing written; 2 created, `_redirects` not regenerated; 3 writing the skeleton failed and something may be left at the path the message names. 0, 1 and 2 mean what they mean for `create:challenge`. 3 is this command's own; `create:challenge`'s 3 (keygen failed) is unchanged, and nothing here decides T-0040. |
+| D18 | new | **Exit statuses:** 0 created and `_redirects` regenerated; 1 refused, nothing written (but where `index.md` appears in the folder this run has just made, D17, that folder stays); 2 created, `_redirects` not regenerated; 3 writing the skeleton failed and something may be left at the path the message names. 0, 1 and 2 mean what they mean for `create:challenge`. 3 is this command's own; `create:challenge`'s 3 (keygen failed) is unchanged, and nothing here decides T-0040. |
 | D19 | Q17; new: placement and words | **wxl-create Step 8.** After Step 7's gate is clean, the skill asks which translations to make; the default is none. For each locale the user names it runs `create:translation`, translates the skeleton, removes the TODO paragraph and runs `pnpm challenge:validate <slug>`. Row K4 has every branch. |
 | D20 | R36, T-0041; new: the choice | **wxl-create's menus answer with words everywhere.** No menu in the four files is numbered; confirmations answer `confirm` or `change`. Step 7 says "exit status N", the words Step 2 already uses in both languages. The ticket that does this takes T-0041 whole. |
 | D21 | R36, T-0040 | **T-0040 stays `pending`.** `create:translation` has its own single write and shares only the redirects generator with `create:challenge`; `create-challenge.ts` is not edited, so its half-written-scaffold case is neither touched nor made more common. |
@@ -241,11 +250,11 @@ create:translation's output (`<path>` is `platform/<L>/challenge/<slug>/index.md
 | Status | Stream | Text |
 |---|---|---|
 | 0 | stdout | `✓ Translation skeleton created:`, `  <path>`, `Translate it, then delete its TODO paragraph. Links and images are copied as written: a relative one with no counterpart in platform/<L>/ fails the build, and an absolute one still opens the primary locale's page.`, `✓ Regenerated platform/public/_redirects.`, one line each |
-| 1 | stderr | `Error: <reason>`; for an argument error also the usage line; for a `range.json` or layout fault the PL line alone, as `create:challenge` prints it |
-| 2 | stdout: the first three lines of status 0. stderr: the text at the right | `Error: platform/public/_redirects was not regenerated:`, the message of whatever stopped it, `Fix the cause above, then run pnpm redirects:generate before you commit.`, one line each |
+| 1 | stderr | `Error: <reason>`; for an argument error, which is reasons 1 to 3 only, also the usage line; for a `range.json` or layout fault the PL line alone, as `create:challenge` prints it |
+| 2 | stdout: the first three lines of status 0. stderr: the text at the right | `Error: platform/public/_redirects was not regenerated:`, the message of whatever stopped it as it is, which can have several lines, `Fix the cause above, then run pnpm redirects:generate before you commit.`; each begins a line |
 | 3 | stderr | `Error: <path> could not be written (<code>). If platform/<L>/challenge/<slug>/ exists now, this run made it: delete it, fix the cause and run the command again.` `<code>` is the error's code, or `unknown` |
 
-Paths are printed with `/` on every system. Usage: `Usage: pnpm create:translation --name <slug> --locale en|zh-TW`.
+The paths in these texts are printed with `/` on every system; a message of the file system keeps its own. Usage: `Usage: pnpm create:translation --name <slug> --locale en|zh-TW`.
 
 Status 1's reasons, checked in this order (first wins):
 
@@ -254,12 +263,12 @@ Status 1's reasons, checked in this order (first wins):
 | 1 | unknown flag, positional, flag without a value | Node's `parseArgs` message |
 | 2 | no `--name`, or an empty one / outside the slug grammar | `Missing required argument: --name <slug>` / `Invalid --name <JSON.stringify(value)>. Must be kebab-case (lowercase alphanumeric and hyphens only).` |
 | 3 | no `--locale`, or an empty one / not listed | `Missing required argument: --locale <code>` / `Invalid --locale <JSON.stringify(value)>. Must be one of: en, zh-TW.` |
-| 4 | `range.json` or the layout is unusable / `platform/` cannot be read at all | the PL line / the file system's message |
+| 4 | `range.json` or the layout is unusable / `platform/`, or a folder in it that the layout check lists, cannot be read | the PL line / the file system's message |
 | 5 | `--locale` is `P` | `<L> is this range's primary locale; its brief is not a translation.` |
 | 6 | no declaration file | `Challenge "<slug>" not found: platform/challenge/<slug>/challenge.yaml` |
 | 7 | no primary-locale brief file | `Challenge "<slug>" has no primary-locale brief: platform/<P>/challenge/<slug>/index.md` |
-| 8 | something exists at the target folder's path, by `lstat`, or appears before the folder is created | `Translation already exists: platform/<L>/challenge/<slug>` |
-| 9 | the primary-locale brief fails `challenge:validate`'s brief check / it passes, but its frontmatter does not end with a line that is exactly `---` | that check's message / `platform/<P>/challenge/<slug>/index.md: the line that ends the frontmatter must be exactly ---` |
+| 8 | something exists at the target folder's path, by `lstat`, or appears before the folder or the file is created | `Translation already exists: platform/<L>/challenge/<slug>` |
+| 9 | the primary-locale brief is there and cannot be read / it fails `challenge:validate`'s brief check / it passes, but its frontmatter does not end with a line that is exactly `---` | `Challenge "<slug>" has a primary-locale brief that could not be read (<code>): platform/<P>/challenge/<slug>/index.md`, `<code>` as in status 3 / that check's message / `platform/<P>/challenge/<slug>/index.md: the line that ends the frontmatter must be exactly ---` |
 
 A repeated flag keeps `parseArgs`' behaviour, the last value, as in `create:challenge`.
 
@@ -325,7 +334,7 @@ The skill's own numbered steps (`1. …`) are instructions, not menus, and do no
 | home pages (A7) | which exists; which is broken; `P`'s source | each of two locales × flag, record, default, unusable record |
 | `_redirects` | chosen locale; tree state; package state | default, other; inconsistent tree, missing home, write failure; altered or missing copy |
 | `upstream` | presence | file absent, key absent, `null`, wrong shape, valid × `--from` |
-| create:translation | each status-1 reason; source brief's shape; write; regeneration | the nine reasons; no body, no final newline, non-ASCII, invalid UTF-8; `mkdir` and write failure; generator refusal |
+| create:translation | each status-1 reason; source brief's shape; write; regeneration | the nine reasons, an unreadable brief included; no body, no final newline, non-ASCII, invalid UTF-8; `mkdir` and write failure; generator refusal |
 | skills and documents | file | the four wxl-create files, the two wxl-fork-init files, both READMEs, GLOSSARY, OQ-020, CONTRIBUTE, challenge-pipeline |
 
 ## Overridden contracts
@@ -345,8 +354,8 @@ The skill's own numbered steps (`1. …`) are instructions, not menus, and do no
 | 0010 U145, U152 and U-O8 | A7 refuses when a translation's home page is missing | those trees succeed when the missing page is not the primary locale's (H2, H3) |
 | 0010 U114 (a legacy tree: `A7: platform/en/index.md is missing`) | the first path of the list | D25's error naming `platform/index.md`, whether or not the translation's home page is there, which that row's test also covers (H6) |
 | 0010 N11 | fork:init has no copy of the locale list | it has one (D8) |
-| 0010 U143; 0006 J2, J4, U07 and the UP-E04 code row | no `upstream` key → UP-E06 `upstream` | UP-E04 (D14) |
-| 0010 D120 and U138 | the R4 line appears only in a crossing run | its line is unchanged; its last sentence, "Runs that are not crossing print exactly what they printed", gives way to the new line when M12 handled `_redirects`. 0006's list of R4's lines, and the count in `upgrade-report.mjs`'s comment, gain one (D13) |
+| 0010 U143; 0006 J2, J4, U07 and the UP-E04 code row | no `upstream` key → UP-E06 `upstream`; UP-E04 also names that a range made with create-wxl has `range.json` | UP-E04 (D14); its text no longer says that, because a range that has the file but no `upstream` gets it too |
+| 0010 D120 and U138 | the R4 line appears only in a crossing run | its line is unchanged; its last sentence, "Runs that are not crossing print exactly what they printed", gives way to the new line when M12 handled `_redirects`. 0006's list of R4's lines, and the count in `upgrade-report.mjs`'s comment, gain one (D13). Known gap, not changed here: D120's line does not say that the file is not merged by hand, so a crossing run whose `_redirects` also conflicts does not say it either; the READMEs do, since T-0085 |
 | 0010 B84, B85, B86 (README: the UP-E06 sentence, step 7, "no tool does it", the epic 0011 sentence, keep both home pages) | — | replaced by C2, C3, C11 |
 | `scripts/fork-init.ts`, comment on `treeError`: only `parseForkInitArgs` throws | — | `runForkInit` also throws when its caller gives a primary locale and no `redirectsFor`: a defect in the caller, never a state of the tree (L12; D10) |
 | 0010 D113 (tools that read `range.json` report PL-E01–PL-E06) | — | fork:init, which reads it to edit it, reports A10 in its own anchor style, as the upgrade reports UP-E06; its engine cannot import the PL module (D7, D9) |
@@ -375,7 +384,10 @@ upstream's file keeps its bytes.
 | TB5 | a learner ↔ the range | none: no page, runtime or storage changes. An `en` range is what 0010 already builds | — |
 
 `create:translation` writes the skeleton into one folder, a grammar-checked slug under a listed
-locale, after the layout check refused links in the page folders. It and fork:init also write
+locale, after the layout check refused links in the page folders. That check skips folders named `dist`, which the
+slug grammar allows: there the target is still refused by its own `lstat`, but a brief can be read through a
+linked folder (a residual, as `challenge:validate` has it). A brief's unknown keys and the parser's messages reach the
+terminal unescaped, as they do from `challenge:validate` (a residual of the kind of CT-05). It and fork:init also write
 `platform/public/_redirects`, which the layout check does not cover; D24 refuses links there. ADR-0005 (intended
 vulnerabilities) is not involved.
 
@@ -461,12 +473,12 @@ vulnerabilities) is not involved.
 | # | Input | Expected | AC |
 |---|---|---|---|
 | U1 | no `range.json`, no `--from` | the new UP-E04 text, both languages; exit 1; nothing downloaded or written | AC-11 |
-| U2 | `{"primaryLocale":"en"}`, `{}`; no `--from` | as U1 | AC-11 |
-| U3 | `upstream` `null`, `5`, `[]`, `{}`, or with a wrong field; no `--from` | UP-E06 with 0006 J4's token | AC-11 |
+| U2 | the whole `range.json` is `{"primaryLocale":"en"}` or `{}`; no `--from` | as U1 | AC-11 |
+| U3 | `range.json` has the key `upstream`, whose value is `null`, `5`, `[]`, `{}`, or an object with a wrong field; no `--from` | UP-E06 with 0006 J4's token | AC-11 |
 | U4 | `{"primaryLocale":"en"}` with `--from <version>` | on a fixture without conflicts, exit 0; afterwards `range.json` has `upstream` and the unchanged `primaryLocale` | AC-11 |
 | U5 | a run that is not crossing; M12 handled `platform/public/_redirects` and merged it cleanly | the new R4 line, once, directly before `R4: build and test` | AC-11 |
 | U6 | the same, and the merge conflicts | the same line, and UP-A1 for the path as today | AC-11 |
-| U7 | not crossing; the path is unchanged on one side or both, changed to the same bytes on both (M4), deleted on one side (M7, M8), or absent from the base (M9) | no such line | AC-11 |
+| U7 | not crossing; the path is unchanged on one side or both (P-2, M5, M6), changed to the same bytes on both (M4), deleted on one side and changed on the other (M7, M8), absent from the base (M9), binary (M11), or left alone by a later pre-check (for example a link, P-3, or an ignored path, P-5) | no such line | AC-11 |
 | U8 | a crossing run in which M12 also handled `_redirects` | 0010 D120's line, and not the new one | AC-11 |
 
 ### Area T — `create:translation` (0011-S1)
@@ -486,6 +498,7 @@ vulnerabilities) is not involved.
 | T11 | `package.json` | `create:translation` is `node --experimental-strip-types scripts/create-translation.ts` | AC-12 |
 | T12 | a range that changed its primary locale from `zh-TW` to `en` while one challenge has only its `zh-TW` brief; `--locale en`, `--locale zh-TW` | reason 5; reason 7 | AC-13 |
 | T13 | a brief with a relative link and an image beside it | status 0; the text copied as written, the image not copied | AC-12 |
+| T14 | the primary-locale brief exists and cannot be read: the file without read permission, or its folder with permission to list and none to look inside; both `P`; and with something at the target folder's path too | reason 9's first text with the error's code, status 1, no usage line, no file system message, nothing written; with the target taken, reason 8. A folder that cannot be listed stops the layout check first: reason 4 | AC-13 |
 
 ### Area K — skills (0005-S3 for K1, K5; reading at stage 6 for the rest)
 
@@ -513,7 +526,7 @@ vulnerabilities) is not involved.
 | C9 | `scripts/fork-init.ts`'s header | the usage and the anchor list name the flag, A10 and A11 (D10); the sentences on `--site-name` (both home pages), on what `--rebrand` refuses and on A1–A9 being all that changes, there and at the start of the anchor-mode branch, say what D6, D7 and D9 do; the sentence `upstream-config.test.mjs` pins stays | AC-16 |
 | C10 | every changed Traditional Chinese document | `python3 scripts/prose-audit/run.py` reports no blocking finding | AC-16 |
 | C11 | both READMEs, "Moving to the locale folders" | the UP-E06 sentence says UP-E04 and drops "until epic 0011"; step 7 names `fork:init --primary-locale en` as another way | AC-16 |
-| C12 | both READMEs, where C1, C2, C5 and C11 describe create-wxl's question, flag, messages or report | say that they need the create-wxl release after 4.0.0, because both commands take the published version | AC-16 |
+| C12 | both READMEs, where C1, C2, C5 and C11 describe create-wxl's question, flag, messages or report | say that they need the create-wxl release after 4.0.0, because `npm create wxl`, `pnpm range:upgrade` and `npx create-wxl@latest` run the published version; a sentence about one command gives the reason for that command alone | AC-16 |
 
 ## Stage 8 plan (0011-S2)
 
@@ -526,7 +539,7 @@ repository, tag or fixture branch is made.
 | V1 | the tarball, interactive, S7 answered `1` | S7 directly after S5, and S6-PRIMARY-LOCALE, as in "Canonical strings"; `range.json` as the schema with `en`; after `pnpm install`, `pnpm redirects:generate` leaves `git status` clean (D10); `pnpm build` passes and, under `pnpm docs:preview`, agent-browser reads `en-US` as the root page's `document.documentElement.lang`; `pnpm test --run` passes | AC-17 |
 | V2 | the tarball, non-interactive, no `--primary-locale`; and `--no-setup` | both record `zh-TW`; both `_redirects` equal the archive's | AC-17 |
 | V3 | two throwaway clones, each after `pnpm install`, with `.git/hooks/pre-commit` present. First: delete `platform/en/`, regenerate `_redirects`, `git add -A`, commit, then `pnpm fork:init --author Ada --repo ada/r --site-name S8`. Second: `pnpm fork:init --author Ada --repo ada/r --primary-locale en`, `git add -A`, commit | first: exit 0, the `zh-TW` page rewritten. Second: exit 0, `range.json` created; `_redirects` equals what `pnpm redirects:generate` writes, and the commit's `_redirects` equals it (both clauses D10) | AC-17 |
-| V4 | in V3's second clone, `git status --porcelain` being empty: `npx --yes <tarball> upgrade --lang en`, then `--lang zh-TW` | UP-E04's text in that language; exit 1 | AC-17 |
+| V4 | in V3's second clone, `git status --porcelain` being empty: `npx --yes --package <tarball> create-wxl upgrade --lang en`, then `--lang zh-TW` (npm 11 cannot run `npx --yes <tarball> …`: `docs/agents/platform-notes.md`) | UP-E04's text in that language; exit 1 | AC-17 |
 | V5 | in a throwaway clone: delete `platform/en/challenge/door-is-open/`, regenerate `_redirects`, commit; `pnpm create:translation --name door-is-open --locale en`; `pnpm build`; `pnpm docs:preview`; agent-browser on `/en/challenge/door-is-open/` with the page's Browser panel open, and on `/en/challenges` | the brief's first block is the TODO paragraph; the Browser panel shows the FileHub application's own page and the Network panel lists its request for `/` with status 200; the list entry for number 1 has no locale mark (語系標記, 0008 S4). Running the command again: status 1. After adding the relative link `./missing.md` to the skeleton, `pnpm docs:build` fails and names it | AC-17 |
 | V6 | in a throwaway clone without `platform/en/challenge/door-is-open/` (deleted and committed), Claude Code follows `.claude/skills/wxl-create/SKILL.md`: Step 1 up to the confirmation for a new challenge; then, separately, Step 8 for `door-is-open`, told that its gate is clean and `P` is `zh-TW`, with the answer `none` | PAT1 on the saved transcript of the agent's messages prints nothing; Step 8's question offers `en` and `none` only, and the step ends; `git status` is clean | AC-17 |
 
@@ -558,7 +571,7 @@ page's Browser panel, not only its Code panel.
 | AC-10 | H1–H8 |
 | AC-11 | U1–U8 |
 | AC-12 | T4–T7, T10, T11, T13 |
-| AC-13 | T1–T3, T12 |
+| AC-13 | T1–T3, T12, T14 |
 | AC-14 | T8, T9 |
 | AC-15 | K1–K6 |
 | AC-16 | C1–C12 |

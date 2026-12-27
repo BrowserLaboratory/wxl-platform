@@ -37,7 +37,7 @@
 
 ## 環境需求
 
-- **Node.js** >= 22.6：`challenge:keygen`、`create:challenge`、`challenge:validate`、`challenge:analyze` 透過 `node --experimental-strip-types` 執行，較舊的版本沒有這個功能。其餘 TypeScript 腳本走內建的 `tsx`，沒有版本下限。CI 用 Node 24 建置。
+- **Node.js** >= 22.6：`challenge:keygen`、`create:challenge`、`create:translation`、`challenge:validate`、`challenge:analyze` 透過 `node --experimental-strip-types` 執行，較舊的版本沒有這個功能。其餘 TypeScript 腳本走內建的 `tsx`，沒有版本下限。CI 用 Node 24 建置。
 - **git** >= 2.26：`npm create wxl` 的 `git init` 與第一個 commit，以及 `pnpm range:upgrade`，都需要這個版本以上（Ubuntu 20.04 內建的 2.25.1 不支援）
 - **pnpm** >= 10（`npm install -g pnpm`）
 - **Rust** 工具鏈（用 [rustup](https://rustup.rs/) 安裝）
@@ -82,6 +82,7 @@ pnpm dev
 | `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
 | `pnpm challenge:keygen` | 為每一題產生加密的 WASM 模組 |
 | `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束 |
+| `pnpm create:translation` | 替既有題目建立翻譯骨架：把主語系說明頁複製到另一個語系，加上一段說明這一頁還沒翻譯的提示段落，並重新產生短連結；必須帶 `--name <slug>` 和 `--locale <語系代號>`，已經有翻譯時會拒絕，不會覆寫 |
 | `pnpm challenge:validate` | 檢查每一題的題目宣告、每一份說明頁與檔案結構 |
 | `pnpm challenge:analyze` | 列出一題的內容與設定 |
 | `pnpm challenge:retype` | 修改既有題目的 backend／難度／tags／分類 |

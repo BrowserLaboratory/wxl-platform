@@ -37,7 +37,7 @@ It is built so that a teacher can prepare a class without running a server and a
 
 ## Prerequisites
 
-- **Node.js** >= 22.6 — `challenge:keygen`, `create:challenge`, `challenge:validate`, and `challenge:analyze` run through `node --experimental-strip-types`, which is unavailable on earlier releases. The remaining TypeScript scripts go through the bundled `tsx` and have no such floor. CI builds on Node 24.
+- **Node.js** >= 22.6 — `challenge:keygen`, `create:challenge`, `create:translation`, `challenge:validate`, and `challenge:analyze` run through `node --experimental-strip-types`, which is unavailable on earlier releases. The remaining TypeScript scripts go through the bundled `tsx` and have no such floor. CI builds on Node 24.
 - **git** >= 2.26 — `npm create wxl`'s `git init` and first commit, and `pnpm range:upgrade`, need it (Ubuntu 20.04's git 2.25.1 is not supported).
 - **pnpm** >= 10 (`npm install -g pnpm`)
 - **Rust** toolchain (install via [rustup](https://rustup.rs/))
@@ -82,6 +82,7 @@ The dev server starts at `http://localhost:5173` by default.
 | `pnpm fork:init` | Rewrite the project identity after forking (author, GitHub URLs, range address, site name, and the deploy setup `--host` decides). Requires `--author` and `--repo`; pass every argument on every run, `--host` and `--base` are mutually exclusive, and the package name changes only with `--name` or `--rebrand` |
 | `pnpm challenge:keygen` | Generate the encrypted WASM module for every challenge |
 | `pnpm create:challenge` | Scaffold a new challenge from flags; `--name <slug>` is required and a bare run exits 1 with its usage line |
+| `pnpm create:translation` | Start a translation of an existing challenge: copy the primary-locale brief to another locale, add the paragraph that says the page is not translated yet, and regenerate the short links; `--name <slug>` and `--locale <code>` are required, and an existing translation is refused, never overwritten |
 | `pnpm challenge:validate` | Validate every challenge's declaration, every brief and the file layout |
 | `pnpm challenge:analyze` | Report the content and configuration of a challenge |
 | `pnpm challenge:retype` | Mutate an existing challenge's backend / difficulty / tags / category |

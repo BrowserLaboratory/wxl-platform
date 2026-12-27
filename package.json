@@ -30,6 +30,7 @@
     "build": "pnpm wasm:build && pnpm challenge:keygen && pnpm redirects:generate && pnpm docs:build",
     "challenge:keygen": "node --experimental-strip-types scripts/challenge-keygen.ts",
     "create:challenge": "node --experimental-strip-types scripts/create-challenge.ts",
+    "create:translation": "node --experimental-strip-types scripts/create-translation.ts",
     "challenge:validate": "node --experimental-strip-types scripts/challenge-validate.ts",
     "redirects:generate": "node --experimental-strip-types scripts/generate-redirects.ts",
     "challenge:analyze": "node --experimental-strip-types scripts/challenge-analyze.ts",
