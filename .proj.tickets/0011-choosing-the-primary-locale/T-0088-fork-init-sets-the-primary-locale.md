@@ -612,3 +612,14 @@ master 問：「七項決策照 spec、五個問題照建議，並執行 `uv cac
 - **第 6 階段的審查原文**：合併時只有 `review/code-review-T-0088.md` 的摘錄與處置。這次補上四輪共八份原文，檔名是 `review/code-review-T-0088-<a|b|c|whole>-<standards|spec>.md`，由程式從本 session 的對話紀錄逐字取出；形式上的三處更動寫在每一份的檔頭。
 - **已知但沒修**的八項、**候選票**與**沒有驗證**的項目留在上面，都沒有開票。沒有驗證的再補一項：沒有實際讓 agent 照新的 wxl-fork-init 跑過一遍，只有閱讀與文字檢查。
 - 票改為 `done`。AC-4、AC-7～AC-10、AC-15、AC-16、AC-17 在本票收尾，依據見「Closing the criteria」。
+
+### 2026-12-27 — 實際執行 wxl-fork-init
+
+- 上面「沒有驗證」補的那一項（沒有實際讓 agent 照新的 skill 跑過）已經執行，用獨立的 `claude -p` session 與拋棄式 clone。判準先 commit 再執行。紀錄是 `review/skill-run-T-0088.md`，原文是 `review/skill-run-T-0088-transcripts.md`。
+- **對照組**：`a6307b5` 的舊 skill 列出數字選單並接受 `1`，檢查抓得到。
+- **run 1**（先回 `1`，再回 `A`、`none`）：符合。`1` 被重問，沒有帶 `--primary-locale`，`range.json` 沒有被建立。
+- **run 2**（回 `en`，再不同意）：**不符**。agent 把回答 `en` 當成同意補齊，還沒另外問就執行了 `create:translation`。使用者不同意之後它全部還原，沒有帶旗標執行過 `fork:init`。同起點重跑一次（run 2b）則符合。
+- **run 3**（全部同意）：符合。那次的英文頁沿用 git 歷史裡的舊稿；歷史裡沒有舊稿的 run 3b 是真的翻譯，也符合。
+- 沒有改 skill。新增兩張**候選票**（都沒有開）：第 4 步寫明選語系不算同意、列出缺頁後要另外問一次；`README.md` 與 `README.en.md`「之後改主語系」裡 `/<舊主語系>/…` 會被去掉前綴的那一句，實際上是新主語系的前綴。
+- 仍然沒有驗證：B 模式、「出錯時」的各個分支、已有 `range.json` 的靶場、Codex、建置後在瀏覽器裡的樣子。
+- 第 7 階段的四份審查原文也補存為 `review/security-T-0088-<candidates|filter|rereview-1|rereview-2>.md`。
