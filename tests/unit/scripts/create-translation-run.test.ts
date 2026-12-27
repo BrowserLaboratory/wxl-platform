@@ -1385,7 +1385,7 @@ refuses('T15 (1): an existing translation in a folder that can be listed and not
 })
 
 refuses('T15 (2): P = zh-TW: a file at the target', {
-  tree: { ...EMPTY_EN, 'platform/en/challenge': undefined, [folderOf('en')]: 'mine\n' },
+  tree: { [briefOf('en', 'other')]: undefined, [folderOf('en')]: 'mine\n' },
   mode: ['platform/en/challenge', 0o444],
   err: unclear('en'),
 })
@@ -1464,7 +1464,7 @@ refuses('T15 (7b): after reason 7: the target cannot be looked at and there is n
   err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
 })
 
-it.skipIf(NO_MODES)('T9 (8): a folder that can be entered and not written into is status 3', () => {
+it.skipIf(NO_MODES)('T9 (mode 0555): a folder that can be entered and not written into is status 3', () => {
   const root = makeRoot('zh-TW', EMPTY_EN)
   const before = snapshot(root)
   const folder = join(root, 'platform/en/challenge')
