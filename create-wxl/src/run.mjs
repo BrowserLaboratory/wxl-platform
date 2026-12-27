@@ -323,7 +323,9 @@ async function runStepsBody(
     return 1
   }
   // The archive's file is already the default locale's (spec 0011, D12).
-  if (primaryLocale !== DEFAULT_PRIMARY_LOCALE) await generateRedirects({ deps, tmpDir, primaryLocale })
+  if (primaryLocale !== DEFAULT_PRIMARY_LOCALE) {
+    if (!(await generateRedirects({ io, deps, t2, guard, tmpDir, primaryLocale }))) return 1
+  }
 
   deps.checkpoint('step-10')
   guard.throwIfRaised() // P-02/C-01

@@ -16,7 +16,7 @@ import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
 import { makeGitStub } from './helpers/git-stub.mjs'
 import { createSignalGuard } from '../src/signals.mjs'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
-import { createRun } from './helpers/create-run.mjs'
+import { createRun, REQUIRED } from './helpers/create-run.mjs'
 
 const SETUP_ARGV = ['range', '--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages']
 
@@ -915,5 +915,56 @@ describe('SIGINT at the primary locale question (spec 0011 W12)', () => {
     expect(result.stdout).toBe(S7)
     expect(result.deps.fetchArchive).not.toHaveBeenCalled()
     expect(result.after).toEqual(result.before)
+  })
+})
+
+describe('a signal before the short links are written (spec 0011 L5)', () => {
+  const CHOOSE_EN = [...REQUIRED, '--primary-locale', 'en']
+
+  /** Exit 130 without a word; the archive's `_redirects` was extracted and nothing wrote it again. */
+  async function expectStopped(prepare) {
+    const result = await createRun(CHOOSE_EN, {
+      prepare: async (context) => {
+        await placeSentinel(context.parent)
+        prepare(context.deps)
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe('')
+    expect(result.calls.filter((c) => c.method === 'writeFile' && c.args[0].endsWith('_redirects'))).toHaveLength(1)
+    await expectOnlySentinel(result.parent)
+  }
+
+  it('L5: SIGINT at step-9-redirects', async () => {
+    await expectStopped((deps) => {
+      deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-9-redirects', 'SIGINT')
+    })
+  })
+
+  it('L5: SIGTERM at step-9-redirects', async () => {
+    await expectStopped((deps) => {
+      deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-9-redirects', 'SIGTERM')
+    })
+  })
+
+  it('L5: SIGINT while the generator is loading: the tree is not read', async () => {
+    const redirectsFor = vi.fn(() => 'x')
+    await expectStopped((deps) => {
+      deps.loadRedirects = async () => {
+        deps.signals.emit('SIGINT')
+        return { redirectsFor }
+      }
+    })
+    expect(redirectsFor).not.toHaveBeenCalled()
+  })
+
+  it('L5: SIGINT while the generator is loading, which then fails: no CW-E16', async () => {
+    await expectStopped((deps) => {
+      deps.loadRedirects = async () => {
+        deps.signals.emit('SIGINT')
+        throw new Error('boom')
+      }
+    })
   })
 })

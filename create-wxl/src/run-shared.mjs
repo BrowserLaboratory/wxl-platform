@@ -178,9 +178,28 @@ export async function extractInto({ io, deps, t2, guard, entries, tmpDir }) {
 
 /** Step 9's last part, on the create path only and only when the primary locale is not the default (spec
  * 0011, D11, D12): writes the short links the packaged generator gives for it. */
-export async function generateRedirects({ deps, tmpDir, primaryLocale }) {
-  const { redirectsFor } = await deps.loadRedirects()
-  await deps.fs.writeFile(join(tmpDir, 'platform', 'public', '_redirects'), redirectsFor(tmpDir, primaryLocale))
+export async function generateRedirects({ io, deps, t2, guard, tmpDir, primaryLocale }) {
+  let text
+  try {
+    const { redirectsFor } = await deps.loadRedirects()
+    guard.throwIfRaised()
+    text = redirectsFor(tmpDir, primaryLocale)
+  } catch (err) {
+    guard.throwIfRaised() // a signal already received wins over a failure found after
+    await failWithCleanup(io, deps, tmpDir, t2['CW-E16']({ value: primaryLocale, message: err?.message ?? String(err) }))
+    return false
+  }
+  deps.checkpoint('step-9-redirects')
+  guard.throwIfRaised()
+  const path = join(tmpDir, 'platform', 'public', '_redirects')
+  try {
+    await deps.fs.writeFile(path, text)
+  } catch (err) {
+    if (!isFileSystemError(err)) throw err
+    await failWithCleanup(io, deps, tmpDir, t2['CW-E09']({ path, detail: err.message }))
+    return false
+  }
+  return true
 }
 
 /** P1-P4 against `tmpDir`, with the guard checked in between each write (decision 6: a signal

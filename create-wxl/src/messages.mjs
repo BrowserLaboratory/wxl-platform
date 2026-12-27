@@ -447,6 +447,8 @@ export const en = {
       : `CW-W05: a signal stopped the run; the range is already complete, nothing is left to run.`,
   'Q-DIRECTORY': () => `Directory name (default: wxl-range):`,
   'Q-DIRECTORY-TILDE': () => `A directory beginning with ~ is not expanded here; type the directory itself.`,
+  'CW-E16': ({ value, message }) =>
+    `CW-E16: the short links could not be generated for the primary locale ${jsonValue(value)}: ${jsonValue(message)}.`,
   S1: () => `Author:`,
   'S1-EMPTY': () => `The author name cannot be empty.`,
   S2: () => `GitHub repository (owner/name):`,
@@ -598,6 +600,7 @@ export const zhTW = {
       : `CW-W05：收到訊號而停止；靶場已經完成，沒有剩下的指令。`,
   'Q-DIRECTORY': () => `資料夾名稱（預設：wxl-range）：`,
   'Q-DIRECTORY-TILDE': () => `以 ~ 開頭的答案這裡不會展開，請直接輸入資料夾本身。`,
+  'CW-E16': ({ value, message }) => `CW-E16：無法替主語系 ${jsonValue(value)} 產生短連結：${jsonValue(message)}。`,
   S1: () => `作者：`,
   'S1-EMPTY': () => `作者名稱不能是空的。`,
   S2: () => `GitHub 上的 repository（owner/name）：`,

@@ -206,8 +206,8 @@ describe('message tables', () => {
     expect(stripForComparison(en['N1'](args))).not.toBe(stripForComparison(zhTW['N1'](args)))
   })
 
-  it('every CW-E01..E15 and CW-W01..W05 id actually starts with its own code, in both tables', () => {
-    const ids = [...Array.from({ length: 15 }, (_, i) => `CW-E${String(i + 1).padStart(2, '0')}`), ...Array.from({ length: 5 }, (_, i) => `CW-W${String(i + 1).padStart(2, '0')}`)]
+  it('every CW-E01..E16 and CW-W01..W05 id actually starts with its own code, in both tables', () => {
+    const ids = [...Array.from({ length: 16 }, (_, i) => `CW-E${String(i + 1).padStart(2, '0')}`), ...Array.from({ length: 5 }, (_, i) => `CW-W${String(i + 1).padStart(2, '0')}`)]
     for (const id of ids) {
       expect(en[id], `en[${id}] is missing`).toBeTypeOf('function')
       expect(zhTW[id], `zhTW[${id}] is missing`).toBeTypeOf('function')
