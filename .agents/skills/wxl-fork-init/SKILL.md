@@ -39,34 +39,54 @@ description: Use when forking or template-cloning this repo into a new project. 
   只接受 `A` 或 `B`，其他回覆（包括數字）再問一次。
 
   再收集：`--author <你的名字>`、`--repo <owner/repo>`（新 repo）、`--host github-pages` 或 `--host cloudflare-pages`（見下方決策；與 `--base` 互斥）、選填 `--origin <https://...>`（Cloudflare Pages 必帶，不能帶路徑；GitHub Pages 省略時會自動推導）、選填 `--site-name <靶場名稱>`（設定網站標題與首頁名稱）、選填 `--primary-locale <語系代號>`（設定靶場的主語系；使用者選了才帶，見下方「主語系決策」）。B 另收集 `--rebrand <newname>`（新短名，不得含 `wxl`，且不能和 `--host`／`--origin`／`--site-name`／`--primary-locale` 同時出現），選填 `--name <pkg-name>`、`--description <文案>`。
-- **Verification**: 已知 `--author` 與合法 `--repo`（`owner/repo`）；A 另有已選 `--host`（Cloudflare Pages 另有合法 `--origin`）；B 另有 `--rebrand`。
+- **Verification**: 已知 `--author` 與合法 `--repo`（`owner/repo`）；A 另有已選 `--host`（Cloudflare Pages 另有合法 `--origin`）；B 另有 `--rebrand`。A 的主語系問題已有回覆，不是跳過。
 
 `host`／`base` 決策（A 模式，沿用品牌）：
 - 部署到 GitHub Pages 專案站（`<owner>.github.io/<repo>/`）、使用者站（`<owner>.github.io`），或日後要換成自訂網域 → `--host github-pages`；base path 由部署時的 `configure-pages` 動作自動算出，不用再寫死路徑。沒帶 `--origin` 時靶場網址依 `--repo` 推導；換成自訂網域要自己帶 `--origin`。
 - 部署到 Cloudflare Pages → `--host cloudflare-pages`，必帶 `--origin https://<project>.pages.dev`（或你的自訂網域，不能帶路徑）。
 - 完全不帶 `--host` 時，`--base '/<repo>/'`／`--base none` 才會生效，直接把路徑寫死進 `.vitepress/config.mts`；漏帶 `--host` 的症狀是：頁面能開但 CSS／JS／WASM 全 404，或部署目標換了之後路徑沒跟著變。
 
-主語系決策（A 模式）：主語系是網站根網址所用的語系，也是每道題目必備說明頁的語系。
-- 問使用者要用哪一個：回覆語系代號 `en` 或 `zh-TW`，或回覆 `none`（這次不設定）。不編號，其他回覆（包括數字）再問一次。回覆 `none` 時不帶 `--primary-locale`，`range.json` 就不會被改動。
-- 靶場裡已經有題目、而選的語系和目前記著的不同時，執行之前先做完這幾件事：
-  - 請使用者讀 README「之後改主語系」一節，確認接受裡面列的代價。
-  - 找出缺新主語系說明頁的題目：有 `platform/challenge/<slug>/challenge.yaml`、沒有 `platform/<新主語系>/challenge/<slug>/index.md` 的都算。
-  - 趁舊主語系還記著，逐題執行 `pnpm create:translation --name <slug> --locale <新主語系>`，翻譯內容、刪掉提示段落，再執行 `pnpm challenge:validate <slug>`。換了主語系之後，這個指令會拒絕替它們建立新主語系的說明頁。
-- 已經換了、commit 卻被 pre-commit hook 擋下，而且訊息說缺說明頁時：用同樣的參數把 `--primary-locale` 設回舊的主語系，做完上面幾件事，再換一次。不要放一份沒翻譯的說明頁充數。
+主語系決策（只在 A 模式問）：主語系是網站根網址所用的語系，也是每道題目必備說明頁的語系。以純文字問題區塊詢問，選項以 `.vitepress/locales.ts` 的 `LOCALES` 為準：
 
-B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／`--site-name`／`--primary-locale` 同時出現（CLI 會直接拒絕），主語系要另外用一次不帶 `--rebrand` 的執行來設定，base path 只能用 `--base` 決定：GitHub Pages 專案站用 `--base '/<repo>/'`，根目錄（使用者站、自訂網域、Cloudflare Pages）用 `--base none`。部署到 Cloudflare Pages 時，B 模式裝回的 GitHub Pages workflow 要自己手動刪除。不論部署到哪裡，靶場網址（`SITE_ORIGIN`，複製出來的每一條連結都從它開始）與網站標題、首頁靶場名稱都要手動改，CLI 在 B 模式不會動這幾處。
+  ```
+  📋 靶場的主語系：
+    en
+    zh-TW
+    none — 這次不設定
+  Please reply with `en`, `zh-TW` or `none`.
+  ```
+
+  其他回覆（包括數字）再問一次。回覆 `none` 時不帶 `--primary-locale`，`range.json` 就不會被改動。
+
+目前的主語系是 `range.json` 的 `primaryLocale`；沒有這個檔案或這個 key 時是 `zh-TW`。使用者選的語系和它不同、靶場裡又已經有題目時，執行 `fork:init` 之前依序做完：
+
+1. 請使用者讀 README「之後改主語系」一節。使用者不接受裡面列的代價，就當作回覆 `none`。
+2. 確認 `platform/<新主語系>/index.md` 存在。沒有首頁時 CLI 會停下，先請使用者補上。
+3. 找出缺新主語系說明頁的題目：有 `platform/challenge/<slug>/challenge.yaml`、沒有 `platform/<新主語系>/challenge/<slug>/index.md` 的都算。
+4. 趁舊主語系還記著，逐題執行 `pnpm create:translation --name <slug> --locale <新主語系>`，翻譯內容、刪掉提示段落，再執行 `pnpm challenge:validate <slug>`，最後把譯文交給使用者確認。這個指令拒絕時，把訊息轉給使用者決定，不要自己建立或刪除檔案。換了主語系之後，它會拒絕替這些題目建立新主語系的說明頁。
+
+說明頁、`range.json` 與 `platform/public/_redirects` 要在同一個 commit，或先 commit 說明頁：hook 只看已經 stage 的內容。
+
+出錯時：
+
+- commit 被 pre-commit hook 擋下，訊息說缺說明頁：先看那份檔案是不是已經存在、只是沒有 stage，是的話 `git add` 之後再 commit。真的缺的話，先問使用者；同意之後用同樣的參數把 `--primary-locale` 設回舊的主語系，做完上面四步再換一次。不要放一份沒翻譯的說明頁充數。
+- CLI 停下，訊息以 `A10:` 開頭：`range.json` 有問題。把訊息轉給使用者修，不要重寫整份檔案，那會弄丟 `upstream`。
+- CLI 停下，訊息以 `A11:` 開頭：短連結產生不出來，例如新主語系沒有首頁、題目編號重複、頁面還在舊版面，或 `_redirects` 是連結。照訊息修好再執行一次。
+- 這兩種情況都還沒有寫入任何檔案。
+
+B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／`--site-name`／`--primary-locale` 同時出現（CLI 會直接拒絕），只能用 `--base` 決定 base path：GitHub Pages 專案站用 `--base '/<repo>/'`，根目錄（使用者站、自訂網域、Cloudflare Pages）用 `--base none`。部署到 Cloudflare Pages 時，B 模式裝回的 GitHub Pages workflow 要自己手動刪除。不論部署到哪裡，靶場網址（`SITE_ORIGIN`，複製出來的每一條連結都從它開始）與網站標題、首頁靶場名稱都要手動改，CLI 在 B 模式不會動這幾處。主語系也一樣：要換的話，照 README「之後改主語系」一節自己編輯 `range.json`。
 
 ### Step 2: dry-run 預覽
 
 - **What**: 先預覽 CLI 規劃的所有編輯與敏感鍵處理，不落地。
 - **How**: 執行 `pnpm fork:init <flags> --dry-run`，把輸出（Changed files 清單、B 模式的 sensitive keys 報告）呈現給使用者確認。
-- **Verification**: 使用者確認變更清單合理；工作樹尚未被改動。
+- **Verification**: 使用者確認變更清單合理；這一步沒有改動任何檔案。
 
 ### Step 3: 正式執行
 
 - **What**: 套用確定性編輯。
 - **How**: 執行 `pnpm fork:init <flags>`（不帶 `--dry-run`）。CLI 會改 package.json 身分欄位、把固定幾處的上游 repository slug `BrowserLaboratory/wxl-platform` 錨點（README／README.en／CONTRIBUTE，各自固定的網址或指令形狀）換成 `--repo`、依 `--site-name` 設定網站標題與首頁名稱、依 `--origin`（或由 `--host github-pages` 推導）設定靶場網址、依 `--primary-locale` 記下主語系（沒有 `range.json` 就建立它，有就只改這一個 key）並重新產生 `platform/public/_redirects`，並依 `--host` 決定部署 workflow 怎麼處理——四種既有狀態（不存在／與目前範本相同／與已知舊範本相同／其他）在三種 `--host` 下各自的對應，見 README 的狀態表，這裡不重複；兩種 `--host` 都會把 `.vitepress/config.mts` 的 base 定義還原成上游那行，base path 改由部署環境決定。B 模式會先對整棵樹（排除 `.git`／`node_modules`／`.claude`／`.agents`／`.codex`、`pnpm-lock.yaml`、`.vitepress/dist`／`.vitepress/cache`、CLI 自身與其測試）做上游 repository slug 與四個 runtime 敏感鍵的結構化 rename，並列出敏感鍵報告；其餘含 `wxl` 者列於 **residual inventory**（`file:line`，如 `Wxlsh`、`wxlsh` 子系統、`scripts/wxl-solver` 路徑引用）。含 `wxl` 的 `--repo`／`--author` 由建構保證不被誤改（無 sentinel）。
-- **Verification**: CLI exit 0；結尾摘要列出變更檔、（B）已改敏感鍵與 residual inventory；有殘留時訊息會聲明 rebrand 未完成。帶了 `--primary-locale` 時，提醒使用者把 `range.json` 與 `platform/public/_redirects` 一起 commit。
+- **Verification**: CLI exit 0；結尾摘要列出變更檔、（B）已改敏感鍵與 residual inventory；有殘留時訊息會聲明 rebrand 未完成。帶了 `--primary-locale` 時，提醒使用者把 `range.json`、`platform/public/_redirects` 與 Step 1 補上的說明頁一起 commit。
 
 ### Step 4: 驗收
 
@@ -87,8 +107,8 @@ B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／
 - ❌ **以為 CLI 會建 GitHub repo 或 push。**
   - ✅ CLI 只做本機檔案編輯；建 repo／push／設 ruleset 要自己來。
 - ❌ **換主語系之後，用 `git commit --no-verify` 跳過 pre-commit hook。**
-  - ✅ 照 hook 的訊息補上缺的說明頁；換主語系造成的，照 Step 1「主語系決策」最後一點先換回去再補。
-  - **Why**: hook 擋下，是因為有題目缺主語系的說明頁。跳過之後 CI 一樣會失敗，之後每個改到題目的 commit 也都會被擋，直到補上為止。
+  - ✅ 讀 hook 的訊息，照 Step 1「出錯時」處理。`git commit -n`、改掉 `core.hooksPath` 或移除 hook 也是跳過，一樣不可以。
+  - **Why**: 換主語系之後被擋，多半是因為有題目缺新主語系的說明頁。跳過之後 CI 一樣會失敗，之後每個改到題目的 commit 也都會被擋，直到補上為止。
 
 ## Verification
 
@@ -99,7 +119,7 @@ git grep -n "BrowserLaboratory/wxl-platform" -- README.md README.en.md CONTRIBUT
 git grep -nE "CXPh03n1x|CXPhoenix" -- .
 ```
 
-第一條只在這四個檔案裡找，而且只適用 A 模式（不帶 `--rebrand`）：A 模式下，上游 repository slug 只被改寫這幾個檔案固定的錨點位置，其餘檔案（包含 `CHANGELOG.md`、`.proj.specs/`、`.proj.tickets/`，以及 `create-wxl/package.json` 的 `repository.url` 那一行）都不會被動到，所以照樣保留這個 slug 當紀錄或識別字；`create-wxl/package.json` 那一行在 GitHub fork 裡會繼續指向上游，只有 B 模式會改寫它（spec 0009 的 O1、U9），create-wxl 建立的靶場沒有 `create-wxl/` 資料夾，所以不受影響；對整庫跑 `-- .` 會在那些地方正常命中，不代表殘留。`scripts/fork-init.ts` 與它的測試、兩棵 `wxl-fork-init/SKILL.md`（在 `.claude`／`.agents` 目錄下，兩種模式都不會被改寫）則不論哪個模式都保留這個 slug。B（`--rebrand`）模式會整樹替換，`CHANGELOG.md`、`.proj.specs/`、`.proj.tickets/` 的 slug 也會一併換掉；要判斷 B 模式有沒有殘留，請用 CLI 輸出的 **residual inventory**（`file:line`），不要用這條只適用 A 模式的 grep。第二條回傳你自己的身分或零殘留（`package.json.author` 若刻意保留 upstream attribution 則例外）。residual inventory 列出的檔案（品牌散字、Title-case 如 `Wxlsh`、`wxlsh` 子系統、路徑引用如 `scripts/wxl-solver`）需你按家族人工判斷並改名；上游 repository slug 與四個敏感鍵已由 CLI 自動改名，不會出現在這份清單裡。根目錄的 `range.json`（設定紀錄）的 `upstream` 是例外：兩種模式都不會改寫它，所以它的上游 slug 在 A 模式對整庫跑 `-- .` 時、以及 B 模式的 residual inventory 裡都會出現，屬於預期結果，不代表殘留未處理；這個靶場的 rebrand 因此會一直顯示未完成。**不要手動改掉 `range.json` 的 `upstream.repository`**：升級靠它找回上游的舊版，改掉後升級會停下並要求用 `--from` 指出版本。接手別人的靶場時，先確認 `range.json` 的 `upstream.commit` 是上游某個發布版本的 commit。CLI 在 inventory 非空時會明確聲明 rebrand 未完成，不會誤報 clean。`.claude`/`.agents`/`.codex` 為結構性 skill 識別字，刻意不由 CLI 改名（兩種模式皆然）。
+第一條只在這四個檔案裡找，而且只適用 A 模式（不帶 `--rebrand`）：A 模式下，上游 repository slug 只被改寫這幾個檔案固定的錨點位置，其餘檔案（包含 `CHANGELOG.md`、`.proj.specs/`、`.proj.tickets/`，以及 `create-wxl/package.json` 的 `repository.url` 那一行）都不會被動到，所以照樣保留這個 slug 當紀錄或識別字；`create-wxl/package.json` 那一行在 GitHub fork 裡會繼續指向上游，只有 B 模式會改寫它（spec 0009 的 O1、U9），create-wxl 建立的靶場沒有 `create-wxl/` 資料夾，所以不受影響；對整庫跑 `-- .` 會在那些地方正常命中，不代表殘留。`scripts/fork-init.ts` 與它的測試、兩棵 `wxl-fork-init/SKILL.md`（在 `.claude`／`.agents` 目錄下，兩種模式都不會被改寫）則不論哪個模式都保留這個 slug。B（`--rebrand`）模式會整樹替換，`CHANGELOG.md`、`.proj.specs/`、`.proj.tickets/` 的 slug 也會一併換掉；要判斷 B 模式有沒有殘留，請用 CLI 輸出的 **residual inventory**（`file:line`），不要用這條只適用 A 模式的 grep。第二條回傳你自己的身分或零殘留（`package.json.author` 若刻意保留 upstream attribution 則例外）。residual inventory 列出的檔案（品牌散字、Title-case 如 `Wxlsh`、`wxlsh` 子系統、路徑引用如 `scripts/wxl-solver`）需你按家族人工判斷並改名；上游 repository slug 與四個敏感鍵已由 CLI 自動改名，不會出現在這份清單裡。根目錄的 `range.json`（設定紀錄）的 `upstream` 是例外：兩種模式都不會改寫它，所以記有 `upstream` 的靶場（create-wxl 建立的），上游 slug 在 A 模式對整庫跑 `-- .` 時、以及 B 模式的 residual inventory 裡都會出現，屬於預期結果，不代表殘留未處理；這種靶場的 rebrand 因此會一直顯示未完成。**不要手動改掉 `range.json` 的 `upstream.repository`**：升級靠它找回上游的舊版，改掉後升級會停下並要求用 `--from` 指出版本。接手別人的靶場時，先確認 `range.json` 的 `upstream.commit` 是上游某個發布版本的 commit。CLI 在 inventory 非空時會明確聲明 rebrand 未完成，不會誤報 clean。`.claude`/`.agents`/`.codex` 為結構性 skill 識別字，刻意不由 CLI 改名（兩種模式皆然）。
 
 本機能建置＋預覽（用 `--host` 時 base 由部署環境決定，本機預覽固定在 `/`；只有不帶 `--host` 改用 `--base` 時才要自己確認 asset 不 404）：
 

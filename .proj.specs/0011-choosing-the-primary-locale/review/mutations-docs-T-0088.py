@@ -4,7 +4,7 @@
 
     python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-docs-T-0088.py
 
-MC6-MC8 change the meaning and not the words the checks look for: they must survive, which is why those
+MC16 came with stage 6. MC6-MC8 change the meaning and not the words the checks look for: they must survive, which is why those
 rows are read at stage 6.
 """
 import os
@@ -34,16 +34,17 @@ M = {
     'MC2': ('the old pinned sentence kept', skills(NEW, OLD), ['D12']),
     'MC3': ('the last sentence on both home pages kept', [(ZH, '設定網站標題與首頁的靶場名稱（翻譯', '設定網站標題與兩個首頁的靶場名稱（翻譯', -1)], ['D4']),
     'MC4': ('the parameters only, no refusal', skills(LISTED, SHORT), ['D11']),
-    'MC5': ('step 7 left as it was', [(ZH, '也可以先執行 `pnpm install`，再帶靶場原本的參數執行 `pnpm fork:init`，加上 `--primary-locale en`，由它寫好。', '', -1)], ['D10']),
+    'MC5': ('step 7 left as it was', [(ZH, '執行 `pnpm fork:init`，加上 `--primary-locale en`，由它寫好', '執行 `pnpm fork:init`，由它寫好', -1)], ['D10']),
     'MC6': ('MEANING: create:translation after the change', [(ZH, '趁舊主語系還記著的時候', '在主語系改好之後', -1)], []),
     'MC7': ('MEANING: the skill always passes the flag', skills('使用者選了才帶', '一定要帶'), []),
     'MC8': ('MEANING: fork:init refuses a missing brief', [(ZH, '`fork:init` 不檢查有沒有缺；', '`fork:init` 會拒絕缺說明頁的靶場；', -1)], []),
     'MC9': ('one of the two refusals left', skills(LISTED, SHORT, 1), ['D11']),
     'MC10': ('the old sentence beside the new one', skills(NEW, OLD + NEW), ['D12']),
-    'MC11': ('the locales offered under numbers', skills('回覆語系代號 `en` 或 `zh-TW`', '1) en  2) zh-TW'), ['G7', 'D18']),
+    'MC11': ('the locales offered under numbers', skills('    en\n    zh-TW\n    none', '    1) en\n    2) zh-TW\n    none'), ['G7', 'D18']),
     'MC12': ('OQ-020 without the other settings', [(OQ, 'writes the file only when it is given the flag. Every other setting', 'writes the file only when it is given the flag. Nothing else', -1)], ['D16']),
     'MC13': ('no word on --no-verify', skills('❌ **換主語系之後，用 `git commit --no-verify` 跳過 pre-commit hook。**', '❌ **換主語系之後跳過檢查。**'), ['D17']),
     'MC14': ('no create:translation before the change', skills('逐題執行 `pnpm create:translation --name <slug> --locale <新主語系>`，', '逐題'), ['D17']),
+    'MC16': ('only the two files committed', [(ZH, '，以及第 1 步補上的說明頁都要 stage', '都要 stage', -1)], ['D19']),
     'MC15': ('the menu numbered', skills('    A — 沿用', '    1) A — 沿用'), ['D18']),
 }
 

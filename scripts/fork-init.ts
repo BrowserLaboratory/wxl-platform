@@ -28,11 +28,12 @@
  *   as they are, and regenerates platform/public/_redirects to match (A11). Without it, range.json is
  *   never written; --site-name then reads the primary locale from it.
  *
- *   --rebrand cannot be combined with --host, --origin, --site-name or --primary-locale (A mode's
- *   flags are rejected in B mode).
+ *   --rebrand cannot be combined with --host, --origin, --site-name or --primary-locale; every other
+ *   flag works in both modes.
  *
  * Modes:
- *   A (default)          rewrites only the identity anchors (traceability.md's A1-A9):
+ *   A (default)          rewrites only its anchors (A1-A9, the identity anchors of 0004's
+ *                        traceability.md, and spec 0011's A10-A11):
  *                        the manifest (structured), the doc-anchor forms in README.md,
  *                        README.en.md and CONTRIBUTE.md — wherever they occur, whatever
  *                        repository slug they held — A9 (the base definition), A6/A7 (the site
@@ -64,7 +65,8 @@
  * Exit codes:
  *   0  success (A mode complete; B mode: deterministic edits done — a residual inventory may remain)
  *   1  user input error or tree error (invalid/missing flag, or a problem found in the tree — see
- *      ForkInitArgError and the tree-error returns in runForkInit)
+ *      ForkInitArgError and the tree-error returns in runForkInit), or, with --primary-locale, a
+ *      redirects generator that cannot be loaded
  */
 
 import { parseArgs, isDeepStrictEqual } from 'node:util'
@@ -746,8 +748,9 @@ const SELF_EXCLUDE = new Set(['scripts/fork-init.ts', 'tests/unit/scripts/fork-i
 // package.json is edited structurally, never via text passes.
 const PKG_REL = 'package.json'
 const CONFIG_REL = '.vitepress/config.mts'
-// create-wxl's setup record (0005-create-wxl override of 0004 T51): the tree root's own
-// range.json is never a text-pattern edit in rebrand mode — see the walk below.
+// The setup record, which create-wxl and --primary-locale write (0005-create-wxl override of 0004 T51;
+// spec 0011, D6): the tree root's own range.json is never a text-pattern edit in rebrand mode — see the
+// walk below. Anchor mode edits its one key (A10).
 const RANGE_JSON_REL = 'range.json'
 /** The short links, generated from the challenges for the primary locale (A11; spec 0011, D10). */
 const REDIRECTS_REL = 'platform/public/_redirects'

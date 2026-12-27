@@ -97,6 +97,9 @@ CHECKS = {
         all(w in between(k, '### Step 1', '### Step 2') for w in ('create:translation', '之後改主語系'))
         and one(between(k, '## Anti-patterns', '## Verification'), '^- ❌', '--no-verify') for k in SKILLS],
     'D18 K5 (Q1) the menu takes words': [not re.search(PAT1, k) and '`A` 或 `B`' in between(k, '### Step 1', '### Step 2') for k in SKILLS],
+    'D19 C3, K5 the briefs go into the commit too': [
+        one(LATER[0], r'^3\.', 'range.json', '第 1 步補上的說明頁', 'stage') and one(LATER[1], r'^3\.', 'range.json', 'briefs added in step 1', 'stage'),
+        all('git add' in between(k, '### Step 1', '### Step 2') for k in SKILLS)],
     'G1 C4 the create:translation row and the Node.js line': [
         one(Z, r'^\| `pnpm create:translation`.*翻譯骨架') and one(Z, r'^- \*\*Node.*create:translation'),
         one(E, r'^\| `pnpm create:translation`') and one(E, r'^- \*\*Node.*create:translation')],

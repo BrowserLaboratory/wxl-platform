@@ -243,11 +243,12 @@ npx --yes create-wxl@latest upgrade
 - 檔案不存在、或檔案裡沒有 `primaryLocale` 這個 key 時，主語系是 `zh-TW`。
 - 讀不了或值不對時，建置會中止，訊息以下列錯誤碼開頭：PL-E01 `range.json` 不是一般檔案（目錄、符號連結等，符號連結不會被跟隨）；PL-E02 讀不到檔案（訊息附 errno 名稱）；PL-E03 內容不是合法的 JSON；PL-E04 內容不是 JSON 物件；PL-E05 `primaryLocale` 不是字串；PL-E06 `primaryLocale` 的值不在語系清單上。
 - 用 `npm create wxl` 建立靶場時會問主語系，也可以用 `--primary-locale` 指定，選好的值就記在這個檔案裡（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
-- 已經建好的靶場，用 `pnpm fork:init --primary-locale <語系代號>` 記下主語系（`--author` 等必要參數照樣要帶）。檔案不存在時，它建立一個只有這個 key 的檔案；已經存在時只改這個 key，其他內容（包括 `upstream`）原封不動。它也會重新產生 `platform/public/_redirects`。沒帶這個參數，`fork:init` 就不會寫 `range.json`。
+- 已經建好的靶場，用 `pnpm fork:init --primary-locale <語系代號>` 記下主語系。執行時要帶齊靶場原本的全部參數，先加 `--dry-run` 看它會改哪些檔案；靶場已經有題目時，先看下面「之後改主語系」一節。檔案不存在時，它建立一個只有這個 key 的檔案；已經存在時只改這個 key，其他內容（包括 `upstream`）原封不動。它也會重新產生 `platform/public/_redirects`。沒帶這個參數，`fork:init` 就不會寫 `range.json`。
 - 剛建立的 `range.json` 要 commit，否則 pre-commit hook 與發布出去的網站仍然以 `zh-TW` 為主語系。
 - 也可以自己編輯這個檔案。另外，上面升級一節所說的情況，升級會自己記下 `en`。
 - 翻譯語系的首頁只能連到該翻譯自己有的頁面，連結從該語系的首頁寫起、不帶語系代號；違反時建置以 PL-E12 中止。
-- `pnpm fork:init --site-name` 只要求主語系的首頁；翻譯語系的首頁有就一起改名，沒有就略過。這時的主語系依序看 `--primary-locale`、`range.json`，都沒有就是 `zh-TW`。沒帶 `--primary-locale`、`range.json` 又不能用時，它會停下，什麼都不改。還留著舊版面的 `platform/index.md` 時也會停下，先照下面「搬到語系資料夾」一節搬走它。
+- `pnpm fork:init --site-name` 只要求主語系的首頁；翻譯語系的首頁有的話，上面的靶場名稱會一起改，沒有就略過。主語系依序看 `--primary-locale`、`range.json`，都沒有就是 `zh-TW`。還留著舊版面的 `platform/index.md` 時，它會停下，先照下面「搬到語系資料夾」一節搬走。
+- 帶了 `--primary-locale` 或 `--site-name`，而 `range.json` 不是一般檔案、不是合法的 JSON 或不是 JSON 物件時，`pnpm fork:init` 會停下，什麼都不改。`primaryLocale` 的值不在語系清單上時，帶 `--primary-locale` 會換成新的值，只帶 `--site-name` 則會停下。
 - `platform/public/_redirects` 或 `platform/public/` 是符號連結時，`pnpm redirects:generate`、`pnpm build`，以及帶 `--primary-locale` 的 `pnpm fork:init` 都會停下。換成一般的檔案與資料夾再執行。
 - `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
 
@@ -255,9 +256,9 @@ npx --yes create-wxl@latest upgrade
 
 事後可以用 `fork:init` 改主語系，但有代價，而且要照順序做：
 
-1. **先補齊說明頁**：每道題目都要有新主語系的說明頁。缺的那幾份，趁舊主語系還記著的時候，用 `pnpm create:translation --name <slug> --locale <新主語系>` 開頭，再翻譯好。改了主語系之後，這個指令會拒絕替它們建立新主語系的說明頁。
-2. **再執行 `pnpm fork:init`**：帶上靶場原本的全部參數，加上 `--primary-locale <新主語系>`。其他參數也會照樣套用，所以先加 `--dry-run` 看它會改哪些檔案，確認之後再正式執行。它會改 `range.json`，並重新產生 `platform/public/_redirects`。
-3. **把這兩個檔案一起 commit。**
+1. **先補齊說明頁**：每道題目都要有新主語系的說明頁。缺的那幾份，趁舊主語系還記著的時候，用 `pnpm create:translation --name <slug> --locale <新主語系>` 建立翻譯骨架，翻譯好並刪掉提示段落。改了主語系之後，這個指令會拒絕替它們建立新主語系的說明頁。新主語系也要有首頁 `platform/<新主語系>/index.md`，沒有的話下一步會停下。
+2. **再執行 `pnpm fork:init`**：帶上靶場原本的全部參數，加上 `--primary-locale <新主語系>`。其他參數也會照樣套用，所以先加 `--dry-run` 看它會改哪些檔案，確認之後再正式執行。它會寫入 `range.json`，並重新產生 `platform/public/_redirects`。
+3. **一起 commit**：`range.json`、`_redirects`，以及第 1 步補上的說明頁都要 stage。pre-commit hook 只看已經 stage 的內容，漏了說明頁就會擋下。
 
 第 2 步也可以改成自己編輯 `range.json` 的 `primaryLocale`；commit 時，pre-commit hook 會重新產生 `_redirects`，也可以自己執行 `pnpm redirects:generate`。
 
@@ -266,7 +267,7 @@ npx --yes create-wxl@latest upgrade
 - 重新啟動 `pnpm dev`，改動才會生效。
 - 網站根網址換成新主語系的語言，`/c/NNN` 開的也是新主語系的頁面。
 - 已經發出去、不帶語系代號的連結，開的是新主語系的頁面；`/<舊主語系>/…` 開頭的連結，只靠舊網址規則（舊主語系是 `zh-TW` 時，每個頂層頁面與資料夾各一條）或找不到頁面那一頁把前綴去掉，才會回到根。
-- 每道題目必備的說明頁改成新主語系的那一份。`fork:init` 不檢查有沒有缺；缺的時候，pre-commit hook 會擋下 commit，並印出一行指出是哪一題、缺的是哪一份說明頁。這時先把主語系改回去，照第 1 步補好，再換一次；不要用 `git commit --no-verify` 跳過，CI 一樣會失敗。
+- 每道題目必備的說明頁改成新主語系的那一份。`fork:init` 不檢查有沒有缺；缺的時候，pre-commit hook 會擋下 commit，並印出一行指出是哪一題、缺的是哪一份說明頁。檔案已經在、只是沒有 stage 時，`git add` 之後再 commit；真的缺的話，先把主語系改回去，照第 1 步補好，再換一次。不要用 `git commit --no-verify` 跳過，CI 一樣會失敗。
 - 首頁的 hero 與 nav 連結自己會跟著走，不用改。
 - `challenge.yaml` 的修改在題目清單重新整理後就看得到，在題目頁要重新啟動 `pnpm dev` 才會更新。
 
@@ -280,7 +281,7 @@ npx --yes create-wxl@latest upgrade
 4. **每個語系資料夾裡的每個清單與首頁**，改成 import `../shared/challenges.data.ts`（取代 `./shared/challenges.data.ts` 與已經不存在的 `../shared/challenges.zh-TW.data.ts`），並把 `:challenges="data"` 改成 `:lists="data"`。
 5. **每個首頁連結都從該語系自己的首頁寫起**，拿掉 `/zh-TW` 前綴（`/zh-TW/challenges/` 改成 `/challenges/`）；翻譯語系的首頁只能連到該翻譯有的頁面。
 6. **搬移被留在原處的相依檔**：搬過去的頁面用到、卻沒有跟著搬的檔案。
-7. **在 `range.json` 加上 `"primaryLocale": "en"`**（沒有這個檔就建立它），讓英文維持在根網址。也可以先執行 `pnpm install`，再帶靶場原本的參數執行 `pnpm fork:init`，加上 `--primary-locale en`，由它寫好。沒有 `range.json`、或檔案裡沒有這個 key 的 fork，現在根網址放的是繁體中文，即使它沒有自己的頁面要搬也一樣。
+7. **在 `range.json` 加上 `"primaryLocale": "en"`**（沒有這個檔就建立它），讓英文維持在根網址。也可以先執行 `pnpm install`，再帶靶場的全部參數執行 `pnpm fork:init`，加上 `--primary-locale en`，由它寫好；其他參數也會一起套用，先加 `--dry-run` 看過再正式執行。沒有 `range.json`、或檔案裡沒有這個 key 的 fork，現在根網址放的是繁體中文，即使它沒有自己的頁面要搬也一樣。
 8. **執行 `pnpm build`**。
 
 根目錄有了 `range.json`，這個樹就算靶場：上游專用的測試會略過它，和任何靶場一樣。沒有 `upstream` 欄位的 `range.json`，`pnpm range:upgrade` 只能帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。還沒 commit 的 `range.json` 只影響本機建置。
@@ -322,7 +323,7 @@ pnpm fork:init --author "<你的名字>" --repo <owner>/<repo> --host github-pag
 pnpm fork:init --author "<你的名字>" --repo <owner>/<repo> --host cloudflare-pages --origin https://<你的專案>.pages.dev --site-name "<你的靶場名稱>"
 ```
 
-它會改寫 `package.json` 的身分欄位、把上游的 GitHub 網址換成你的、依 `--site-name` 設定網站標題與首頁的靶場名稱、依 `--primary-locale` 記下主語系（沒帶就不動）、依 `--origin`（或由 `--host github-pages` 推導）設定靶場網址（複製出來的每一條連結都從它開始），並依下表決定要不要從 `scripts/templates/deploy.yml.template` 把 `.github/workflows/deploy.yml` 裝上——這個 repo 本身沒有 deploy workflow（它透過下一節的 Cloudflare Pages 發布），所以新 fork 在那個位置沒有檔案，安裝會成功；如果你已經放了自己的 workflow，腳本不會覆蓋，只會發出警告。
+它會改寫 `package.json` 的身分欄位、把上游的 GitHub 網址換成你的、依 `--site-name` 設定網站標題與首頁的靶場名稱、依 `--primary-locale` 記下主語系並重新產生短連結（沒帶就不動）、依 `--origin`（或由 `--host github-pages` 推導）設定靶場網址（複製出來的每一條連結都從它開始），並依下表決定要不要從 `scripts/templates/deploy.yml.template` 把 `.github/workflows/deploy.yml` 裝上——這個 repo 本身沒有 deploy workflow（它透過下一節的 Cloudflare Pages 發布），所以新 fork 在那個位置沒有檔案，安裝會成功；如果你已經放了自己的 workflow，腳本不會覆蓋，只會發出警告。
 
 | 既有 `.github/workflows/deploy.yml` | `--host github-pages` | `--host cloudflare-pages` | 不帶 `--host` |
 |---|---|---|---|

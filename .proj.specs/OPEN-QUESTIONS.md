@@ -828,7 +828,7 @@ the file may also hold `primaryLocale`. `fork:init` still never writes it in thi
 tools epic's. Every other setting stays with this entry, and the status stays open.
 
 **Update on 2026-12-27 (epic 0011).** `fork:init` and create-wxl now write `primaryLocale`. create-wxl
-records it in every range it creates; `pnpm fork:init --primary-locale` creates a `range.json` that holds
+(from the release after 4.0.0) records it in every range it creates; `pnpm fork:init --primary-locale` creates a `range.json` that holds
 only that key, or changes that key alone in an existing one. 0005's R2 ("fork:init never does") is amended
 by the "Overridden contracts" row for 0005 in
 `.proj.specs/0011-choosing-the-primary-locale/traceability.md`: `upstream` is optional, and fork:init
