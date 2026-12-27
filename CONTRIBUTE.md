@@ -158,6 +158,16 @@ pnpm create:challenge --name sqli-login --title "SQL Injection Login Bypass" \
   --backend flask --difficulty medium --flag "CTF{sqli_bypassed}"
 ```
 
+### Translation (`pnpm create:translation`)
+
+To translate a challenge that exists, start from its primary-locale brief:
+
+```bash
+pnpm create:translation --name <slug> --locale <code>
+```
+
+The command copies the brief to the other locale's folder, adds the paragraph that says the page is not translated yet, and regenerates `platform/public/_redirects`. Translate the title, the description and the body, then delete that paragraph. Links and images are copied as written, so check that a relative one has a counterpart in the new locale. An existing translation is refused, never overwritten.
+
 ### Mutate gate (`pnpm challenge:retype`)
 
 Once a challenge exists, change its backend / difficulty / tags / category with `challenge:retype` — do **not** edit `challenge.yaml` or rename `src/app.py` / `src/index.php` by hand. The script keeps the vulnerability body intact, and re-runs `pnpm challenge:keygen` when the backend changes. It never writes to `tests/challenges/<slug>.spec.ts`: a flask ↔ fastapi swap leaves `EXPLOIT_PATH` alone because the routes are unchanged, and a cross-language swap exits with code 2 before anything is modified. Check the spec file yourself after a retype. If `pnpm dev` is running when `challenge.yaml` changes (by a retype or by hand), restart `pnpm dev`: the challenge list updates on a reload, but the challenge page reads the declaration only at startup.
