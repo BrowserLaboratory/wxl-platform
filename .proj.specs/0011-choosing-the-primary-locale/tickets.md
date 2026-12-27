@@ -15,8 +15,11 @@ ticket; a script compared the claims with the acceptance criteria index.
 | T-0088 | pnpm fork:init sets the primary locale and needs only its home page | T-0084, T-0087 | F1–F16, H1–H8, L10–L12, K5, C2–C4, C6, C7, C9–C11, V3, V4 |
 | T-0089 | wxl-create offers translations and its menus take words | T-0086 | K1–K4, K6, V6 |
 | T-0090 | create:translation refuses when it cannot tell whether a translation exists | T-0086, T-0089 | T15 |
+| T-0091 | wxl-fork-init asks for the missing briefs by itself, and the READMEs name the right prefix | T-0088 | K5 and C3 as revision 4.11 has them |
 
 T-0090 was added on 2026-12-27, after the other six had landed, for the user's choice of option A on T-0086's SEC-6 (revision 4.10).
+
+T-0091 was added the same day, for the two findings of the skill runs of T-0088 (revision 4.11).
 
 **Gate lifted (2026-12-26).** The user chose option A for D10 (asked 「D10 選 A 嗎？」, answered 「選 A」), so T-0084,
 T-0087 and T-0088 wait only for their `blocked_by`.
@@ -28,7 +31,8 @@ lands, so `blocked_by` holds file order as well as dependency.
 
 | File | Tickets, in order |
 |---|---|
-| `README.md`, `README.en.md` | T-0085, T-0086, T-0087, T-0088 |
+| `README.md`, `README.en.md` | T-0085, T-0086, T-0087, T-0088, T-0091 |
+| the two wxl-fork-init skill files | T-0088, T-0091 |
 | `GLOSSARY.md` | T-0086, T-0087, T-0088 |
 | `create-wxl/src/run.mjs`, `create-wxl/test/helpers/deps.mjs` | T-0084, T-0087 |
 | `create-wxl/src/messages.mjs` | T-0085, T-0087 |
@@ -57,6 +61,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | K6 | T-0089 | T-0088 runs it for the two wxl-fork-init files |
 | T9 | T-0086 | its case of a folder that cannot be written into, in T-0090 (revision 4.10) |
 | K1, K4 | T-0089 | one sentence of Step 8 item 4 in T-0090 (its question 5) |
+| K5, C3 | T-0088 | what revision 4.11 changes, in T-0091 |
 
 ## Acceptance criteria
 
