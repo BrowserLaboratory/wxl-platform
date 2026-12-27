@@ -44,6 +44,7 @@ function one(slug, parent, target, at = 'platform/en/challenge', bare = false) {
   fs.rmSync(root, { recursive: true, force: true })
   const text = err.replaceAll(root, '<root>').trim().split('\n').slice(0, 2).join(' / ')
   const truth = /this run made it/.test(text) ? (now && before ? 'FALSE' : now ? 'true' : 'true (nothing is there)')
+    : /Could not check for an existing/.test(text) ? 'true (claims neither)'
     : /Translation already exists/.test(text) ? (before ? 'true' : 'FALSE') : '-'
   return [slug, name(parent), target, status, truth, kept ? 'kept' : 'CHANGED', text.length > 118 ? `${text.slice(0, 118)}…` : text, ...calls]
 }

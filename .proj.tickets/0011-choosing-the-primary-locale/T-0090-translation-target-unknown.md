@@ -52,16 +52,16 @@ Then `review/probe-T-0090.mjs`, whose table must hold no `FALSE`. RP0 (a)–(c) 
 
 ## Test plan (stage 5)
 
-Draft 1 (2026-12-27), against `8096c39`, from revision 4.10. No test is written before it is settled.
+Draft 2 (2026-12-27), against `8096c39`, from revision 4.10, after the challenger's twelve findings (Comments). No test is written before it is settled.
 
 ### Conventions
 
 - **CT** is `tests/unit/scripts/create-translation-run.test.ts`, seam 0011-S1; its helpers (`refuses`, `attempt`, `snapshot`, `argvFor`) are used as they are.
-- **Text 2** is `Error: Could not check for an existing translation (<code>): platform/<L>/challenge/<slug>. Make sure that you can open the folders above it, then run the command again.` and LF, held once in CT as a literal function of locale, slug and code, copied from `traceability.md`.
+- **Text 2** is `Error: Could not check for an existing translation (<code>): platform/<L>/challenge/<slug>. Fix the cause, such as a missing permission on the folders above it, then run the command again.` and LF, held once in CT as a literal function of locale, slug and code, copied from `traceability.md`.
 - **Exact**: status, stdout (empty) and stderr are each compared whole. **NW**: `refuses` compares a snapshot of the root, and one of a folder outside it, before and after.
 - **Permissions**: `refuses` takes both snapshots with the normal mode, changes it only for the run and puts it back in a `finally`, so neither the snapshot nor `afterEach`'s `rmSync` meets a closed folder. `chmod` changes no modification time.
 - **Fixture**: CT's base tree has the folder `platform/en/challenge/other`, which makes the layout check stop first (reason 4). Every permission row therefore leaves `other`'s translation out.
-- **Skips**: rows 1–5, 7 and 8 use `NO_MODES` (root, Windows). They run on a developer's macOS and on CI's `ubuntu-latest`, whose user is not root: T-0086's CI ran T14, which has the same guard. Row 6 uses no permission and runs everywhere, root included. In the PR's CI the root suite must report 8 skipped cases, as run 52054105257 did; more means that these rows were skipped.
+- **Skips**: rows 1–5, 7 and 8 use `NO_MODES` (root, Windows). They run on a developer's macOS and on CI's `ubuntu-latest`, whose user is not root: T-0086's CI ran T14, which has the same guard. Row 6 uses no permission and runs everywhere, root included. In the PR's CI the root suite must report 8 skipped cases, as run 52111871033 on `main` (`603f10d`) did; more means that these rows were skipped.
 
 ### Table
 
@@ -70,9 +70,9 @@ Draft 1 (2026-12-27), against `8096c39`, from revision 4.10. No test is written 
 | 1 | 0011-S1 | **T15**: an existing translation is not called this run's | CT; `platform/en/challenge/` mode 0444, slug `dist`, a translation there | status 1, text 2 with `EACCES`, NW | the reported harm. Only `dist` gets a folder past the layout check | first: status 3 today |
 | 2 | 0011-S1 | **T15**: a file at the target | CT; slug `sample`, both `P` | as row 1 | the locale in the text follows `--locale` | guard: MN1 |
 | 3 | 0011-S1 | **T15**: nothing at the target (question 1) | CT; slug `sample` | as row 1: the text does not claim that something is there | the control: status 3 today | guard: MN6 |
-| 4 | 0011-S1 | **T15**: a link, and a dangling link, at the target | CT; slug `dist`; `NO_LINKS` too | as row 1; what the link points to is unchanged | under `sample` a link is PL-E07, which T1 (12) holds | guard: MN1 |
+| 4 | 0011-S1 | **T15**: a link, and a dangling link, at the target | CT; slug `dist`; the first with `link`, the dangling one made in `prepare`, both skipped where `NO_LINKS` | as row 1; what the link points to is unchanged | under `sample` a link is PL-E07, which T1 (12) holds | guard: MN1 |
 | 5 | 0011-S1 | **T15**: the folder further up is the closed one | CT; `platform/en/` mode 0444, no `challenge/` in it | as row 1 | the folder directly above the target does not exist, and that cannot be seen either | guard: MN7 |
-| 6 | 0011-S1 | **T15**: an error that is not a missing permission | CT; `node:fs` mocked so that `lstat` of the target alone throws `EIO`, the script imported anew, as D15 (33) does with the locale list; no `platform/en/` | status 1, text 2 with `EIO`; `platform/en/` still does not exist, NW | runs as root. Tried in a scratch copy: the mock reaches the script | guard: MN8, MN9, MN10 |
+| 6 | 0011-S1 | **T15**: an error that is not a missing permission | CT; `node:fs` mocked so that `lstat` of the target alone throws `EIO`, every other call passed to the real one; the script imported anew, as D15 (33) does with the locale list; no `platform/en/` | status 1, text 2 with `EIO`; `platform/en/` still does not exist, NW | runs as root. Tried in a scratch copy: the mock reaches the script | first: cycle 1's code knows `EACCES` only. Then MN8, MN9, MN10 |
 | 7 | 0011-S1 | **T15**, T2: its place in the order | CT; mode 0444 with (a) an empty primary brief; (b) no primary brief | (a) text 2, not reason 9; (b) reason 7 | the same place as reason 8's first text | guard: (a) MN11, (b) MN12 |
 | 8 | 0011-S1 | **T9**, T15: a folder that can be entered and not written into stays status 3 | CT; mode 0555, nothing at the target; its own `it`, with the same order of snapshot and `chmod` | status 3, today's text whole with `EACCES`; NW | the border between "cannot tell" and "cannot write". Today no case makes this with a real permission | guard: MN15 |
 | 9 | 0011-S1 | **Contract**: what T-0086 pinned stays | CT's 155 cases; the root suite | all pass; `git diff --numstat 8096c39 -- <CT>` shows 0 deleted lines | T9 (23) with `platform/en` and `platform/en/challenge` as files; T3 (18a), (18b) for the race; T4 (3) for missing parents | guard: MN4, MN5, MN14 |
@@ -83,7 +83,7 @@ Draft 1 (2026-12-27), against `8096c39`, from revision 4.10. No test is written 
 12 rows; rows 1–8 are 11 cases.
 
 Row 11's commands, before → after: `git grep -lE "cannot tell whether the folder was there before|無法判斷那個資料夾是不是本來就在" -- .claude/skills .agents/skills` prints four files → none;
-`git grep -lE "another program may have made it|別的程式可能剛好" -- .claude/skills .agents/skills` prints none → four files.
+`git grep -lE "another program may have put something in it|別的程式可能在裡面放了東西" -- .claude/skills .agents/skills` prints none → four files.
 
 ### Mutations
 
@@ -95,10 +95,10 @@ Applied with Python to a temporary copy, the change confirmed, the tests run. A 
 | MN2 | text 2 printed, the status left at 3 | 1–6, 7 (a) |
 | MN3 | reason 8's first text for every refusal | 1–6, 7 (a) |
 | MN4 | every `lstat` error refuses, `ENOTDIR` too | 9: T9 (23), both file cases |
-| MN5 | `ENOENT` refuses too | 9: T4 |
+| MN5 | `ENOENT` refuses too | 9: T4, and every other case that creates a skeleton |
 | MN6 | after an error, the folder is listed and only a name seen there refuses | 3, 5, 6 |
 | MN7 | when the folder above cannot be seen to exist, "nothing there" | 5, 6 |
-| MN8 | only `EACCES` refuses | 6 |
+| MN8 | only `EACCES` refuses (cycle 1's code) | 6 |
 | MN9 | `EACCES` written into the text | 6 |
 | MN10 | the target looked at after its parents are made | 6: `platform/en/challenge` is left |
 | MN11 | the target looked at after the brief | 7 (a) |
@@ -109,22 +109,26 @@ Applied with Python to a temporary copy, the change confirmed, the tests run. A 
 | MS1 | the sentence changed in one tree only | 12: A11 |
 | MS2 | a word of Step 4 changed | 12: A9 |
 
-17 mutations. **Changes of meaning in the skill that no command sees**, for the stage 6 reader: `delete` offered as the default; the warning kept but the question dropped; the new reason claiming that the message is always wrong. The standard: Step 8 still shows the message, still says that it can be wrong and why, still keeps the folder on every reply but `delete`.
+17 mutations. **Changes of meaning in the skill that no command sees**, for the stage 6 reader: `delete` offered as the default; the warning kept but the question dropped; the warning turned into advice to delete. The standard: Step 8 still shows the message, still says why not to delete on its word alone, still keeps the folder on every reply but `delete`.
 
 ### Cycles
 
 | Cycle | Rows | Code it ends with |
 |---|---|---|
-| 1 | 1 | the refusal: `isTaken` lets an error other than `ENOTDIR` out, and its caller turns it into text 2 |
-| 2 | 2–8 | none expected; each guard is shown red by its mutation |
-| 3 | 9, 10 | the comments |
-| 4 | 11, 12 | the skill sentence |
+| 1 | 1–5 | the refusal for `EACCES`: `isTaken` lets it out, and its caller turns it into text 2 |
+| 2 | 6 | every code but `ENOENT` and `ENOTDIR`, and the code in the text |
+| 3 | 7, 8 | none expected |
+| 4 | 9, 10 | the comments |
+| 5 | 11, 12 | the skill sentence |
+
+Inside a cycle each case is one test, then its code. A guard passes when it is written, so its named mutation is run right then and must turn it red.
 
 ### When the user answers otherwise
 
 | Question | Other answer | What changes in this plan |
 |---|---|---|
-| 1: the condition | only where something is certain to be there | rows 3, 5 and 6 expect status 3 and today's text; MN6 becomes the code. Row 6 then also needs `platform/en/challenge/` |
+| 1: the condition | only where something is certain to be there | rows 3 and 5 expect status 3 and today's text; MN6 becomes the code. Row 6 expects status 0: the folder shows no such name and nothing stops the write |
+| 1: the condition | refuse always, and say "already exists" where the folder's list shows the name (1c) | rows 1, 2 and 4 expect reason 8's first text; one more mutation, the list not read |
 | 2: the text | reason 8's first text | the one literal; MN3 and MN9 go |
 | 3: status 3's text | changed too | row 8, and T9 (23) in CT, where nothing was made: 5 existing cases are rewritten; row 9 no longer says "0 deleted lines" |
 | 4: empty folders | handled | a new row and code; nothing here changes |
@@ -144,11 +148,11 @@ Applied with Python to a temporary copy, the change confirmed, the tests run. A 
 | T-0086, Limits, "A target that cannot be looked at" | status 3, an untrue text, no case | T15 |
 | `isTaken`'s comment | "Where that cannot be told, making the folder says why (status 3)" | the refusal |
 | mode 0444 above an empty place (no row, no case) | status 3 with a text that is true, since nothing is there | status 1 |
-| T-0089, Step 8 item 4 | the message is not certain, for want of permission | not certain, because of another program (question 5) |
+| T-0089, Step 8 item 4 | the message is not certain, for want of permission | look before deleting, because another program may have put something there (question 5) |
 
 ### Limits
 
-- **A race** can still make status 3's text untrue: something appears after the look, and `mkdir` then fails with a code other than `EEXIST`, so permissions have to change in the same instant. Another program can also put a file into the folder this run has just made. From reading the code; not produced. Question 3.
+- **A race** can still make status 3's text untrue: something appears after the look, and `mkdir` then fails with a code other than `EEXIST`, so permissions have to change in the same instant. Another program can also put a file into the folder this run has just made; if the write then fails, "delete it" covers that file too. From reading the code; not produced. Question 3.
 - **Empty folders above the target** (T-0086, N-1) can still stay after status 3 and after a race. The new refusal makes none. Question 4.
 - **A translation folder under any slug but `dist`, or beside any other translation**, never reached the untrue message: the layout check cannot list it and stops with reason 4, whose text is true. Measured.
 - **Linux**: the errors of `lstat` and `mkdir` were measured in a container as a normal user and equal macOS's in all 25 combinations; the command itself was not run there before CI. **Windows** is not verified: the root suite does not run there.
@@ -202,7 +206,7 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 
 - 0444 時 `lstat` 丟 `EACCES`，`readdir` 看得到名字，`mkdir` 目標丟 `EACCES`。上層路徑穿過檔案時 `lstat` 丟 `ENOTDIR`。
 - Linux（容器、uid 1000、`python3` 呼叫同樣的系統呼叫）25 種組合的錯誤碼都與 macOS 相同。
-- 在副本裡套上計畫中的程式再量一次：原本七格 0444（含沒有東西的對照）與 `platform/<L>/` 0444 那格都變成結束碼 1 與新訊息，其他格不變，沒有「不實」。
+- 在副本裡套上計畫中的程式再量一次：原本七格 0444（含沒有東西的對照）與 `platform/<L>/` 0444 那格都變成結束碼 1 與新訊息，其他格不變，沒有「不實」。這一次是手動套用的丟棄式修改，repository 裡沒有能重現它的檔案；階段 2 寫完程式後，用同一個量測腳本重跑才算數。
 
 ### 2026-12-27 — 為什麼不重跑第 3 階段
 
@@ -232,13 +236,14 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 | 選項 | 代價 |
 |---|---|
 | **1a（建議）：無法判斷時就拒絕** | 目標其實不存在時，結束碼由 3 變成 1。那時本來就寫不進去，老師沒有損失 |
+| 1c：一律拒絕，但從資料夾清單看得到名字時改說「翻譯已存在」 | 在回報的那個情況下訊息更明確；多一段程式與一種判斷，在不分大小寫的磁碟上可能比對不到，那時退回「無法確認」，仍然屬實 |
 | 1b：確定有東西才拒絕（改用列出資料夾來看名字） | 沒有東西時維持結束碼 3。多一段程式；在不分大小寫的磁碟上，`Sample` 與 `sample` 會比對不到，又回到不實的訊息；`lstat` 因其他原因失敗時仍然可能說錯 |
 
 **問題 2：用哪一則訊息？**
 
 | 選項 | 代價 |
 |---|---|
-| **2a（建議）：另立一則**，`Could not check for an existing translation (<code>): <path>. Make sure that you can open the folders above it, then run the command again.` | 多一則標準字串 |
+| **2a（建議）：另立一則**，`Could not check for an existing translation (<code>): <path>. Fix the cause, such as a missing permission on the folders above it, then run the command again.` | 多一則標準字串 |
 | 2b：沿用 `Translation already exists: <path>` | 字串不變；搭配 1a 時，目標不存在也說「已存在」，是另一句不實的話，而且沒有提到權限 |
 
 **問題 3：結束碼 3 的訊息要不要改？** 改完之後，只有競態才會讓它說錯（見 Limits）。
@@ -255,7 +260,7 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 | **4a（建議）：不處理** | 寫入失敗後可能留下空的 `platform/<L>/challenge/`；git 不記錄空資料夾，下次執行會直接沿用 |
 | 4b：失敗時刪掉這次建的空資料夾 | 指令多了刪除的動作；要分辨哪幾層是這次建的，也多了競態 |
 
-**問題 5：wxl-create Step 8 第 4 點要不要改？** 現在的句子說訊息不一定準，因為「沒有權限查看時，指令無法判斷那個資料夾是不是本來就在」。改完之後指令會直接拒絕，這個原因就不成立。
+**問題 5：wxl-create Step 8 第 4 點要不要改？** 現在的句子說訊息不一定準，理由是「沒有權限查看時，指令無法判斷那個資料夾是不是本來就在」。改完之後指令會直接拒絕，這個原因就不成立。
 
 | 選項 | 代價 |
 |---|---|
@@ -264,7 +269,30 @@ T-0086 票檔裡 A 的原文是：「無法確認目標是否存在時，當成�
 
 5a 的文字：
 
-- 英文：`Tell the user that the message can be wrong when it says that this run made the folder and to delete it: another program may have made it, or put something in it, while the command ran.`
-- 中文：`告訴使用者：訊息說那是這次建的、要刪除，但這不一定準；指令執行的時候，別的程式可能剛好建了那個資料夾，或在裡面放了東西。`
+- 英文：`Tell the user not to delete it on the message's word alone: another program may have put something in it while the command ran.`
+- 中文：`告訴使用者：不要只憑訊息就刪除；指令執行的時候，別的程式可能在裡面放了東西。`
 
 Step 8 的結束碼 1 那一點不用改：「拒絕了，沒有寫入翻譯，轉述錯誤，換下一個語系」對新的拒絕也成立。
+
+### 2026-12-27 — 反方檢查（`harness-challenger`）與處置
+
+原文在 [`review/test-plan-T-0090-challenge.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/test-plan-T-0090-challenge.md)，審的是第 1 稿（`46b91ed`）。12 項，都是 P2。
+
+| 編號 | 判定 | 處置 |
+|---|---|---|
+| CH-1 訊息的補救方法只適合權限問題 | 成立 | 改成 `Fix the cause, such as a missing permission on the folders above it, …`（理由 8、文字 2、問題 2） |
+| CH-2 Step 8 的新理由對不上結束碼 3 | 成立：別的程式先建好資料夾會得到結束碼 1。「在裡面放了東西」則走得到結束碼 3（放的不是 `index.md`，接著寫入失敗） | 問題 5 的句子只留走得到的那一半，第 11 列的指令跟著改 |
+| CH-3 問題 1 選 1b 時，第 6 列不是狀態 3 | 成立 | 改成狀態 0 |
+| CH-4 漏了混合選項 | 成立 | 問題 1 加上 1c；建議仍是 1a，因為新訊息在每一種情況都屬實，程式也最少 |
+| CH-5 第 2～8 列不是先紅 | 部分成立 | 第 1 個循環只處理 `EACCES`，第 6 列就會先紅；其餘守門列在寫下時當場跑指名的 mutation，和 T-0086 相同 |
+| CH-6 懸空連結；第 1、2、4 列走同一段程式 | 前半成立，後半屬實 | 寫明用 `prepare`，helper 不用改。重複的案例保留：它們固定的是「不論那裡是什麼，訊息都屬實」 |
+| CH-7 第 6 列的 mock 容易寫錯 | 成立，是風險不是錯誤 | 寫明其他呼叫一律交給真的函式；MN8～MN10 證明它有作用 |
+| CH-8 略過數 8 可能過時 | 不成立：`main` 最新一次（run 52111871033，`603f10d`）的根目錄套件是 7914 通過、8 略過 | 改引用這一次 |
+| CH-9 沒有重跑第 3 階段，新文字的審查較淺 | 程序依據站得住；深度的疑慮屬實 | 不重跑。這次檢查問過新訊息是否屬實、照做會不會造成傷害；master 還會再找一輪反例。列給使用者知道 |
+| CH-10 `tickets.md` 看不出這張票會動 K1、K4 | 成立 | 加一列 |
+| CH-11 MN5 會轉紅的案例少寫 | 成立 | 補上 |
+| CH-12 找不到能讓全部綠燈的錯誤實作；冷門錯誤碼沒有釘住 | 同意 | 不加案例：上層的連結會先被 PL-E07 擋下，過長的名稱先得到理由 6。規則對其他錯誤碼一律拒絕，第 6 列用 `EIO` 代表 |
+
+另外兩點：量測腳本原本不認得新訊息，已補上；「套上計畫中的程式再量一次」沒有可重現的檔案，已在該段註明。`checks-T-0089.py` 在 `8096c39` 的結束碼是 0，所以第 12 列的基準成立。
+
+第 2 稿的數量：12 列（第 1～8 列共 11 個案例）、17 個 mutation、5 個循環。

@@ -55,6 +55,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | C11 | T-0088 | the UP-E06 sentence in T-0085 |
 | C12 | T-0087 | T-0085's own sentences |
 | K6 | T-0089 | T-0088 runs it for the two wxl-fork-init files |
+| K1, K4 | T-0089 | one sentence of Step 8 item 4 in T-0090, if the user agrees (its question 5) |
 
 ## Acceptance criteria
 
