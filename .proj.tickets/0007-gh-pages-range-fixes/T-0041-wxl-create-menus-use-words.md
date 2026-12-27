@@ -2,12 +2,8 @@
 id: T-0041
 title: wxl-create's Step 1 and Step 7 menus answer with words, not digits
 epic: 0007-gh-pages-range-fixes
-status: pending
+status: done
 blocked_by: []
-pending_reason: "Out of T-0031's scope (P7 covers Step 2 only); recorded on 2026-10-24 so it is not lost."
-pending_evidence: ".claude/skills/wxl-create/SKILL.md Step 1 (the per-round block \"1) <option-A> 2) <option-B>\", the confirmation \"1) 確認 2) 修改參數\"); .proj.tickets/0007-gh-pages-range-fixes/T-0031-wxl-create-branches-on-status.md:171, :185"
-pending_on: 2026-10-24
-revisit_when: "An epic edits the wxl-create skill, or an agent is seen to confuse a menu digit with an exit status."
 ---
 
 ## Context
@@ -29,9 +25,9 @@ Every menu in the four wxl-create skill files answers with words, or the files s
 
 ## Acceptance criteria
 
-- [ ] Decide: words everywhere, or a stated rule for when digits are allowed
-- [ ] The four files (`.claude` and `.agents`, English and Traditional Chinese) say the same thing
-- [ ] `python3 scripts/verify-project.py` passes
+- [x] Decide: words everywhere, or a stated rule for when digits are allowed
+- [x] The four files (`.claude` and `.agents`, English and Traditional Chinese) say the same thing
+- [x] `python3 scripts/verify-project.py` passes
 
 ## 給使用者（zh-TW）
 
@@ -42,3 +38,13 @@ wxl-create 的 Step 2 已改成用文字回覆，但 Step 1 的選項與確認�
 ### 2026-12-26 — 由 epic 0011 的 T-0089 接手
 
 spec 0011 的 D20 決定全部改用文字。這張票維持 `pending`，等 T-0089 合併之後改為 `done`。
+
+### 2026-12-27 — 隨 T-0089 落地
+
+`revisit_when` 的條件「An epic edits the wxl-create skill」成立：epic 0011 的 T-0089 整張接手這張票，[PR #121](https://github.com/BrowserLaboratory/wxl-platform/pull/121) 以 squash 合併到 `main`，commit `d95a2c2dc2ad8aae4ff569156cab421ccd4717e3`。三項驗收條件：
+
+- **決定**：全部改用文字，沒有例外（spec 0011 的 D20，使用者 2026-12-27 確認）。
+- **四份檔說同一件事**：兩棵樹的檔案各自逐位元組相同；中英文由第 6 階段的審查者逐句對過（`.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0089.md`）。`checks-T-0089.py` 在 `d95a2c2` 上結束碼 0，沒有數字選單，結束碼一律寫成「exit status N」。
+- **`python3 scripts/verify-project.py`**：在 `d95a2c2` 上 PASS。
+
+執行證據在 `review/stage8-T-0089.md`：Claude Code 照新的 skill 用文字提問，回單獨一個 `1` 會重問。`pending_*` 與 `revisit_when` 欄位已移除，和 T-0058 的做法相同。
