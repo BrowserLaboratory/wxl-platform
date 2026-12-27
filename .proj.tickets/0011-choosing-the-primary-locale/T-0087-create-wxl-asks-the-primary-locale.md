@@ -281,6 +281,12 @@ Run at `ce17cfb`, from the repository root:
 | 35 | `git diff --name-only eb715c3 -- platform scripts .claude/skills .agents/skills` | no output |
 | 35 | the full root suite | before the pull request, below |
 
+## Stage 7 security review
+
+`review/security-T-0087.md` (under the spec's folder), read at `f08c2c1`, after the stage 6 fixes: 13 candidates, all low or
+informational; an independent pass confirmed none that this ticket must fix. The product code did not change afterwards:
+`git diff --stat ce17cfb HEAD -- create-wxl README.md README.en.md GLOSSARY.md` prints nothing.
+
 ## 給使用者（zh-TW）
 
 `npm create wxl` 多問一題主語系，也接受 `--primary-locale`，預設繁體中文，一律記進 `range.json`。選英文時，第一個 commit 的短連結檔就已經相符，第一次 CI 不會紅。D10 已由使用者選定選項 A，不用再等。老師要等下一個發布版本才用得到。
