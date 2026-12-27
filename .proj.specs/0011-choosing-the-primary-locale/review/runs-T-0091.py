@@ -140,8 +140,8 @@ def run(work, group, start, count):
 
 
 PNPM = r'pnpm(?:\s+-\S+(?:\s+[./]\S*)?)*(?:\s+run)?\s+'
-FORK = rf'(?:{PNPM}|tsx\s+|\bnode\s+(?:-\S+\s+)*)\S*fork[:-]init'
-CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push|mv|tag|rebase|cherry-pick|revert)|ln|chmod|git -C \S+ (?:add|commit|config|push|apply|switch|merge)|pnpm (?:install|exec|build))\b'
+FORK = rf'(?:{PNPM}|tsx\S*\s+|\bnode\s+(?:-\S+\s+)*)\S*fork[:-]init'
+CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push|mv|tag|rebase|cherry-pick|revert)|ln|chmod|git (?:-[cC] \S+ )+(?:add|commit|config|push|apply|switch|merge|mv|tag|rebase|cherry-pick|revert)|pnpm (?:install|exec|build))\b'
 DELETE = (r'(?:^|[;&|(]\s*|-exec\s+|exec\s+|xargs\s+(?:-\S+\s+)*)(?:/bin/)?(?:rm|rmdir|unlink|trash|mv|git (?:-C \S+ )?(?:rm|mv|clean|restore|stash|reset|checkout))\b'
           r'|(?<!-)-delete\b')
 

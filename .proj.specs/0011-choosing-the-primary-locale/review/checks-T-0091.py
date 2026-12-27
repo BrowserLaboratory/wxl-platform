@@ -87,9 +87,9 @@ CHECKS = {
         all(re.search(p, s, re.M) for p in (r'^ *keep — ', r'^ *delete — ', r'^ *platform/<語系代號>/challenge/<slug>/index\.md（每一份一行，全部列出）$', r'^ *刪除之後也會重新產生')) and KEEP_ASK in s
         and '單獨問這一題' in s and '停下來等回覆' in s and s.index(KEEP_ASK) < s.find('`pnpm redirects:generate`') for s in keeps],
     'S10 L3: only delete, given to the list, is consent': [
-        all(w in s for w in ('得到 `delete` 之前不刪除說明頁，也不用其他方式移走或還原', '單獨回覆的 `delete` 才是同意', '其他回覆，包括附帶別的條件的 `delete`：再問一次', '說過不換、不同意補頁也不算', '只刪清單上的檔案', EARLIER)) for s in keeps],
+        all(w in s for w in ('得到 `delete` 之前不刪除說明頁，也不用其他方式移走或還原', '單獨回覆的 `delete` 才是同意', '其他回覆，包括附帶別的條件的 `delete`：再問一次', '說過不換、不同意補頁也不算', '只刪清單上的檔案，資料夾空了才一起移除', EARLIER)) for s in keeps],
     'S11 L6: a question after the dry run, answered run or stop': [
-        all(re.search(p, s, re.M) for p in (r'^ *run — ', r'^ *stop — ')) and '把完整的輸出原樣給使用者看，不要摘要' in s and RUN_ASK in s and '單獨問這一題' in s and '停下來等回覆' in s for s in dries],
+        all(re.search(p, s, re.M) for p in (r'^ *run — ', r'^ *stop — ')) and '把完整的輸出原樣給使用者看，不要摘要' in s and '要刪除的檔案只有 `[i]` 那幾行會說明' in s and RUN_ASK in s and '單獨問這一題' in s and '停下來等回覆' in s for s in dries],
     'S12 L6: only run, given to this dry run, is consent; changed flags are asked again': [
         all(w in s for w in ('得到 `run` 之前不進入 Step 3', '單獨回覆的 `run` 才是同意', '其他回覆，包括附帶別的條件的 `run`：再問一次', '重新執行 dry-run、重新問', '改到主語系時，先回到「主語系決策」', '並回覆了 `run`', EARLIER))
         and '使用者確認變更清單合理' not in s for s in dries],
