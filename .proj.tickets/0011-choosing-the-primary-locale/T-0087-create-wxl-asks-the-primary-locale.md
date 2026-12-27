@@ -41,7 +41,7 @@ Each line passes when its rows behave as `traceability.md` states.
 - [x] AC-6: L8's last clause only, the failing import (AC-6 was closed by T-0084)
 - [x] AC-4: create-wxl's half of F14 only (closed by T-0088)
 - [x] AC-16: C1, C12, and create-wxl's parts of C2 and C6 (closed by T-0088)
-- [ ] AC-17: V1–V2 (closed by T-0088)
+- [x] AC-17: V1–V2 (closed by T-0088)
 - [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
@@ -287,6 +287,12 @@ Run at `ce17cfb`, from the repository root:
 informational; an independent pass confirmed none that this ticket must fix. The product code did not change afterwards:
 `git diff --stat ce17cfb HEAD -- create-wxl README.md README.en.md GLOSSARY.md` prints nothing.
 
+## Stage 8 record
+
+`review/stage8-T-0087.md` (under the spec's folder), at `99373f0`: V1 (a) to (e) and V2 as expected, on a terminal and in a
+browser. V1 (f) passes in an `en` range whose repository is `ada/web-class`; in the one named `ada/my-range` four existing tests
+of `MergedNav.test.ts` fail, in a `zh-TW` range too, because they hard-code `/my-range` (a candidate ticket). RP0 (a) and (b) are there; (c) is in Comments.
+
 ## 給使用者（zh-TW）
 
 `npm create wxl` 多問一題主語系，也接受 `--primary-locale`，預設繁體中文，一律記進 `range.json`。選英文時，第一個 commit 的短連結檔就已經相符，第一次 CI 不會紅。D10 已由使用者選定選項 A，不用再等。老師要等下一個發布版本才用得到。
@@ -481,3 +487,11 @@ master 在 2026-12-27 把 T-0087 的事項列成表：D1（旗標的值要和語
 - 雜湊紀錄少列模組：選 A，不在本票處理，維持候選票。
 - 本票判定 spec 已有答案的兩項，master 同意並已列給使用者看：S7 排在引擎檢查之前；收到訊號後不再讀檔。
 - test plan 第 3 稿（`2c43e1a`）由 master 依常設授權定案，使用者沒有親自逐列看過。coverage report table 填「not measured」，另附逐 seam 的 mutation 與先紅後綠紀錄（OQ-009）。
+
+### 2026-12-27 — 候選票（都沒有開）
+
+- 雜湊紀錄少列一個模組時會載入沒有核對過的模組（使用者選 A，不在本票處理）。
+- `tests/unit/components/MergedNav.test.ts` 把 `/my-range` 寫死：老師的 GitHub repository 名稱含有 `my-range` 時，靶場的 CI 會失敗 4 個測試。與主語系無關，第 8 階段發現。
+- CT-05 的延伸：產生器解析 `challenge.yaml` 時，YAML 警告會把控制字元原樣送到終端機。`scripts/challenge-numbers.ts` 加 `logLevel: 'error'` 即可，`fork-init.ts` 已有前例。
+- `jsonValue` 與 `jsonStringifyEscaped` 不跳脫雙向控制字元（D10 的範圍），影響既有的多種訊息。
+- 不分大小寫的檔案系統上，封存檔只有 `_Redirects` 時會寫進那個檔案；只有 `CREATE_WXL_COMMIT` 碰得到。
