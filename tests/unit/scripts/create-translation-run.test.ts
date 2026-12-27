@@ -708,3 +708,128 @@ refuses('T12 (14): a range changed from zh-TW to en: --locale en', {
   argv: argvFor('en'),
   err: "Error: en is this range's primary locale; its brief is not a translation.\n",
 })
+
+// ─── Rows 15–18: what must be there, and what must not (T1, T3, T12) ────────
+
+refuses('T1 (15): reason 6: an unknown slug', {
+  argv: argvFor('en', 'nowhere'),
+  err: 'Error: Challenge "nowhere" not found: platform/challenge/nowhere/challenge.yaml\n',
+})
+
+refuses('T1 (15): reason 6: a challenge folder without challenge.yaml', {
+  tree: { 'platform/challenge/bare/src/app.py': 'app\n', [briefOf('zh-TW', 'bare')]: HEAD + BODY },
+  argv: argvFor('en', 'bare'),
+  err: 'Error: Challenge "bare" not found: platform/challenge/bare/challenge.yaml\n',
+})
+
+refuses('T1 (15): reason 6: challenge.yaml is a folder', {
+  tree: { 'platform/challenge/odd/challenge.yaml': null, [briefOf('zh-TW', 'odd')]: HEAD + BODY },
+  argv: argvFor('en', 'odd'),
+  err: 'Error: Challenge "odd" not found: platform/challenge/odd/challenge.yaml\n',
+})
+
+refuses('T1 (15): reason 6: a retired challenge', {
+  tree: { '.archive/challenge/old/challenge.yaml': declaration(3) },
+  argv: argvFor('en', 'old'),
+  err: 'Error: Challenge "old" not found: platform/challenge/old/challenge.yaml\n',
+})
+
+refuses('T1 (15): reason 6: a file where the challenge folder would be', {
+  tree: { 'platform/challenge/flat': 'a file\n' },
+  argv: argvFor('en', 'flat'),
+  err: 'Error: Challenge "flat" not found: platform/challenge/flat/challenge.yaml\n',
+})
+
+refuses('T1 (16): P = zh-TW: reason 7: no folder', {
+  tree: { [briefOf('zh-TW')]: undefined },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T1 (16): P = zh-TW: reason 7: a folder without index.md', {
+  tree: { [briefOf('zh-TW')]: undefined, [folderOf('zh-TW')]: null },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T1 (16): P = zh-TW: reason 7: index.md is a folder', {
+  tree: { [briefOf('zh-TW')]: null },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T1 (16): P = en: reason 7: no folder', {
+  P: 'en',
+  tree: { [briefOf('en')]: undefined },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/en/challenge/sample/index.md\n',
+})
+
+refuses('T1 (16): P = en: reason 7: a folder without index.md', {
+  P: 'en',
+  tree: { [briefOf('en')]: undefined, [folderOf('en')]: null },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/en/challenge/sample/index.md\n',
+})
+
+refuses('T1 (16): P = en: reason 7: index.md is a folder', {
+  P: 'en',
+  tree: { [briefOf('en')]: null },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/en/challenge/sample/index.md\n',
+})
+
+refuses('T12 (16): a range changed from zh-TW to en: --locale zh-TW, whose brief exists', {
+  P: 'en',
+  tree: { [briefOf('en')]: undefined, [briefOf('zh-TW')]: HEAD + BODY },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/en/challenge/sample/index.md\n',
+})
+
+refuses('T3 (17): reason 8: a translation', {
+  tree: { [briefOf('en')]: 'mine\n' },
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T3 (17): reason 8: an empty folder', {
+  tree: { [folderOf('en')]: null },
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T3 (17): reason 8: a folder with only an image', {
+  tree: { [`${folderOf('en')}/map.png`]: 'png bytes' },
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T3 (17): reason 8: a file at the path of the folder', {
+  tree: { [folderOf('en')]: 'a file\n' },
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T3 (17): P = en: reason 8: a translation', {
+  P: 'en',
+  tree: { [briefOf('zh-TW')]: 'mine\n' },
+  err: 'Error: Translation already exists: platform/zh-TW/challenge/sample\n',
+})
+
+it('T3 (18a): the folder appears before it is made: its content stays and nothing is written into it', () => {
+  const root = makeRoot()
+  const writeFile = vi.fn()
+  const outcome = attempt(root, argvFor('en'), {
+    mkdir: (path, options) => {
+      if (path === join(root, folderOf('en'))) put(root, { [briefOf('en')]: 'theirs\n' })
+      return mkdirSync(path, options)
+    },
+    writeFile,
+  })
+  expect(outcome).toEqual({ status: 1, out: '', err: 'Error: Translation already exists: platform/en/challenge/sample\n' })
+  expect(writeFile).not.toHaveBeenCalled()
+  expect(readTree(root, briefOf('en')).toString()).toBe('theirs\n')
+  expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
+})
+
+it('T3 (18b): index.md appears before it is written: its bytes stay', () => {
+  const root = makeRoot()
+  const outcome = attempt(root, argvFor('en'), {
+    writeFile: (path, data, options) => {
+      writeFileSync(path, 'theirs\n')
+      writeFileSync(path, data, options)
+    },
+  })
+  expect(outcome).toEqual({ status: 1, out: '', err: 'Error: Translation already exists: platform/en/challenge/sample\n' })
+  expect(readTree(root, briefOf('en')).toString()).toBe('theirs\n')
+  expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
+})

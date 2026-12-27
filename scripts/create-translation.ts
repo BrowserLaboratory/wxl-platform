@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { writeRedirects } from './generate-redirects.ts'
 import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
 import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
@@ -43,16 +43,28 @@ function skeletonOf(source: Buffer, note: string): Buffer {
   return Buffer.concat([head, Buffer.from(`\n${note}\n${gap}`), rest])
 }
 
+/** Whether a regular file is at `path`. */
+function isFile(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })?.isFile() === true
+  } catch {
+    return false // below a file
+  }
+}
+
 export interface RunDeps {
   /** The repository root the translation is created under. */
   root: string
   /** Output sinks; the CLI passes the process streams. */
   stdout?: (text: string) => void
   stderr?: (text: string) => void
+  /** Make the skeleton's folders and file; `node:fs`'s own unless a test replaces them. */
+  mkdir?: (path: string, options?: { recursive?: boolean }) => unknown
+  writeFile?: (path: string, data: Buffer, options?: { flag?: string }) => unknown
 }
 
 export function run(argv: string[], deps: RunDeps): number {
-  const { root } = deps
+  const { root, mkdir = mkdirSync, writeFile = writeFileSync } = deps
   const out = deps.stdout ?? ((s: string) => { process.stdout.write(s) })
   const err = deps.stderr ?? ((s: string) => { process.stderr.write(s) })
 
@@ -81,12 +93,28 @@ export function run(argv: string[], deps: RunDeps): number {
   }
   if (locale === primary) return refuse(`${locale} is this range's primary locale; its brief is not a translation.`)
 
-  const source = readFileSync(join(root, `platform/${primary}/challenge/${slug}/index.md`))
-  const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
+  const declarationRel = `platform/challenge/${slug}/challenge.yaml`
+  if (!isFile(join(root, declarationRel))) return refuse(`Challenge "${slug}" not found: ${declarationRel}`)
+
+  const briefRel = `platform/${primary}/challenge/${slug}/index.md`
+  if (!isFile(join(root, briefRel))) return refuse(`Challenge "${slug}" has no primary-locale brief: ${briefRel}`)
 
   const folderRel = `platform/${locale}/challenge/${slug}`
-  mkdirSync(join(root, folderRel), { recursive: true })
-  writeFileSync(join(root, `${folderRel}/index.md`), skeleton)
+  const taken = `Translation already exists: ${folderRel}`
+  if (lstatSync(join(root, folderRel), { throwIfNoEntry: false }) !== undefined) return refuse(taken)
+
+  const source = readFileSync(join(root, briefRel))
+  const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
+
+  const folder = join(root, folderRel)
+  mkdir(dirname(folder), { recursive: true })
+  try {
+    mkdir(folder)
+    writeFile(join(folder, 'index.md'), skeleton, { flag: 'wx' })
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return refuse(taken)
+    throw e
+  }
   out(
     `✓ Translation skeleton created:\n  ${folderRel}/index.md\n` +
     `Translate it, then delete its TODO paragraph. Links and images are copied as written: a relative one with no counterpart in platform/${locale}/ fails the build, and an absolute one still opens the primary locale's page.\n`,
