@@ -2,7 +2,7 @@
 id: T-0091
 title: "wxl-fork-init asks for the missing briefs by itself, and the READMEs name the right prefix"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0088]
 ---
 
