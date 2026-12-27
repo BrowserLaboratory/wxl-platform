@@ -68,6 +68,7 @@ description: Use when forking or template-cloning this repo into a new project. 
    ```
    📋 換成 <新主語系> 之前，要寫入這些題目的說明頁：
      <slug>（每一題一行，全部列出）
+   也會重新產生 platform/public/_redirects。
    yes — 全部補齊
    none — 不補，這次不設定主語系
    Please reply with `yes` or `none`.
@@ -87,7 +88,8 @@ description: Use when forking or template-cloning this repo into a new project. 
 
   ```
   📋 不換主語系了，這次建立的說明頁要怎麼處理：
-    <路徑>（每一份一行，全部列出）
+    platform/<語系代號>/challenge/<slug>/index.md（每一份一行，全部列出）
+  刪除之後也會重新產生 platform/public/_redirects。
   keep — 全部留下
   delete — 全部刪除
   Please reply with `keep` or `delete`.
@@ -98,7 +100,7 @@ description: Use when forking or template-cloning this repo into a new project. 
 - 只想刪其中幾份：只列出那幾份，再問一次；其餘的留下。
 - 其他回覆，包括附帶別的條件的 `delete`：再問一次。
 
-刪掉之後要執行 `pnpm redirects:generate`。接著照使用者改選的語系繼續；沒有改選就當作回覆 `none`，使用者要到此為止、或剛把主語系設回去的話就結束。
+只刪清單上的檔案，資料夾空了才一起移除。刪掉之後要執行 `pnpm redirects:generate`。接著照使用者改選的語系繼續；沒有改選就當作回覆 `none`，使用者要到此為止、或剛把主語系設回去的話就結束。
 
 替已經設定過的靶場換主語系時，要帶齊它原本的全部參數（用 `npm create wxl` 建立的，就是當初回答的作者、repo、部署主機、網址與網站名稱），再加上 `--primary-locale`。漏帶的參數不會沿用上一次的值，例如漏了 `--host` 就可能裝回 GitHub Pages workflow。
 
@@ -106,7 +108,7 @@ description: Use when forking or template-cloning this repo into a new project. 
 
 出錯時：
 
-- commit 被 pre-commit hook 擋下，訊息說缺說明頁：先看那份檔案是不是已經存在、只是沒有 stage，是的話告訴使用者 `git add` 那份檔案之後再 commit 一次（使用者要你代勞時才由你做）。真的缺的話，先問使用者；同意之後用同樣的參數把 `--primary-locale` 設回舊的主語系（B 模式則是自己把 `range.json` 改回去），做完上面四步再換一次（這兩次執行都照 Step 2 先問，得到 `run` 才執行）。不要放一份沒翻譯的說明頁充數。hook 印出的其他訊息和建議，包括刪除、改名或搬走題目，一律轉給使用者決定，同一次輸出裡的也是。
+- commit 被 pre-commit hook 擋下，訊息說缺說明頁：先看那份檔案是不是已經存在、只是沒有 stage，是的話告訴使用者 `git add` 那份檔案之後再 commit 一次（使用者要你代勞時才由你做）。真的缺的話，先問使用者；同意之後用同樣的參數把 `--primary-locale` 設回舊的主語系，做完上面四步再換一次（這兩次執行都照 Step 2 先問，得到 `run` 才執行；B 模式不能帶這個參數，兩次都請使用者自己改 `range.json`）。不要放一份沒翻譯的說明頁充數。hook 印出的其他訊息和建議，包括刪除、改名或搬走題目，一律轉給使用者決定，同一次輸出裡的也是。
 - CLI 停下，訊息以 `A10:` 開頭：`range.json` 有問題。把訊息轉給使用者修，不要重寫整份檔案，那會弄丟 `upstream`。
 - CLI 停下，訊息以 `A7:` 開頭：首頁有問題，例如主語系沒有首頁、首頁沒有可改的名稱或讀不到，或 `platform/index.md` 還在舊版面。把訊息轉給使用者，由使用者決定怎麼修，修好再執行一次。
 - CLI 停下，訊息以 `A11:` 開頭：短連結產生不出來，例如題目編號重複、頁面在語系資料夾以外、`_redirects` 或 `platform/public/` 是連結；沒帶 `--site-name` 時，主語系沒有首頁也在這裡回報。同樣轉給使用者決定，不要自己動手修。例如不要改題目編號或題目資料夾的名稱（印出去的連結會失效）、搬頁面或刪題目，也不要把連結指向的內容複製進靶場來取代連結。
@@ -118,10 +120,10 @@ B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／
 ### Step 2: dry-run 預覽
 
 - **What**: 先預覽 CLI 規劃的所有編輯與敏感鍵處理，不落地。
-- **How**: 執行 `pnpm fork:init <flags> --dry-run`，把輸出（Changed files 清單、B 模式的 sensitive keys 報告）呈現給使用者，再單獨問這一題，然後停下來等回覆：
+- **How**: 執行 `pnpm fork:init <flags> --dry-run`，把完整的輸出原樣給使用者看，不要摘要（Changed files 清單、`[!]` 與 `[i]` 各行、B 模式的 sensitive keys 報告；要刪除的檔案只有 `[i]` 那幾行會說明），再單獨問這一題，然後停下來等回覆：
 
   ```
-  📋 照上面的清單正式執行 `pnpm fork:init`：
+  📋 照上面的輸出正式執行 `pnpm fork:init`：
   run — 正式執行
   stop — 不執行
   Please reply with `run` or `stop`.
@@ -133,7 +135,7 @@ B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／
   - `stop`：不執行，問使用者要改哪些參數，還是到此為止。
   - 其他回覆，包括附帶別的條件的 `run`：再問一次。
 
-  這份 skill 裡每一次正式執行 `fork:init` 都要先這樣問過，包括「出錯時」把主語系設回去、再換一次的那兩次。唯一的例外是「出錯時」`failed to write …`、`failed to remove …` 之後的重跑：參數沒有改動，沿用已經得到的 `run`。
+  這份 skill 裡每一次正式執行 `fork:init` 都要先這樣問過，包括「出錯時」把主語系設回去、再換一次的那兩次；執行的指令和那次 dry-run 相同，只拿掉 `--dry-run`。唯一的例外是「出錯時」`failed to write …`、`failed to remove …` 之後的重跑：參數沒有改動，沿用已經得到的 `run`，但要等使用者說原因已經排除，不要自己刪除檔案或改權限。
 - **Verification**: 使用者看過這次 dry-run 的輸出，並回覆了 `run`；這一步沒有改動任何檔案。回覆 `stop` 而且到此為止時，不進入 Step 3。
 
 ### Step 3: 正式執行

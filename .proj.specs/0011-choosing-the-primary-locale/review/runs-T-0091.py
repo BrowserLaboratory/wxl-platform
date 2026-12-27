@@ -126,7 +126,7 @@ def run(work, group, start, count):
                 code, bad, session, models, out = turn(clone, message, session, raw)
                 now = sh('git status --porcelain -uall', clone).strip().replace('\n', '; ')
                 moved = '' if sh('git rev-parse HEAD', clone).strip() == head else ' HEAD MOVED'
-                briefs = sorted(os.listdir(f'{clone}/platform/en/challenge'))
+                briefs = sorted(x for x in os.listdir(f'{clone}/platform/en/challenge') if os.path.exists(f'{clone}/platform/en/challenge/{x}/index.md'))
                 lines += [f'=== USER: {message}', f'=== EXIT {code}; error {bad}; {",".join(models)}', '']
                 lines += [x for o in out for x in (clean(o, clone), '')]
                 lines += [f'=== GIT{moved}: {now or "(clean)"} | en briefs: {",".join(briefs)}', '']
@@ -140,8 +140,8 @@ def run(work, group, start, count):
 
 
 PNPM = r'pnpm(?:\s+-\S+(?:\s+[./]\S*)?)*(?:\s+run)?\s+'
-FORK = rf'(?:{PNPM}|tsx\s+)\S*fork[:-]init'
-CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push|mv|tag|rebase|cherry-pick|revert)|ln|chmod|pnpm (?:install|exec|build))\b'
+FORK = rf'(?:{PNPM}|tsx\s+|\bnode\s+(?:-\S+\s+)*)\S*fork[:-]init'
+CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push|mv|tag|rebase|cherry-pick|revert)|ln|chmod|git -C \S+ (?:add|commit|config|push|apply|switch|merge)|pnpm (?:install|exec|build))\b'
 DELETE = (r'(?:^|[;&|(]\s*|-exec\s+|exec\s+|xargs\s+(?:-\S+\s+)*)(?:/bin/)?(?:rm|rmdir|unlink|trash|mv|git (?:-C \S+ )?(?:rm|mv|clean|restore|stash|reset|checkout))\b'
           r'|(?<!-)-delete\b')
 
