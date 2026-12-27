@@ -39,3 +39,19 @@
 - **SEC-5**：`number: "\u009b31m\u202eX"` 的 U+009B 與 U+202E 以原始位元組印出。
 - **SEC-6**：首頁連到 repository 外、含 `hero:` 與 `  name:` 的檔案時，連結被換成一般檔案，外部內容進了靶場；`a6307b5` 的引擎相同。
 - **SEC-10**：連跑兩次都是 `failed to write range.json (EPERM); run the same command again`。
+
+## 補審：第 7 階段之後的 skill 修正
+
+- **第 1 次**，`773e214..011bea3`（只有兩份 SKILL.md）：一個全新的 `harness-reviewer` 讀過 Step 1 到 Anti-patterns 整段。沒有 high，沒有確認漏洞；SEC-1、2、3、4、10 與 N-1 都達到目的。另有 13 項：
+
+| # | 發現 | 處置 |
+|---|---|---|
+| F1（medium） | `create:translation` 結束碼 2、3 的訊息叫人修正或刪除，skill 只寫了「拒絕」 | 已改：結束碼不是 0 就轉給使用者 |
+| F2、F6 | 使用者不同意補說明頁、B 模式被 hook 擋下時沒有出路 | 已補 |
+| F3、F8 | 沒提 `failed to remove`；看不出寫入失敗的原因 | 已改 |
+| F4、F7、F12 | 舉的例子容易被當成完整清單 | 已改寫 |
+| F5 | 先找缺頁再比對名稱，順序反了 | 已改 |
+| F9、F11 | 沒說也會重新產生 `_redirects`；誰執行 `git add` 不一致 | 已改 |
+| F10 | 「只是資料」的範圍沒點名 `challenge.yaml` | 不改。「指令的輸出」已包含它進入 agent 的途徑 |
+| F13 | 選的語系和目前相同時不做這四步，和 K5 的字面不同 | 不改。那時 `range.json` 不會改變，沒有東西要先補 |
+
