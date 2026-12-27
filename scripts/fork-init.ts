@@ -12,6 +12,7 @@
  *                  [--base <path> | --base none | --host github-pages|cloudflare-pages]
  *                  [--origin <https://host[/path]>] [--site-name <text>]
  *                  [--name <pkg-name>] [--description <text>]
+ *                  [--primary-locale en|zh-TW]
  *                  [--rebrand <newshortname>] [--dry-run]
  *
  *   --host and --base are mutually exclusive: --host decides the workflow and resets A9
@@ -20,8 +21,15 @@
  *
  *   --origin sets the range address, the origin of every copied link (A8); --host github-pages
  *   derives it when --origin is not given (required with --host cloudflare-pages). --site-name
- *   sets the site title (A6) and both home pages' hero name (A7). --rebrand cannot be combined
- *   with --host, --origin or --site-name (A mode's new flags are rejected in B mode).
+ *   sets the site title (A6) and the home pages' hero name (A7): the primary locale's home page must
+ *   exist, a translation's is renamed when it does (spec 0011, D9).
+ *
+ *   --primary-locale records the range's primary locale in range.json (A10), whose other bytes stay
+ *   as they are, and regenerates platform/public/_redirects to match (A11). Without it, range.json is
+ *   never written; --site-name then reads the primary locale from it.
+ *
+ *   --rebrand cannot be combined with --host, --origin, --site-name or --primary-locale (A mode's
+ *   flags are rejected in B mode).
  *
  * Modes:
  *   A (default)          rewrites only the identity anchors (traceability.md's A1-A9):
@@ -30,7 +38,9 @@
  *                        repository slug they held — A9 (the base definition), A6/A7 (the site
  *                        name, from --site-name), A8 (the range address, the origin of every
  *                        copied link, from --origin or derived), and the deploy workflow (chosen
- *                        by --host). No tree walk; every other file is byte-identical.
+ *                        by --host); and, only with --primary-locale, A10 (range.json) and A11
+ *                        (platform/public/_redirects). No tree walk; every other file is
+ *                        byte-identical.
  *   B (--rebrand <name>) today's path: walks the whole tree doing the upstream-slug swap and
  *                        also renames the four runtime-sensitive keys (deterministic,
  *                        structure-aware), plus an HONEST residual inventory of every

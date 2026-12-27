@@ -20,7 +20,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-JOBS = 4
+JOBS = max(2, (os.cpu_count() or 4) // 2)
 ENGINE, GENERATOR = 'scripts/fork-init.ts', 'scripts/generate-redirects.ts'
 TEST = 'tests/unit/scripts/fork-init.test.ts'
 ONLY = r'F\d+: |L1\d: |H\d+: |order: |0004 T3|0011|D6, D9|H2, H4|0010 U1|rejects --rebrand with|T41 \(site|A7: '

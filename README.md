@@ -79,7 +79,7 @@ pnpm dev
 | `pnpm wasm:build` | 建置所有 Rust WASM 模組 |
 | `pnpm wasm:test` | 執行 Rust 單元測試（`cargo test`） |
 | `pnpm wasm:tools` | 嘗試把 `wasm-tools` 裝進 Rust 工具鏈；失敗也不會報錯、一律以 0 結束，請用 `wasm-tools --version` 確認 |
-| `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
+| `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）；帶 `--primary-locale <語系代號>` 時記下主語系，並重新產生短連結。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
 | `pnpm challenge:keygen` | 為每一題產生加密的 WASM 模組 |
 | `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束 |
 | `pnpm create:translation` | 替既有題目建立翻譯骨架：把主語系說明頁複製到另一個語系，加上一段說明這一頁還沒翻譯的提示段落，並重新產生短連結；必須帶 `--name <slug>` 和 `--locale <語系代號>`，已經有翻譯時會拒絕，不會覆寫 |
@@ -243,20 +243,30 @@ npx --yes create-wxl@latest upgrade
 - 檔案不存在、或檔案裡沒有 `primaryLocale` 這個 key 時，主語系是 `zh-TW`。
 - 讀不了或值不對時，建置會中止，訊息以下列錯誤碼開頭：PL-E01 `range.json` 不是一般檔案（目錄、符號連結等，符號連結不會被跟隨）；PL-E02 讀不到檔案（訊息附 errno 名稱）；PL-E03 內容不是合法的 JSON；PL-E04 內容不是 JSON 物件；PL-E05 `primaryLocale` 不是字串；PL-E06 `primaryLocale` 的值不在語系清單上。
 - 用 `npm create wxl` 建立靶場時會問主語系，也可以用 `--primary-locale` 指定，選好的值就記在這個檔案裡（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
-- 已經建好的靶場，除了上面升級一節所說記下 `en` 的情況，沒有工具代勞：老師要改主語系，就自己編輯這個檔案。
+- 已經建好的靶場，用 `pnpm fork:init --primary-locale <語系代號>` 記下主語系（`--author` 等必要參數照樣要帶）。檔案不存在時，它建立一個只有這個 key 的檔案；已經存在時只改這個 key，其他內容（包括 `upstream`）原封不動。它也會重新產生 `platform/public/_redirects`。沒帶這個參數，`fork:init` 就不會寫 `range.json`。
+- 剛建立的 `range.json` 要 commit，否則 pre-commit hook 與發布出去的網站仍然以 `zh-TW` 為主語系。
+- 也可以自己編輯這個檔案。另外，上面升級一節所說的情況，升級會自己記下 `en`。
 - 翻譯語系的首頁只能連到該翻譯自己有的頁面，連結從該語系的首頁寫起、不帶語系代號；違反時建置以 PL-E12 中止。
-- 重跑 `pnpm fork:init --site-name` 的靶場，兩個語系的首頁都要留著，因為 `fork:init` 仍然要求兩份首頁都在。
+- `pnpm fork:init --site-name` 只要求主語系的首頁；翻譯語系的首頁有就一起改名，沒有就略過。這時的主語系依序看 `--primary-locale`、`range.json`，都沒有就是 `zh-TW`。沒帶 `--primary-locale`、`range.json` 又不能用時，它會停下，什麼都不改。還留著舊版面的 `platform/index.md` 時也會停下，先照下面「搬到語系資料夾」一節搬走它。
+- `platform/public/_redirects` 或 `platform/public/` 是符號連結時，`pnpm redirects:generate`、`pnpm build`，以及帶 `--primary-locale` 的 `pnpm fork:init` 都會停下。換成一般的檔案與資料夾再執行。
 - `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
 
 #### 之後改主語系
 
-事後改主語系沒有工具代勞，要自己做，而且有代價：
+事後可以用 `fork:init` 改主語系，但有代價，而且要照順序做：
 
-- 編輯 `range.json` 的 `primaryLocale` 並 commit；pre-commit hook 會重新產生 `platform/public/_redirects`，也可以自己執行 `pnpm redirects:generate`。
+1. **先補齊說明頁**：每道題目都要有新主語系的說明頁。缺的那幾份，趁舊主語系還記著的時候，用 `pnpm create:translation --name <slug> --locale <新主語系>` 開頭，再翻譯好。改了主語系之後，這個指令會拒絕替它們建立新主語系的說明頁。
+2. **再執行 `pnpm fork:init`**：帶上靶場原本的全部參數，加上 `--primary-locale <新主語系>`。其他參數也會照樣套用，所以先加 `--dry-run` 看它會改哪些檔案，確認之後再正式執行。它會改 `range.json`，並重新產生 `platform/public/_redirects`。
+3. **把這兩個檔案一起 commit。**
+
+第 2 步也可以改成自己編輯 `range.json` 的 `primaryLocale`；commit 時，pre-commit hook 會重新產生 `_redirects`，也可以自己執行 `pnpm redirects:generate`。
+
+改了之後：
+
 - 重新啟動 `pnpm dev`，改動才會生效。
 - 網站根網址換成新主語系的語言，`/c/NNN` 開的也是新主語系的頁面。
 - 已經發出去、不帶語系代號的連結，開的是新主語系的頁面；`/<舊主語系>/…` 開頭的連結，只靠舊網址規則（舊主語系是 `zh-TW` 時，每個頂層頁面與資料夾各一條）或找不到頁面那一頁把前綴去掉，才會回到根。
-- 每道題目必備的說明頁改成新主語系的那一份。某道題目缺這一份時，pre-commit hook 會擋下 commit，並印出一行指出是哪一題、缺的是哪一份說明頁，要先把它寫好。
+- 每道題目必備的說明頁改成新主語系的那一份。`fork:init` 不檢查有沒有缺；缺的時候，pre-commit hook 會擋下 commit，並印出一行指出是哪一題、缺的是哪一份說明頁。這時先把主語系改回去，照第 1 步補好，再換一次；不要用 `git commit --no-verify` 跳過，CI 一樣會失敗。
 - 首頁的 hero 與 nav 連結自己會跟著走，不用改。
 - `challenge.yaml` 的修改在題目清單重新整理後就看得到，在題目頁要重新啟動 `pnpm dev` 才會更新。
 
@@ -270,7 +280,7 @@ npx --yes create-wxl@latest upgrade
 4. **每個語系資料夾裡的每個清單與首頁**，改成 import `../shared/challenges.data.ts`（取代 `./shared/challenges.data.ts` 與已經不存在的 `../shared/challenges.zh-TW.data.ts`），並把 `:challenges="data"` 改成 `:lists="data"`。
 5. **每個首頁連結都從該語系自己的首頁寫起**，拿掉 `/zh-TW` 前綴（`/zh-TW/challenges/` 改成 `/challenges/`）；翻譯語系的首頁只能連到該翻譯有的頁面。
 6. **搬移被留在原處的相依檔**：搬過去的頁面用到、卻沒有跟著搬的檔案。
-7. **在 `range.json` 加上 `"primaryLocale": "en"`**（沒有這個檔就建立它），讓英文維持在根網址。沒有 `range.json`、或檔案裡沒有這個 key 的 fork，現在根網址放的是繁體中文，即使它沒有自己的頁面要搬也一樣。
+7. **在 `range.json` 加上 `"primaryLocale": "en"`**（沒有這個檔就建立它），讓英文維持在根網址。也可以先執行 `pnpm install`，再帶靶場原本的參數執行 `pnpm fork:init`，加上 `--primary-locale en`，由它寫好。沒有 `range.json`、或檔案裡沒有這個 key 的 fork，現在根網址放的是繁體中文，即使它沒有自己的頁面要搬也一樣。
 8. **執行 `pnpm build`**。
 
 根目錄有了 `range.json`，這個樹就算靶場：上游專用的測試會略過它，和任何靶場一樣。沒有 `upstream` 欄位的 `range.json`，`pnpm range:upgrade` 只能帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。還沒 commit 的 `range.json` 只影響本機建置。
@@ -312,7 +322,7 @@ pnpm fork:init --author "<你的名字>" --repo <owner>/<repo> --host github-pag
 pnpm fork:init --author "<你的名字>" --repo <owner>/<repo> --host cloudflare-pages --origin https://<你的專案>.pages.dev --site-name "<你的靶場名稱>"
 ```
 
-它會改寫 `package.json` 的身分欄位、把上游的 GitHub 網址換成你的、依 `--site-name` 設定網站標題與兩個首頁的靶場名稱、依 `--origin`（或由 `--host github-pages` 推導）設定靶場網址（複製出來的每一條連結都從它開始），並依下表決定要不要從 `scripts/templates/deploy.yml.template` 把 `.github/workflows/deploy.yml` 裝上——這個 repo 本身沒有 deploy workflow（它透過下一節的 Cloudflare Pages 發布），所以新 fork 在那個位置沒有檔案，安裝會成功；如果你已經放了自己的 workflow，腳本不會覆蓋，只會發出警告。
+它會改寫 `package.json` 的身分欄位、把上游的 GitHub 網址換成你的、依 `--site-name` 設定網站標題與首頁的靶場名稱、依 `--primary-locale` 記下主語系（沒帶就不動）、依 `--origin`（或由 `--host github-pages` 推導）設定靶場網址（複製出來的每一條連結都從它開始），並依下表決定要不要從 `scripts/templates/deploy.yml.template` 把 `.github/workflows/deploy.yml` 裝上——這個 repo 本身沒有 deploy workflow（它透過下一節的 Cloudflare Pages 發布），所以新 fork 在那個位置沒有檔案，安裝會成功；如果你已經放了自己的 workflow，腳本不會覆蓋，只會發出警告。
 
 | 既有 `.github/workflows/deploy.yml` | `--host github-pages` | `--host cloudflare-pages` | 不帶 `--host` |
 |---|---|---|---|
@@ -323,7 +333,7 @@ pnpm fork:init --author "<你的名字>" --repo <owner>/<repo> --host cloudflare
 
 `create-wxl/package.json` 的 `repository.url` 這一行不會被改寫，在 GitHub fork 裡會繼續指向上游：它是上游發布 create-wxl 時 npm 比對用的欄位，只有 rebrand 模式（`--rebrand`）會連同其他上游網址一起換掉。用 `npm create wxl` 建立的靶場沒有 `create-wxl/` 資料夾，不受影響。
 
-**`fork:init` 不保留任何狀態，每次執行都要帶齊參數**：它不會記得你上一次用了什麼設定，這一次沒帶的參數就當作「這次不改」，而不是「沿用上一次」——但有兩個例外，不管這次帶了什麼都照樣會動：(a) 不帶 `--host` 時，只要 `.github/workflows/deploy.yml` 還不存在就會裝回（見上表）；(b) `--host github-pages` 沒帶 `--origin` 時，靶場網址每次都會依 `--repo` 重新推導並覆寫，覆寫一個不是上游預設值的舊網址時會警告新舊網址。**Cloudflare Pages 靶場每次都要帶 `--host cloudflare-pages`**——如果某一次忘了帶、改用不帶 `--host` 的指令，**不帶 `--host` 執行會重新裝回 GitHub Pages workflow**，而這份 workflow 對一個 Cloudflare Pages 靶場毫無用處；自訂網域的 GitHub Pages 靶場同理每次都要帶 `--origin`，否則下一次沒帶 `--origin` 的 `--host github-pages` 執行會把靶場網址覆寫回推導值。rebrand 模式（`--rebrand`）不能和 `--host`／`--origin`／`--site-name` 一起用，部署設定要另外手動處理，細節見 `wxl-fork-init` skill。
+**`fork:init` 不保留任何狀態，每次執行都要帶齊參數**：它不會記得你上一次用了什麼設定，這一次沒帶的參數就當作「這次不改」，而不是「沿用上一次」——但有兩個例外，不管這次帶了什麼都照樣會動：(a) 不帶 `--host` 時，只要 `.github/workflows/deploy.yml` 還不存在就會裝回（見上表）；(b) `--host github-pages` 沒帶 `--origin` 時，靶場網址每次都會依 `--repo` 重新推導並覆寫，覆寫一個不是上游預設值的舊網址時會警告新舊網址。**Cloudflare Pages 靶場每次都要帶 `--host cloudflare-pages`**——如果某一次忘了帶、改用不帶 `--host` 的指令，**不帶 `--host` 執行會重新裝回 GitHub Pages workflow**，而這份 workflow 對一個 Cloudflare Pages 靶場毫無用處；自訂網域的 GitHub Pages 靶場同理每次都要帶 `--origin`，否則下一次沒帶 `--origin` 的 `--host github-pages` 執行會把靶場網址覆寫回推導值。rebrand 模式（`--rebrand`）不能和 `--host`／`--origin`／`--site-name`／`--primary-locale` 一起用，部署設定要另外手動處理，細節見 `wxl-fork-init` skill。
 
 `--host` 與 `--base` 互斥：帶 `--host`（不論哪一種）時，`.vitepress/config.mts` 的 base 定義一律回到上游這一行：
 
@@ -346,7 +356,7 @@ const siteBase = process.env.SITE_BASE || '/'
 
 不帶 `--host` 時，這一行只依 `--base` 改寫；沒帶 `--base` 就維持原狀，可能還是上游原本那一行，也可能是前一次 `--base` 留下的字面值。`--base /<repo>/` 把這段路徑寫死進 `.vitepress/config.mts`；`--base none` 寫成字面值 `const siteBase = '/'`（不是清掉這一行）。**用 `--base` 的靶場，CI 的 site smoke 與 challenge 測試會失敗**——這兩種測試都從 `/` 出發操作頁面，寫死的子路徑會讓它們 404；改用 `--host github-pages` 把 base 交給部署當下決定，本機與 CI 的每一次建置都停在 `/`，就不會遇到這個問題。
 
-`--site-name` 同時設定網站標題與兩個首頁的靶場名稱，接受大部分符號（包含引號、反斜線與 `$`），但拒絕 `<`、`>`、`&`，長度上限 60 個 Unicode code point（不是位元組或字母數）；部分不可見字元與控制字元（Cc、Cs、Zl、Zp 類別，以及大多數 Cf 類別）也會被拒絕，只有零寬連接符 U+200C／U+200D 例外。
+`--site-name` 同時設定網站標題與首頁的靶場名稱（翻譯語系的首頁有就一起改），接受大部分符號（包含引號、反斜線與 `$`），但拒絕 `<`、`>`、`&`，長度上限 60 個 Unicode code point（不是位元組或字母數）；部分不可見字元與控制字元（Cc、Cs、Zl、Zp 類別，以及大多數 Cf 類別）也會被拒絕，只有零寬連接符 U+200C／U+200D 例外。
 
 GitHub Pages 的 fork 還有兩個設定在 GitHub 介面上，不在 repo 裡：
 

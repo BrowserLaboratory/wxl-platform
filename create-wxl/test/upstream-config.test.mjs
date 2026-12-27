@@ -401,7 +401,9 @@ describe('U4-U10', () => {
     const claudeSkill = await readFile(join(REPO_ROOT, '.claude/skills/wxl-fork-init/SKILL.md'), 'utf8')
     const agentsSkill = await readFile(join(REPO_ROOT, '.agents/skills/wxl-fork-init/SKILL.md'), 'utf8')
     for (const skill of [claudeSkill, agentsSkill]) {
-      expect(skill).toContain('根目錄的 `range.json`（create-wxl 建立靶場時寫入的設定紀錄）是例外：兩種模式都不會改寫它')
+      // Spec 0011, D22: `fork:init --primary-locale` writes the file, never its `upstream`.
+      expect(skill).toContain('根目錄的 `range.json`（設定紀錄）的 `upstream` 是例外：兩種模式都不會改寫它')
+      expect(skill).not.toContain('根目錄的 `range.json`（create-wxl 建立靶場時寫入的設定紀錄）是例外')
       expect(skill).toContain('屬於預期結果，不代表殘留未處理')
       expect(skill).toContain('不要手動改掉 `range.json` 的 `upstream.repository`')
     }
