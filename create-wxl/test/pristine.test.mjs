@@ -4,18 +4,19 @@
 
 import { describe, it, expect } from 'vitest'
 import { readdir, readFile, rm, lstat } from 'node:fs/promises'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT, PACKAGE_VERSION } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { buildArchive } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE, REDIRECTS_FIXTURE } from './helpers/fixtures.mjs'
+import { PRISTINE_FIXTURE, REDIRECTS_FIXTURE, REDIRECTS_SENTINEL } from './helpers/fixtures.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { snapshotTree, withoutRootMtime } from './helpers/snapshot.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { expectE10 } from './helpers/expect-codes.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
-import { createRun, recordText, REQUIRED } from './helpers/create-run.mjs'
+import { createRun, realRedirects, recordText, REQUIRED } from './helpers/create-run.mjs'
 
 const REPO_NAME = engineModule.UPSTREAM_SLUG.split('/')[1]
 
@@ -378,5 +379,71 @@ describe('the primary locale in range.json (spec 0011 W1, W6, W14)', () => {
     const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { fixture })
     expect(result.exitCode).toBe(0)
     expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+})
+
+describe('the short links follow the primary locale (spec 0011 L2, L3)', () => {
+  const REDIRECTS = 'platform/public/_redirects'
+
+  /** Runs a create and reads the temporary folder's file at step 10, before the move into place. */
+  async function redirectsBeforeTheMove(argv, answers) {
+    let seen
+    const result = await createRun(argv, {
+      answers,
+      prepare: ({ deps, parent, target }) => {
+        const checkpoint = deps.checkpoint
+        deps.checkpoint = (name) => {
+          if (name === 'step-10') {
+            const tmpDir = readdirSync(parent).find((entry) => entry.startsWith('.create-wxl-'))
+            seen = { text: readFileSync(join(parent, tmpDir, REDIRECTS), 'utf8'), targetExists: existsSync(target) }
+          }
+          checkpoint(name)
+        }
+      },
+    })
+    return { result, seen }
+  }
+
+  it('L2: --primary-locale en: the generated file is there before the move', async () => {
+    const { result, seen } = await redirectsBeforeTheMove([...REQUIRED, '--primary-locale', 'en'], undefined)
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it('L2: the answer 1', async () => {
+    const { result, seen } = await redirectsBeforeTheMove(REQUIRED, ['', '', '1', 'y'])
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it('L2: the answer EN', async () => {
+    const { result, seen } = await redirectsBeforeTheMove(REQUIRED, ['', '', 'EN', 'y'])
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it("L3: zh-TW by default: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED)
+    expect(result.exitCode).toBe(0)
+    expect(await result.read(REDIRECTS)).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: zh-TW by --primary-locale zh-TW: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'zh-TW'])
+    expect(result.exitCode).toBe(0)
+    expect(await result.read(REDIRECTS)).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
   })
 })

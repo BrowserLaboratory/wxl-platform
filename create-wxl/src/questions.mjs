@@ -244,8 +244,9 @@ function printSummary(io, t, deps, current, parsedArgs) {
  * Steps 3-5's setup-questions orchestration, interactive branch (traceability.md "Setup
  * questions"). First pass asks only the questions whose flag was not given; an engine rejection
  * or a summary `n` starts a second pass that asks every question, S1-S5 and S7, with the current
- * answers as defaults regardless of flags. Returns the last `parseForkInitArgs` result, its argv, and
- * the primary locale, which the engine is never given (spec 0011, D4), once the summary is accepted (empty, `y` or `yes`); throws `QuestionEofError` on EOF, or rethrows anything that
+ * answers as defaults regardless of flags. Once the summary is accepted (empty, `y` or `yes`), returns
+ * the last `parseForkInitArgs` result, its argv, and the primary locale, which the engine is never
+ * given (spec 0011, D4); throws `QuestionEofError` on EOF, or rethrows anything that
  * is not `deps.engine.ForkInitArgError`.
  */
 export async function collectInteractiveAnswers(io, deps, t, flags, questioner) {

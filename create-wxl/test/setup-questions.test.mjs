@@ -8,7 +8,7 @@ import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { makeFetchArchive } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE, ENGINE_READY_FIXTURE } from './helpers/fixtures.mjs'
+import { PRISTINE_FIXTURE, ENGINE_READY_FIXTURE, REDIRECTS_SENTINEL } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { makePromptDriver } from './helpers/prompts.mjs'
 import { snapshotTree } from './helpers/snapshot.mjs'
@@ -1206,5 +1206,47 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
       vi.doUnmock('../src/layout-move.mjs')
       vi.resetModules()
     }
+  })
+})
+
+describe('zh-TW chosen by an answer (spec 0011 L3)', () => {
+  it("L3: Enter: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: the answer 2: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '2', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: the answer zh-tw: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'zh-tw', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: the answer zh-TW with spaces: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', ' zh-TW ', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: the flag en, then 2 in the second pass: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { answers: ['', '', 'n', '', '', '', '', '', '2', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
   })
 })

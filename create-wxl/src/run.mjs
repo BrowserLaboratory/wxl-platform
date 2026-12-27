@@ -11,7 +11,7 @@ import { runGitSteps, orderedPrintedForms } from './git-steps.mjs'
 import { buildNextSteps } from './next-steps.mjs'
 import { createSignalGuard, SignalAbort } from './signals.mjs'
 import { VERSION_RE, COMMIT_RE } from './patterns.mjs'
-import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine } from './run-shared.mjs'
+import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine, generateRedirects } from './run-shared.mjs'
 import { runUpgrade } from './upgrade.mjs'
 import { DEFAULT_PRIMARY_LOCALE } from './layout-move.mjs'
 
@@ -322,6 +322,8 @@ async function runStepsBody(
   ) {
     return 1
   }
+  // The archive's file is already the default locale's (spec 0011, D12).
+  if (primaryLocale !== DEFAULT_PRIMARY_LOCALE) await generateRedirects({ deps, tmpDir, primaryLocale })
 
   deps.checkpoint('step-10')
   guard.throwIfRaised() // P-02/C-01

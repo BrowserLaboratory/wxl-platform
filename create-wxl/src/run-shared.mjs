@@ -176,6 +176,13 @@ export async function extractInto({ io, deps, t2, guard, entries, tmpDir }) {
   return true
 }
 
+/** Step 9's last part, on the create path only and only when the primary locale is not the default (spec
+ * 0011, D11, D12): writes the short links the packaged generator gives for it. */
+export async function generateRedirects({ deps, tmpDir, primaryLocale }) {
+  const { redirectsFor } = await deps.loadRedirects()
+  await deps.fs.writeFile(join(tmpDir, 'platform', 'public', '_redirects'), redirectsFor(tmpDir, primaryLocale))
+}
+
 /** P1-P4 against `tmpDir`, with the guard checked in between each write (decision 6: a signal
  * mid-step-9 stops before the next P-rule's write); `record` is P4's `{ repository, version,
  * commit }`. CW-E10 for a `PristineError`, CW-E09 for a file-system error, each through

@@ -8,7 +8,7 @@ import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { makeFetchArchive } from './helpers/archive.mjs'
-import { GIT_FIXTURE } from './helpers/fixtures.mjs'
+import { REDIRECTS_FIXTURE } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { makePromptDriver } from './helpers/prompts.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
@@ -22,10 +22,10 @@ describe('C69: write scope', () => {
       await placeSentinel(tmpRoot)
       const target = join(tmpRoot, 'range')
 
-      const fetchArchive = makeFetchArchive(GIT_FIXTURE, { commit: FIXED_COMMIT })
+      const fetchArchive = makeFetchArchive(REDIRECTS_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['range', 'Ada', 'alice/r', '', '', 'S8', '', 'y']
+      const answers = ['range', 'Ada', 'alice/r', '', '', 'S8', '1', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const { runGit } = makeGitStub()
       // (S-09/P-10) `recordingFs` only logs a call's own arguments, not `mkdtemp`'s return value;
@@ -68,6 +68,10 @@ describe('C69: write scope', () => {
           expect(ok, `${call.method} touched ${p}, outside target/tmp`).toBe(true)
         }
       }
+
+      // Spec 0011: the extraction writes `_redirects`, then step 9 writes it again, before the move.
+      const redirects = calls.filter((c) => c.method === 'writeFile' && c.args[0].endsWith('_redirects'))
+      expect(redirects.map((c) => c.args[0])).toEqual(Array(2).fill(join(tmpDir, 'platform', 'public', '_redirects')))
 
       // The sentinel's own listing (including inside its directory) is unchanged by any of this.
       await expectOnlySentinel(tmpRoot, { extraNames: ['range'] })
