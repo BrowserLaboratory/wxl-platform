@@ -2,7 +2,7 @@
 id: T-0088
 title: "pnpm fork:init sets the primary locale and needs only its home page"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0084, T-0087]
 ---
 
@@ -32,15 +32,15 @@ Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceabilit
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-4: F14 (closed here)
-- [ ] AC-7: F1–F5 (closed here)
-- [ ] AC-8: F6–F13, F15 (closed here)
-- [ ] AC-9: L10–L12, F16 (closed here)
-- [ ] AC-10: H1–H8 (closed here)
-- [ ] AC-15: K5 (closed here)
-- [ ] AC-16: C2–C4, C6–C7, C9–C11 (closed here)
-- [ ] AC-17: V3–V4 (closed here)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] AC-4: F14 (closed here)
+- [x] AC-7: F1–F5 (closed here)
+- [x] AC-8: F6–F13, F15 (closed here)
+- [x] AC-9: L10–L12, F16 (closed here)
+- [x] AC-10: H1–H8 (closed here)
+- [x] AC-15: K5 (closed here)
+- [x] AC-16: C2–C4, C6–C7, C9–C11 (closed here)
+- [x] AC-17: V3–V4 (closed here)
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -314,6 +314,56 @@ After the block C commits, at the ticket's pushed HEAD. Terminal; no Rust, no bu
 - **V4**, in the second clone with `git status --porcelain` empty: the tarball is made first, in this ticket's own worktree at HEAD: `npm pack` in `create-wxl/` (Node ≥ 22.13) runs `prepack`, which imports `tar` and `yaml`, so `create-wxl/node_modules` must be there (`cp -Rc` from the main checkout, or `pnpm --dir create-wxl install --frozen-lockfile`; without it: `Cannot find package 'tar'`, seen). It goes to the scratchpad, and `dist/`, `LICENSE` and `node_modules` of `create-wxl/` are removed afterwards. Then `CREATE_WXL_COMMIT=<HEAD> npx --yes --package <tarball> create-wxl upgrade --lang en`, then `--lang zh-TW`, with `GITHUB_REPOSITORY` and `WXL_EXPECT_UPSTREAM` unset. Recorded: UP-E04's exact text in each language, exit 1, `git status --porcelain` still empty. `npx` fetches `tar` and `yaml` from the registry. UP-E04 is printed before anything is downloaded (`create-wxl/src/upgrade.mjs:291`, the target commit is read at `:376`), so `CREATE_WXL_COMMIT` is set only because the spec's stage 8 plan says so, and its commit need not be on GitHub.
 - **RP0** (a), (b), (c): this ticket changes `scripts/` and `tests/`.
 
+## Coverage report (stage 5)
+
+Written 2026-12-27. No coverage provider is installed (OQ-009), so the numbers are cases, red-then-green
+cycles and mutations: `.proj.specs/0011-choosing-the-primary-locale/review/tdd-T-0088.md`,
+`mutations-T-0088.py` and `mutations-docs-T-0088.py`.
+
+| Seam | Cases added | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0004-S1, `parseForkInitArgs` (A1–A6) | 20, the `--rebrand` subsets 7 → 15 | not measured; MA1–MA7, MA43 | AC-4, AC-7 | — |
+| 0004-S1, `runForkInit`: `range.json` (A7–A12) | 53 | not measured; MA8–MA20, MA32, MA37, MA41, MA42, MA45–MA47, MA50 | AC-8 | "Limits" |
+| 0004-S1, `runForkInit`: `_redirects` (A13–A16) | 17 | not measured; MA21, MA23–MA25, MA31, MA36 | AC-9; L13's case of AC-18 | — |
+| 0004-S1: order, dry run, rerun, failures (A17–A21) | 22 (27 less 6 that repeated others, and one more in cycle 1) | not measured; MA26–MA30, MA38, MA39, MA44, MA48, MA49 | AC-8, AC-9 | — |
+| the command line (A22, A23) | 8 | not measured; MA22, MA33, MA34, MA40 | AC-9 | — |
+| the packed engine (A24) | 0, existing tests | not measured; MA33, MA35, MB1b | — | — |
+| 0004-S1: `--site-name` (B1–B11) | 75, and 6 rewritten | not measured; MB1–MB22 | AC-10 | a FIFO at a home page's path: it hangs, as before this ticket |
+| 0005-S3, documents and skill (C1–C17) | 1 rewritten; `checks-T-0088.py` | not applicable; MC1–MC16 | AC-15, AC-16 | the meaning: read at stage 6, in three rounds |
+
+- **One case, one cycle.** Every case was added alone, run alone, and followed by its code and a run of the whole file before the next was added; a runner did it and wrote the log. The cases and their code were drafted together beforehand, as in T-0087, so this is a departure from `/tdd`'s "each test responds to the last cycle".
+- **On the base commit's engine** the finished file has 181 red cases of 2,094.
+- **All 78 program mutations turn their named tests red** on the final program (50 and 22 of the plan, and 6 second forms): `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0088.py`. **Of the 16 document mutations** 13 are caught and MC6–MC8 survive, as planned: `mutations-docs-T-0088.py`.
+- **Departures from the plan's text:** the dry-run comparison is a helper of its own instead of an extension of `runRealAndDry` (A18), and every refusal runs both ways; the untracked page folder of L10 got a case (stage 6).
+
+## Stage 6 review
+
+[`review/code-review-T-0088.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0088.md). Four rounds, each with a fresh Standards and a fresh Spec reviewer: block A, block B, block C, the whole. No high finding in any.
+
+| Round | Standards | Spec | Worst |
+|---|---|---|---|
+| A, `53e0de2` | 22, and 7 smells | 14 | medium: comments that had become false, cases that could pass falsely |
+| B, `7edf513` | 16, and 5 smells | 9 | medium: a case red under umask 002 |
+| C, `09911ce` | 24 | 15 | medium: README's step 3 left the briefs out of the commit |
+| whole, `ce9f7d0` | 28 | 12 | medium: the skill had no way out for `A7:` |
+
+## Stage 7 security review
+
+[`review/security-T-0088.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/security-T-0088.md), read at `773e214`: 16 candidates, none confirmed after independent filtering. Five led to changes in the skill, which were reviewed again twice; five low wording gaps of the second (N1–N5) are left and listed there. No program change after it.
+
+## Stage 8 record
+
+[`review/stage8-T-0088.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/stage8-T-0088.md), terminal, at `2ee1ecc`: V3 and V4 as expected; README's three steps tried besides.
+
+## Closing the criteria
+
+| AC | Rows, and the ticket that shows each |
+|---|---|
+| AC-4 | F14: create-wxl's copy by T-0087 (its row 1), the engine's by this ticket (A1) |
+| AC-15 | K1–K4 and K6 by T-0089; K5 by this ticket (C1, C2, C16, C17), and K6 again for these two files (C3) |
+| AC-16 | C5 by T-0085; C8 by T-0086; C1 and C12 by T-0087; C2, C3, C4, C6, C7, C9, C10, C11 by this ticket (C4–C13), with the parts of C2, C4, C6, C11 that T-0085, T-0086 and T-0087 had written |
+| AC-17 | V5 by T-0086; V1 and V2 by T-0087; V6 by T-0089; V3 and V4 by this ticket (stage 8) |
+
 ## 給使用者（zh-TW）
 
 `pnpm fork:init --primary-locale` 會建立 `range.json` 或只改其中那一個 key，其他位元組不動，並重新產生短連結。刪掉翻譯首頁的靶場也能用 `--site-name` 改名；還在舊版面的靶場會被明確拒絕。D10 已由使用者選定選項 A，不用再等。
@@ -505,3 +555,25 @@ master 問：「七項決策照 spec、五個問題照建議，並執行 `uv cac
 - test plan 第 3 稿（`d94cb35`）由 master 依使用者的常設授權定案，使用者沒有逐列看過。定案後只依上面的答案補了 A11、B11、C2、C16、C17 與 Limits，並加 MA50、MC13～MC15。
 - Q3 的字串：`A7: <path> could not be read (<code>)`，只有英文，和 `fork:init` 的其他訊息一樣；`<code>` 是錯誤碼，沒有就是 `unknown`，和 `create:translation` 的做法相同。
 - coverage report table 填「not measured」（OQ-009），另附 mutation 與先紅後綠的紀錄。
+
+### 2026-12-27 — 階段 2：已知但沒修的問題與候選票
+
+**已知但沒修**（都不會寫錯檔案）：
+
+1. 首頁的路徑上是 FIFO 時會卡住；首頁是指向外部檔案的連結時，外部內容會進靶場。兩者都是既有行為。
+2. 有人 commit 了 `<檔名>.fork-init-tmp` 資料夾時，寫入一直失敗，訊息看不出原因。機制是既有的。
+3. 產生器的訊息會原樣印出 `number` 的 C1 與 bidi 控制字元，也可能帶絕對路徑。既有的印法，多了 `fork:init` 這個出口。
+4. 「`range.json` 是新的」警告不貼切的情況（Q2），dry-run 時也會印（Reading 6）。
+5. 靶場有未追蹤的題目時，`fork:init` 寫的 `_redirects` 會在 commit 時被 hook 換掉，提醒卻寫「不要手改」。
+6. 「`_redirects` 由 `create:challenge` 與 hook 重新產生」少列了 `fork:init` 與 `create:translation`：這是 0007 的標準句，spec 寫明不動。
+7. 兩份首頁都有問題時先報 `en` 的，修完才看到第二個。
+8. wxl-fork-init「出錯時」一節的五個措辭缺口（`security-T-0088.md` 的 N1～N5），都是 low。
+
+**候選票**（都沒有開）：
+
+- 補齊第 8 項，並替 `A1`～`A9` 其他錯誤加上「轉給使用者」。
+- 產生器與 `challenge:validate` 的訊息統一跳脫控制字元（第 3 項，併入 T-0086 SEC-1 的候選票）。
+- 首頁改用 `lstat`、拒絕連結與非一般檔，並改善暫存檔刪不掉時的訊息（第 1、2 項；會改 0004 的契約）。
+- `docs/agents/language.md` 規定 skill 用英文，`wxl-fork-init` 整份是中文。
+- hook 對「工作目錄比 index 多」的提醒文字（第 5 項）。
+- T-0089 列的 `wxl-verify` 候選票仍在；`wxl-fork-init` 的數字選單已由這張票處理。
