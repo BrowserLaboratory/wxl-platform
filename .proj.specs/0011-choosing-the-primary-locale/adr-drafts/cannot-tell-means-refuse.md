@@ -31,9 +31,10 @@ The last one landed as a message that told the teacher to delete a folder the co
 
 ## Consequences
 
-- Two places do not follow it today: `fork:init --site-name` reads and rewrites a home page through a link, and the
-  pre-commit hook writes `_redirects` through one (C-04 in `candidate-tickets.md`). Accepting this ADR means
-  opening that ticket.
+- Three places are known not to follow it today. `create:translation` reads a brief through a linked folder named `dist`
+  (C-03 in `candidate-tickets.md`). `fork:init --site-name` reads a home page through a link and puts a regular file in
+  the link's place, and the pre-commit hook writes `_redirects` through one (both C-04). Accepting this ADR means
+  opening those two tickets.
 - A link that a teacher made on purpose now stops commands that used to work; D24 already costs this for `pnpm build`.
 - A race between the check and the write, and a hard link, stay outside the rule, as D24 says.
 - Every traceability matrix gains these states as boundary values for each file a command touches.

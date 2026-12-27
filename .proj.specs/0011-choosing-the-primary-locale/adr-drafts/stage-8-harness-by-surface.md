@@ -9,7 +9,7 @@ status: draft, awaiting the user's decision (epic 0011 close-out, 2026-12-28)
 
 `docs/agents/workflow.md` takes the ticket's preview deployment as the default surface of stage 8 and asks
 for an ADR once another harness is chosen. Epics 0004 to 0008 and 0011 overrode that default in their own specs
-instead (OQ-017 lists four overrides, OQ-022 covers create-wxl in 0005 and 0006). In epic 0011 no ticket could use the
+instead (OQ-017 records those of 0004, 0007, 0008 and 0011, OQ-022 those of 0005 and 0006). In epic 0011 no ticket could use the
 preview: upstream's own site shows none of what changed. This draft writes down what those epics did.
 
 | What the ticket changes | Harness | What it cannot show |
