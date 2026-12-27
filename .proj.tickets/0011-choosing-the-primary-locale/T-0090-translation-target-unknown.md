@@ -2,7 +2,7 @@
 id: T-0090
 title: "create:translation refuses when it cannot tell whether a translation exists"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0086, T-0089]
 ---
 
@@ -398,3 +398,28 @@ PR：https://github.com/BrowserLaboratory/wxl-platform/pull/128 ，先開 draft�
 - **Linux 上真的有執行**：`test` job（161162823332，`ubuntu-latest`）印出 `create-translation-run.test.ts (166 tests)`，全套 7925 通過、8 略過。`main` 的 run 52111871033 是 7914 通過、8 略過，差的 11 個就是這張票的案例，略過數沒有增加。所以 M-6（`DT_UNKNOWN`）在這個 runner 上沒有發生。
 - 開 PR 前在本機（macOS，`c0ced08`，CI 的環境變數）跑過：根目錄全套 7933 通過、0 略過；`pnpm --dir create-wxl test` 1457 通過、2 略過；`python3 scripts/verify-project.py` 結束碼 0。
 - 開 PR 時 `origin/main` 是 `603f10d`，已在分支裡。這之後的 commit 只改這份紀錄，它的 CI 結果看 PR。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #128](https://github.com/BrowserLaboratory/wxl-platform/pull/128) 以 squash 合併到 `main`，commit `7c4d4ac57d082421a126577bb80209b59a76826a`，時間 2026-12-27T14:20:05Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head 是 `42a002e6d300716f77a47a2c5a18f7c0fd1ead57`，它與 `7c4d4ac` 的 tree 都是 `a9e904db5d7974c545b7be4249e039a726cd4039`（`git rev-parse <commit>^{tree}`）。`7c4d4ac` 的 parent 是 `603f10de9841f7e6f7afad43b27b081a64759ec5`，分支沒有落後。
+- **合併時的 CI**：`42a002e` 的 10 項檢查全部通過（Quality Gates 是 run 52121011516，第一次就過）。`main` 在 `7c4d4ac` 的 push CI 是 run 52121826851，第一次就成功：8 個 job 通過，`prose-audit` 略過。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
+  - 讀過 `scripts/create-translation.ts` 的全部改動，以及 wxl-create 英文 skill 的那一句。
+  - 在自己的副本（head `73524a0`）跑 `tests/unit/scripts/create-translation-run.test.ts`，166 個通過。
+  - 三個自寫的 mutation 都讓測試轉紅：任何 `lstat` 錯誤都當成沒有東西（7 個）、`ENOTDIR` 也拒絕（2 個）、新訊息換回「Translation already exists」（7 個）。
+  - 確認四份 skill 檔在兩棵樹各自逐位元組相同，繁中 spec 的 `synced_from_sha` 與英文版相符。
+  - 確認 `73524a0..42a002e` 只改這份票檔；`8927348`（第 7 階段）與 `c0ced08`（第 8 階段）之後 `scripts`、`tests`、兩棵 skill 樹與 `create-wxl` 都沒有變（這兩項本 session 也用 git 核對過）。
+  - 沒有重跑兩套完整測試，沒有逐格讀第 8 階段的 57 格，沒有驗證 Windows。
+- **master 依常設授權定案的三項**（master session 轉述，會列給使用者看，不是使用者逐項回答）：
+  1. 新訊息的提示加上「on it or」（M-10），在使用者回答問題 2 之後。
+  2. 第 3 階段不重跑。
+  3. test plan 在 12 項反例處理完後定案，沒有再送一輪。
+- **已知但沒修**：
+  1. 競態下結束碼 3 的訊息仍可能說錯，寫入失敗後可能留下上層的空資料夾（使用者選 3a、4a）。
+  2. `create-translation.ts` 的 `try` 也包住了印訊息的那一步；輸出函式同步丟錯才有差別，命令列走不到（P-9、N-1）。
+  3. 審查用腳本的 INFO 項目：量測腳本被中斷時可能在暫存區留下打不開的資料夾（SEC-2）；路徑大小寫不同時紀錄不會遮掉本機路徑（SEC-7）；mutation 腳本共用 vitest 的 cache（SEC-8）。量測腳本防護的最後兩行檢查沒有再審。
+- **候選票**（沒有開）：
+  - T-0086 已列的 **slug 叫 `dist` 的題目**要多記一件事：`.gitignore` 的 `dist/` 讓 git 忽略這種題目與它的翻譯（`git check-ignore -v platform/challenge/dist/challenge.yaml`），所以它們不但沒有頁面，也不會進版本控制。
+- **沒有驗證**：Windows；上面的競態；不回報檔案類型的檔案系統（`DT_UNKNOWN`，CI 的 `ubuntu-latest` 沒有這個問題）；agent 照 Step 8 新句子執行的實際情況，只有閱讀與文字檢查。
+- 票改為 `done`。AC-13、AC-14 在本票收尾；AC-15 的 K1、K4 仍成立。T-0086 與 T-0089 的票檔在同一個 commit 各加一則指向這張票的註記。
