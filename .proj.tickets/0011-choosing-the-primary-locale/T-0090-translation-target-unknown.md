@@ -2,7 +2,7 @@
 id: T-0090
 title: "create:translation refuses when it cannot tell whether a translation exists"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0086, T-0089]
 ---
 
@@ -35,10 +35,10 @@ text that is true whatever is there, and writes nothing. wxl-create's Step 8 sto
 
 ## Acceptance criteria
 
-- [ ] AC-13: T15 behaves as `traceability.md` states (closed here; T1–T3, T12, T14 stay as T-0086 closed them)
-- [ ] AC-14: T9's existing cases pass unedited, and its new case, a folder that can be entered and not written into, behaves as stated
-- [ ] AC-15: K1 and K4 still hold after the sentence in Step 8 changes (question 5)
-- [ ] No page under `platform/` is edited (D23)
+- [x] AC-13: T15 behaves as `traceability.md` states (closed here; T1–T3, T12, T14 stay as T-0086 closed them)
+- [x] AC-14: T9's existing cases pass unedited, and its new case, a folder that can be entered and not written into, behaves as stated
+- [x] AC-15: K1 and K4 still hold after the sentence in Step 8 changes (question 5)
+- [x] No page under `platform/` is edited (D23)
 
 ## Stage 8
 
@@ -177,6 +177,19 @@ Inside a cycle each case is one test, then its code. A guard passes when it is w
 - **File systems that do not tell an entry's type** (`DT_UNKNOWN`): Node then looks at every entry while listing, which mode 0444 forbids, so the layout check would stop with reason 4 and rows 1, 2 and 4 would be red there. From Node's design, not produced; the PR's CI run shows whether its runner is affected.
 - **`refuses` puts back `mode & 0o777`**: under a temporary folder with setgid, the restored mode would differ from the snapshot's. macOS's and the runner's have none; the helper is T-0086's and is not edited.
 - **Step 8 after this change**: its "cannot tell" branch of exit status 3 is reached only in a race. In item 2, whether an agent sees a translation in a folder of mode 0444 depends on its tool (`ls` shows the name, `test -e` does not); at worst it offers the locale and the command answers with text 2.
+
+## Coverage report (stage 5)
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0011-S1, `run`: the target cannot be looked at (rows 1–7) | 10 new cases; MN1–MN13 | not measured (OQ-009) | AC-13: T15 | an access list on the target, `DT_UNKNOWN`, Windows ("Limits") |
+| 0011-S1, `run`: status 3's border (row 8) | 1 new case; MN15 | not measured | AC-14: T9 | the race |
+| 0011-S1, what T-0086 pinned (row 9) | its 155 cases, no line deleted; MN4, MN5, MN14 | not measured | regression | — |
+| the text of the four skill files (rows 11, 12) | the two `git grep` commands, `checks-T-0089.py`; MS1, MS2 | not measured (Markdown) | AC-15: K1, K4 | the meaning: read at stage 6 |
+
+Red and green of each case: [`review/tdd-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/tdd-T-0090.md).
+All 17 mutations on the finished code: `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0090.py` prints `17 of 17 count`.
+`node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0090.mjs` prints `57 cells, 0 not ok`; at `63cecaf` it printed `57 cells, 8 not ok`.
 
 ## 給使用者（zh-TW）
 
