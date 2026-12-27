@@ -15,7 +15,7 @@ deleted, although the build allows that (G4; 0010 U145, U152, U-O8).
 
 **Decisions to show the user, and have confirmed, before implementing:** D6, D7, D8 (engine half), D9, D10 (settled: option A), D11, D22, D25.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.8. 0010's tests for U114, U145 and U152 change (see Overridden contracts). As the last ticket that edits the READMEs it closes the rows its predecessors began (C2, C4, C6, C10, C11). It asserts L13's fork:init case.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.9. 0010's tests for U114, U145 and U152 change (see Overridden contracts). As the last ticket that edits the READMEs it closes the rows its predecessors began (C2, C4, C6, C10, C11). It asserts L13's fork:init case.
 
 ## Deliverable
 
@@ -49,9 +49,10 @@ V3, V4: throwaway clones after `pnpm install`, with the hook present; the locall
 ## Test plan (stage 5)
 
 Draft 3 (2026-12-27; it answers the challenger's 11 findings and the master session's list, Comments), against `a6307b5500dbbe5e7c80f3855087e914f03f91de`, from `spec.en.md` and
-`traceability.md` revision 4.8. **Not settled:** the master session has not reviewed it, and the user has
-not confirmed D6, D7, D8 (engine half), D9, D11, D22 and D25 nor answered Q1–Q5 (Comments). No test, product
-code or skill text is written before that.
+`traceability.md`, revision 4.9 since the answers. **Settled (2026-12-27)** by the master session under the
+user's standing authorization; the user has not read these tables row by row. The user confirmed D6, D7, D8 (engine
+half), D9, D11, D22 and D25 and answered Q1–Q5, all as recommended (Comments); the rows those answers touch
+(A11, B11, C2, C16, C17, Limits) were completed with them.
 
 Three blocks, each with its own table, cycles and mutations:
 
@@ -87,7 +88,7 @@ Three blocks, each with its own table, cycles and mutations:
 | A8 | 2 | **F7**: the edit table | whole file equals the literal; parsing it gives the old object with the key set; `range.json` in `changedFiles`; no warning names `range.json` | the shapes under "Edit cases"; **no such key and `--primary-locale zh-TW`**, on a record with only `upstream` and on `{}`: the key is added although `zh-TW` is the default | first. Then MA8–MA14, MA37, MA41, MA47 |
 | A9 | 2 | **F8**: the key has another value | the value alone becomes the flag's; no warning names `range.json`, and in the sentinel case neither `message` nor `warnings` holds the sentinel (TB3) | a sentinel string, `"zh-TW"`, `5`, `null`, `"fr"`, an array holding `"]}"`, an object over several lines; the key first, middle and last | first. Then MA9, MA37, MA42 |
 | A10 | 2 | **F9**: already equal | bytes and modification time unchanged; not listed; no warning | plain; the **value** written with a `\u` escape; the **key** written with one; repeated with the last one equal | guard: MA15, MA45. MA37 on the warning |
-| A11 | 2 | **F10**: A10's tree errors | exact text; exit 1; NW; the message holds nothing of the file (a sentinel stands in each unparsable one) | folder; link to a valid file; dangling link; a FIFO (POSIX only; through the command line with a time limit, because a wrong `readFileSync` never returns); BOM; empty; `{`; a trailing comma; a comment; UTF-16; `[]`, `5`, `null`, `"x"`. And, if Q4 is answered so, an object nested 20,000 deep → `could not be edited` | first. Then MA16–MA19, MA46 |
+| A11 | 2 | **F10**: A10's tree errors | exact text; exit 1; NW; the message holds nothing of the file (a sentinel stands in each unparsable one) | folder; link to a valid file; dangling link; a FIFO (POSIX only; through the command line with a time limit, because a wrong `readFileSync` never returns); BOM; empty; `{`; a trailing comma; a comment; UTF-16; `[]`, `5`, `null`, `"x"`. And an object nested 20,000 deep → `could not be edited` | first. Then MA16–MA19, MA46, MA50 |
 | A12 | 2 | **F11**: without the flag | `range.json` keeps bytes and modification time, in both modes; in anchor mode so does `_redirects` (`--rebrand` may rewrite any text file, so nothing is claimed there); `redirectsFor` is never called, in either mode (**L12**, second half) | a valid file; an unusable one; none, and none is created | guard: MA20, MA32 |
 | A13 | 3 | **L10**: `_redirects` follows | equals the real text for the new `P`; listed only when its bytes change (AC-9) | `en`, then `zh-TW` on the same tree; no `_redirects`; no `platform/public/`; already right; stale while `range.json` already names the new `P`; a challenge without a brief in the new `P` (exit 0). The untracked challenge is A22's | first. Then MA24, MA25 |
 | A14 | 3 | **L11**: the generator refuses | exact: `A11: platform/public/_redirects: ` and the message `redirectsFor` throws for that tree; exit 1; NW, `range.json` included | no home page for the new `P` (without `--site-name`); a page outside the locale folders; `platform/index.md`; a duplicate number; a challenge without a number; each with `range.json` absent and with it naming the other locale | first. Then MA21, MA23 |
@@ -155,8 +156,9 @@ Three blocks, each with its own table, cycles and mutations:
 | MA47 | any `primaryLocale … en` in the text taken as already equal | A8's decoys |
 | MA48 | A10 before the deploy template | A17 |
 | MA49 | A10 before A1 | A17 |
+| MA50 | the stack running out in the comparison not caught | A11, the deep object |
 
-49 mutations. Cycles of A:
+50 mutations. Cycles of A:
 
 | Cycle | Rows | Code it ends with |
 |---|---|---|
@@ -182,7 +184,7 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 | B8 | 3 | **H8**: neither flag nor `--site-name` | the same unusable files, and an old-layout tree: exit 0, the file untouched | B7's inputs | guard: MB8, MB11 |
 | B9 | 3 | The order | A6 before A10; A10 before D25; D25 before "is missing"; D25 before A8; with the flag, D25 and not A11; **A10 before A7 with the flag too** | a tree with both faults for each pair | first for A10 before D25; else guard: MB12, MB16–MB19 |
 | B10 | 4 | `--site-name` and the flag in one run | name in every page there, `range.json`, `_redirects` for the new `P`, all listed once; the dry run agrees; a second run changes nothing | no `range.json`; one that names **the other** locale, with and without the old `P`'s home page; **a recorded value that is not listed** (`"fr"`, `"EN"`, `5`, `null`): exit 0 and repaired, because A10's fourth case is only for `--site-name` without the flag | guard: MB2, MB15 |
-| B11 | 4 | **A home page that is there and cannot be read**: this row, MB13 and Reading 1 hold only if Q3 is answered as recommended | exit 1, exact: `A7: <path> could not be read (<code>)`; NW; neither skipped nor called missing | the translation's page and `P`'s: a folder of mode 0000 (`EACCES`), and a folder at the page's own path (`EISDIR`; the code is not asserted, since Windows gives another) | first: today a closed folder is "missing" and a folder at the path ends in Node's own error (measured); the plain D9 code would skip the first and rename half. Then MB13 |
+| B11 | 4 | **A home page that is there and cannot be read** | exit 1, exact: `A7: <path> could not be read (<code>)`; NW; neither skipped nor called missing | the translation's page and `P`'s: a folder of mode 0000 (`EACCES`), and a folder at the page's own path (`EISDIR`; the code is not asserted, since Windows gives another) | first: today a closed folder is "missing" and a folder at the path ends in Node's own error (measured); the plain D9 code would skip the first and rename half. Then MB13 |
 
 11 rows.
 
@@ -222,7 +224,7 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 
 ### Block C: documents and skill (a verification plan)
 
-`checks` is [`review/checks-T-0088.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0088.py): at `a6307b5` D1–D16 fail and G1–G8 pass (run). It joins a hard-wrapped paragraph to one line first. It sees words; **Read** says what the stage 6 reviewer judges.
+`checks` is [`review/checks-T-0088.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0088.py): at `a6307b5` D1–D18 fail and G1–G8 pass (run). It joins a hard-wrapped paragraph to one line first. It sees words; **Read** says what the stage 6 reviewer judges.
 
 | # | Cycle | Requirement | How it is checked | Red now |
 |---|---|---|---|---|
@@ -241,9 +243,10 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 | C13 | 5 | **C10**, prose audit | `python3 scripts/prose-audit/run.py README.md --out <scratchpad>` → `verdict: PASS`. With `--surface` for `GLOSSARY.md` and each `SKILL.md`: **1 and 2 blocking findings today**, all of the rule `placeholder_grep` (待補; 未完成). They are outside CI's surface. One of the skill's two is on line 89, the paragraph that holds the pinned sentence: its 「未完成」 stays as it is. The criterion is that no file's count rises: 0, 1, 2 and 2 | guard |
 | C14 | 5 | D23 and Files | `git diff --name-only origin/main...HEAD` lists nothing under `platform/`, `create-wxl/src/`, and no other script | guard |
 | C15 | 5 | What reads these documents | root: `glossary`, `sentence-map` (Z1, Z2 in `README.md` and both skill files; E1, E2 in `README.en.md`), `toolchain-parity`, `upstream-guard`; create-wxl: `upstream-config`, `release-docs`; then both whole suites once ("Existing tests") | guard |
-| C16 | 1 | The skill's numbered menu, **only if Q1 is answered yes** | PAT1 on both files prints nothing (now two lines each, 34 and 35); **Read**: the answers are `A` or `B`, any other reply is asked again | PAT1 |
+| C16 | 1 | **K5** (Q1): the skill's menu on the kind of fork takes words | PAT1 on both files prints nothing (now two lines each, 34 and 35); check D18; **Read**: the answers are `A` or `B`, any other reply is asked again | PAT1 |
+| C17 | 1 | **K5** (Q5): the skill does not lead an agent past the hook | check D17. **Read**: before `--primary-locale` goes to a range that has challenges, the user is pointed to README's 「之後改主語系」 and the missing briefs are started with `create:translation` **while the old primary locale is recorded**, then translated; "Anti-patterns" forbids `git commit --no-verify` and says why; it names what to do when the hook has already refused (put the old value back, start the briefs, change again), and does not suggest writing a placeholder brief | D17 |
 
-16 rows. Mutations, on copies of the final texts:
+17 rows. Mutations, on copies of the final texts:
 
 | Id | Mutation | Caught by |
 |---|---|---|
@@ -259,8 +262,11 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 | MC10 | the old `range.json` sentence left beside the new one | D12, C1's test |
 | MC11 | the locales offered under numbers | G7, PAT1 |
 | MC12 | OQ-020's update without "every other setting stays open" | D16 |
+| MC13 | the `--no-verify` item missing from "Anti-patterns" | D17 |
+| MC14 | the word on `create:translation` before the change missing | D17 |
+| MC15 | the menu still numbered, or answered with digits | D18 |
 
-12 mutations; MC1–MC5 and MC9–MC12 were tried on synthetic edits of the documents (caught as stated, and a complete synthetic edit passes). Cycles of C: 1 the skill (C1–C3, C16), 2 the header (C4), 3 the READMEs (C5–C10), 4 the glossary and OQ-020 (C11, C12), 5 the whole (C13–C15).
+15 mutations; MC1–MC5 and MC9–MC12 were tried on synthetic edits of the documents (caught as stated, and a complete synthetic edit passes). Cycles of C: 1 the skill (C1–C3, C16, C17), 2 the header (C4), 3 the READMEs (C5–C10), 4 the glossary and OQ-020 (C11, C12), 5 the whole (C13–C15).
 
 ### Existing tests
 
@@ -294,6 +300,7 @@ Changed without turning red: the `--rebrand` subsets (A5), the "T49" list (A6), 
 - **"Nothing is written"** is asserted for each error named in A11, A14–A18, A23, B4–B9, B11. Not for a read that fails with a file system error on another file (0004 T2).
 - **An unreadable `range.json` or `_redirects`** (mode 0000) ends in Node's own error and a stack trace, nothing written: the spec's rule for every anchor file; no test.
 - **After a failed write of `_redirects`** the record and the short links disagree until the same command runs again; the message says to.
+- **The warning that `range.json` is new** follows F6 as it stands (Q2): it is not repeated when the first run stopped at `_redirects`, says nothing useful for `zh-TW`, and is wrong where git still tracks a deleted `range.json` that names `en`. No file is written wrongly in any of the three.
 - **Links**: a home page that is a link is replaced by a file, as today (`rename`); not changed here. A link put in place between the check and the write is not seen (D24).
 - **Hard links and extended attributes** of `range.json` are lost by the rename, as for every anchor file.
 - **The hook** is not run by any test here; V3 runs it.
@@ -484,3 +491,17 @@ master session 另派的獨立審查者找到 14 項。這裡的 MA-1 等有連�
 ### 2026-12-27 — 沒有驗證的事
 
 這個階段沒有跑完整的兩套測試、`pnpm build` 與 Windows；計畫的 mutation 都還沒有對真正的測試執行，那要等階段 2；在原型上用臨時案例跑過的是 MA15、MA22、MA35、MA37、MA40～MA49、MB2 與 MB15～MB22；MC1～MC5、MC9～MC12 是在合成的文件上試的。
+
+### 2026-12-27 — 使用者的決定與 test plan 定案，階段 2 開始
+
+以下由 master session 轉述。master 在 2026-12-27 把事項列成兩張表：
+
+- **七項決策** D6、D7、D8（引擎半邊）、D9、D11、D22、D25，內容與代價就是上面那張表，建議都是照 spec。
+- **五個問題**：Q1 wxl-fork-init 的數字選單改成文字（建議一起改；兩份檔各多三行，超出 spec）；Q2「`range.json` 是新的」警告有三種不貼切的情況（建議照 spec 不處理；少數老師會少看到一次提醒）；Q3 首頁在、但讀不到（沒權限，或那個位置是資料夾）（建議停下，印專屬訊息 `A7: <路徑> could not be read (<錯誤碼>)`；spec 要多一則標準字串）；Q4 巢狀太深的 `range.json`（建議接住，用既有的訊息；多一個案例與一處勘誤）；Q5 skill 要不要防止 agent 繞過 hook 換主語系（建議加：換之前提醒先補說明頁，並禁止 `--no-verify`；兩份檔各多幾行，超出 spec）。
+
+master 問：「七項決策照 spec、五個問題照建議，並執行 `uv cache clean` 嗎？」使用者 2026-12-27 回答：「都照建議並清快取」。
+
+- 七項決策照 spec 實作；Q1、Q3、Q4、Q5 的文字寫進 spec 第 4.9 版（`d9dea65`），Q2 寫進 Limits。
+- test plan 第 3 稿（`d94cb35`）由 master 依使用者的常設授權定案，使用者沒有逐列看過。定案後只依上面的答案補了 A11、B11、C2、C16、C17 與 Limits，並加 MA50、MC13～MC15。
+- Q3 的字串：`A7: <path> could not be read (<code>)`，只有英文，和 `fork:init` 的其他訊息一樣；`<code>` 是錯誤碼，沒有就是 `unknown`，和 `create:translation` 的做法相同。
+- coverage report table 填「not measured」（OQ-009），另附 mutation 與先紅後綠的紀錄。

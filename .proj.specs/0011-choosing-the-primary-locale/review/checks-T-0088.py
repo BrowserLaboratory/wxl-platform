@@ -71,6 +71,7 @@ REQUIRED_BOTH = (
 )
 NEW = '根目錄的 `range.json`（設定紀錄）的 `upstream` 是例外：兩種模式都不會改寫它'
 OLD = '根目錄的 `range.json`（create-wxl 建立靶場時寫入的設定紀錄）是例外'
+PAT1 = r'(?m)(^ *|`|  )[0-9]\) '
 NUMBERED_LOCALE = r'[0-9０-９]\s*[.)、:：）]\s*`?(?:en|zh-TW)\b'
 
 CHECKS = {
@@ -92,6 +93,10 @@ CHECKS = {
     'D15 C6 the glossary: teachers no longer record it by hand only': ['主語系由老師自己記進去' not in GLOSSARY],
     'D16 C7 OQ-020: an update of epic 0011 with its three facts': [
         any(all(w in p for w in (F, 'create-wxl', 'primaryLocale', 'R2')) and re.search(r'[Ee]very other setting', p) for p in OQ_NEW)],
+    'D17 K5 (Q5) the briefs first, and never past the hook': [
+        all(w in between(k, '### Step 1', '### Step 2') for w in ('create:translation', '之後改主語系'))
+        and one(between(k, '## Anti-patterns', '## Verification'), '^- ❌', '--no-verify') for k in SKILLS],
+    'D18 K5 (Q1) the menu takes words': [not re.search(PAT1, k) and '`A` 或 `B`' in between(k, '### Step 1', '### Step 2') for k in SKILLS],
     'G1 C4 the create:translation row and the Node.js line': [
         one(Z, r'^\| `pnpm create:translation`.*翻譯骨架') and one(Z, r'^- \*\*Node.*create:translation'),
         one(E, r'^\| `pnpm create:translation`') and one(E, r'^- \*\*Node.*create:translation')],
