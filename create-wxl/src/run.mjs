@@ -13,6 +13,7 @@ import { createSignalGuard, SignalAbort } from './signals.mjs'
 import { VERSION_RE, COMMIT_RE } from './patterns.mjs'
 import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine } from './run-shared.mjs'
 import { runUpgrade } from './upgrade.mjs'
+import { DEFAULT_PRIMARY_LOCALE } from './layout-move.mjs'
 
 /** The redirects generator's copy, relative to the package's `dist/redirects/` (spec 0011, D11). */
 const REDIRECTS_COPY = 'scripts/generate-redirects.mjs'
@@ -252,6 +253,7 @@ async function runStepsBody(
 
   let setupArgs = null
   let setupArgv = null
+  const primaryLocale = parsed.flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE
   if (!parsed.noSetup) {
     deps.checkpoint('step-5')
     guard.throwIfRaised()
@@ -315,7 +317,7 @@ async function runStepsBody(
       t2,
       guard,
       tmpDir,
-      record: { repository: deps.source.repository, version: deps.source.version, commit },
+      record: { repository: deps.source.repository, version: deps.source.version, commit, primaryLocale },
     }))
   ) {
     return 1

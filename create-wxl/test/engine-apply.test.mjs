@@ -205,7 +205,10 @@ describe('step 11: CW-E12', () => {
       const rangeJsonBytes = await readFile(join(target, 'range.json'))
       const expectedRangeJson =
         JSON.stringify(
-          { upstream: { repository: deps.source.repository, version: deps.source.version, commit: FIXED_COMMIT } },
+          {
+            upstream: { repository: deps.source.repository, version: deps.source.version, commit: FIXED_COMMIT },
+            primaryLocale: 'zh-TW',
+          },
           null,
           2,
         ) + '\n'

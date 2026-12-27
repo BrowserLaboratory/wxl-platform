@@ -95,6 +95,8 @@ describe('message tables', () => {
     running: '22.5.0',
     minimum: '22.6.0',
     value: 'x',
+    current: 'zh-TW',
+    locales: ['en', 'zh-TW'],
     usage: false,
     reason: 'unknown',
     path: '/a/b',

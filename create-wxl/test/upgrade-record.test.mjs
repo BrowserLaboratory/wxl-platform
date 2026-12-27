@@ -6,7 +6,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { readFile, rm, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
@@ -17,6 +17,7 @@ import { makeRefFetchArchive, pristineArchive } from './helpers/ref-fetch-archiv
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { failAt, fsError } from './helpers/fail-at.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
+import { recordText } from './helpers/create-run.mjs'
 
 const BASE_COMMIT = '5'.repeat(40)
 const BASE_VERSION = '3.0.0'
@@ -197,6 +198,77 @@ describe('range.json after the plan (U24)', () => {
         JSON.stringify(JSON.parse(`{"upstream":${JSON.stringify(TARGET_UPSTREAM)},"__proto__":{"x":1},"y":2}`), null, 2) + '\n'
       expect(raw).toBe(expected)
       expect(raw).toContain('"__proto__": {')
+    } finally {
+      await cleanupFixture(fixture, tmpRoot)
+    }
+  })
+})
+
+describe('spec 0011 W16: a pristine range has no primaryLocale (D5)', () => {
+  it('W16: the range records en', async () => {
+    const primaryLocale = 'en'
+    const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
+    let tmpRoot
+    try {
+      const { fs, calls } = recordingFs()
+      const result = await runUpgradeAgainst(fixture, ['upgrade'], { fs })
+      tmpRoot = result.tmpRoot
+      expect(result.exitCode).toBe(0)
+      const pristine = calls.filter((c) => c.method === 'writeFile' && basename(c.args[0]) === 'range.json')
+      expect(pristine.map((c) => dirname(dirname(c.args[0])))).toEqual([tmpRoot, tmpRoot])
+      expect(pristine.map((c) => c.args[1]).sort()).toEqual([
+        recordText(undefined, { version: BASE_VERSION, commit: BASE_COMMIT }),
+        recordText(undefined, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      ])
+      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(
+        recordText(primaryLocale, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      )
+    } finally {
+      await cleanupFixture(fixture, tmpRoot)
+    }
+  })
+
+  it('W16: the range records zh-TW', async () => {
+    const primaryLocale = 'zh-TW'
+    const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
+    let tmpRoot
+    try {
+      const { fs, calls } = recordingFs()
+      const result = await runUpgradeAgainst(fixture, ['upgrade'], { fs })
+      tmpRoot = result.tmpRoot
+      expect(result.exitCode).toBe(0)
+      const pristine = calls.filter((c) => c.method === 'writeFile' && basename(c.args[0]) === 'range.json')
+      expect(pristine.map((c) => dirname(dirname(c.args[0])))).toEqual([tmpRoot, tmpRoot])
+      expect(pristine.map((c) => c.args[1]).sort()).toEqual([
+        recordText(undefined, { version: BASE_VERSION, commit: BASE_COMMIT }),
+        recordText(undefined, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      ])
+      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(
+        recordText(primaryLocale, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      )
+    } finally {
+      await cleanupFixture(fixture, tmpRoot)
+    }
+  })
+
+  it('W16: the range records none', async () => {
+    const primaryLocale = undefined
+    const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
+    let tmpRoot
+    try {
+      const { fs, calls } = recordingFs()
+      const result = await runUpgradeAgainst(fixture, ['upgrade'], { fs })
+      tmpRoot = result.tmpRoot
+      expect(result.exitCode).toBe(0)
+      const pristine = calls.filter((c) => c.method === 'writeFile' && basename(c.args[0]) === 'range.json')
+      expect(pristine.map((c) => dirname(dirname(c.args[0])))).toEqual([tmpRoot, tmpRoot])
+      expect(pristine.map((c) => c.args[1]).sort()).toEqual([
+        recordText(undefined, { version: BASE_VERSION, commit: BASE_COMMIT }),
+        recordText(undefined, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      ])
+      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(
+        recordText(primaryLocale, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
+      )
     } finally {
       await cleanupFixture(fixture, tmpRoot)
     }

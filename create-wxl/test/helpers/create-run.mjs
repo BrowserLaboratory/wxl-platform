@@ -60,9 +60,10 @@ export async function realRedirects(locale, fixture = REDIRECTS_FIXTURE) {
 
 /**
  * Runs `create-wxl range <argv>`. With `answers` it is interactive, and input ends after the last one.
- * `prepare({ deps, io, parent, target })` runs last before the run; `overrides` go to `makeDeps`.
+ * `prepare({ deps, io, parent, target })` runs last before the run; `runner` is another
+ * instance of `run`, when modules were mocked; `overrides` go to `makeDeps`.
  */
-export async function createRun(argv, { answers, fixture = REDIRECTS_FIXTURE, fsOverrides, prepare, ...overrides } = {}) {
+export async function createRun(argv, { answers, fixture = REDIRECTS_FIXTURE, fsOverrides, prepare, runner = run, ...overrides } = {}) {
   const parent = await tmpFor('create-wxl-create-')
   const target = join(parent, 'range')
   const output = makeIo({ interactive: answers !== undefined })
@@ -76,7 +77,7 @@ export async function createRun(argv, { answers, fixture = REDIRECTS_FIXTURE, fs
   })
   await prepare?.({ deps, io: output.io, parent, target })
   const before = await snapshotTree(parent)
-  const exitCode = await run(['range', ...argv], output.io, deps)
+  const exitCode = await runner(['range', ...argv], output.io, deps)
   return {
     exitCode,
     stdout: output.stdoutText,
