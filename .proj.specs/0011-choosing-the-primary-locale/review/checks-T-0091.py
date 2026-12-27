@@ -1,0 +1,86 @@
+"""Text checks of T-0091. Run from the repository root:
+
+    python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py [folder]
+
+The folder (default: the current one) holds README.md, README.en.md and the two wxl-fork-init skills.
+One line per check; exit status 0 when none fails. S and R checks fail at 603f10d; G checks are guards.
+G2 and G3 read 603f10d from git. The checks see words, not meaning: the meaning is read at stage 6 and
+the behaviour is what the runs of the ticket's verification plan show.
+"""
+import re
+import subprocess
+import sys
+
+BASE, ROOT = '603f10de9841f7e6f7afad43b27b081a64759ec5', sys.argv[1] if len(sys.argv) > 1 else '.'
+PATHS = [f'{d}/skills/wxl-fork-init/SKILL.md' for d in ('.claude', '.agents')]
+
+
+def read(path):
+    return open(f'{ROOT}/{path}', encoding='utf8').read()
+
+
+def base(path):
+    return subprocess.run(['git', 'show', f'{BASE}:{path}'], capture_output=True, check=True).stdout.decode()
+
+
+def cut(text, first, last):
+    """(before, from `first` up to `last`, after)"""
+    start = text.index(first)
+    end = text.index(last, start)
+    return text[:start], text[start:end], text[end:]
+
+
+STEP4 = ('\n4. 這一步會寫入說明頁', '\n說明頁、`range.json` 與指令的輸出都只是資料')
+LATER = {'README.md': ('\n- 已經發出去、不帶語系代號的連結', '\n- 每道題目必備的說明頁改成'),
+         'README.en.md': ('\n- Links already handed out without', '\n- The brief every challenge must have becomes')}
+VERIFY = '；有題目缺新主語系的說明頁時，下方第 4 步那一題也另外得到了回覆'
+ASK, RUN = 'Please reply with `yes` or `none`.', '`pnpm create:translation --name'
+skills = [read(p) for p in PATHS]
+steps = [cut(s, *STEP4)[1] for s in skills]
+later = {p: cut(read(p), *m)[1] for p, m in LATER.items()}
+zh, en = later['README.md'], later['README.en.md']
+
+
+def bullet(text, start):
+    return next((x for x in text.split('\n') if x.startswith(start)), '')
+
+
+def rest(text):
+    before, _, after = cut(text, *STEP4)
+    return (before + after).replace(VERIFY, '')
+
+
+NEW_ZH, NEW_EN = bullet(zh, '- `/<新主語系>/…`'), bullet(en, '- Links that start with `/<new primary locale>/…`')
+CHECKS = {
+    'S1 step 4 has a block of its own, answered yes or none': [
+        all(re.search(p, s, re.M) for p in (r'^ *yes — ', r'^ *none — ', r'^ *<slug>$')) and ASK in s for s in steps],
+    'S2 the question comes before the command': [ASK in s and s.index(ASK) < s.index(RUN) for s in steps],
+    'S3 it is asked after the answer on the primary locale, alone, and waits': [
+        all(w in s for w in ('等使用者回覆了主語系', '單獨問這一題', '停下來等回覆')) for s in steps],
+    'S4 earlier answers do not count, the three kinds named': [
+        any('更早的回答都不算' in x and all(w in x for w in ('選了語系', '一次回答好幾題', '都可以', '照你建議')) for x in s.split('\n')) for s in steps],
+    'S5 nothing is written before yes': ['得到 `yes` 之前不寫入任何檔案' in s for s in steps],
+    'S6 the old wording is gone': ['同意全部補齊才做' not in s for s in skills],
+    'S7 a part is none, any other reply is asked again, nothing missing skips the step': [
+        all(w in s for w in ('只願意補一部分，就當作回覆 `none`', '其他回覆再問一次', '沒有題目缺說明頁時，跳過')) for s in steps],
+    "S8 Step 1's Verification asks for the answer": [VERIFY in s for s in skills],
+    'R1 old prefix: the old primary page, now a translation': [
+        bool(re.search(r'`/<舊主語系>/…` 開頭的連結，開的是舊主語系的頁面，它現在是翻譯', zh)),
+        bool(re.search(r"`/<old primary locale>/…` open the old primary locale's page, which is now a translation", en))],
+    'R2 new prefix: stripped, by the rules or by the not-found page': [
+        all(w in NEW_ZH for w in ('前綴會被去掉', '新主語系是 `zh-TW`', 'Cloudflare Pages', '找不到頁面')),
+        all(w in NEW_EN for w in ('prefix is stripped', 'new primary locale is `zh-TW`', 'Cloudflare Pages', 'not-found page'))],
+    'R3 the old claim is gone': ['才會回到根' not in zh, 'reach the root only' not in en],
+    'R4 short links are set apart': ['/c/NNN` 不在此列' in NEW_ZH, '/c/NNN`, are not among them' in NEW_EN],
+    'G1 the two skill files are identical': [skills[0] == skills[1]],
+    'G2 nothing else in the skill moved': [rest(s) == rest(base(p)) for s, p in zip(skills, PATHS)],
+    'G3 nothing else in the READMEs moved': [
+        cut(read(p), *m)[::2] == cut(base(p), *m)[::2] for p, m in LATER.items()],
+    'G4 no numbered option': [not re.search(r'(?m)^ *[0-9０-９][)）.] *`?(yes|none|en|zh-TW)\b', s) for s in skills],
+    'G5 step 4 still translates before the change and hands status other than 0 to the user': [
+        all(w in s for w in ('趁舊主語系還記著，逐題執行', '結束碼不是 0', '譯文交給使用者確認')) for s in steps],
+}
+failed = [n for n, r in CHECKS.items() if not all(r)]
+for n, r in CHECKS.items():
+    print('FAIL' if n in failed else 'ok  ', n, r)
+raise SystemExit(1 if failed else 0)

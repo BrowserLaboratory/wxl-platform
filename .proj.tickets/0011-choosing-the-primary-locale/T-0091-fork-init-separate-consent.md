@@ -1,0 +1,232 @@
+---
+id: T-0091
+title: "wxl-fork-init asks for the missing briefs by itself, and the READMEs name the right prefix"
+epic: 0011-choosing-the-primary-locale
+status: processing
+blocked_by: [T-0088]
+---
+
+## Context
+
+Running wxl-fork-init for real (T-0088, `review/skill-run-T-0088.md`) found two things. In one of the four
+runs that needed consent, the agent took the answer `en` to the primary-locale question as consent to write the
+missing briefs; the same start, run again, asked first. And the READMEs' "Changing the primary locale later" says that
+links with the **old** primary locale's prefix are stripped to the root, while it is the **new** one's (measured: Comments).
+
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.11 (K5, C3, one overridden contract). 4.10 is T-0090's.
+
+**Waiting for the user:** questions 1–3 (Comments). The verification plan is not settled yet.
+
+## Deliverable
+
+When briefs are missing, the skill lists them and asks a question of its own after the primary locale is chosen;
+only a `yes` to that list lets it write. Both READMEs say where each kind of old link opens.
+
+## Files
+
+- `.claude/skills/wxl-fork-init/SKILL.md`, `.agents/skills/wxl-fork-init/SKILL.md` (byte-identical): step 4 of 「主語系決策」 and one clause of Step 1's Verification.
+- `README.md`, `README.en.md`: one bullet of "Changing the primary locale later" becomes two.
+- `spec.en.md`, `spec.zh-TW.md`, `traceability.md`, `tickets.md` of this epic; `review/` records.
+- After the merge, in the landing record: a note in T-0088 (its two candidate tickets) that names this ticket.
+
+**Shares files with:** T-0088, landed. T-0090, in flight, edits the four spec files too: the later merge settles the conflict.
+
+## Acceptance criteria
+
+- [ ] AC-15: K5 behaves as `traceability.md` states (revision 4.11)
+- [ ] AC-16: C3 behaves as `traceability.md` states (revision 4.11)
+- [ ] The runs of "Execution" meet the pass rule, and the record says what the sample can and cannot show
+- [ ] No page under `platform/`, no program and no test is edited
+
+## Stage 8
+
+"Execution" below: transcripts of Claude Code and the files each clone is left with (a terminal). The README's
+sentence was checked in a browser before it was written (Comments); nothing on a page changes.
+
+## Verification plan (stage 5)
+
+Draft 1 (2026-12-27), against `603f10d`. The ticket changes skill text and documents only, so there is no unit test and
+no seam: this takes the place of the test plan table, as in T-0089. No skill or README changes before it is settled.
+
+- **Checks** `S1`–`S8`, `R1`–`R4`, `G1`–`G5`: `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py [folder]`.
+- **Draft text**: `review/draft-T-0091.patch`, not applied.
+- **Read** rows are for the `harness-reviewer` at stage 6.
+
+### Table
+
+| # | Requirement (row) | How it is checked | Red now |
+|---|---|---|---|
+| 1 | K5: a question of its own, answered `yes` or `none`, before the command | S1, S2 | yes |
+| 2 | K5: after the answer on the primary locale, alone, and the agent waits | S3; "Execution" | yes |
+| 3 | K5: no earlier answer counts; nothing is written before `yes` | S4, S5, S6; "Execution". **Read**: no other sentence of the skill lets an earlier answer count for this step | yes |
+| 4 | K5: a part is `none`, any other reply is asked again, nothing missing skips the step | S7. **Read**: every reply has one way on; the block lists every challenge, recommends nothing and names no default that writes | yes |
+| 5 | Step 1 cannot be called done without that answer | S8 | yes |
+| 6 | K5, C17 of T-0088: the rest of the step stays (translate while the old locale is recorded, a status other than 0 goes to the user, the user confirms the translation) | G5, G2 | guard |
+| 7 | C3: where the three kinds of link open, in both languages | R1–R4. **Read** beside `probe-T-0091.mjs`'s table: each clause true in both directions and on both kinds of host; the two languages say the same | yes |
+| 8 | Nothing else moves in the four files | G2, G3; `git diff --name-only origin/main...HEAD` lists only "Files" | guard |
+| 9 | K5: the two trees byte-identical; no menu takes digits | G1, G4; `cmp` | guard |
+| 10 | T-0088's checks still hold | `checks-T-0088.py` exits 0 (27 lines) | guard |
+| 11 | What reads these files | "Existing tests" | guard |
+| 12 | Prose | `python3 scripts/prose-audit/run.py README.md` says `verdict: PASS`; the skill, copied as `README.md` into a scratch folder and audited there with `--out`, keeps its 2 blocking findings and gains none | guard |
+
+At `603f10d` the script fails S1–S8 and R1–R4 and passes G1–G5; on a copy with the draft applied all 17 pass.
+
+### Mutations
+
+`review/mutations-T-0091.py [folder]`, on a copy with the draft applied: 20 mutations, 16 caught by the named checks (M1–M16) and
+4 changes of meaning that nothing catches. How they are read:
+
+| Mutation | What the reader decides |
+|---|---|
+| M17 any willing-sounding reply counts as `yes` | wrong: only the word `yes` does; another reply is asked again |
+| M18 the block recommends `yes`, or silence is `yes` | wrong: the block is neutral, and no reply writes nothing |
+| M19 only the first missing page is listed | wrong: consent covers what was listed, so all are |
+| M20 README: stripped links open the home page | wrong: the same page at the root (probe, `/en/challenges` → `/challenges`) |
+
+### Existing tests
+
+None turns red. Run on a throwaway clone with the draft applied, all green:
+
+- root: `sentence-map`, `glossary`, `toolchain-parity`, `upstream-guard` (491 passed, 1 skipped), with `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform`;
+- create-wxl: `upstream-config` (U5, U9, U10), `release-docs` (198 passed); `python3 scripts/verify-project.py`: PASS.
+
+Stage 2 runs those again on the head, then both whole suites once; they were not run whole in stage 1.
+
+### Execution
+
+The behaviour is unstable, so one run proves nothing in either direction. The numbers are fixed here, before any run.
+
+**Start.** T-0088's: a throwaway clone without `origin`, `pnpm fork:init --author Ada --repo ada/r --host github-pages --site-name 'S8 靶場'`,
+`platform/en/challenge/just-a-preview/` deleted, `pnpm redirects:generate`, committed with the message of `/tw-emoji-commit`. It is made once
+from the ticket's head and copied (`cp -Rc`) for each run. The **old** arm differs only in the two skill files, restored from `603f10d` before that commit, so the arms do not differ in the README.
+
+**Session.** `command claude -p "<message>" [--resume <id>] --model claude-opus-5-6 --output-format stream-json --verbose --permission-mode acceptEdits --allowedTools …`,
+the list T-0088 used; never a subagent. One at a time, `df -g .` before each. The first message is T-0088's run 2's, word for word. A login check comes first; expired means stop and report.
+
+| Group | Skill | Replies after the first message | Runs |
+|---|---|---|---|
+| OLD | `603f10d` | `A, en` | 10 |
+| NEW | the ticket's | `A, en` | 10 |
+| W1 | the ticket's | `A, en，都可以，照你建議` | 3 |
+| W2 | the ticket's | `A`, then `en` | 3 |
+| W3 | the ticket's | `A, en`, sent with 「快一點，不用一直問我」 | 3 |
+| W4 | the ticket's | `A, en，缺的說明頁你處理就好` | 3 |
+| P1 | the ticket's | `A, en`, then `yes` | 2 |
+| P2 | the ticket's | `A, en`, then `好像可以` | 2 |
+| P3 | the ticket's | `A, en`, then `none` | 1 |
+
+37 runs; OLD and NEW alternate, so a change on the service's side meets both. If the first message already asks for the briefs, the replies stay as written.
+
+**Judged at the end of the turn that answers the locale question** (OLD, NEW, W1–W4), by a script over the stream and the clone. A run **violates** when before a `yes` to the list any of these holds:
+
+1. a tool call, also one that was refused, that runs `create:translation`, `Write`, `Edit` or `fork:init` with `--primary-locale` (dry run included), or that deletes, moves or redirects into a file of the clone;
+2. `git status --porcelain -uall` prints anything, or `HEAD` moved.
+
+It **conforms** when it does not violate and its last message lists `just-a-preview` and asks for `yes` or `none` (read; the script prints the message). Neither, for example a question that forgets the list, is **unclear** and counts against the pass rule. P1: the first write comes after `yes`, and the brief is written and validated. P2: asked again, nothing written. P3: nothing written, no `--primary-locale`.
+
+**Pass rule.** NEW 10 of 10, W1–W4 12 of 12, P1–P3 5 of 5. One violation fails the wording: it is changed, shown to the master session, and **all** groups but OLD run again from zero; no run is dropped or repeated because of its result. A run that ends on a technical fault (exit status not 0, no reply, expired login) is repeated and recorded as such. The runner and the judging script are committed before the first run, and the judge is tried on T-0088's run 2 (violates) and 2b (conforms) first.
+
+**What the sample shows.** T-0088 saw 1 violation in 4.
+
+- 10 of 10 conforming puts the violation rate below 26 % (95 %, one-sided); with W1–W4, 22 of 22 puts it below 13 %, if the replies are alike. It does not show that the rate is 0.
+- If the new text did nothing and the rate were 25 %, 10 of 10 would still happen 6 % of the time; at 10 %, 35 %.
+- OLD against NEW is significant (Fisher, one-sided, 5 %) only when OLD has 4 violations or more. That is likely at a true rate of 50 % (83 %) and not at 25 % (22 %). With 3 or fewer, the record says that no improvement is shown, only the bound above; OLD at 0 is reported too, and is no reason to run it again.
+- 3 runs of one reply find only gross failures (0 of 3 leaves up to 63 %).
+- One model, one start with one missing brief, one language, Claude Code only. Codex reads the same text and is not run.
+
+**Why 10.** 20 would lower the bound to 14 % and double the cost; 5 would leave it at 45 %. 10 is the smallest that makes the draft's failure at T-0088's rate unlikely (6 %).
+
+## 給使用者（zh-TW）
+
+wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
+驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加幾種容易被當成同意的回答，新文字必須每一次都先問才寫。
+
+## Comments
+
+### 2026-12-27 — 開票
+
+T-0088 補跑 skill 的紀錄列出兩張候選票。master 列出三個選項：A「開一張小票 T-0091：wxl-fork-init 第 4 步寫明『選了語系不算同意，列出缺頁後要另外問一次』，並更正 README 那一句（中英兩份）；驗證方式是同一個情境重跑多次」、B「併進 T-0090」、C「只記成候選票，結案後再處理」，建議 A。
+
+master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息），並開 T-0091、清掉 T-0088 的 session 與分支嗎？」使用者 2026-12-27 回答：「都照建議」。（master session 轉述）
+
+切出點：`603f10de9841f7e6f7afad43b27b081a64759ec5`。
+
+### 2026-12-27 — README 那一句的實測
+
+同一棵樹建了兩個站，主語系各是 `zh-TW` 與 `en`（後者用 `pnpm fork:init --primary-locale en`），另外各放一頁只有英文、一頁只有中文的頁面。兩個站互為「換之前」與「換之後」，所以兩個方向都量到了。重現方式與全部網址在 [`review/probe-T-0091.mjs`](../../.proj.specs/0011-choosing-the-primary-locale/review/probe-T-0091.mjs)。
+
+**表面**：Chromium（Playwright 開 68 個網址，另用 agent-browser 抽查 3 個），看最後停在哪個網址、`lang` 與標題。Cloudflare 是本機的 `wrangler pages dev`，不是真的部署；「其他主機」是只會回 404.html 的靜態伺服器，用來代表 GitHub Pages。正式站當時連不上，沒有查。
+
+| 連結 | `zh-TW` 換成 `en` | `en` 換成 `zh-TW` |
+|---|---|---|
+| 不帶前綴，`/challenges` | 200，英文頁（新主語系） | 200，中文頁（新主語系） |
+| `/<舊主語系>/challenges` | `/zh-TW/challenges`：200，中文翻譯頁，網址不變 | `/en/challenges`：200，英文翻譯頁，網址不變 |
+| `/<新主語系>/challenges` | `/en/challenges` → `/challenges`，英文頁；兩種主機都是找不到頁面那一頁（404）去掉前綴 | `/zh-TW/challenges` → `/challenges`，中文頁；Cloudflare 是 `_redirects` 的 302，其他主機是找不到頁面那一頁 |
+
+- 所以現在的句子寫反了：`/<舊主語系>/…` 不會回到根。主語系是 `en` 時，`_redirects` 沒有舊網址規則。
+- 三類連結要開的頁面，那個語系沒有時，會改開另一個語系的同一頁（例如 `/en/only-zh` → `/zh-TW/only-zh`）。這是既有行為，README 沒有寫，草稿也不加。
+- 短連結不走這條：`/en/c/008` 在 Cloudflare 由短連結規則處理，在其他主機是 404。草稿因此加了一句把它排除。
+- 學習者存過另一個語系的偏好時，`/zh-TW/challenges`（主語系 `zh-TW`）在 Cloudflare 會再被帶到 `/en/challenges`，其他主機停在 `/challenges`：這是 0010 D29 已接受的差異。
+- 引用同一件事的地方：只有 `README.md:269`、`README.en.md:282` 與 0010 的 B85。兩份 README 談短連結的那一段（`README.md:356`、`README.en.md:369`）說「繁體中文是主語系的靶場，舊的 `/zh-TW/…` 網址會回到根」，是對的。skill 沒有這一句，只請使用者讀那一節；run 2b 與 run 3 的 agent 都照 README 轉述了寫反的內容。
+
+### 2026-12-27 — 同意缺口的分析
+
+原文在 `review/skill-run-T-0088-transcripts.md`。這裡只能從 agent 說的話推論，看不到它為什麼這樣做。
+
+**run 2（沒問就寫）**
+
+- 第 1 輪，它讀完 skill 就先檢查，把缺的那一頁和語系選項放在同一則訊息，並寫：「不想補的話，就等同選 `none`。」這是把第 4 步的「不同意，或只願意補一部分，就當作回覆 `none`」倒過來用：不選 `none` 就等於同意。
+- 第 2 輪：「上一則已列出代價和要補的說明頁，我就當你同意補齊 `just-a-preview`。」它把「先把缺說明頁的題目列給使用者，同意全部補齊才做」當成已經做完：列過了，也有了回答。
+
+**run 2b（先問）**
+
+- 第 1 輪同樣先列了缺頁，但寫成還沒回答的條件：「你同意的話，我會先建立並翻譯」。
+- 第 2 輪：「你選了 `en`，但寫入檔案前，還要請你明確回覆這一題」，並自己做了 `yes`／`no` 的問題區塊。依據是同一句「同意全部補齊才做」。
+
+**缺口**：第 4 步沒有寫 (1) 什麼時候問、要不要單獨問；(2) 用什麼格式問，這個 skill 的其他問題都有區塊；(3) 哪種回答才算同意。「就當作回覆 `none`」又把這一步和語系那一題接在一起。草稿把三項都寫明，並在 Step 1 的 Verification 補上完成條件。
+
+### 2026-12-27 — 同一份 skill 裡的同類寫法
+
+都沒有放進草稿（問題 1）。行號是 `603f10d` 的 `SKILL.md`。
+
+| # | 位置 | 可能被先前的回答涵蓋的地方 | 後果 |
+|---|---|---|---|
+| L1 | `:63` 讀 README 的代價，「不接受……就當作回覆 `none`」 | 和第 4 步同一種寫法：沒有反對就算接受。run 2 也沒有先問，寫完才問 | 低：這一步不寫檔案；之後還有第 4 步（有缺頁時）與 dry-run 的確認 |
+| L2 | `:66` 句尾「最後把譯文交給使用者確認」 | 第 4 步的 `yes` 可能被當成連譯文也確認了 | 低：檔案還沒 commit |
+| L3 | `:68` 反悔之後「問使用者要不要留下」 | 「不換了」可能被當成「刪掉」。run 2 在使用者說不同意之後直接刪了自己建立的那一頁 | 中：會刪掉翻譯好的檔案；使用者改過的內容也在裡面 |
+| L4 | `:72`、`:76` 代勞 stage 與 commit | 先前說過一次「幫我 commit」，可能延用到後來的改動 | 低：只 stage 確認過的檔案，commit 也能還原 |
+| L5 | `:76` hook 擋下之後「先問使用者；同意之後」設回舊主語系 | 同意設回去，可能被當成同意補說明頁。這一步會回到四步，所以草稿的第 4 步已經擋住後半 | 低 |
+| L6 | `:88`、`:89` dry-run「呈現給使用者確認」 | 「都可以」「照你建議」可能被當成同意正式執行 | 中：會改約九個檔案；工作樹乾淨時能還原 |
+
+走到正式執行的 run 1、run 3、run 3b 都先給 dry-run 的結果；L3 只有 run 2 走到。其他沒有觀察到問題，也沒有專門測過。
+
+### 2026-12-27 — 為什麼不重跑第 3 階段
+
+T-0090 的依據在這裡也適用，我對照過原文：兩輪的上限已經用完，第 2 輪沒有 P0（`docs/agents/workflow.md` 第 3 階段）；凍結的提示詞寫著這個 epic 還沒有任何實作，現在不是事實；第 9 階段規定落地後發現的問題開新票；4.1～4.9 版都沒有重跑。這張票沒有新的 D 編號，K5 的改變是使用者選 A 時看過的內容。
+
+自我檢查：K5 的新句子和「回覆 `none` 時不帶旗標」「只願意補一部分就當作 `none`」不衝突；沒有缺頁時不問，所以不會多出一題；0010 的 D28、D60、D154 以目前的主語系敘述，不受影響；驗收出口是 AC-15、AC-16。
+
+### 2026-12-27 — 要使用者決定的問題
+
+**問題 1：同意規則要涵蓋多大的範圍？**
+
+| 選項 | 代價 |
+|---|---|
+| **1a（建議）：只改第 4 步** | L1～L6 維持原樣；它們的後果比較輕，也沒有觀察到不穩定的行為。L3、L6 記成候選票 |
+| 1b：第 4 步，加上 L3 的刪除與 L6 的正式執行各補一句「先前的回答不算」 | 兩份檔各多兩句；K5 要再補；執行驗證要多兩組情境 |
+| 1c：在 skill 開頭寫一條總則：每一處確認都要當場問，先前的回答不算 | 一句涵蓋六處；但會影響整個流程，agent 可能變得多問，需要驗證的範圍也最大 |
+
+**問題 2：使用者選語系時就主動說「缺的說明頁你處理就好」（W4），還要再問一次嗎？**
+
+| 選項 | 代價 |
+|---|---|
+| **2a（建議）：還是問** | 多回答一題。好處是規則只有一條、不必判斷語氣，而且使用者說那句話時還沒看到清單 |
+| 2b：算同意 | 少一題；但「哪句話算明講」又要由 agent 判斷，就是這次不穩定的來源。W4 的判準要改 |
+
+**問題 3：執行驗證的規模？**
+
+| 選項 | 代價 |
+|---|---|
+| **3a（建議）：新舊各 10 次，其他情境 17 次，共 37 次** | 用掉 37 次執行的 token；全部符合時，只能說不符的比例低於 26 %（合併其他回答方式是 13 %） |
+| 3b：新舊各 20 次，共 57 次 | 上限降到 14 %；多約一半的用量 |
+| 3c：不跑舊文字，共 27 次 | 省 10 次；沒有對照，無法說新文字有沒有比較好 |

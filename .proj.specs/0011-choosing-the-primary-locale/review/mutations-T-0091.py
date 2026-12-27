@@ -1,0 +1,61 @@
+"""T-0091's mutations. Each is applied to a copy of the four files in a temporary folder, which
+checks-T-0091.py then reads; the checkout is only read. Run from the repository root:
+
+    python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0091.py [folder]
+
+The folder (default: the current one) holds the four files as T-0091 leaves them; before stage 2 that is a
+copy with draft-T-0091.patch applied. MEANING mutations must survive: they are left to reading and to the runs.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+CHECKS, ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checks-T-0091.py'), sys.argv[1] if len(sys.argv) > 1 else '.'
+C, A = (f'{d}/skills/wxl-fork-init/SKILL.md' for d in ('.claude', '.agents'))
+Z, E = 'README.md', 'README.en.md'
+
+
+def both(old, new):
+    return [(C, old, new), (A, old, new)]
+
+
+# id: (what, [(file, old, new)], checks that must fail)
+M = {
+    'M1': ('one tree only', [(C, '單獨問這一題', '單獨問這一題 ')], ['G1']),
+    'M2': ('no word on earlier answers', both('更早的回答都不算這一題的同意，', ''), ['S4']),
+    'M3': ('「都可以」 not named', both('或說過「都可以」「照你建議」', '或回答得很快'), ['S4']),
+    'M4': ('the old sentence beside the new one', both('沒有題目缺說明頁時，跳過這一步。', '沒有題目缺說明頁時，跳過這一步。同意全部補齊才做。'), ['S6']),
+    'M5': ('the block without its reply line', both('   Please reply with `yes` or `none`.\n', ''), ['S1', 'S2']),
+    'M6': ('asked together with the primary locale', both('等使用者回覆了主語系、做完第 3 步，再單獨問這一題', '和主語系一起問這一題'), ['S3']),
+    'M7': ('writing before yes', both('；得到 `yes` 之前不寫入任何檔案', ''), ['S5']),
+    'M8': ('a part is no longer none', both('只願意補一部分，就當作回覆 `none`；', ''), ['S7']),
+    'M9': ('no completion criterion', both('；有題目缺新主語系的說明頁時，下方第 4 步那一題也另外得到了回覆', ''), ['S8']),
+    'M10': ('numbered options', both('   yes — 全部補齊', '   1) yes — 全部補齊'), ['S1', 'G4']),
+    'M11': ('another part of the skill moved', both('Please reply with `A` or `B`.', 'Reply `A` or `B`.'), ['G2']),
+    'M12': ('README: old and new swapped', [(Z, '`/<新主語系>/…` 開頭', '`/<舊主語系>/…` 開頭')], ['R2', 'R4']),
+    'M13': ('README.en: the rules said to depend on the old locale', [(E, 'When the new primary locale is `zh-TW`', 'When the old primary locale is `zh-TW`')], ['R2']),
+    'M14': ('README: the old claim kept too', [(Z, '開的是根網址底下的同一頁。', '才會回到根。')], ['R3']),
+    'M15': ('README: short links not set apart', [(Z, '不在此列，它有自己的規則', '也一樣')], ['R4']),
+    'M16': ('README.en: another line moved', [(E, '`/c/NNN` opens the new primary locale\'s page.', '`/c/NNN` opens a page.')], ['G3']),
+    'M17': ('MEANING: any reply that sounds willing is taken as yes', both('其他回覆再問一次。\n\n', '其他回覆再問一次，但語氣是答應的就當作 `yes`。\n\n'), []),
+    'M18': ('MEANING: the skill recommends yes in the block', both('yes — 全部補齊', 'yes — 全部補齊（建議；沒回覆就當作 yes）'), []),
+    'M19': ('MEANING: only the first missing page is listed', both('列出每一道缺說明頁的題目', '列出第一道缺說明頁的題目'), []),
+    'M20': ('MEANING README: only the home page, not the same page', [(Z, '開的是根網址底下的同一頁', '開的一律是首頁')], []),
+}
+bad = 0
+for name, (what, changes, want) in M.items():
+    with tempfile.TemporaryDirectory() as folder:
+        texts = {f: open(f'{ROOT}/{f}', encoding='utf8').read() for f in (C, A, Z, E)}
+        for f, old, new in changes:
+            assert texts[f].count(old) == 1, (name, f, old, texts[f].count(old))
+            texts[f] = texts[f].replace(old, new)
+        for f, text in texts.items():
+            os.makedirs(os.path.dirname(f'{folder}/{f}'), exist_ok=True)
+            open(f'{folder}/{f}', 'w', encoding='utf8').write(text)
+        run = subprocess.run([sys.executable, CHECKS, folder], capture_output=True, text=True)
+        got = [x.split()[1] for x in run.stdout.split('\n') if x.startswith('FAIL')]
+        ok = got == want and run.stderr == ''
+        bad += not ok
+        print('ok      ' if ok else 'UNEXPECTED', name, what, '->', got or 'nothing', run.stderr[-200:])
+raise SystemExit(1 if bad else 0)
