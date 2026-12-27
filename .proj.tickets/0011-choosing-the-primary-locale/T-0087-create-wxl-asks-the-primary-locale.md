@@ -2,7 +2,7 @@
 id: T-0087
 title: "npm create wxl asks for the primary locale and records it"
 epic: 0011-choosing-the-primary-locale
-status: todo
+status: processing
 blocked_by: [T-0084, T-0085, T-0086]
 ---
 
@@ -51,8 +51,9 @@ V1, V2: the locally packed tarball with `CREATE_WXL_COMMIT` naming the ticket's 
 ## Test plan (stage 5)
 
 Draft 3 (2026-12-27; it answers the master session's list M-1 to M-19, Comments), against `2293b4c8f86c8cf979d9bc3692c0f34858af38d0`, from `spec.en.md` and
-`traceability.md` revision 4.6. **Not settled**: the master session settles it, and the user confirms D1,
-D2, D3, D4, D5, D8 and D12 first. No test and no product code is written before that.
+`traceability.md` revision 4.6. **Settled (2026-12-27):** by the master session
+under the user's standing authorization; the user has not read this table row by row. The user confirmed
+D1, D2, D3, D4, D5, D8 (create-wxl's half) and D12, and option A for the record's missing module (Comments).
 
 ### Conventions
 
@@ -422,3 +423,14 @@ master session 另派獨立審查者唯讀檢查 `ca2f94f`。每一項都先對�
 | 附註 | 成立，目前不影響 | 第 3 稿仍然沒有拿掉權限的案例，Conventions 的 NW 已寫明 |
 
 這一輪沒有新增要使用者決定的事。D1～D5、D8、D12 與雜湊紀錄那一題仍待使用者確認；master 的訊息不是使用者的核准。
+
+### 2026-12-27 — 使用者確認決策，test plan 定案，階段 2 開始
+
+以下由 master session 轉述，使用者沒有在本 session 直接回答。
+
+master 在 2026-12-27 把 T-0087 的事項列成表：D1（旗標的值要和語系代號完全相同，與 `--lang` 無關）、D2（互動時多問一題，排在網站名稱之後）、D3（一律寫 `primaryLocale`；不能和 `--no-setup` 並用）、D4（這個值不交給設定引擎）、D5（升級用的原廠靶場不帶這個值）、D8（create-wxl 自己留一份語系清單）、D12（只有選非預設語系才執行產生器），建議都是「照 spec」；以及「雜湊紀錄少列模組」，選項 A 不改、維持候選票，B、C、D 各有新的故障方式，建議 A。各項的代價在先前的訊息已列給使用者，就是上面的代價表。同一則訊息也列了 T-0089 的事項。master 問：「兩張票的決策都照 spec、所有問題都選 A，可以讓它們進實作嗎？」使用者 2026-12-27 回答：「都照建議，進實作」。
+
+- D1、D2、D3、D4、D5、D8（create-wxl 那一半）、D12 已確認，照 spec 實作。
+- 雜湊紀錄少列模組：選 A，不在本票處理，維持候選票。
+- 本票判定 spec 已有答案的兩項，master 同意並已列給使用者看：S7 排在引擎檢查之前；收到訊號後不再讀檔。
+- test plan 第 3 稿（`2c43e1a`）由 master 依常設授權定案，使用者沒有親自逐列看過。coverage report table 填「not measured」，另附逐 seam 的 mutation 與先紅後綠紀錄（OQ-009）。
