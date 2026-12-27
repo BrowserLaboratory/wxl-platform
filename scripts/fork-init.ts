@@ -12,6 +12,7 @@
  *                  [--base <path> | --base none | --host github-pages|cloudflare-pages]
  *                  [--origin <https://host[/path]>] [--site-name <text>]
  *                  [--name <pkg-name>] [--description <text>]
+ *                  [--primary-locale en|zh-TW]
  *                  [--rebrand <newshortname>] [--dry-run]
  *
  *   --host and --base are mutually exclusive: --host decides the workflow and resets A9
@@ -20,17 +21,27 @@
  *
  *   --origin sets the range address, the origin of every copied link (A8); --host github-pages
  *   derives it when --origin is not given (required with --host cloudflare-pages). --site-name
- *   sets the site title (A6) and both home pages' hero name (A7). --rebrand cannot be combined
- *   with --host, --origin or --site-name (A mode's new flags are rejected in B mode).
+ *   sets the site title (A6) and the home pages' hero name (A7): the primary locale's home page must
+ *   exist, a translation's is renamed when it does (spec 0011, D9).
+ *
+ *   --primary-locale records the range's primary locale in range.json (A10), whose other bytes stay
+ *   as they are, and regenerates platform/public/_redirects to match (A11). Without it, range.json is
+ *   never written; --site-name then reads the primary locale from it.
+ *
+ *   --rebrand cannot be combined with --host, --origin, --site-name or --primary-locale; every other
+ *   flag works in both modes.
  *
  * Modes:
- *   A (default)          rewrites only the identity anchors (traceability.md's A1-A9):
+ *   A (default)          rewrites only its anchors (A1-A9, the identity anchors of 0004's
+ *                        traceability.md, and spec 0011's A10-A11):
  *                        the manifest (structured), the doc-anchor forms in README.md,
  *                        README.en.md and CONTRIBUTE.md — wherever they occur, whatever
  *                        repository slug they held — A9 (the base definition), A6/A7 (the site
  *                        name, from --site-name), A8 (the range address, the origin of every
  *                        copied link, from --origin or derived), and the deploy workflow (chosen
- *                        by --host). No tree walk; every other file is byte-identical.
+ *                        by --host); and, only with --primary-locale, A10 (range.json) and A11
+ *                        (platform/public/_redirects). No tree-wide rewrite; every other file is
+ *                        byte-identical.
  *   B (--rebrand <name>) today's path: walks the whole tree doing the upstream-slug swap and
  *                        also renames the four runtime-sensitive keys (deterministic,
  *                        structure-aware), plus an HONEST residual inventory of every
@@ -54,10 +65,11 @@
  * Exit codes:
  *   0  success (A mode complete; B mode: deterministic edits done — a residual inventory may remain)
  *   1  user input error or tree error (invalid/missing flag, or a problem found in the tree — see
- *      ForkInitArgError and the tree-error returns in runForkInit)
+ *      ForkInitArgError and the tree-error returns in runForkInit), or, with --primary-locale, a
+ *      redirects generator that cannot be loaded; also any failure nothing here catches (main)
  */
 
-import { parseArgs } from 'node:util'
+import { parseArgs, isDeepStrictEqual } from 'node:util'
 import {
   existsSync,
   readFileSync,
@@ -79,6 +91,24 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 export const PROJECT_ROOT = resolve(__dirname, '..')
 
+// ─── the primary locale (spec 0011) ─────────────────────────────────────────
+
+/** The locale list, copied from `.vitepress/locales.ts`: this file is published on its own, so it may
+ *  import only `node:*` and `yaml` statically (D8). A test compares the copies. */
+export const LOCALES = ['en', 'zh-TW'] as const
+
+export type Locale = (typeof LOCALES)[number]
+
+/** The primary locale of a range that records none, copied from the same file. */
+export const DEFAULT_PRIMARY_LOCALE: Locale = 'zh-TW'
+
+/** The redirects generator's `redirectsFor`: the text of `_redirects` for a primary locale. */
+type RedirectsFor = (root: string, primary: Locale) => string
+
+function isListed(value: unknown): value is Locale {
+  return (LOCALES as readonly unknown[]).includes(value)
+}
+
 // ─── args ────────────────────────────────────────────────────────────────────
 
 export interface ForkInitArgs {
@@ -98,6 +128,9 @@ export interface ForkInitArgs {
   siteName?: string
   name?: string
   description?: string
+  /** present => --primary-locale <code>, on the locale list; `range.json` gets it (A10) and
+   *  `_redirects` follows it (A11). undefined => `range.json` is never written */
+  primaryLocale?: Locale
   /** present => rebrand (B) mode */
   rebrand?: string
   dryRun: boolean
@@ -313,6 +346,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     name: { type: 'string' },
     description: { type: 'string' },
     rebrand: { type: 'string' },
+    'primary-locale': { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
   } as const
 
@@ -355,8 +389,8 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     const rebrandRaw = values.rebrand
 
     // T50 (before T17/T16/T35, traceability.md "Argument check order"): --rebrand together with
-    // any of --host, --origin, --site-name is an argument error naming --rebrand and every one of
-    // those flags given — checked by presence alone, ahead of every value check (including
+    // any of --host, --origin, --site-name, --primary-locale is an argument error naming --rebrand
+    // and every one of those flags given — checked by presence alone, ahead of every value check (including
     // --rebrand's own syntax and --host's own value), so an invalid value on either side still
     // surfaces this message.
     if (rebrandRaw !== undefined) {
@@ -364,6 +398,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
         hostRaw !== undefined ? '--host' : null,
         values.origin !== undefined ? '--origin' : null,
         values['site-name'] !== undefined ? '--site-name' : null,
+        values['primary-locale'] !== undefined ? '--primary-locale' : null,
       ].filter((f): f is string => f !== null)
       if (conflicting.length > 0) {
         throw new ForkInitArgError(`--rebrand cannot be combined with ${conflicting.join(', ')}`)
@@ -434,9 +469,18 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     const originRaw = values.origin
     const origin = originRaw !== undefined ? validateOriginValue(originRaw, host) : undefined
 
-    // --site-name (T40, then T41): validated last, after --origin, per the argument check order.
+    // --site-name (T40, then T41): validated after --origin and before --primary-locale, per the
+    // argument check order.
     const siteNameRaw = values['site-name']
     const siteName = siteNameRaw !== undefined ? validateSiteNameValue(siteNameRaw) : undefined
+
+    // --primary-locale (spec 0011, D6): matched exactly, validated last of all.
+    const primaryLocale = values['primary-locale']
+    if (primaryLocale !== undefined && !isListed(primaryLocale)) {
+      throw new ForkInitArgError(
+        `--primary-locale must be one of: ${LOCALES.join(', ')}, got: ${JSON.stringify(primaryLocale)}`,
+      )
+    }
 
     return {
       author: authorTrimmed,
@@ -447,6 +491,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
       siteName,
       name: values.name,
       description: values.description,
+      primaryLocale,
       rebrand: rebrandRaw,
       dryRun: values['dry-run'],
     }
@@ -496,8 +541,10 @@ export const UPSTREAM_SLUG = 'BrowserLaboratory/wxl-platform'
 
 /**
  * A tree error (traceability.md: `exitCode` 1, nothing written) as a returned result, not a
- * throw — only `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors. The manifest
- * check (A1) below and, in anchor mode, a write failure partway through (T55) both return one of
+ * throw. `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors; `runForkInit` throws
+ * when its caller gives a primary locale and no `redirectsFor`, a defect in the caller and never a
+ * state of the tree (spec 0011 L12), and for a failed read it does not check itself (T2). Every
+ * check of an anchor below and, in anchor mode, a write failure partway through (T55) return one of
  * these. Every exitCode 1 `ForkInitResult` — every value this function returns — carries empty
  * changedFiles/sensitiveKeys/residualFiles/residualHits/warnings arrays: nothing is collected
  * before the error surfaces.
@@ -529,8 +576,8 @@ function asPlainObject(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 
-/** T4/T11: the manifest's line ending, decided by its FIRST line break only (a file with no line
- *  break at all has no first line ending, so it is treated as LF). */
+/** T4/T11: a JSON file's line ending (the manifest's; `range.json`'s, A10), decided by its FIRST line
+ *  break only (a file with no line break at all has no first line ending, so it is treated as LF). */
 function firstLineEnding(raw: string): '\r\n' | '\n' {
   const nl = raw.indexOf('\n')
   return nl > 0 && raw[nl - 1] === '\r' ? '\r\n' : '\n'
@@ -701,9 +748,12 @@ const SELF_EXCLUDE = new Set(['scripts/fork-init.ts', 'tests/unit/scripts/fork-i
 // package.json is edited structurally, never via text passes.
 const PKG_REL = 'package.json'
 const CONFIG_REL = '.vitepress/config.mts'
-// create-wxl's setup record (0005-create-wxl override of 0004 T51): the tree root's own
-// range.json is never a text-pattern edit in rebrand mode — see the walk below.
+// The setup record, which create-wxl and --primary-locale write (0005-create-wxl override of 0004 T51;
+// spec 0011, D6): the tree root's own range.json is never a text-pattern edit in rebrand mode — see the
+// walk below. Anchor mode edits its one key (A10).
 const RANGE_JSON_REL = 'range.json'
+/** The short links, generated from the challenges for the primary locale (A11; spec 0011, D10). */
+const REDIRECTS_REL = 'platform/public/_redirects'
 const DEPLOY_TEMPLATE_REL = 'scripts/templates/deploy.yml.template'
 const UPSTREAM_URL = `https://github.com/${UPSTREAM_SLUG}`
 
@@ -851,7 +901,9 @@ function sensitiveRenames(lower: string, upper: string): ReadonlyArray<{ key: st
 // ─── A6-A8 (site name, range address): anchor mode only — never reached in rebrand mode,
 // since --rebrand rejects --host/--origin/--site-name (T50) ───────────────────────────────────
 
-const PLATFORM_HOME_RELS = ['platform/en/index.md', 'platform/zh-TW/index.md'] as const
+const homeRel = (locale: Locale) => `platform/${locale}/index.md`
+/** The home page of the layout before the locale folders (0010). */
+const LEGACY_HOME_REL = 'platform/index.md'
 const SHORT_LINK_REL = '.vitepress/challenge/shortLink.ts'
 /** The upstream range address, SITE_ORIGIN (traceability.md, T81): replacing a value that is not this one
  *  warns; a run that starts from this one never does. */
@@ -1089,13 +1141,123 @@ export function deriveGithubPagesOrigin(repo: string): string {
   return `https://${ownerLower}.github.io/${name}`
 }
 
+// ─── A10: `range.json` (spec 0011, D7 and "Schema: `range.json`") ───────────
+
+/** Why `range.json` cannot be used: a tree error, caught in `runForkInit`. It never quotes the file. */
+class RangeJsonError extends Error {
+  constructor(reason: string) {
+    super(`A10: ${RANGE_JSON_REL} ${reason}`)
+  }
+}
+
+interface RangeJson {
+  /** The file's bytes as latin1, one character a byte, so that an edit keeps what is not UTF-8. */
+  raw: string
+  value: Record<string, unknown>
+}
+
+/** `range.json`, or `null` when nothing stands at its path. A link is refused, not followed. */
+function readRangeJson(path: string): RangeJson | null {
+  const stat = lstatSync(path, { throwIfNoEntry: false })
+  if (stat === undefined) return null
+  if (!stat.isFile()) throw new RangeJsonError('is not a regular file')
+  const bytes = readFileSync(path)
+  let value: unknown
+  try {
+    value = JSON.parse(bytes.toString('utf8'))
+  } catch {
+    throw new RangeJsonError('does not parse as JSON')
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new RangeJsonError('must be a JSON object')
+  }
+  return { raw: bytes.toString('latin1'), value: value as Record<string, unknown> }
+}
+
+/** The primary locale the file records; the default when it has no such key. Throws `RangeJsonError` for
+ *  a value that is not on the locale list. */
+function recordedPrimaryLocale({ value }: RangeJson): Locale {
+  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE
+  if (!isListed(value.primaryLocale)) throw new RangeJsonError(`"primaryLocale" must be one of: ${LOCALES.join(', ')}`)
+  return value.primaryLocale
+}
+
+/** The file's new bytes (latin1) with its top-level `primaryLocale` set to `locale`, parsed and compared
+ *  with the intended object before anything is written. */
+function editRangeJson({ raw, value }: RangeJson, locale: Locale): string {
+  try {
+    const next = withPrimaryLocale(raw, locale)
+    const edited: unknown = JSON.parse(Buffer.from(next, 'latin1').toString('utf8'))
+    if (isDeepStrictEqual(edited, { ...value, primaryLocale: locale })) return next
+  } catch {
+    // no JSON, or nested so deep that the comparison ran out of stack: the same refusal
+  }
+  throw new RangeJsonError('could not be edited; set "primaryLocale" by hand')
+}
+
+// One JSON token: a string, a mark, or a number or word. Only run over text JSON.parse has accepted.
+const JSON_TOKEN_RE = /"[^"\\]*(?:\\[^][^"\\]*)*"|[{}[\]:,]|[^\s"{}[\]:,]+/g
+
+/** `raw`, the bytes of a JSON object as latin1, with its top-level `primaryLocale` set to `locale` and
+ *  every other byte kept. */
+function withPrimaryLocale(raw: string, locale: Locale): string {
+  const literal = JSON.stringify(locale)
+  let depth = 0
+  let expectsKey = false
+  let open = 0
+  let close = 0
+  let keyStart = -1 // of the last top-level member so far
+  let valueStart = -1
+  let valueEnd = 0
+  let named = false
+  let found: { start: number; end: number } | null = null
+  for (const { 0: token, index } of raw.matchAll(JSON_TOKEN_RE)) {
+    const outer = depth
+    if (token === '{' || token === '[') depth++
+    if (token === '}' || token === ']') depth--
+    if (outer === 0) open = index
+    if (depth === 0) {
+      close = index
+      break
+    }
+    if (outer === 0 || (outer === 1 && token === ',')) expectsKey = true
+    else if (outer === 1 && token === ':') continue
+    else if (outer === 1 && expectsKey) {
+      keyStart = index
+      valueStart = -1
+      named = JSON.parse(token) === 'primaryLocale'
+      expectsKey = false
+    } else {
+      if (valueStart === -1) valueStart = index
+      valueEnd = index + token.length
+      // The last such member counts, as for every JSON parser.
+      if (named) found = { start: valueStart, end: valueEnd }
+    }
+  }
+  if (found !== null) {
+    if (JSON.parse(raw.slice(found.start, found.end)) === locale) return raw
+    return raw.slice(0, found.start) + literal + raw.slice(found.end)
+  }
+  if (keyStart === -1) {
+    const eol = firstLineEnding(raw)
+    return `${raw.slice(0, open)}{${eol}  "primaryLocale": ${literal}${eol}}${raw.slice(close + 1)}`
+  }
+  // The line break and indentation before the last key, when nothing else stands before it on its line.
+  const ownLine = /\r?\n[ \t]*$/.exec(raw.slice(0, keyStart))
+  return `${raw.slice(0, valueEnd)},${ownLine === null ? ' ' : ownLine[0]}"primaryLocale": ${literal}${raw.slice(valueEnd)}`
+}
+
 // ─── core ────────────────────────────────────────────────────────────────────
 
 export function runForkInit(
   args: ForkInitArgs,
-  opts: { projectRoot: string },
+  opts: { projectRoot: string; redirectsFor?: RedirectsFor },
 ): ForkInitResult {
   const root = opts.projectRoot
+  const { redirectsFor } = opts
+  if (args.primaryLocale !== undefined && redirectsFor === undefined) {
+    throw new Error('runForkInit needs opts.redirectsFor when args.primaryLocale is given')
+  }
   const changedFiles: string[] = []
   const warnings: string[] = []
   const sensitiveMap = new Map<string, Set<string>>()
@@ -1107,10 +1269,10 @@ export function runForkInit(
 
   // Rebrand mode writes in place and fails as today; anchor mode writes through
   // `<file>.fork-init-tmp` + rename (T55), so a write failure partway through is a tree error
-  // (caught by the caller below), never a half-written file. `encoding` defaults to `utf8` (the
-  // manifest and the config are both always-valid-UTF-8 sources); doc-anchor files pass `latin1`
-  // so an invalid UTF-8 byte outside any anchor form round-trips unchanged (T1).
-  const applyEdit = (rel: string, next: string, prev: string, encoding: BufferEncoding = 'utf8') => {
+  // (caught by the caller below), never a half-written file. `prev` is `null` for a file that
+  // does not exist yet. `encoding` defaults to `utf8` (the manifest, serialised as a whole); every other
+  // anchor passes `latin1`, so an invalid UTF-8 byte outside the anchor round-trips unchanged (T1).
+  const applyEdit = (rel: string, next: string, prev: string | null, encoding: BufferEncoding = 'utf8') => {
     if (next === prev) return
     changedFiles.push(rel)
     if (args.dryRun) return
@@ -1169,6 +1331,9 @@ export function runForkInit(
   }
 
   const DEPLOY_REL = '.github/workflows/deploy.yml'
+  // A10 and A11 are written after every other file, the deploy workflow included (spec 0011, "Order of
+  // the checks"); the anchor branch below fills this in once both are computed.
+  let writePrimaryLocale = () => {}
 
   // ── A1: the manifest, a tree error (T12) when missing, BOM-prefixed, unparsable, or not a
   //   JSON object. Checked before anything is written, in both modes (T53, T54). ──
@@ -1361,8 +1526,10 @@ export function runForkInit(
     } else {
       // ── A mode: only the identity anchors (A1–A9, traceability.md) and the workflow — the doc
       //   anchors (A2–A5), the config's A9 line, A6 (site title) and A7 (home-page hero name) when
-      //   --site-name is given, and A8 (range address) when --origin is given or derived. No
-      //   tree walk — every file outside A1–A9 and the workflow is byte-identical (T3).
+      //   --site-name is given, A8 (range address) when --origin is given or derived, and, only with
+      //   --primary-locale, A10 (`range.json`) and A11 (`_redirects`; spec 0011). --site-name without
+      //   that flag reads `range.json` and does not write it. No tree-wide rewrite — every other file
+      //   is byte-identical (T3).
       //
       //   Every CHECKED read/content computation below happens before anything is written —
       //   including the manifest, whose own write was deferred above, and the deploy workflow's
@@ -1370,7 +1537,8 @@ export function runForkInit(
       //   the only place a write failure (T55) can still occur. A read failure that is not one of
       //   this function's own checks (e.g. a doc-anchor path that is a directory) is not caught
       //   here: it propagates as an uncaught exception, same as it did before this restructuring
-      //   — T2 governs only "the file does not exist", never any other read failure. ──
+      //   — T2 governs only "the file does not exist", never any other read failure. A home page is the
+      //   exception: A7 names one that is there and cannot be read (spec 0011, D9). ──
       const anchorsByFile = new Map<string, DocAnchor[]>()
       for (const anchor of DOC_ANCHORS) {
         if (!anchorsByFile.has(anchor.file)) anchorsByFile.set(anchor.file, [])
@@ -1385,7 +1553,7 @@ export function runForkInit(
         // ASCII, which latin1 decodes identically to utf8, so the matching below is unaffected. A
         // read failure other than "the file does not exist" (e.g. the path is a directory) is NOT
         // caught here (T2): it throws, uncaught, before any write in this run — same as every
-        // other anchor file's read failure, which this ticket leaves untouched.
+        // other anchor file's read failure but a home page's (A7, spec 0011 D9).
         const raw: string | null = existsSync(abs(file)) ? readFileSync(abs(file)).toString('latin1') : null
         if (raw === null) {
           for (const anchor of anchors) warnings.push(`${anchor.id}: ${file} is missing`)
@@ -1425,15 +1593,59 @@ export function runForkInit(
         }
       }
 
+      // ── A10 (`range.json`, spec 0011 D6-D7, D9): edited when --primary-locale is given; only read, for
+      //   the primary locale it records, when --site-name is given without it. ──
+      let rangeWrite: { next: string; raw: string | null } | null = null
+      let primary = args.primaryLocale ?? DEFAULT_PRIMARY_LOCALE
+      if (args.primaryLocale !== undefined || args.siteName !== undefined) {
+        const record = readRangeJson(abs(RANGE_JSON_REL))
+        if (args.primaryLocale === undefined) {
+          if (record !== null) primary = recordedPrimaryLocale(record)
+        } else if (record === null) {
+          rangeWrite = { next: `{\n  "primaryLocale": ${JSON.stringify(args.primaryLocale)}\n}\n`, raw: null }
+          warnings.push(
+            `${RANGE_JSON_REL} is new: commit it, or the pre-commit hook and the published site keep the ` +
+              `primary locale ${DEFAULT_PRIMARY_LOCALE}.`,
+          )
+        } else {
+          rangeWrite = { next: editRangeJson(record, args.primaryLocale), raw: record.raw }
+        }
+      }
+
       // ── A7 (home-page hero name), whenever --site-name is given: read byte-preserving (latin1)
       //   from the start (T4) — unlike config.mts, a home page is never shared with A9/rebrand, so
       //   there is no separate utf8 read to keep in step with. ──
       const homeWrites: Array<{ file: string; next: string; raw: string }> = []
       if (args.siteName !== undefined) {
+        // D25: said by name, or a range on the old layout with one locale's page would be renamed by half.
+        // `lstat`: whatever stands at that path, a dangling link too, is a page to move.
+        let legacyHome = false
+        try {
+          legacyHome = lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined
+        } catch {
+          // `platform/` may not be looked into: the first home page below says so.
+        }
+        if (legacyHome) {
+          return treeError(
+            `A7: ${LEGACY_HOME_REL} is outside the locale folders; move the range to the locale folders first ` +
+              `(README.en.md, "Moving to the locale folders")`,
+          )
+        }
         const newNameLiteral = utf8AsLatin1(JSON.stringify(args.siteName))
-        for (const file of PLATFORM_HOME_RELS) {
-          const raw = existsSync(abs(file)) ? readFileSync(abs(file)).toString('latin1') : null
-          if (raw === null) return treeError(`A7: ${file} is missing`)
+        for (const locale of LOCALES) {
+          const file = homeRel(locale)
+          let raw: string | null = null
+          try {
+            // `stat`, not `existsSync`, which calls a page it may not look at "missing" (D9).
+            const exists = statSync(abs(file), { throwIfNoEntry: false }) !== undefined
+            if (exists) raw = readFileSync(abs(file)).toString('latin1')
+          } catch (err) {
+            return treeError(`A7: ${file} could not be read (${(err as NodeJS.ErrnoException).code ?? 'unknown'})`)
+          }
+          if (raw === null) {
+            if (locale !== primary) continue // a translation's: there is nothing to rename
+            return treeError(`A7: ${file} is missing`)
+          }
           const lines = raw.split('\n')
           const candidates = findA7Candidates(lines)
           if (candidates.length !== 1) {
@@ -1494,6 +1706,19 @@ export function runForkInit(
         } // else: already byte-identical to the line that would be written — no write, no warning
       }
 
+      // ── A11 (`_redirects`, spec 0011 D11), whenever --primary-locale is given: the generator's text for
+      //   the new primary locale, asked for before `range.json` names it. ──
+      let redirectsRaw: string | null = null
+      let redirectsNext: string | null = null
+      if (args.primaryLocale !== undefined) {
+        try {
+          redirectsNext = utf8AsLatin1(redirectsFor!(root, args.primaryLocale))
+        } catch (err) {
+          return treeError(`A11: ${REDIRECTS_REL}: ${(err as Error).message}`)
+        }
+        if (existsSync(abs(REDIRECTS_REL))) redirectsRaw = readFileSync(abs(REDIRECTS_REL)).toString('latin1')
+      }
+
       // The config's final content: read byte-preserving (latin1) (T4) so a byte outside the A6/A9
       // lines — including one that is not valid UTF-8 on its own — round-trips unchanged; A9's own
       // edit (`applyA9Edit`, shared with rebrand mode) only ever touches pure-ASCII lines, so
@@ -1512,15 +1737,20 @@ export function runForkInit(
       }
 
       // ── write phase: the config (a subdirectory file) first, then the manifest (root) whose
-      //   write was deferred above, then both home pages and the short-link module (also
+      //   write was deferred above, then the home pages and the short-link module (also
       //   subdirectory files), then the doc anchors (root) — so a root-directory write failure can
       //   still be observed, in a test, to leave an already-written subdirectory file in place
-      //   (traceability.md, T55: "files already written stay"). ──
+      //   (traceability.md, T55: "files already written stay"). A10 and A11 come last of all, after
+      //   the deploy workflow below. ──
       if (cfgRawLatin1 !== null) applyEdit(CONFIG_REL, cfgNext!, cfgRawLatin1, 'latin1')
       for (const { file, next, raw } of homeWrites) applyEdit(file, next, raw, 'latin1')
       if (shortLinkNext !== null) applyEdit(SHORT_LINK_REL, shortLinkNext, shortLinkRaw!, 'latin1')
       applyEdit(PKG_REL, pkgNext, pkgRaw)
       for (const { file, next, raw } of docWrites) applyEdit(file, next, raw, 'latin1')
+      writePrimaryLocale = () => {
+        if (rangeWrite !== null) applyEdit(RANGE_JSON_REL, rangeWrite.next, rangeWrite.raw, 'latin1')
+        if (redirectsNext !== null) applyEdit(REDIRECTS_REL, redirectsNext, redirectsRaw, 'latin1')
+      }
     }
 
     // The tag-rule warning (traceability.md, "Tag-rule warning"): today's warning on installing
@@ -1650,6 +1880,8 @@ export function runForkInit(
       }
     }
 
+    writePrimaryLocale()
+
     // T26/AC-H5: without --host, when A9 ends this run in the upstream form and the workflow
     // exists (including one just installed this run) but does not derive SITE_BASE, warn naming
     // the workflow path, SITE_BASE, 404 and --host github-pages.
@@ -1660,6 +1892,8 @@ export function runForkInit(
       )
     }
   } catch (err) {
+    // A10's refusals: found before the first write.
+    if (err instanceof RangeJsonError) return treeError(err.message)
     // In anchor mode, a write failure partway is a tree error asking the teacher to run the same
     // command again (T6 then converges); in rebrand mode a write failure still propagates
     // unwrapped, as today.
@@ -1742,7 +1976,7 @@ function walkTextFiles(root: string, rel = ''): string[] {
 
 // ─── CLI entry ───────────────────────────────────────────────────────────────
 
-function main() {
+async function main() {
   let args: ForkInitArgs
   try {
     args = parseForkInitArgs(process.argv.slice(2))
@@ -1754,9 +1988,22 @@ function main() {
     throw err
   }
 
-  const result = runForkInit(args, { projectRoot: PROJECT_ROOT })
+  // Loaded only when it is needed (spec 0011, D11), so this file's static imports do not grow. create-wxl,
+  // in whose `dist/` the generator does not stand at this path, never runs `main` and never passes the flag.
+  let redirectsFor: RedirectsFor | undefined
+  if (args.primaryLocale !== undefined) {
+    try {
+      ;({ redirectsFor } = await import('./generate-redirects.ts'))
+    } catch (err) {
+      console.error(`✗ scripts/generate-redirects.ts could not be loaded: ${(err as Error).message}`)
+      process.exit(1)
+    }
+  }
+
+  const result = runForkInit(args, { projectRoot: PROJECT_ROOT, redirectsFor })
   if (result.exitCode !== 0) {
-    // A tree error: nothing was written, and no warning collected before it is printed.
+    // A tree error: nothing was written, unless the write phase itself failed partway (T55), and no
+    // warning collected before it is printed.
     console.error(`✗ ${result.message}`)
     process.exit(result.exitCode)
   }
@@ -1779,5 +2026,8 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
-  main()
+  main().catch((err: unknown) => {
+    console.error(err)
+    process.exit(1)
+  })
 }
