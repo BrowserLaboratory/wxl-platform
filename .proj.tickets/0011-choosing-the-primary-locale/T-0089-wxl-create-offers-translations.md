@@ -285,3 +285,9 @@ master 在 2026-12-27 把 T-0089 的事項列成表：D19（通過驗證後新�
 ### 2026-12-27 — 第 7 階段 security review
 
 讀的是 `8b06030`，報告在 `review/security-T-0089.md`。19 個候選，沒有一項達到報告門檻；屬實的低風險項目（SEC-1、SEC-2、SEC-4、SEC-5、N-1、N-2、SEC-18）已補強，都在刪除資料夾那一段與 mutation 腳本。補強之後沒有再請人審查。
+
+### 2026-12-27 — 第 8 階段暫停與使用者的決定
+
+`claude -p` 回報 `Failed to authenticate: OAuth session expired and could not be refreshed`，V6 還沒有任何有效的執行。以下由 master session 轉述，不是使用者直接在這個 session 說的。
+
+master 列出 A（使用者在終端機執行 `claude`、用 `/login` 重新登入，之後照計畫跑三次）與 B（改用這個 session 的 subagent 在拋棄式 clone 執行，偏離驗證計畫），並問「第 8 階段選 A，由你重新登入嗎？」；使用者 2026-12-27 回答：「選 A，我來登入」。
