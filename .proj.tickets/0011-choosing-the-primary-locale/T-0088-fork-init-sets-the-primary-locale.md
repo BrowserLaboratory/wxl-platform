@@ -48,9 +48,9 @@ V3, V4: throwaway clones after `pnpm install`, with the hook present; the locall
 
 ## Test plan (stage 5)
 
-Draft 2 (2026-12-27; it answers the challenger's 11 findings, Comments), against `a6307b5500dbbe5e7c80f3855087e914f03f91de`, from `spec.en.md` and
+Draft 3 (2026-12-27; it answers the challenger's 11 findings and the master session's list, Comments), against `a6307b5500dbbe5e7c80f3855087e914f03f91de`, from `spec.en.md` and
 `traceability.md` revision 4.8. **Not settled:** the master session has not reviewed it, and the user has
-not confirmed D6, D7, D8 (engine half), D9, D11, D22 and D25 nor answered Q1–Q4 (Comments). No test, product
+not confirmed D6, D7, D8 (engine half), D9, D11, D22 and D25 nor answered Q1–Q5 (Comments). No test, product
 code or skill text is written before that.
 
 Three blocks, each with its own table, cycles and mutations:
@@ -65,12 +65,12 @@ Three blocks, each with its own table, cycles and mutations:
 
 - Tests of A and B go into `tests/unit/scripts/fork-init.test.ts`, not a new file: CI's `fork-init-cross-os` names that file and runs it on Windows and macOS (`upstream-only-jobs.test.ts` and `upstream-config.test.mjs` pin the command), and `--rebrand` leaves it alone (`SELF_EXCLUDE`). Ranges run it too, so nothing here may hold only upstream.
 - Seams: 0004-S1, `parseForkInitArgs(argv)` and `runForkInit(args, { projectRoot, redirectsFor? })`, and the command line as the existing "S2" describe spawns it.
-- **PF** is a new fixture in the test file: `writeFixture` plus a challenge with both briefs, one with only the `zh-TW` brief, one with only the `en` brief, a `zh-TW` page and a folder of pages (old-address rules), and `platform/public/_redirects` holding **sentinel bytes** no generator writes. Every flagged case that has to finish uses PF or a named variant. `writeFixture` itself does not change: T6 runs every subset of its write items (2ⁿ), so `CONVERGENCE_X_CASES` does not gain the flag either; A19 has its own four states.
+- **PF** is a new fixture in the test file: `writeFixture` plus a challenge with both briefs, one with only the `zh-TW` brief, one with only the `en` brief, a `zh-TW` page and a folder of pages (old-address rules), and `platform/public/_redirects` holding **sentinel bytes** no generator writes; they hold neither the upstream slug nor a sensitive key. Every flagged case that has to finish uses PF or a named variant. `writeFixture` itself does not change: T6 runs every subset of its write items (2ⁿ), so `CONVERGENCE_X_CASES` does not gain the flag either; A19 has its own four states.
 - `redirectsFor` in S1 cases is the repository's real `scripts/generate-redirects.ts`, wrapped in a spy where a row counts calls. **Real text for `P`** is `generateRedirects(tree)` on a second tree with a `range.json` naming `P`; never a stored copy, never read back from the run.
-- **NW** ("nothing written"): a new `treeState(root)` that walks with `lstat`: path, kind, mode, modification time, bytes, or a link's target; empty folders included; an unreadable file is recorded as unreadable, not thrown. The existing `snapshotTree` sees neither links nor folders. Modes are restored before the second call.
+- **NW** ("nothing written"): a new `treeState(root)` that walks with `lstat`: path, kind, mode, modification time, bytes, or a link's target; empty folders included; an unreadable file is recorded as unreadable, not thrown; anything that is neither file, folder nor link is recorded by kind and never opened. The existing `snapshotTree` sees neither links nor folders. Modes are restored before the second call.
 - **Exact** means the whole message or file compared with a literal copied from `traceability.md`.
 - Temporary roots are `realpathSync`ed. Link cases use `junction` for folders and are skipped on Windows for files; mode cases are skipped on Windows and as root. A failing write is injected by a **folder** at `<file>.fork-init-tmp`, which `writeAnchorFile` cannot unlink: it works on every system and as root (measured), so no error code is asserted.
-- The spawned command line uses a copy: the existing CLI fixture plus the generator's real modules (`scripts/generate-redirects.ts`, `scripts/challenge-numbers.ts`, `.vitepress/{locales,primary-locale,source-layout,layout-error}.ts`, and the real `.vitepress/challenge/shortLink.ts` in place of the one-line stub). Nothing uses the network in any phase.
+- The spawned command line uses a copy: the existing CLI fixture plus the generator's real modules (`scripts/generate-redirects.ts`, `scripts/challenge-numbers.ts`, `.vitepress/{locales,primary-locale,source-layout,layout-error}.ts`, and the real `.vitepress/challenge/shortLink.ts` in place of the one-line stub). It is always started as `process.execPath` with `--experimental-strip-types`, or with `node_modules/tsx/dist/cli.mjs` (`tsx/cli`), never through `node_modules/.bin`, which on Windows is a `.cmd` that `spawn` refuses without a shell. "Stderr" means what `filterExperimentalWarnings` leaves of it: Node 22, which CI runs too, prints a warning first. Nothing uses the network in any phase.
 - **Red**: **first** fails on the code as the rows before it left it; **guard** already passes then, and the named mutation shows that it can fail. Before cycle 1 every flagged row fails with `unknown flag`; that is not counted as its red.
 
 ### Block A: the flag, `range.json` and `_redirects`
@@ -79,30 +79,30 @@ Three blocks, each with its own table, cycles and mutations:
 |---|---|---|---|---|---|
 | A1 | 1 | **F14**, the engine's copy | the engine's exported `LOCALES` and `DEFAULT_PRIMARY_LOCALE` equal those of `.vitepress/locales.ts`, order included (AC-4; create-wxl's half is T-0087's) | — | first: no such exports. Then MA1, MA2 |
 | A2 | 1 | **F1**: listed values | `args.primaryLocale` is the value; without the flag it is `undefined` (AC-7) | `en`, `zh-TW`; the `=` form | first: unknown flag |
-| A3 | 1 | **F2**: anything else | `ForkInitArgError`, exact: `--primary-locale must be one of: en, zh-TW, got: <JSON.stringify(value)>` | `fr`, `EN`, `zh-tw`, `zh`, `" en"`, `"en "`, `--primary-locale=` | first: unknown flag. Then MA3–MA5 |
+| A3 | 1 | **F2**: anything else | `ForkInitArgError`, exact: `--primary-locale must be one of: en, zh-TW, got: <JSON.stringify(value)>` | `fr`, `EN`, `zh-tw`, `zh`, `" en"`, `"en "`, `--primary-locale=`; a value with `"`, `\` and ESC, which must come out escaped. The list in the message is also compared with the engine's `LOCALES.join(', ')`: with today's two locales a second hard-coded list passes that too, so stage 6 reads that there is none | first: unknown flag. Then MA3–MA5, MA43 |
 | A4 | 1 | **F3**: shape | the two existing texts, exact | twice; last argument; followed by a flag | first: unknown flag |
 | A5 | 1 | **F4**: with `--rebrand` | exact: `--rebrand cannot be combined with ` and the given flags in the order `--host`, `--origin`, `--site-name`, `--primary-locale` | all 15 non-empty subsets of the four (the existing test's 7 become 15, exact); `--primary-locale fr` gives the same error | first. Then MA6 |
 | A6 | 1 | **F5**: validated last | the `--site-name` error when both are wrong; one more entry in the "T49" list | — | first. Then MA7 |
 | A7 | 2 | **F6**: no `range.json` | the three-line form, whole file; in `changedFiles`; the warning, exact, once (AC-8) | both values | first |
-| A8 | 2 | **F7**: the edit table | whole file equals the literal; parsing it gives the old object with the key set | the 25 shapes under "Edit cases" | first. Then MA8–MA14 |
-| A9 | 2 | **F8**: the key has another value | the value alone becomes the flag's | `"zh-TW"`, `5`, `null`, `"fr"`, an array holding `"]}"`, an object over several lines; the key first, middle and last | first. Then MA9 |
-| A10 | 2 | **F9**: already equal | bytes and modification time unchanged; not listed; no warning | plain; `\u` escapes; repeated with the last one equal; `_redirects` stale at the same time, which is still regenerated from cycle 3 on | guard: MA15, MA37 |
-| A11 | 2 | **F10**: A10's tree errors | exact text; exit 1; NW; the message holds nothing of the file (a sentinel stands in each unparsable one) | folder; link to a valid file; dangling link; BOM; empty; `{`; a trailing comma; a comment; UTF-16; `[]`, `5`, `null`, `"x"`. And, if Q4 is answered so, an object nested 20,000 deep → `could not be edited` | first. Then MA16–MA19 |
-| A12 | 2 | **F11**: without the flag | `range.json` and `_redirects` keep bytes and modification time, in both modes; `redirectsFor` is never called (**L12**, second half) | a valid file; an unusable one; none, and none is created | guard: MA20, MA32 |
-| A13 | 3 | **L10**: `_redirects` follows | equals the real text for the new `P`; listed only when its bytes change (AC-9) | `en`, then `zh-TW` on the same tree; no `_redirects`; no `platform/public/`; already right; a challenge without a brief in the new `P` (exit 0); a git repository in which a numbered challenge is untracked | first. Then MA22, MA24, MA25, MA40 |
+| A8 | 2 | **F7**: the edit table | whole file equals the literal; parsing it gives the old object with the key set; `range.json` in `changedFiles`; no warning names `range.json` | the shapes under "Edit cases"; **no such key and `--primary-locale zh-TW`**, on a record with only `upstream` and on `{}`: the key is added although `zh-TW` is the default | first. Then MA8–MA14, MA37, MA41, MA47 |
+| A9 | 2 | **F8**: the key has another value | the value alone becomes the flag's; no warning names `range.json`, and in the sentinel case neither `message` nor `warnings` holds the sentinel (TB3) | a sentinel string, `"zh-TW"`, `5`, `null`, `"fr"`, an array holding `"]}"`, an object over several lines; the key first, middle and last | first. Then MA9, MA37, MA42 |
+| A10 | 2 | **F9**: already equal | bytes and modification time unchanged; not listed; no warning | plain; the **value** written with a `\u` escape; the **key** written with one; repeated with the last one equal | guard: MA15, MA45. MA37 on the warning |
+| A11 | 2 | **F10**: A10's tree errors | exact text; exit 1; NW; the message holds nothing of the file (a sentinel stands in each unparsable one) | folder; link to a valid file; dangling link; a FIFO (POSIX only; through the command line with a time limit, because a wrong `readFileSync` never returns); BOM; empty; `{`; a trailing comma; a comment; UTF-16; `[]`, `5`, `null`, `"x"`. And, if Q4 is answered so, an object nested 20,000 deep → `could not be edited` | first. Then MA16–MA19, MA46 |
+| A12 | 2 | **F11**: without the flag | `range.json` keeps bytes and modification time, in both modes; in anchor mode so does `_redirects` (`--rebrand` may rewrite any text file, so nothing is claimed there); `redirectsFor` is never called, in either mode (**L12**, second half) | a valid file; an unusable one; none, and none is created | guard: MA20, MA32 |
+| A13 | 3 | **L10**: `_redirects` follows | equals the real text for the new `P`; listed only when its bytes change (AC-9) | `en`, then `zh-TW` on the same tree; no `_redirects`; no `platform/public/`; already right; stale while `range.json` already names the new `P`; a challenge without a brief in the new `P` (exit 0). The untracked challenge is A22's | first. Then MA24, MA25 |
 | A14 | 3 | **L11**: the generator refuses | exact: `A11: platform/public/_redirects: ` and the message `redirectsFor` throws for that tree; exit 1; NW, `range.json` included | no home page for the new `P` (without `--site-name`); a page outside the locale folders; `platform/index.md`; a duplicate number; a challenge without a number; each with `range.json` absent and with it naming the other locale | first. Then MA21, MA23 |
 | A15 | 3 | **L13**, fork:init's case | A11 with D24's texts, exact; NW; the link's target unchanged | `_redirects` a link to a file, a dangling link, a folder; `platform/public` a link to a folder and a dangling link | guard (A14's code): MA23, MA36 |
 | A16 | 3 | **L12**, first half: no `redirectsFor` | throws an `Error` whose message names `redirectsFor`; NW | on a good tree | first. Then MA31 |
-| A17 | 4 | The order of the checks | the earlier error is reported: A9 before A10, A6 before A10, A10 before A8, A8 before A11; NW | a tree with both faults for each pair. A7's pairs are B9's | guard: MA26 |
-| A18 | 4 | **F12**: `--dry-run` | the same `changedFiles`, warnings and errors as a real run on a twin tree; NW | create, edit, no change; every input of A11, two of A14, one of A15. The existing `runRealAndDry` helper gains `redirectsFor` | guard: MA27 |
-| A19 | 4 | **F13**: rerun | the second run lists nothing and leaves bytes and modification times; the four states (`range.json` done or not × `_redirects` done or not) reach the same tree | both values | guard: MA15, MA24 |
+| A17 | 4 | The order of the checks | the earlier error is reported: A9 before A10, A6 before A10, A10 before A8, A8 before A11, A1 before A10, the template before A10; NW | a tree with both faults for each pair; the template needs `--host github-pages`. A7's pairs are B9's | guard: MA26, MA48, MA49 |
+| A18 | 4 | **F12**: `--dry-run` | the same `changedFiles`, warnings and errors as a real run on a twin tree; NW by `treeState`, not by the helper's own `snapshotTree`, which sees no folders | create, edit, no change; no `platform/public/`; every input of A11, two of A14, one of A15. The existing `runRealAndDry` helper gains `redirectsFor` and `treeState` | guard: MA27, MA44 |
+| A19 | 4 | **F13**: rerun | the second run lists nothing and leaves bytes and modification times; the four states (`range.json` done or not × `_redirects` done or not) reach the same tree | both values | guard: MA24, MA45 |
 | A20 | 4 | **F15**: a write fails | message begins `failed to write range.json (` and ends `; run the same command again`; the workflow is already there, `_redirects` still the sentinel; then the same for `platform/public/_redirects`, with `range.json` already new; a rerun reaches the end state | `--host github-pages`, `--host cloudflare-pages` (the workflow is already removed) and no `--host` | first where the writes stand too early, else guard: MA28–MA30, MA38 |
 | A21 | 4 | 0004 T3 as amended: nothing else changes | every path outside A1–A5, the workflow, `range.json` and `_redirects` is as before; no `.fork-init-tmp` is left | on PF plus the extra files of the existing "untouched files" fixture | guard: MA8 does not reach it; it falls when the engine writes any other path (MA39) |
-| A22 | 5 | **The command line** with the flag | exit 0; stdout equals what the S1 run on a twin composes; `range.json` and `_redirects` right; stderr empty | `--experimental-strip-types`, and `tsx`, which `pnpm fork:init` uses | first: `runForkInit` throws for want of `redirectsFor` |
+| A22 | 5 | **The command line** with the flag | exit 0; stdout equals what the S1 run on a twin composes; `range.json` names the flag's locale and `_redirects` equals the real text for it; stderr empty | `range.json` names **the other** locale before the run; a git repository in which a numbered challenge is untracked: its rules are in the file. Only this row sees which function the command line hands over. Both under `--experimental-strip-types` and under `tsx`, which `pnpm fork:init` uses | first: `runForkInit` throws for want of `redirectsFor`. Then MA22, MA40 |
 | A23 | 5 | **F16**: the generator loaded only with the flag, and failing to load | with the flag, in a copy without `scripts/challenge-numbers.ts`: stderr begins `✗ scripts/generate-redirects.ts could not be loaded: `, exit 1, empty stdout, NW; the same copy without the flag: exit 0; with an unlisted value: the argument error | — | first. Then MA33, MA34 |
 | A24 | 5 | The engine is still one file | existing tests: `create-wxl/test/publish.test.mjs` "writes source.json, an importable fork-init.mjs …" (it imports the stripped engine where no other module stands) and T-0087's rows 29, 30 in `engine-apply` and `signals` | `pnpm --dir create-wxl test` | guard: MA33 and MA35 (MA35 measured red), T-0087's MW31, MW32 |
 
-24 rows. **Edit cases** of A8, before → after `--primary-locale en`, each one literal pair (all 25 run on the prototype): create-wxl's own record without the key; pretty two spaces; four spaces without a final newline; tabs; CRLF; one line; `{}` with and without a final newline; `{\r\n}`; `{}` followed by CRLF; a blank line before the last key; commas at the start of lines; a lone CR as line break (treated as "shares its line"); the key first; a nested `primaryLocale` in another member only; the key repeated; the key written with `\u` escapes; `__proto__` with a `primaryLocale` inside; a string that holds `"primaryLocale":`; a string ending in an escaped backslash; non-ASCII; the bytes `FF C3` inside a string; numbers whose spelling JSON.stringify would change (`1.0`, `1e3`); white space around the object; a last member that is an object over several lines; an array as last member.
+24 rows. **Edit cases** of A8, before → after `--primary-locale en`, each one literal pair (all run on the prototype). **Decoys hold the flag's own value**, `"en"`, so that a wrong "already equal" shows: nested `{"a":{"primaryLocale":"en"}}`; `{"__proto__":{"primaryLocale":"en"}}`; repeated, first `"en"`, last `"fr"`; a string `"\"primaryLocale\": \"en\""` after the real key, whose value is `"fr"`. The shapes: create-wxl's own record without the key; pretty two spaces; four spaces without a final newline; tabs; CRLF; one line; `{}` with and without a final newline; `{\r\n}`; `{}` followed by CRLF; a blank line before the last key; commas at the start of lines; a lone CR as line break (treated as "shares its line"); the key first; a nested `primaryLocale` in another member only; the key repeated; the key written with `\u` escapes; `__proto__` with a `primaryLocale` inside; a string that holds `"primaryLocale":`; a string ending in an escaped backslash; non-ASCII; the bytes `FF C3` inside a string; numbers whose spelling JSON.stringify would change (`1.0`, `1e3`); white space around the object; a last member that is an object over several lines; an array as last member.
 
 | Id | Mutation | Must turn red |
 |---|---|---|
@@ -120,14 +120,14 @@ Three blocks, each with its own table, cycles and mutations:
 | MA12 | the file decoded as UTF-8 | A8 `FF C3` |
 | MA13 | the line break always LF | A8 CRLF, `{\r\n}` |
 | MA14 | the indentation always two spaces | A8 tabs, four spaces |
-| MA15 | the value rewritten although it is equal | A10 `\u`, A19 |
+| MA15 | the value rewritten although it is equal | A10, the escaped value only: elsewhere the bytes come out the same |
 | MA16 | absence decided by `existsSync` | A11 dangling link |
 | MA17 | `stat` instead of `lstat` | A11 link to a valid file |
 | MA18 | a BOM stripped before parsing | A11 |
 | MA19 | the parser's message appended | A11, exact text and sentinel |
 | MA20 | the default written when the flag is not given | A12 |
 | MA21 | `range.json` written before `redirectsFor` is called | A14 |
-| MA22 | `generateRedirects(root)`, which reads the old record, instead of `redirectsFor` | A13; A14's layout cases |
+| MA22 | the command line hands over `generateRedirects`, which reads the old record | A22 |
 | MA23 | a refusal swallowed, the old `_redirects` kept | A14, A15 |
 | MA24 | `_redirects` always written or listed | A13 already right, A19 |
 | MA25 | nothing done when `platform/public/` is missing | A13 |
@@ -142,12 +142,21 @@ Three blocks, each with its own table, cycles and mutations:
 | MA34 | the failing import not caught | A23 |
 | MA35 | the locale list imported statically from the site | A24 |
 | MA36 | D24's refusal removed from the generator | A15 |
-| MA37 | the warning printed whenever the flag is given | A9, A10 |
+| MA37 | the warning printed whenever the flag is given, or whenever the file is edited | A8, A9; the first also A10 |
 | MA38 | the two last writes left out under `--host cloudflare-pages` | A20 |
 | MA39 | the home pages rewritten without `--site-name` | A21 |
-| MA40 | challenges that git does not track left out, as the hook does | A13, the git case |
+| MA40 | challenges that git does not track left out, as the hook does | A22, the git case |
+| MA41 | a missing key taken as the default `zh-TW` before comparing | A8, no key with `--primary-locale zh-TW` |
+| MA42 | a warning that names the old value, as A8's (T81) does | A9 |
+| MA43 | the refused value printed as `"${value}"` | A3, the value with `"` and ESC |
+| MA44 | the folder made before `dryRun` is looked at | A18, no `platform/public/` |
+| MA45 | the file written although its bytes are equal | A10, A19 |
+| MA46 | "not a regular file" tested as folder or link | A11 FIFO |
+| MA47 | any `primaryLocale … en` in the text taken as already equal | A8's decoys |
+| MA48 | A10 before the deploy template | A17 |
+| MA49 | A10 before A1 | A17 |
 
-40 mutations. Cycles of A:
+49 mutations. Cycles of A:
 
 | Cycle | Rows | Code it ends with |
 |---|---|---|
@@ -163,17 +172,17 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 
 | # | Cycle | Row: test intent | Acceptance criterion (input → observed) | Boundary conditions | Red |
 |---|---|---|---|---|---|
-| B1 | 1 | **H1**: both home pages there | both carry the name; both listed (AC-10) | `P` by flag, by record (`en`, `zh-TW`), by default (no `range.json`; one with only `upstream`) | guard: MB1 |
-| B2 | 1 | **H2**: `P = en`, no `zh-TW` home page | exit 0; the `en` page rewritten; neither `message` nor `warnings` contains `platform/zh-TW`; the page is not created | by record, through the command line (**0010 U145 rewritten**; `range.json` unchanged); by flag; the whole folder gone, or only the page | first: `A7: platform/zh-TW/index.md is missing`. Then MB4, MB5 |
-| B3 | 1 | **H3**: `P = zh-TW`, no `en` home page | as B2, the other way round | by default, through the command line (**0010 U152 rewritten**); by record; the whole folder gone | first. Then MB3 |
-| B4 | 1 | **H4**: `P`'s own home page missing | exact: `A7: platform/<P>/index.md is missing`; NW; with the flag A7, not A11 | each `P` by flag, record and default, with the other page there and without it; **the flag against the record**: the record says `zh-TW` and the flag `en`, and the reverse, where the old `P`'s page may be missing | first for `P = zh-TW` with both missing (today `en` is named) and for the flagged cases; else guard: MB2, MB12 |
+| B1 | 1 | **H1**: both home pages there | both carry the name; both listed (AC-10) | `P` by flag, by record (`en`, `zh-TW`), by default (no `range.json`; one with only `upstream`). The records are create-wxl's whole file, `upstream` first | guard: MB1 |
+| B2 | 1 | **H2**: `P = en`, no `zh-TW` home page | exit 0; the `en` page rewritten; neither `message` nor `warnings` contains `platform/zh-TW`; the page is not created | by record, through the command line (**0010 U145 rewritten**; `range.json` unchanged); by flag; the whole folder gone, only the page, or the page a dangling link; the dry run agrees (`runRealAndDry`) | first: `A7: platform/zh-TW/index.md is missing`. Then MB4, MB5, MB20, MB21 |
+| B3 | 1 | **H3**: `P = zh-TW`, no `en` home page | as B2, the other way round | by default, through the command line (**0010 U152 rewritten**); by record; the whole folder gone. **The record is read as JSON**: `{"upstream":{"primaryLocale":"en"}}` gives the default, and of a repeated key (`"en"`, then `"zh-TW"`) the last counts | first. Then MB3, MB22 |
+| B4 | 1 | **H4**: `P`'s own home page missing | exact: `A7: platform/<P>/index.md is missing`; NW; with the flag A7, not A11 | each `P` by flag, record and default, with the other page there and without it; **the flag against the record**: the record says `zh-TW` and the flag `en`, and the reverse, where the old `P`'s page may be missing; `P`'s page a dangling link, which is "missing" | first for `P = zh-TW` with both missing (today `en` is named) and for the flagged cases; else guard: MB2, MB12, MB21 |
 | B5 | 1 | **H5**: a translation's page without a usable name | A7's existing error naming that page; NW | the existing `A7_CASES` on both pages (all but "does not exist"), and three of them with `P = en` | guard: MB6 |
-| B6 | 2 | **H6**, D25: `platform/index.md` exists | exact text; NW | alone; with the `zh-TW` page; with both; `P = en` by record; `platform/index.md` a dangling link. **0010 U114's two cases rewritten** with the new text | first. Then MB7, MB14 |
-| B7 | 3 | **H7**: no flag, an unusable `range.json` | A10's exact text; NW; the value is not printed | A11's inputs, and the fourth case of A10's table: `5`, `null`, `"fr"`, `"EN"`, `[]`, `{}` as value; `{"__proto__":{"primaryLocale":"fr"}}` is usable, `P` the default | first. Then MB9, MB10 |
+| B6 | 2 | **H6**, D25: `platform/index.md` exists | exact text; NW | alone; with the `zh-TW` page; with both; `P = en` by record; `platform/index.md` a dangling link; the dry run agrees. **0010 U114's two cases rewritten** with the new text | first. Then MB7, MB14, MB20 |
+| B7 | 3 | **H7**: no flag, an unusable `range.json` | A10's exact text; NW; the value is not printed | A11's inputs, and the fourth case of A10's table: `5`, `null`, `"fr"`, `"EN"`, `[]`, `{}` as value; `{"__proto__":{"primaryLocale":"fr"}}` is usable, `P` the default; the dry run agrees | first. Then MB9, MB10, MB20 |
 | B8 | 3 | **H8**: neither flag nor `--site-name` | the same unusable files, and an old-layout tree: exit 0, the file untouched | B7's inputs | guard: MB8, MB11 |
-| B9 | 3 | The order | A6 before A10; A10 before D25; D25 before "is missing"; D25 before A8; with the flag, D25 and not A11 | a tree with both faults for each pair | first for A10 before D25; else guard: MB12 |
-| B10 | 4 | `--site-name` and the flag in one run | name in every page there, `range.json`, `_redirects` for the new `P`, all listed once; the dry run agrees; a second run changes nothing | PF; PF without the old `P`'s home page | guard: MB2 |
-| B11 | 4 | **"Exists" is not guessed**: this row, MB13 and Reading 1 hold only if Q3 is answered "stop" | a home page whose folder cannot be searched stops the run with the file system's error, NW; it is neither skipped nor called missing | the translation's folder, and `P`'s, mode 0000 | first: today `existsSync` says "missing"; the plain D9 code would skip it and rename half (measured). Then MB13 |
+| B9 | 3 | The order | A6 before A10; A10 before D25; D25 before "is missing"; D25 before A8; with the flag, D25 and not A11; **A10 before A7 with the flag too** | a tree with both faults for each pair | first for A10 before D25; else guard: MB12, MB16–MB19 |
+| B10 | 4 | `--site-name` and the flag in one run | name in every page there, `range.json`, `_redirects` for the new `P`, all listed once; the dry run agrees; a second run changes nothing | no `range.json`; one that names **the other** locale, with and without the old `P`'s home page; **a recorded value that is not listed** (`"fr"`, `"EN"`, `5`, `null`): exit 0 and repaired, because A10's fourth case is only for `--site-name` without the flag | guard: MB2, MB15 |
+| B11 | 4 | **A home page that is there and cannot be read**: this row, MB13 and Reading 1 hold only if Q3 is answered as recommended | exit 1, exact: `A7: <path> could not be read (<code>)`; NW; neither skipped nor called missing | the translation's page and `P`'s: a folder of mode 0000 (`EACCES`), and a folder at the page's own path (`EISDIR`; the code is not asserted, since Windows gives another) | first: today a closed folder is "missing" and a folder at the path ends in Node's own error (measured); the plain D9 code would skip the first and rename half. Then MB13 |
 
 11 rows.
 
@@ -193,8 +202,16 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 | MB12 | A11 before A7 | B4, B9 |
 | MB13 | `existsSync` for the home pages | B11 |
 | MB14 | `existsSync` for `platform/index.md` | B6 dangling link |
+| MB15 | A10's fourth case applied whenever `--site-name` is given | B10 |
+| MB16 | A10 before A6 | B9 |
+| MB17 | D25 after "is missing" | B9; B6 alone |
+| MB18 | D25 after A8 | B9 |
+| MB19 | with the flag, A7 before A10 | B9 |
+| MB20 | in a dry run only: no D25, no A10, or both home pages required | B6; B7; B2 |
+| MB21 | `lstat` for the home pages, then a read of the link's missing target | B2, B4, the dangling links |
+| MB22 | the record read with a regular expression, or the first of repeated keys | B3 |
 
-14 mutations. Cycles of B:
+22 mutations. Cycles of B:
 
 | Cycle | Rows | Code it ends with |
 |---|---|---|
@@ -205,25 +222,25 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 
 ### Block C: documents and skill (a verification plan)
 
-`checks` is [`review/checks-T-0088.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0088.py): at `a6307b5` D1–D14 fail and G1–G4 pass (run). It sees words; **Read** says what the stage 6 reviewer judges.
+`checks` is [`review/checks-T-0088.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0088.py): at `a6307b5` D1–D16 fail and G1–G8 pass (run). It joins a hard-wrapped paragraph to one line first. It sees words; **Read** says what the stage 6 reviewer judges.
 
 | # | Cycle | Requirement | How it is checked | Red now |
 |---|---|---|---|---|
-| C1 | 1 | **K5**, D22: the pinned sentence | `upstream-config.test.mjs` "U9 (T-0019)" pins the new sentence, changed before the skill files; checks D12 | the test, once its string is changed; D12 |
-| C2 | 1 | **K5**: the flag in the skill | checks D11 (parameters, the `--rebrand` refusal, Step 3), G4. **Read**: passed only when the user chose a locale; both places that list what `--rebrand` refuses have it; the values are `en` and `zh-TW`; `range.json` and `_redirects` are committed together; the paragraph around the pinned sentence is still true of `upstream` | D11 |
+| C1 | 1 | **K5**, D22: the pinned sentence | `upstream-config.test.mjs` "U9 (T-0019)" pins the new sentence and, as U10 does, `not.toContain` the old one; it changes before the skill files; checks D12, which looks for both too | the test, once its string is changed; D12 |
+| C2 | 1 | **K5**: the flag in the skill | checks D11 (the parameters; **each** sentence that lists what `--rebrand` refuses, lines 39 and 47; Step 3), G4, G7. **Read**: passed only when the user chose a locale; the question on the primary locale is answered with a locale code, never a digit, whatever Q1 says, so PAT1 on the lines this ticket adds prints nothing; `range.json` and `_redirects` are committed together; the paragraph around the pinned sentence is still true of `upstream` | D11 |
 | C3 | 1 | **K6**, this ticket's part | `python3 scripts/verify-project.py` exits 0 | guard |
-| C4 | 2 | **C9**: the engine's header and comments | checks D13, D14. **Read**: usage; the anchor list names A10 and A11 "only with the flag"; the start of the anchor branch; the comments on `treeError` (now `runForkInit` throws too), on what `--rebrand` refuses, on `--site-name` "validated last", on `RANGE_JSON_REL` and on the write phase; the two sentences the test pins stay | D13, D14 |
-| C5 | 3 | **C2**, "The setup record and the primary locale" | checks D1–D5, G2. **Read**: a new range by `npm create wxl`, an existing one by `fork:init --primary-locale`; the file holds only the key it was given; only `P`'s home page is needed and every page that exists is renamed; the link sentence | D1–D5 |
+| C4 | 2 | **C9**: the engine's header and comments | checks D13, D14, G6. **Read**: usage; the anchor list names A10 and A11 "only with the flag"; the start of the anchor branch; the comments on `treeError` (now `runForkInit` throws too), on what `--rebrand` refuses, on `--site-name` "validated last", on `RANGE_JSON_REL` and on the write phase; the two sentences the test pins stay | D13, D14 |
+| C5 | 3 | **C2**, "The setup record and the primary locale" | checks D1–D5, G2. **Read**: a new range by `npm create wxl`, an existing one by `fork:init --primary-locale`; an absent file is created with only that key, and in an existing one only that key changes, so `upstream` stays; only `P`'s home page is needed and every page that exists is renamed (「兩份首頁都在時，兩份都改名」 is allowed: D4 refuses only the old claims); the link sentence | D1–D5 |
 | C6 | 3 | **C3**, "Changing the primary locale later" | checks D2, D6, D7. **Read**: first the briefs, with `create:translation`, **while the old primary locale is recorded**; then `fork:init` with the original arguments and the flag, after a `--dry-run`; then commit `range.json` with `_redirects`; the four costs are unchanged; it does not say that `fork:init` refuses a missing brief (it succeeds; the hook refuses the commit: Comments) | D2, D6, D7 |
-| C7 | 3 | **C4**, the fork section and the command table | checks D8, D9, G1. **Read**: "keeps no state" stays true: without the flag `range.json` is not touched | D8, D9 |
+| C7 | 3 | **C4**, the fork section and the command table | checks D8 (the refusal sentence itself), D9, G1. **Read**: "keeps no state" stays true: without the flag `range.json` is not touched | D8, D9 |
 | C8 | 3 | **C11**, step 7 | checks D10, G3. **Read**: it is another way, not the only one: a range that has to be moved has run no `fork:init` of this version until step 1 is done | D10 |
-| C9 | 3 | **C12**, this ticket's part | **Read**: no sentence on `pnpm fork:init` asks for a create-wxl release, because it runs from the range's own `scripts/`; the existing sentences on create-wxl keep theirs. ``grep -c '4\.0\.0 之後' README.md`` and ``grep -c 'release after 4\.0\.0' README.en.md`` do not fall | guard |
+| C9 | 3 | **C12**, this ticket's part | **Read**: no sentence on `pnpm fork:init` asks for a create-wxl release, because it runs from the range's own `scripts/`; the existing sentences on create-wxl keep theirs. Check G5: 5 lines in each README today, and no fewer after | guard |
 | C10 | 3 | The two READMEs say the same | **Read** the changed paragraphs side by side; neither `npm create wxl` section changes; no `"upstream":` anywhere (U5) | guard |
-| C11 | 4 | **C6**, `GLOSSARY.md` | `grep -c '主語系由老師自己記進去' GLOSSARY.md` prints 0 (now 1); `pnpm vitest run tests/unit/site/glossary.test.ts` and `upstream-config`'s U10 (pinned sentences). **Read**: 設定紀錄 says who writes what, fork:init only the primary locale; 上游 says that a fork may have a record without its upstream version; no digit, backtick or file name in a definition; 翻譯骨架, which T-0086 added, stays where it is, after 說明頁, and is not added again (the spec's "new entry" is done) | the `grep` |
-| C12 | 4 | **C7**, OQ-020 | ``awk '/^## OQ-020/{p=1} /^## OQ-021/{p=0} p' .proj.specs/OPEN-QUESTIONS.md \| grep -c 'epic 0011'`` prints at least 1 (now 0); `upstream-config`'s OQ-020 tests. **Read**: an update is added, the status stays `open`, the older updates are not rewritten | the command |
-| C13 | 5 | **C10**, prose audit | `python3 scripts/prose-audit/run.py README.md --out <scratchpad>` → `verdict: PASS`. With `--surface` for `GLOSSARY.md` and each `SKILL.md`: **1 and 2 blocking findings today**, all of the rule `placeholder_grep` (待補; 未完成) in lines this ticket does not change. They are outside CI's surface; the criterion is no new blocking finding | guard |
+| C11 | 4 | **C6**, `GLOSSARY.md` | check D15; `pnpm vitest run tests/unit/site/glossary.test.ts` and `upstream-config`'s U10 (pinned sentences). **Read**: 設定紀錄 says who writes what, fork:init only the primary locale; 上游 says that a fork may have a record without its upstream version; no digit, backtick or file name in a definition; an `_Avoid_: 【已為假的舊說法】` line says that teachers no longer have to record it by hand, because 4.0.0 was released with that sentence, as the entry already does for 「平台在建置時不讀它」 (D15 leaves avoid lines out); 翻譯骨架, which T-0086 added, stays where it is, after 說明頁, and is not added again (the spec's "new entry" is done) | D15 |
+| C12 | 4 | **C7**, OQ-020 | checks D16, G8; `upstream-config`'s OQ-020 tests. **Read**, one by one: fork:init **and** create-wxl write `primaryLocale`; 0005 R2 is amended by this spec; every other setting stays open; the older updates are not rewritten | D16 |
+| C13 | 5 | **C10**, prose audit | `python3 scripts/prose-audit/run.py README.md --out <scratchpad>` → `verdict: PASS`. With `--surface` for `GLOSSARY.md` and each `SKILL.md`: **1 and 2 blocking findings today**, all of the rule `placeholder_grep` (待補; 未完成). They are outside CI's surface. One of the skill's two is on line 89, the paragraph that holds the pinned sentence: its 「未完成」 stays as it is. The criterion is that no file's count rises: 0, 1, 2 and 2 | guard |
 | C14 | 5 | D23 and Files | `git diff --name-only origin/main...HEAD` lists nothing under `platform/`, `create-wxl/src/`, and no other script | guard |
-| C15 | 5 | What reads these documents | root: `glossary`, `sentence-map` (Z1, Z2 in `README.md` and both skill files), `toolchain-parity`, `upstream-guard`; create-wxl: `upstream-config`, `release-docs`; then both whole suites once ("Existing tests") | guard |
+| C15 | 5 | What reads these documents | root: `glossary`, `sentence-map` (Z1, Z2 in `README.md` and both skill files; E1, E2 in `README.en.md`), `toolchain-parity`, `upstream-guard`; create-wxl: `upstream-config`, `release-docs`; then both whole suites once ("Existing tests") | guard |
 | C16 | 1 | The skill's numbered menu, **only if Q1 is answered yes** | PAT1 on both files prints nothing (now two lines each, 34 and 35); **Read**: the answers are `A` or `B`, any other reply is asked again | PAT1 |
 
 16 rows. Mutations, on copies of the final texts:
@@ -232,14 +249,18 @@ All with `--site-name X` unless the row says otherwise. `P` "by flag" uses PF an
 |---|---|---|
 | MC1 | one skill tree edited | G4, C1's test |
 | MC2 | the old pinned sentence kept | C1's test, D12 |
-| MC3 | one "both home pages" left at the end of the fork section | D4 |
-| MC4 | the flag missing from the refusal in the skill | D11 |
+| MC3 | the last sentence on 「兩個首頁的靶場名稱」 left as it is | D4 |
+| MC4 | the flag in the skill's parameters, both refusal sentences left as they are | D11 |
 | MC5 | step 7 left as it is | D10 |
 | MC6 | MEANING: `create:translation` after the change | **nothing**: C6's reading |
 | MC7 | MEANING: the skill always passes the flag | **nothing**: C2's reading |
 | MC8 | MEANING: `fork:init` said to refuse a missing brief | **nothing**: C6's reading |
+| MC9 | one of the skill's two refusal sentences left as it is | D11 |
+| MC10 | the old `range.json` sentence left beside the new one | D12, C1's test |
+| MC11 | the locales offered under numbers | G7, PAT1 |
+| MC12 | OQ-020's update without "every other setting stays open" | D16 |
 
-8 mutations. Cycles of C: 1 the skill (C1–C3, C16), 2 the header (C4), 3 the READMEs (C5–C10), 4 the glossary and OQ-020 (C11, C12), 5 the whole (C13–C15).
+12 mutations; MC1–MC5 and MC9–MC12 were tried on synthetic edits of the documents (caught as stated, and a complete synthetic edit passes). Cycles of C: 1 the skill (C1–C3, C16), 2 the header (C4), 3 the READMEs (C5–C10), 4 the glossary and OQ-020 (C11, C12), 5 the whole (C13–C15).
 
 ### Existing tests
 
@@ -259,17 +280,17 @@ Changed without turning red: the `--rebrand` subsets (A5), the "T49" list (A6), 
 
 ### Readings of the spec
 
-1. **"Exists"** for a home page is `stat` without an error: a dangling link and a missing folder are "does not exist"; no permission is an error, not an answer (Q3). For `platform/index.md` and `range.json` it is `lstat`.
+1. **"Exists"** for a home page is what `stat` finds: a dangling link and a missing folder are "does not exist"; a page that is there and cannot be read, for want of permission or because a folder stands at its path, is an error, not an answer (Q3). For `platform/index.md` and `range.json` it is `lstat`.
 2. **"First on its own line"**: only LF or CRLF is a line break. After a lone CR the key "shares its line". The indentation copied is what follows the last line break, so a blank line before the last key is not repeated.
 3. **A key that follows a comma on its line** shares the line (row 4 of the edit table).
 4. **`throws`, L12**: before any write, as the spec says. Whether a tree error or the throw comes first on a tree with both is left open and not tested: no caller of ours meets it.
-5. **The generator loads after the arguments are read and before the tree is looked at**, so its failure is reported before a tree error.
+5. **The generator loads after the arguments are read**, so an unlisted value is the argument error even where it cannot load (A23). Whether its failure or a tree error comes first on a tree with both is not in F16; it is left open and not tested.
 6. **The warning in a dry run** is printed as in a real run, as every warning is (0004 T56).
 7. **F15's order** holds for the three `--host` branches; removing the workflow counts as handling it.
 
 ### Limits: what the universal sentences do and do not cover
 
-- **"Every other byte stays"**: the 25 cases of A8 and A9's; on the prototype also 200,000 random objects, no mismatch. That run is not kept as a test.
+- **"Every other byte stays"**: the cases of A8 and A9; on the prototype also 200,000 random objects, no mismatch. That run is not kept as a test.
 - **"Nothing is written"** is asserted for each error named in A11, A14–A18, A23, B4–B9, B11. Not for a read that fails with a file system error on another file (0004 T2).
 - **An unreadable `range.json` or `_redirects`** (mode 0000) ends in Node's own error and a stack trace, nothing written: the spec's rule for every anchor file; no test.
 - **After a failed write of `_redirects`** the record and the short links disagree until the same command runs again; the message says to.
@@ -279,11 +300,11 @@ Changed without turning red: the `--rebrand` subsets (A5), the "T49" list (A6), 
 
 ### Stage 8 (V3, V4): what it needs
 
-After the block C commits, at the ticket's pushed HEAD. Terminal; no Rust, no build. `df -g` before each clone (two clones with `node_modules`, one at a time where possible); every clone and tarball is deleted afterwards. No GitHub repository, tag or fixture branch is made.
+After the block C commits, at the ticket's pushed HEAD. Terminal; no Rust, no build. `df -g` before each step, in this order: the tarball, the first clone (deleted when recorded), the second clone, V4 in it; stop under 8 GiB; every clone and tarball is deleted afterwards. No GitHub repository, tag or fixture branch is made.
 
-- **V3, first clone** (`git clone` of the pushed branch, `pnpm install`, `.git/hooks/pre-commit` present): delete `platform/en/`, `pnpm redirects:generate`, `git add -A`, commit. Then `pnpm fork:init --author Ada --repo ada/r --site-name S8`. Recorded: exit 0; `platform/zh-TW/index.md` has `name: "S8"`; `platform/en/` still absent; the output names no `platform/en`.
-- **V3, second clone**: `pnpm fork:init --author Ada --repo ada/r --primary-locale en --dry-run` (`git status --porcelain` empty), then without `--dry-run`. Recorded: exit 0; `range.json` byte for byte; `_redirects` equals what `pnpm redirects:generate` then writes (`git diff` before and after); the warning; then `git add -A`, commit: the hook runs and passes, and `git show HEAD:platform/public/_redirects` equals the file.
-- **V4**, in the second clone with `git status --porcelain` empty: in `create-wxl/` of a checkout at HEAD, `npm pack` (Node ≥ 22.13); `CREATE_WXL_COMMIT=<HEAD> npx --yes --package <tarball> create-wxl upgrade --lang en`, then `--lang zh-TW`, with `GITHUB_REPOSITORY` and `WXL_EXPECT_UPSTREAM` unset. Recorded: UP-E04's exact text in each language, exit 1, `git status --porcelain` still empty. `npx` fetches `tar` and `yaml` from the registry.
+- **V3, first clone** (`git clone` of the pushed branch, which is all the push is needed for; `pnpm install`, `.git/hooks/pre-commit` present): delete `platform/en/`, `pnpm redirects:generate`, `git add -A`, commit. Then `pnpm fork:init --author Ada --repo ada/r --site-name S8`. Recorded: exit 0; `platform/zh-TW/index.md` has `name: "S8"`; `platform/en/` still absent; the output names no `platform/en`.
+- **V3, second clone**: `pnpm fork:init --author Ada --repo ada/r --primary-locale en --dry-run` (`git status --porcelain` empty), then without `--dry-run`. Recorded: exit 0; `range.json` is exactly `{⏎  "primaryLocale": "en"⏎}⏎` (`⏎` one LF; `xxd`); `_redirects` equals what `pnpm redirects:generate` then writes (`cmp` of a copy taken before); stdout holds the line `[i] range.json is new: commit it, or the pre-commit hook and the published site keep the primary locale zh-TW.` word for word; then `git add -A`, commit: the hook runs and passes, and `git show HEAD:platform/public/_redirects` equals the file.
+- **V4**, in the second clone with `git status --porcelain` empty: the tarball is made first, in this ticket's own worktree at HEAD: `npm pack` in `create-wxl/` (Node ≥ 22.13) runs `prepack`, which imports `tar` and `yaml`, so `create-wxl/node_modules` must be there (`cp -Rc` from the main checkout, or `pnpm --dir create-wxl install --frozen-lockfile`; without it: `Cannot find package 'tar'`, seen). It goes to the scratchpad, and `dist/`, `LICENSE` and `node_modules` of `create-wxl/` are removed afterwards. Then `CREATE_WXL_COMMIT=<HEAD> npx --yes --package <tarball> create-wxl upgrade --lang en`, then `--lang zh-TW`, with `GITHUB_REPOSITORY` and `WXL_EXPECT_UPSTREAM` unset. Recorded: UP-E04's exact text in each language, exit 1, `git status --porcelain` still empty. `npx` fetches `tar` and `yaml` from the registry. UP-E04 is printed before anything is downloaded (`create-wxl/src/upgrade.mjs:291`, the target commit is read at `:376`), so `CREATE_WXL_COMMIT` is set only because the spec's stage 8 plan says so, and its commit need not be on GitHub.
 - **RP0** (a), (b), (c): this ticket changes `scripts/` and `tests/`.
 
 ## 給使用者（zh-TW）
@@ -376,14 +397,21 @@ D10 已由使用者選定選項 A。票的 Context 列出的其他決策：
 - **Q2　「`range.json` 是新的，要記得 commit」這則警告，有三種情況不貼切，要不要處理？** 一、第一次執行寫好了 `range.json`、卻在 `_redirects` 失敗，錯誤訊息不含警告；重跑時檔案已經在，警告不再出現。二、選的是 `zh-TW` 時，「不 commit 就維持 zh-TW」是一句沒有作用的話。三、檔案只是從工作目錄刪掉、git 裡還有，而且記的是 `en`，這時 hook 用的是 `en`，警告說的 `zh-TW` 不對。
   - 照 spec 不處理（建議）：三種都少見，不會寫錯檔案。代價是第一種情況的老師少看到一次提醒。
   - 改警告的條件或文字：要改 spec 的 F6 與標準字串；第三種還要讓引擎去問 git，它現在完全不碰 git。
-- **Q3　首頁因為權限讀不到時，要停下還是當成沒有？** spec 只說「存在」與「不存在」。
-  - 停下，印出檔案系統的錯誤（建議）：不會只改名一半。代價是錯誤是 Node 的原文，和其他檔案讀不到時一樣。
-  - 當成不存在：程式最短，但翻譯首頁會被靜靜跳過，主語系首頁會被說成 `is missing`。
+- **Q3　首頁「在，但是讀不到」時怎麼辦？** 有兩種：所在資料夾沒有權限；首頁的路徑上是一個資料夾。spec 只說「存在」與「不存在」，另外說既有的首頁改不了就是 tree error（D9）。
+  - 停下並說清楚（建議）：`A7: <路徑> could not be read (<錯誤碼>)`，什麼都不寫。代價是 spec 要多一則標準字串（4.9 版），而且首頁的處理和其他檔案不同：其他檔案讀不到時，印的是 Node 的錯誤與堆疊。
+  - 停下，但印 Node 的錯誤：不必改標準字串，和其他檔案一致；老師看到的是一段堆疊。首頁路徑上是資料夾時，今天就是這樣。
+  - 當成不存在：程式最短，但沒有權限的翻譯首頁會被靜靜跳過，只改名一半（實測）；主語系首頁會被說成 `is missing`，其實檔案在。
 - **Q4　巢狀太深的 `range.json` 要不要接住？** 只有刻意做出來的檔案會遇到。
   - 接住（建議）：回報 spec 已有的訊息 `A10: range.json could not be edited; set "primaryLocale" by hand`，多一個案例；traceability 那句「No input is known to reach it」要勘誤（4.9 版）。
   - 不接：印出 Node 的錯誤與堆疊，一樣什麼都沒寫。
 
-**勘誤候選**（還沒 commit，等 Q3、Q4 的答案一起做成 4.9 版）：上面 Q4 的那一句；D9 或 H2 補一句「讀不到不算不存在」。
+- **Q5　wxl-fork-init 要不要防止 agent 用繞過檢查的方式換主語系？** 換了之後，缺新主語系說明頁的題目會讓 hook 擋下 commit，而那時 `create:translation` 已經不能用（實測）。照 skill 做事的 agent 可能改用 `git commit --no-verify`，或自己湊一份翻譯。這超出 K5 的字面。
+  - 兩處都加（建議）：傳 `--primary-locale` 之前，先請老師看 README「之後改主語系」的代價，並在舊主語系還記著時用 `create:translation` 補齊缺的說明頁；Anti-patterns 加一條「不要用 `--no-verify` 跳過 hook」，寫明原因。代價是兩份檔各多幾行，spec 的 K5 要補一句；內容和 README 有一部分重複，之後兩邊要一起維護。
+  - 只加提醒，不加 Anti-pattern：少一條規則，但 agent 真的撞上 hook 時沒有指示。
+  - 不加：照 K5 原文。README 仍寫著代價，但 skill 不會把人帶過去；做錯時，CI 會在 push 之後才變紅。
+  - 使用者同意之前，這一項沒有寫進塊 C 的任何一列。
+
+**勘誤候選**（還沒 commit，等 Q3～Q5 的答案一起做成 4.9 版）：上面 Q4 的那一句；Q3 的字串與「讀不到不算不存在」；Q5 若同意，K5 補一句。
 
 ### 2026-12-27 — challenger 的發現與處置
 
@@ -403,6 +431,56 @@ D10 已由使用者選定選項 A。票的 Context 列出的其他決策：
 | 10（P2）AC-16 沒列 C12 | 不改 | C12 由 T-0087 認領並完成（`tickets.md`）；這裡只確認新句子不違反它 |
 | 11（P2）git 狀態對輸出沒有影響 | 保留案例，補 mutation | 沒有影響正是 L10 要的；hook 的規則會略過未追蹤的題目，誤用那一套時只有這個案例會紅。補 MA40，並已用原型跑過 |
 
+### 2026-12-27 — master 的反例清單，塊 A（MA-1～MA-14）與第 3 稿
+
+master session 另派的獨立審查者找到 14 項。這裡的 MA-1 等有連字號的是清單編號，MA1 等是計畫的 mutation。**14 項都成立、都採納。**可以執行的先在原型副本上實跑：對照組全綠，每一種寫錯的實作各自打紅預期的案例。
+
+| # | 結論 | 改了什麼 |
+|---|---|---|
+| MA-1 沒有 key 又選 `zh-TW` | 成立（實跑） | A8 加兩案，補 MA41 |
+| MA-2 警告沒有被斷言 | 成立（實跑） | A8、A9 斷言沒有 `range.json` 的警告，A9 用 sentinel 查舊值；MA37 擴充，補 MA42 |
+| MA-3 S1 看不到命令列的接線 | 成立（實跑，兩種寫錯的接線都由 A22 抓到） | A22 規定紀錄是另一個語系，並移入未追蹤題目的案例；MA22、MA40 改指 A22 |
+| MA-4 值沒有跳脫 | 成立（實跑） | A3 加一個含 `"`、反斜線與 ESC 的值，補 MA43 |
+| MA-5 Windows 的 `.bin/tsx` | 採納；沒有 Windows 可以實跑 | 慣例寫明用 `process.execPath` 加 `tsx/dist/cli.mjs`，在 macOS 可用 |
+| MA-6 dry-run 建了空資料夾 | 成立（實跑） | A18 改用 `treeState`，加「沒有 `platform/public/`」，補 MA44 |
+| MA-7 誘餌的值 | 成立（實跑） | 四個誘餌的值都是 `"en"`，補 MA47。補充：JSON 字串裡的引號一定是跳脫的，所以「看似 key 的字串」只騙得過不看引號的寫法 |
+| MA-8 MA15 的對象 | 成立（實跑） | A10 分成值跳脫與 key 跳脫；補 MA45。MA15 對 A19 的指向也不對，一併拿掉 |
+| MA-9 FIFO | 成立（實跑：寫錯的實作會卡住） | A11 加一案，經命令列並設時限；vitest 停不下卡在同一個程序裡的同步讀取。補 MA46 |
+| MA-10 rebrand 的 `_redirects` | 成立（讀碼） | 該斷言只在一般模式做；sentinel 也寫明不含那些字串 |
+| MA-11 Node 22 的警告 | 成立（讀碼） | 慣例寫明 stderr 一律先經 `filterExperimentalWarnings` |
+| MA-12 載入失敗與樹錯誤的先後 | 成立 | F16 沒有規定，從 Reading 5 拿掉，寫明不測 |
+| MA-13 第二份寫死的清單 | 成立 | A3 加上和 `LOCALES` 比對。只有兩個語系時，寫死的清單照樣會過，所以真正的把關是第 6 階段的閱讀 |
+| MA-14 循環排錯 | 成立 | 「`_redirects` 過期」移到 A13，是 first |
+
+### 2026-12-27 — master 的反例清單，塊 B、塊 C 與第 8 階段
+
+另一位獨立審查者找到 21 項：MB-1～MB-7、MC-1～MC-12、MV-1、MV-2，外加一點補充。有連字號的是清單編號，沒有連字號的是計畫的 mutation。**全部成立；20 項直接採納，MC-5 列成 Q5。**塊 B 先在原型上實跑：對照組全綠，14 種寫錯的實作各自打紅預期的案例。
+
+| # | 結論 | 改了什麼 |
+|---|---|---|
+| MB-1 兩個旗標都帶、紀錄不在清單上 | 成立（實跑） | B10 加四種紀錄值，補 MB15 |
+| MB-2 MB2 碰不到 B10 | 成立（實跑：原本的 B10 不會紅） | B10 加上記著另一個語系的 `range.json` |
+| MB-3 三對順序沒有 mutation | 成立（實跑） | 補 MB16～MB18 |
+| MB-4 兩種錯序沒有列會紅 | 成立（實跑） | B9 帶旗標時也查 A10 先於 A7（MB19）；A17 補 A1、template 先於 A10（MA48、MA49） |
+| MB-5 dry-run 只在 B10 查 | 成立（實跑） | B2、B6、B7 各加 dry-run 對照，補 MB20 |
+| MB-6 懸空連結與資料夾 | 成立（實跑） | B2、B4 加懸空連結，補 MB21。資料夾的情況實測是未捕捉的 `EISDIR`，今天也是，併入 Q3 |
+| MB-7 讀紀錄的捷徑 | 成立（實跑） | B1 用 create-wxl 的紀錄全文，B3 加巢狀與重複的 key，補 MB22 |
+| MC-1 D8、D11 會被參數清單騙過 | 成立（實跑） | 改成比對拒絕句本身，skill 兩句都要有；補 MC9 |
+| MC-2 舊句子留著也過 | 成立（實跑） | D12 與 U9 都查舊句不在，補 MC10 |
+| MC-3 OQ-020 只查編號 | 成立（實跑） | D16 查三件事，G8 查仍是 open，Read 逐條列出；補 MC12 |
+| MC-4 「只有這個 key」會被誤讀 | 成立 | C5 的 Read 改寫 |
+| MC-5 agent 可能繞過 hook | 成立，超出 K5 | 列成 Q5，沒有寫進必過的列 |
+| MC-6 主語系問題的回答方式 | 成立（實跑） | C2 寫明用語系代號回答，不論 Q1；補 G7、MC11 |
+| MC-7 第 89 行就是要改的行 | 成立，我原本寫錯 | 判準改成各檔筆數不增加：README 0、GLOSSARY 1、兩份 skill 各 2（已實跑）；「未完成」原樣保留 |
+| MC-8 誤擋正確的句子 | 成立（實跑） | D4 只擋「要求兩份」與「一律改兩份」的舊說法 |
+| MC-9 手動斷行 | 成立（實跑） | 腳本先把段落接成一行 |
+| MC-10 詞條的舊說法 | 成立 | 決定加 `_Avoid_`：那句話隨 4.0.0 發布過，和詞條裡的先例相同。D15 不看 `_Avoid_` 行 |
+| MC-11 沒有基準值 | 成立 | 實跑是兩份 README 各 5 行，寫進 G5 |
+| MC-12 漏了 E1、E2 | 成立 | C15 補上 |
+| MV-1 打包需要相依套件 | 成立（實跑：缺 `tar`） | 寫明在哪裡打包、相依套件從哪來、順序與磁碟檢查 |
+| MV-2 沒寫比對的全文 | 成立 | 寫進 `range.json` 與警告的全文 |
+| 補充：V4 不需要已推送的 commit | 屬實（讀碼：UP-E04 在 `upgrade.mjs:291`，目標 commit 在 `:376` 才讀） | 寫進 V4；V3 需要推送，只是因為從遠端 clone |
+
 ### 2026-12-27 — 沒有驗證的事
 
-這個階段沒有跑完整的兩套測試、`pnpm build` 與 Windows；除了 MA35，mutation 都還沒有執行：它們要有測試才跑得了，留到階段 2。
+這個階段沒有跑完整的兩套測試、`pnpm build` 與 Windows；計畫的 mutation 都還沒有對真正的測試執行，那要等階段 2；在原型上用臨時案例跑過的是 MA15、MA22、MA35、MA37、MA40～MA49、MB2 與 MB15～MB22；MC1～MC5、MC9～MC12 是在合成的文件上試的。
