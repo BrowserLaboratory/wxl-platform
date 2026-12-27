@@ -1363,3 +1363,119 @@ refuses('T1 (13): reason 4: the folder of the primary brief cannot be listed', {
   mode: [folderOf('zh-TW'), 0o000],
   err: (root) => `Error: ${messageOf(() => readdirSync(join(root, folderOf('zh-TW')), { withFileTypes: true }))}\n`,
 })
+
+// ─── T15: the target cannot be looked at (reason 8's second text), and T9's border with it ───
+
+const unclear = (locale: Locale, slug = 'sample', code = 'EACCES'): string =>
+  `Error: Could not check for an existing translation (${code}): platform/${locale}/challenge/${slug}. Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.\n`
+/** `other`'s translation would stop the layout check first (reason 4), so these trees leave it out. */
+const EMPTY_EN: Tree = { [briefOf('en', 'other')]: undefined, 'platform/en/challenge': null }
+/** The layout check skips a folder named `dist`, so only there does a translation or a link get this far. */
+const DIST: Tree = {
+  ...EMPTY_EN,
+  'platform/challenge/dist/challenge.yaml': declaration(3),
+  [briefOf('zh-TW', 'dist')]: HEAD + BODY,
+}
+
+refuses('T15 (1): an existing translation in a folder that can be listed and not entered', {
+  tree: { ...DIST, [briefOf('en', 'dist')]: 'mine\n' },
+  argv: argvFor('en', 'dist'),
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en', 'dist'),
+})
+
+refuses('T15 (2): P = zh-TW: a file at the target', {
+  tree: { [briefOf('en', 'other')]: undefined, [folderOf('en')]: 'mine\n' },
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en'),
+})
+
+refuses('T15 (2): P = en: a file at the target', {
+  P: 'en',
+  tree: { [briefOf('zh-TW', 'other')]: undefined, [folderOf('zh-TW')]: 'mine\n' },
+  mode: ['platform/zh-TW/challenge', 0o444],
+  err: unclear('zh-TW'),
+})
+
+refuses('T15 (3): nothing at the target, which cannot be told either', {
+  tree: EMPTY_EN,
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en'),
+})
+
+refuses('T15 (4): a link at the target', {
+  tree: DIST,
+  argv: argvFor('en', 'dist'),
+  link: [folderOf('en', 'dist'), 'folder'],
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en', 'dist'),
+})
+
+refuses('T15 (4): a dangling link at the target', {
+  skip: NO_LINKS,
+  tree: DIST,
+  argv: argvFor('en', 'dist'),
+  prepare: (root) => symlinkSync(join(root, 'nowhere'), join(root, folderOf('en', 'dist'))),
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en', 'dist'),
+})
+
+refuses('T15 (5): the folder of the locale is the closed one, and has no challenge/', {
+  tree: { [briefOf('en', 'other')]: undefined },
+  mode: ['platform/en', 0o444],
+  err: unclear('en'),
+})
+
+it('T15 (6): an error that is not a missing permission is not "nothing there", and no folder is made', async () => {
+  const root = makeRoot('zh-TW', { [briefOf('en', 'other')]: undefined, 'platform/en/index.md': undefined })
+  const before = snapshot(root)
+  vi.resetModules()
+  vi.doMock('node:fs', async (original) => {
+    const real = await original<typeof import('node:fs')>()
+    const lstat = (path: string, options?: object): unknown => {
+      if (path === join(root, folderOf('en'))) throw injectedError('EIO')
+      return real.lstatSync(path, options)
+    }
+    return { ...real, default: { ...real, lstatSync: lstat }, lstatSync: lstat }
+  })
+  try {
+    const fresh = await import('../../../scripts/create-translation')
+    let out = ''
+    let err = ''
+    const status = fresh.run(argvFor('en'), { root, stdout: (s) => { out += s }, stderr: (s) => { err += s } })
+    expect({ status, out, err }).toEqual({ status: 1, out: '', err: unclear('en', 'sample', 'EIO') })
+  } finally {
+    vi.doUnmock('node:fs')
+    vi.resetModules()
+  }
+  expect(existsSync(join(root, 'platform/en'))).toBe(false)
+  expect(snapshot(root)).toEqual(before)
+})
+
+refuses('T15 (7a): before reason 9: the target cannot be looked at and the brief is empty', {
+  tree: { ...EMPTY_EN, [briefOf('zh-TW')]: '' },
+  mode: ['platform/en/challenge', 0o444],
+  err: unclear('en'),
+})
+
+refuses('T15 (7b): after reason 7: the target cannot be looked at and there is no primary brief', {
+  tree: { ...EMPTY_EN, [briefOf('zh-TW')]: undefined },
+  mode: ['platform/en/challenge', 0o444],
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
+})
+
+it.skipIf(NO_MODES)('T9 (mode 0555): a folder that can be entered and not written into is status 3', () => {
+  const root = makeRoot('zh-TW', EMPTY_EN)
+  const before = snapshot(root)
+  const folder = join(root, 'platform/en/challenge')
+  const normal = lstatSync(folder).mode & 0o7777
+  let outcome: Outcome
+  chmodSync(folder, 0o555)
+  try {
+    outcome = attempt(root, argvFor('en'))
+  } finally {
+    chmodSync(folder, normal)
+  }
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'EACCES') })
+  expect(snapshot(root)).toEqual(before)
+})

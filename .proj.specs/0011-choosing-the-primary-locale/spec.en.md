@@ -10,9 +10,11 @@ wording and no rule. Revision 4.7 records the user's answers to T-0089's questio
 `traceability.md` (K4): a translation with a ticket of its own is left to that ticket; a validation failure
 elsewhere is reported, not fixed; a translation skeleton left unfinished is named, with `keep` or `delete` asked. Revision 4.8
 writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. Revision 4.9 records the user's
-answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.11 (4.10 is
-T-0090's, on its own branch) corrects K5 and C3 there and the paragraph on skills here: wxl-fork-init asks for the missing briefs by itself, and the
-READMEs' sentence on links with a locale prefix names the new primary locale. No other text here changes.
+answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.10
+records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T9, T15 there; AC-13,
+one sentence and one line of Out of Scope here); the user has confirmed the exact condition and that it has a text of its own. Revision 4.11
+corrects K5 and C3 there and the paragraph on skills here (T-0091): wxl-fork-init asks one question each before it writes the missing briefs, deletes
+them or runs for real, and the READMEs' sentence on links with a locale prefix names the new primary locale. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
@@ -140,8 +142,8 @@ UP-E06.
 inserts one paragraph between the frontmatter and the body, in the target language, saying that the
 page is still to be translated. It then regenerates `_redirects`, because the locale's short link now
 has a page to open. It refuses, writing nothing, when the locale is the primary one or is not on the
-list, when the challenge or its primary-locale brief does not exist, and when anything exists at the
-target. Its exit statuses are 0 (created), 1 (refused, nothing written), 2 (created, `_redirects` not
+list, when the challenge or its primary-locale brief does not exist, when anything exists at the
+target, and when it cannot tell whether anything does. Its exit statuses are 0 (created), 1 (refused, nothing written), 2 (created, `_redirects` not
 regenerated) and 3 (stopped while writing). The primary-locale brief must be readable and pass
 `challenge:validate`'s check first. Links are copied as written: the build reports a relative one that has no counterpart,
 and an absolute one keeps opening the primary locale's page.
@@ -149,7 +151,7 @@ and an absolute one keeps opening the primary locale's page.
 **Skills (D19, D20, D22).** wxl-create gains a Step 8 after the gate: which translations to make, by
 default none; each one is created, translated and read under Step 4's existing rules, and validated.
 All its menus answer with words. wxl-fork-init learns the flag, takes words
-in its menu, and has the missing briefs started before the primary locale changes, after a question of their own that no earlier answer settles, never past the pre-commit hook. T-0040 stays pending (D21): the new
+in its menu, and has the missing briefs started before the primary locale changes, never past the pre-commit hook. Writing those briefs, deleting them after a change of mind, and the run that follows the dry run each take a question of their own, which no earlier answer settles. T-0040 stays pending (D21): the new
 command does not share `create:challenge`'s writes.
 
 **Documents.** Both READMEs, the glossary (a new entry for the skeleton, and who writes the setup
@@ -207,7 +209,7 @@ Each criterion passes when every row it names behaves as `traceability.md` state
 - **AC-12** `create:translation` writes the skeleton the layout defines, regenerates `_redirects`,
   and the new brief passes `challenge:validate`'s brief check (T4–T7, T10, T11, T13).
 - **AC-13** Each refusal gives status 1 and its text, in the stated order, and writes nothing
-  (T1–T3, T12, T14).
+  (T1–T3, T12, T14, T15).
 - **AC-14** A refused regeneration gives status 2 and a failed write status 3, with their texts (T8,
   T9).
 - **AC-15** The six skill files hold what area K states, and the two trees' copies are identical
@@ -250,6 +252,8 @@ status out.
   written for `sample`; both end with status 2, whose message names the folder to rename.
 - A flat page `platform/<locale>/challenge/<slug>.md`: it is not a brief, so `create:translation` does not
   take it for an existing translation and writes the brief beside it.
+- What another program does while `create:translation` runs can still make status 3's text wrong, and a failed write can leave empty
+  folders above the target. The user left both as they are (T-0090, questions 3 and 4).
 - Making the upgrade regenerate `_redirects` instead of merging it.
 - Other settings in the setup record (OQ-020), OQ-018, OQ-033, CT-10, T-0040.
 - Publishing a release (R39). A teacher gets the create-wxl half only from the next published
