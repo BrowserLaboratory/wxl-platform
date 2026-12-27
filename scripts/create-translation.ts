@@ -9,6 +9,18 @@ export const SKELETON_NOTE: Record<string, string> = {
   'zh-TW': '> TODO：這一頁還沒有翻譯，下面是主語系的原文。翻好標題、摘要與內文之後，刪掉這一段。',
 }
 
+const LF = Buffer.from('\n')
+
+/** The skeleton: `source` with `note` as a paragraph of its own between the frontmatter and the body. */
+function skeletonOf(source: Buffer, note: string): Buffer {
+  const lineEnd = source.indexOf('\n', source.indexOf('\n---') + 1)
+  const head = lineEnd === -1 ? Buffer.concat([source, LF]) : source.subarray(0, lineEnd + 1)
+  const rest = lineEnd === -1 ? Buffer.alloc(0) : source.subarray(lineEnd + 1)
+  // Without a blank line the body's first line would join the quoted paragraph.
+  const gap = rest.length === 0 || rest[0] === LF[0] ? '' : '\n'
+  return Buffer.concat([head, Buffer.from(`\n${note}\n${gap}`), rest])
+}
+
 export interface RunDeps {
   /** The repository root the translation is created under. */
   root: string
@@ -25,9 +37,8 @@ export function run(argv: string[], deps: RunDeps): number {
   const locale = values.locale as string
 
   const primary = readPrimaryLocale(join(root, 'range.json'))
-  const source = readFileSync(join(root, `platform/${primary}/challenge/${slug}/index.md`), 'utf-8')
-  const end = source.indexOf('\n---\n') + '\n---\n'.length
-  const skeleton = `${source.slice(0, end)}\n${SKELETON_NOTE[locale]}\n${source.slice(end)}`
+  const source = readFileSync(join(root, `platform/${primary}/challenge/${slug}/index.md`))
+  const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
 
   const folderRel = `platform/${locale}/challenge/${slug}`
   mkdirSync(join(root, folderRel), { recursive: true })

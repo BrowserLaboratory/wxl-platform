@@ -267,3 +267,87 @@ it('T6 (4): P = en: /zh-TW/c/001 opens the new page, and stdout is whole', () =>
 it('T10 (5): there is a paragraph for every listed locale and no other', () => {
   expect(Object.keys(SKELETON_NOTE).sort()).toEqual([...LOCALES].sort())
 })
+
+// ─── Rows 6–8: the layout rule, the brief check, links (T5, T7, T13) ────────
+
+/** A frontmatter with no `description`. */
+const FM = '---\ntitle: T\nlayout: challenge\n---\n'
+
+/** `source` as the zh-TW brief gives exactly `expected` in `en`; compared byte by byte, as latin1. */
+function lays(name: string, source: string | Buffer, expected: string | Buffer): void {
+  it(name, () => {
+    const root = makeRoot('zh-TW', { [briefOf('zh-TW')]: source })
+    expect(attempt(root, argvFor('en'))).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+    expect(readTree(root, briefOf('en')).toString('latin1')).toBe(Buffer.from(expected).toString('latin1'))
+    expect(readTree(root, briefOf('zh-TW')).equals(Buffer.from(source))).toBe(true)
+  })
+}
+
+lays('T5 (6a): no description',
+  FM + '\n# T\n',
+  `${FM}\n${EN_NOTE}\n\n# T\n`)
+
+lays('T5 (6b): no body',
+  FM,
+  `${FM}\n${EN_NOTE}\n`)
+
+lays('T5 (6c): the closing fence ends the file without a newline',
+  '---\ntitle: T\nlayout: challenge\n---',
+  `${FM}\n${EN_NOTE}\n`)
+
+lays('T5 (6d): text directly after the closing fence line',
+  FM + '# T\n',
+  `${FM}\n${EN_NOTE}\n\n# T\n`)
+
+lays('T5 (6e): no final newline',
+  FM + '\n# T',
+  `${FM}\n${EN_NOTE}\n\n# T`)
+
+lays('T5 (6f): non-ASCII title, description and body',
+  `${HEAD}\n# 門是開的 🔓\n\né\n`,
+  `${HEAD}\n${EN_NOTE}\n\n# 門是開的 🔓\n\né\n`)
+
+lays('T5 (6g): a --- line in the body',
+  FM + '\nbefore\n\n---\n\nafter\n',
+  `${FM}\n${EN_NOTE}\n\nbefore\n\n---\n\nafter\n`)
+
+lays('T5 (6h): a byte that is not UTF-8 in the body',
+  Buffer.from(`${FM}\na\xffb\n`, 'latin1'),
+  Buffer.from(`${FM}\n${EN_NOTE}\n\na\xffb\n`, 'latin1'))
+
+lays('T5 (6i): a byte that is not UTF-8 in the title',
+  Buffer.from('---\ntitle: a\xffb\nlayout: challenge\n---\n\n# T\n', 'latin1'),
+  Buffer.from(`---\ntitle: a\xffb\nlayout: challenge\n---\n\n${EN_NOTE}\n\n# T\n`, 'latin1'))
+
+lays('T5 (6j): the first line of the body is CRLF',
+  FM + '\r\n# T\r\n',
+  `${FM}\n${EN_NOTE}\n\n\r\n# T\r\n`)
+
+lays('T5 (6k): two blank lines before the body',
+  FM + '\n\n# T\n',
+  `${FM}\n${EN_NOTE}\n\n\n# T\n`)
+
+it('T7 (7): P = zh-TW: the new brief passes challenge:validate', () => {
+  const root = makeRoot('zh-TW')
+  expect(attempt(root, argvFor('en')).status).toBe(0)
+  const check = validateChallenge(root, 'sample').checks.find((c) => c.label === 'brief (en)')
+  expect(check).toEqual({ label: 'brief (en)', passed: true, message: briefOf('en') })
+})
+
+it('T7 (7): P = en: the new brief passes challenge:validate', () => {
+  const root = makeRoot('en')
+  expect(attempt(root, argvFor('zh-TW')).status).toBe(0)
+  const check = validateChallenge(root, 'sample').checks.find((c) => c.label === 'brief (zh-TW)')
+  expect(check).toEqual({ label: 'brief (zh-TW)', passed: true, message: briefOf('zh-TW') })
+})
+
+it('T13 (8): links stay as written, and only index.md is copied', () => {
+  const links = '[notes](./notes.md) ![map](./map.png) [other](/challenge/other/)'
+  const root = makeRoot('zh-TW', {
+    [briefOf('zh-TW')]: `${FM}\n${links}\n`,
+    'platform/zh-TW/challenge/sample/map.png': 'png bytes',
+  })
+  expect(attempt(root, argvFor('en')).status).toBe(0)
+  expect(readTree(root, briefOf('en')).toString('utf-8')).toBe(`${FM}\n${EN_NOTE}\n\n${links}\n`)
+  expect(readdirSync(join(root, folderOf('en')))).toEqual(['index.md'])
+})
