@@ -508,3 +508,17 @@ master 在 2026-12-27 把 T-0087 的事項列成表：D1（旗標的值要和語
 - CT-05 的延伸：產生器解析 `challenge.yaml` 時，YAML 警告會把控制字元原樣送到終端機。`scripts/challenge-numbers.ts` 加 `logLevel: 'error'` 即可，`fork-init.ts` 已有前例。
 - `jsonValue` 與 `jsonStringifyEscaped` 不跳脫雙向控制字元（D10 的範圍），影響既有的多種訊息。
 - 不分大小寫的檔案系統上，封存檔只有 `_Redirects` 時會寫進那個檔案；只有 `CREATE_WXL_COMMIT` 碰得到。
+
+### 2026-12-27 — RP0 (c)：PR 的 CI
+
+PR #122 在 `344755665f07c36806f2a3ce4c26a1f6cd945893` 的 10 項檢查全部通過，讀取指令是 `gh pr checks 122 --repo BrowserLaboratory/wxl-platform`。九項屬於 GitHub Actions run `52070288473`，另一項是 Cloudflare Pages 的部署。數字取自各 job 的 log（`gh run view --job <id> --log`）：
+
+| job | 套件 | 結果 |
+|---|---|---|
+| `test`（161003314267） | 根目錄全套 | 156 個檔案，7,719 通過，8 跳過 |
+| `fork-init-cross-os (windows-latest, 24)`（161003314348） | create-wxl | 47 個檔案，1,409 通過，49 跳過 |
+| `fork-init-cross-os (macos-latest, 24)`（161003314447） | create-wxl | 47 個檔案，1,457 通過，2 跳過 |
+| `fork-init-cross-os (ubuntu-latest, 24)`（161003314238） | create-wxl | 47 個檔案，1,453 通過，6 跳過 |
+| `fork-init-cross-os (ubuntu-latest, 22)`（161003314305） | create-wxl | 47 個檔案，1,453 通過，6 跳過 |
+
+`build`、`site-smoke`、`challenge-verify`、`prose-audit` 也都通過，沒有重跑過任何 job。log 只有跳過的數量，沒有逐一核對是哪些測試。以 file URL 載入產生器副本的案例因此也在 Windows 與 Node 22 上跑過。之後的 commit 只加這段紀錄。
