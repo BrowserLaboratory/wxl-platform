@@ -177,7 +177,7 @@ Inside a cycle each case is one test, then its code. A guard passes when it is w
 - **Linux**: the errors of `lstat` and `mkdir` were measured in a container as a normal user and equal macOS's in all 25 combinations (`review/probe-calls-T-0090.py` holds both commands); the command itself was not run there before CI. **Windows** is not verified: the root suite does not run there.
 - **A target that is there and refuses to be looked at itself**, by an access list on it: `lstat` fails while the folder above is open. Before, the exclusive `mkdir` found it and the text was "already exists"; now it is text 2, still status 1 and still true. Measured on macOS (`lstat` `EACCES`, `mkdir` `EEXIST`; `review/probe-calls-T-0090.py`); expected on Windows, not run. Hence "on it or on the folders above it". No case: access lists are not portable.
 - **A passing fault of the disk or the network** (`EIO`, `ESTALE`): it used to count as "nothing there", and the run could still succeed; now it refuses and can be run again. That is what 1a says.
-- **File systems that do not tell an entry's type** (`DT_UNKNOWN`): Node then looks at every entry while listing, which mode 0444 forbids, so the layout check would stop with reason 4 and rows 1, 2 and 4 would be red there. From Node's design, not produced; the PR's CI run shows whether its runner is affected.
+- **File systems that do not tell an entry's type** (`DT_UNKNOWN`): Node then looks at every entry while listing, which mode 0444 forbids, so the layout check would stop with reason 4 and rows 1, 2 and 4 would be red there. From Node's design, not produced; CI's `ubuntu-latest` is not affected (Comments, RP0 (c)).
 - **`refuses` puts back `mode & 0o777`**: under a temporary folder with setgid, the restored mode would differ from the snapshot's. macOS's and the runner's have none; the helper is T-0086's and is not edited.
 - **Step 8 after this change**: its "cannot tell" branch of exit status 3 is reached only in a race. In item 2, whether an agent sees a translation in a folder of mode 0444 depends on its tool (`ls` shows the name, `test -e` does not); at worst it offers the locale and the command answers with text 2.
 
@@ -389,3 +389,12 @@ master 說明：這十二項處理完之後，第 3 稿即依使用者的常設�
 
 - **RP0 (a)**：在 `create-wxl/` 執行 `npm pkg get repository`，印出 `{"type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git", "directory": "create-wxl"}`。
 - **RP0 (b)**：在 `create-wxl/` 執行 `node scripts/check-publish.mjs`，結束碼 1，`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`。沒有執行過 `prepare-dist.mjs`。
+
+### 2026-12-27 — RP0 (c)：PR 的 CI
+
+PR：https://github.com/BrowserLaboratory/wxl-platform/pull/128 ，先開 draft。
+
+- run 52120127266，`73524a03d33030aea0dd655748c834a0aa783162`，第 1 次執行：9 個 GitHub Actions 的 job 與 Cloudflare Pages 共 10 項全部通過。
+- **Linux 上真的有執行**：`test` job（161162823332，`ubuntu-latest`）印出 `create-translation-run.test.ts (166 tests)`，全套 7925 通過、8 略過。`main` 的 run 52111871033 是 7914 通過、8 略過，差的 11 個就是這張票的案例，略過數沒有增加。所以 M-6（`DT_UNKNOWN`）在這個 runner 上沒有發生。
+- 開 PR 前在本機（macOS，`c0ced08`，CI 的環境變數）跑過：根目錄全套 7933 通過、0 略過；`pnpm --dir create-wxl test` 1457 通過、2 略過；`python3 scripts/verify-project.py` 結束碼 0。
+- 開 PR 時 `origin/main` 是 `603f10d`，已在分支裡。這之後的 commit 只改這份紀錄，它的 CI 結果看 PR。
