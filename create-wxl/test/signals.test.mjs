@@ -16,6 +16,7 @@ import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
 import { makeGitStub } from './helpers/git-stub.mjs'
 import { createSignalGuard } from '../src/signals.mjs'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
+import { createRun } from './helpers/create-run.mjs'
 
 const SETUP_ARGV = ['range', '--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages']
 
@@ -879,5 +880,40 @@ describe('the guard leaves no listener behind', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('SIGINT at the primary locale question (spec 0011 W12)', () => {
+  const FIVE_FLAGS = [...SETUP_ARGV.slice(1), '--origin', 'https://r.example', '--site-name', 'S8']
+  const S7 = "Primary locale, the language at the site's root address: 1) en  2) zh-TW (Enter for zh-TW):\n"
+
+  it('W12: exactly at the question checkpoint', async () => {
+    const result = await createRun(FIVE_FLAGS, {
+      answers: [],
+      prepare: ({ deps }) => {
+        deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'question')
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(S7)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(result.after).toEqual(result.before)
+  })
+
+  it('W12: while S7 waits for an answer', async () => {
+    const result = await createRun(FIVE_FLAGS, {
+      answers: [],
+      prepare: ({ deps }) => {
+        deps.checkpoint = vi.fn((name) => {
+          if (name === 'question') setImmediate(() => deps.signals.emit('SIGINT'))
+        })
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(S7)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(result.after).toEqual(result.before)
   })
 })

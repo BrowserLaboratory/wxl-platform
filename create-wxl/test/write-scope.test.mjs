@@ -25,7 +25,7 @@ describe('C69: write scope', () => {
       const fetchArchive = makeFetchArchive(GIT_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['range', 'Ada', 'alice/r', '', '', 'S8', 'y']
+      const answers = ['range', 'Ada', 'alice/r', '', '', 'S8', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const { runGit } = makeGitStub()
       // (S-09/P-10) `recordingFs` only logs a call's own arguments, not `mkdtemp`'s return value;

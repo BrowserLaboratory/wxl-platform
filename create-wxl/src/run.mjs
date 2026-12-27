@@ -253,7 +253,7 @@ async function runStepsBody(
 
   let setupArgs = null
   let setupArgv = null
-  const primaryLocale = parsed.flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE
+  let primaryLocale = parsed.flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE
   if (!parsed.noSetup) {
     deps.checkpoint('step-5')
     guard.throwIfRaised()
@@ -274,7 +274,7 @@ async function runStepsBody(
         throw err
       }
     } else {
-      ;({ parsedArgs: setupArgs, argv: setupArgv } = await collectInteractiveAnswers(io, deps, t2, parsed.flags, questioner))
+      ;({ parsedArgs: setupArgs, argv: setupArgv, primaryLocale } = await collectInteractiveAnswers(io, deps, t2, parsed.flags, questioner))
     }
   }
 

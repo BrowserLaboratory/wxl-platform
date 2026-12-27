@@ -133,9 +133,9 @@ describe('step 11: apply the last parse', () => {
     try {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const { io } = makeIo({ interactive: true })
-      // 1st pass: S1-S5, S6 n. 2nd pass: Enter x4, S5 'a<b' (engine rejects). 3rd pass (still
-      // "second pass" semantics): Enter x4, S5 'S8', S6 y.
-      const answers = ['Ada', 'alice/r', '1', '', 'First', 'n', '', '', '', '', 'a<b', '', '', '', '', 'S8', 'y']
+      // 1st pass: S1-S5, S7, S6 n. 2nd pass: Enter x4, S5 'a<b', S7 (engine rejects). 3rd pass (still
+      // "second pass" semantics): Enter x4, S5 'S8', S7, S6 y.
+      const answers = ['Ada', 'alice/r', '1', '', 'First', '', 'n', '', '', '', '', 'a<b', '', '', '', '', '', 'S8', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
 

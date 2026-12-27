@@ -5,6 +5,7 @@
 
 import { createInterface } from 'node:readline'
 import { SignalAbort } from './signals.mjs'
+import { LOCALES, DEFAULT_PRIMARY_LOCALE } from './layout-move.mjs'
 
 export class QuestionEofError extends Error {
   constructor() {
@@ -126,10 +127,10 @@ export function missingRequiredFlags(flags) {
   return missing
 }
 
-// ─── interactive setup questions (S1-S6) ──────────────────────────────────────────────────────
+// ─── interactive setup questions (S1-S7) ──────────────────────────────────────────────────────
 
-const FIELD_FLAG_NAME = { author: 'author', repo: 'repo', host: 'host', origin: 'origin', siteName: 'site-name' }
-const FIELD_ORDER = ['author', 'repo', 'host', 'origin', 'siteName']
+const FIELD_FLAG_NAME = { author: 'author', repo: 'repo', host: 'host', origin: 'origin', siteName: 'site-name', primaryLocale: 'primary-locale' }
+const FIELD_ORDER = ['author', 'repo', 'host', 'origin', 'siteName', 'primaryLocale']
 
 function currentToFlags(current) {
   const flags = {}
@@ -150,6 +151,13 @@ function mapHostAnswer(trimmed) {
   return null
 }
 
+/** S7's mapping (spec 0011, D2): an option's number, or its code in any ASCII letter case, already
+ * trimmed by the caller; anything else is not a valid answer. */
+function mapPrimaryLocaleAnswer(trimmed) {
+  const lower = trimmed.toLowerCase()
+  return LOCALES.find((code, i) => trimmed === String(i + 1) || lower === code.toLowerCase()) ?? null
+}
+
 /** Asks one field's question, re-asking on an invalid answer (printing why first), and returns
  * the accepted value. Enter keeps `current[field]` verbatim (decision C: a default that came
  * from a flag is never re-trimmed or re-mapped); a non-empty answer is trimmed, then validated
@@ -157,11 +165,11 @@ function mapHostAnswer(trimmed) {
  * (traceability.md "Setup questions": "A single `-` answered to S4 or S5 clears the current
  * answer"). */
 async function askField(io, t, questioner, field, current) {
-  const promptId = { author: 'S1', repo: 'S2', host: 'S3', origin: 'S4', siteName: 'S5' }[field]
+  const promptId = { author: 'S1', repo: 'S2', host: 'S3', origin: 'S4', siteName: 'S5', primaryLocale: 'S7' }[field]
   const allowClear = field === 'origin' || field === 'siteName'
 
   while (true) {
-    io.stdout.write(t[promptId]() + '\n')
+    io.stdout.write(t[promptId]({ current: current[field], locales: LOCALES }) + '\n')
     const raw = await questioner.ask()
     const trimmed = raw.trim()
 
@@ -172,6 +180,15 @@ async function askField(io, t, questioner, field, current) {
       candidate = undefined
     } else {
       candidate = trimmed
+    }
+
+    if (field === 'primaryLocale' && trimmed !== '') {
+      const mapped = mapPrimaryLocaleAnswer(trimmed)
+      if (mapped === null) {
+        io.stdout.write(t['S7-INVALID']({ value: trimmed, locales: LOCALES }) + '\n')
+        continue
+      }
+      candidate = mapped
     }
 
     if (field === 'host' && trimmed !== '') {
@@ -219,15 +236,16 @@ function printSummary(io, t, deps, current, parsedArgs) {
   if (current.siteName !== undefined) {
     io.stdout.write(t['S6-SITE-NAME']({ value: current.siteName }) + '\n')
   }
+  io.stdout.write(t['S6-PRIMARY-LOCALE']({ value: current.primaryLocale }) + '\n')
   io.stdout.write(t['S6']() + '\n')
 }
 
 /**
  * Steps 3-5's setup-questions orchestration, interactive branch (traceability.md "Setup
  * questions"). First pass asks only the questions whose flag was not given; an engine rejection
- * or a summary `n` starts a second pass that asks every question S1-S5, with the current answers
- * as defaults regardless of flags. Returns the last `parseForkInitArgs` result once the summary
- * is accepted (empty, `y` or `yes`); throws `QuestionEofError` on EOF, or rethrows anything that
+ * or a summary `n` starts a second pass that asks every question, S1-S5 and S7, with the current
+ * answers as defaults regardless of flags. Returns the last `parseForkInitArgs` result, its argv, and
+ * the primary locale, which the engine is never given (spec 0011, D4), once the summary is accepted (empty, `y` or `yes`); throws `QuestionEofError` on EOF, or rethrows anything that
  * is not `deps.engine.ForkInitArgError`.
  */
 export async function collectInteractiveAnswers(io, deps, t, flags, questioner) {
@@ -237,6 +255,7 @@ export async function collectInteractiveAnswers(io, deps, t, flags, questioner) 
     host: flags.host !== undefined ? flags.host : 'github-pages',
     origin: flags.origin,
     siteName: flags['site-name'],
+    primaryLocale: flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE,
   }
   let pass = 1
 
@@ -263,7 +282,7 @@ export async function collectInteractiveAnswers(io, deps, t, flags, questioner) 
       printSummary(io, t, deps, current, parsedArgs)
       const raw = await questioner.ask()
       const classification = classifySummaryAnswer(raw)
-      if (classification === 'proceed') return { parsedArgs, argv }
+      if (classification === 'proceed') return { parsedArgs, argv, primaryLocale: current.primaryLocale }
       if (classification === 'second-pass') {
         pass = 2
         continue outer

@@ -16,6 +16,7 @@ import { attachEventLog } from './helpers/events.mjs'
 import { jsonValue } from '../src/text.mjs'
 import { en } from '../src/messages.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
+import { createRun, recordText, REQUIRED } from './helpers/create-run.mjs'
 
 // T-0022 ticket Notes (7): short per-test timeouts, so a stalled question listener fails fast
 // instead of waiting out a long default.
@@ -27,6 +28,8 @@ vi.setConfig({ testTimeout: 3000 })
 function countLines(haystack, needle) {
   return needle === '' ? 0 : haystack.split(needle).length - 1
 }
+
+const S7 = "Primary locale, the language at the site's root address: 1) en  2) zh-TW (Enter for zh-TW):"
 
 describe('step 3: directory question', () => {
   it.each([
@@ -376,15 +379,15 @@ describe('interactive: first pass', () => {
   it.each([
     [
       'cloudflare-pages',
-      ['  Ada Lovelace  ', ' alice/r ', ' 2 ', ' https://r.pages.dev ', '', 'y'],
+      ['  Ada Lovelace  ', ' alice/r ', ' 2 ', ' https://r.pages.dev ', '', '', 'y'],
       ['--author=Ada Lovelace', '--repo=alice/r', '--host=cloudflare-pages', '--origin=https://r.pages.dev'],
     ],
     [
       'github-pages, default host, site name',
-      ['Ada', 'alice/r', '', '', ' S8 ', 'y'],
+      ['Ada', 'alice/r', '', '', ' S8 ', '', 'y'],
       ['--author=Ada', '--repo=alice/r', '--host=github-pages', '--site-name=S8'],
     ],
-  ])('%s -> S1-S5 in order, Enter defaults, mapped host', async (_label, answers, expectedArgv) => {
+  ])('%s -> S1-S5 and S7 in order, Enter defaults, mapped host', async (_label, answers, expectedArgv) => {
     const tmpRoot = await makeTmpRoot()
     try {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
@@ -396,14 +399,14 @@ describe('interactive: first pass', () => {
       const exitCode = await run(['d'], io, deps)
 
       expect(exitCode).toBe(0)
-      const order = [en.S1(), en.S2(), en.S3(), en.S4(), en.S5(), en.S6()]
+      const order = [en.S1(), en.S2(), en.S3(), en.S4(), en.S5(), S7, en.S6()]
       let searchFrom = 0
       for (const line of order) {
         const idx = ioHelper.stdoutText.indexOf(line, searchFrom)
         expect(idx).toBeGreaterThanOrEqual(0)
         searchFrom = idx + line.length
       }
-      expect(checkpoint.mock.calls.filter((c) => c[0] === 'question')).toHaveLength(6)
+      expect(checkpoint.mock.calls.filter((c) => c[0] === 'question')).toHaveLength(7)
       expect(deps.engine.parseForkInitArgs).toHaveBeenCalledTimes(1)
       expect(deps.engine.parseForkInitArgs.mock.calls[0][0]).toEqual(expectedArgv)
     } finally {
@@ -419,7 +422,7 @@ describe('interactive: invalid answers', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['', 'Ada', 'alice/r', '3', 'CLOUDFLARE-PAGES', '', 'https://r.pages.dev', '', 'maybe', ' Y ']
+      const answers = ['', 'Ada', 'alice/r', '3', 'CLOUDFLARE-PAGES', '', 'https://r.pages.dev', '', '', 'maybe', ' Y ']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const events = attachEventLog(io, deps)
@@ -427,12 +430,13 @@ describe('interactive: invalid answers', () => {
       const exitCode = await run(['d'], io, deps)
 
       expect(exitCode).toBe(0)
-      // C52: S1/S3/S4/S6 asked twice each (with their reason printed first), S2/S5 once each.
+      // C52: S1/S3/S4/S6 asked twice each (with their reason printed first), S2/S5/S7 once each.
       expect(countLines(ioHelper.stdoutText, en.S1())).toBe(2)
       expect(countLines(ioHelper.stdoutText, en.S2())).toBe(1)
       expect(countLines(ioHelper.stdoutText, en.S3())).toBe(2)
       expect(countLines(ioHelper.stdoutText, en.S4())).toBe(2)
       expect(countLines(ioHelper.stdoutText, en.S5())).toBe(1)
+      expect(countLines(ioHelper.stdoutText, S7)).toBe(1)
       expect(countLines(ioHelper.stdoutText, en.S6())).toBe(2)
       expect(ioHelper.stdoutText).toContain(en['S1-EMPTY']())
       expect(ioHelper.stdoutText).toContain(en['S3-INVALID']({ value: '3' }))
@@ -466,7 +470,7 @@ describe('interactive: second pass', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['Ada', 'bad', '1', '', 'S8', '', 'alice/r', '', '', '', 'y']
+      const answers = ['Ada', 'bad', '1', '', 'S8', '', '', 'alice/r', '', '', '', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const events = attachEventLog(io, deps)
@@ -488,12 +492,12 @@ describe('interactive: second pass', () => {
       // C11: no download before the summary is accepted -- `fetchArchive` is 0 at every
       // `question` checkpoint.
       expect(events.countBeforeEachQuestion('fetchArchive-start').every((count) => count === 0)).toBe(true)
-      // The engine's rejection skips the summary entirely (S1-S5 are asked twice, in pass 1 and
+      // The engine's rejection skips the summary entirely (S1-S5 and S7 are asked twice, in pass 1 and
       // pass 2, before the single S6 this run ever shows), and the download starts only after it.
       const firstS6Idx = events.log.findIndex((e) => e.type === 'stdout' && e.text.includes(en.S6()))
       expect(firstS6Idx).toBeGreaterThanOrEqual(0)
       const beforeFirstS6 = events.log.slice(0, firstS6Idx)
-      for (const line of [en.S1(), en.S2(), en.S3(), en.S4(), en.S5()]) {
+      for (const line of [en.S1(), en.S2(), en.S3(), en.S4(), en.S5(), S7]) {
         expect(beforeFirstS6.filter((e) => e.type === 'stdout' && e.text.includes(line))).toHaveLength(2)
       }
       const fetchArchiveIdx = events.indexOfNth('fetchArchive-start', 1)
@@ -509,7 +513,7 @@ describe('interactive: second pass', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['', '', '', 'alice/r', '', '', '', 'y']
+      const answers = ['', '', '', '', 'alice/r', '', '', '', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const events = attachEventLog(io, deps)
@@ -520,7 +524,7 @@ describe('interactive: second pass', () => {
       expect(deps.engine.parseForkInitArgs).toHaveBeenCalledTimes(2)
       expect(deps.engine.parseForkInitArgs.mock.calls[1][0]).toEqual(['--author=Ada', '--repo=alice/r', '--host=github-pages'])
       expect(fetchArchive).toHaveBeenCalledTimes(1)
-      // C11: first pass asks only S4 (origin) and S5 (site name), not S1-S3 (all flagged).
+      // C11: first pass asks only S4 (origin), S5 (site name) and S7 (primary locale), not S1-S3 (all flagged).
       expect(countLines(ioHelper.stdoutText, en.S1())).toBe(1)
       expect(countLines(ioHelper.stdoutText, en.S2())).toBe(1)
       expect(countLines(ioHelper.stdoutText, en.S3())).toBe(1)
@@ -554,7 +558,7 @@ describe('interactive: summary n', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['Ada', 'alice/r', '2', 'https://r.pages.dev', 'S8', 'n', '', '', '', '', '', 'y']
+      const answers = ['Ada', 'alice/r', '2', 'https://r.pages.dev', 'S8', '', 'n', '', '', '', '', '', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const events = attachEventLog(io, deps)
@@ -583,13 +587,17 @@ describe('interactive: summary n', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['n', '', '', '', '', '', 'y']
+      const answers = ['n', '', '', '', '', '', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const events = attachEventLog(io, deps)
 
       const exitCode = await run(
-        ['d', '--author', 'Ada', '--repo', 'alice/r', '--host', 'cloudflare-pages', '--origin', 'https://r.pages.dev', '--site-name', 'S8'],
+        [
+          'd',
+          ...['--author', 'Ada', '--repo', 'alice/r', '--host', 'cloudflare-pages', '--origin', 'https://r.pages.dev'],
+          ...['--site-name', 'S8', '--primary-locale', 'zh-TW'],
+        ],
         io,
         deps,
       )
@@ -603,7 +611,7 @@ describe('interactive: summary n', () => {
       // Fixed list "Interactive with every flag given": the first pass asks only S6.
       const firstQuestionIdx = events.indexOfAfter(0, (e) => e.type === 'checkpoint' && e.name === 'question')
       const beforeFirstAnswer = events.log.slice(0, firstQuestionIdx + 1)
-      for (const line of [en.S1(), en.S2(), en.S3(), en.S4(), en.S5()]) {
+      for (const line of [en.S1(), en.S2(), en.S3(), en.S4(), en.S5(), S7]) {
         expect(beforeFirstAnswer.some((e) => e.type === 'stdout' && e.text.includes(line))).toBe(false)
       }
       expect(beforeFirstAnswer.some((e) => e.type === 'stdout' && e.text.includes(en.S6()))).toBe(true)
@@ -667,9 +675,9 @@ describe('interactive: EOF', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      // S1-S5 (5), S6 n (1), second pass S1 S2 (2 Enters) then EOF at S3 (question #9).
-      const answers = ['Ada', 'alice/r', '1', '', 'S8', 'n', '', '']
-      const checkpoint = makePromptDriver(io.stdin, answers, { eofAt: 9 })
+      // S1-S5 and S7 (6), S6 n (1), second pass S1 S2 (2 Enters) then EOF at S3 (question #10).
+      const answers = ['Ada', 'alice/r', '1', '', 'S8', '', 'n', '', '']
+      const checkpoint = makePromptDriver(io.stdin, answers, { eofAt: 10 })
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const before = await snapshotTree(tmpRoot)
 
@@ -692,8 +700,8 @@ describe('interactive: EOF', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['Ada', 'alice/r', '1', '', 'S8']
-      const checkpoint = makePromptDriver(io.stdin, answers, { eofAt: 6 })
+      const answers = ['Ada', 'alice/r', '1', '', 'S8', '']
+      const checkpoint = makePromptDriver(io.stdin, answers, { eofAt: 7 })
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
       const before = await snapshotTree(tmpRoot)
 
@@ -722,7 +730,7 @@ describe('interactive: summary origin', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['Ada', repoAnswer, hostAnswer, originAnswer, '', 'y']
+      const answers = ['Ada', repoAnswer, hostAnswer, originAnswer, '', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
 
@@ -757,7 +765,7 @@ describe('makeQuestioner: line buffering', () => {
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive })
 
       const exitCode = await run(
-        ['d', '--host', 'cloudflare-pages', '--origin', 'https://r.pages.dev', '--site-name', 'S8'],
+        ['d', '--host', 'cloudflare-pages', '--origin', 'https://r.pages.dev', '--site-name', 'S8', '--primary-locale', 'zh-TW'],
         io,
         deps,
       )
@@ -785,12 +793,14 @@ describe('interactive: second pass, decision D', () => {
         '2',
         'https://a.pages.dev',
         'S8',
+        '',
         'n',
         '',
         '',
         '',
         '-',
         'https://b.pages.dev',
+        '',
         '',
         'y',
       ]
@@ -817,7 +827,7 @@ describe('interactive: second pass, clear with -', () => {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const ioHelper = makeIo({ interactive: true })
       const { io } = ioHelper
-      const answers = ['Ada', 'alice/r', '2', 'https://a.pages.dev', 'S8', 'n', '', '', '1', '-', '-', 'y']
+      const answers = ['Ada', 'alice/r', '2', 'https://a.pages.dev', 'S8', '', 'n', '', '', '1', '-', '-', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
 
@@ -854,5 +864,347 @@ describe('deps shape', () => {
   it('deps.engine.ForkInitArgError is the real class engine code throws', () => {
     const deps = makeDeps({ cwd: '/tmp' })
     expect(deps.engine.ForkInitArgError).toBe(engineModule.ForkInitArgError)
+  })
+})
+
+describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
+  // Literals from spec 0011's "Canonical strings" and 0005's, never read from messages.mjs.
+  const FIVE = {
+    en: ['Author:', 'GitHub repository (owner/name):', 'Host: 1) GitHub Pages  2) Cloudflare Pages:', 'Site address (https://...), empty to derive it when possible:', 'Site name (empty keeps the current name):'],
+    'zh-TW': ['作者：', 'GitHub 上的 repository（owner/name）：', '部署目標：1) GitHub Pages  2) Cloudflare Pages：', '網站網址（https://...），可自動推導時直接按 Enter：', '網站名稱（留空保留目前的名稱）：'],
+  }
+  const S7_LINE = {
+    en: (current) => `Primary locale, the language at the site's root address: 1) en  2) zh-TW (Enter for ${current}):`,
+    'zh-TW': (current) => `主語系（網站根網址的語言）：1) en  2) zh-TW（直接按 Enter 用 ${current}）：`,
+  }
+  const APPLY = { en: 'Apply these settings? [Y/n]', 'zh-TW': '要套用這些設定嗎？[Y/n]' }
+  const ENV = { en: { LANG: 'en_US.UTF-8' }, 'zh-TW': { LANG: 'zh_TW.UTF-8' } }
+
+  /** The lines up to and including the last summary's own question. */
+  const upToApply = (stdout, lang = 'en') => stdout.slice(0, stdout.lastIndexOf(APPLY[lang])).split('\n').slice(0, -1)
+  const questionsAsked = (result) => result.deps.checkpoint.mock.calls.filter((c) => c[0] === 'question').length
+
+  it('W7: S7 after S5 and before the summary, whose last line shows it (en)', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', '', '', '', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout, 'en')).toEqual([
+      ...FIVE['en'],
+      S7_LINE['en']('zh-TW'),
+      '  author: "Ada"',
+      '  repository: "alice/r"',
+      '  host: "github-pages"',
+      '  range address, the origin of every copied link: "https://alice.github.io/r"',
+      '  primary locale: "zh-TW"',
+    ])
+    expect(questionsAsked(result)).toBe(7)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W7: the same with a site address and a site name (en)', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', 'https://r.example', 'S8', '', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout, 'en')).toEqual([
+      ...FIVE['en'],
+      S7_LINE['en']('zh-TW'),
+      '  author: "Ada"',
+      '  repository: "alice/r"',
+      '  host: "github-pages"',
+      '  site address answered: "https://r.example"',
+      '  range address, the origin of every copied link: "https://r.example"',
+      '  site name: "S8"',
+      '  primary locale: "zh-TW"',
+    ])
+    expect(questionsAsked(result)).toBe(7)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W7: S7 after S5 and before the summary, whose last line shows it (zh-TW)', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', '', '', '', 'y'], env: ENV['zh-TW'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout, 'zh-TW')).toEqual([
+      ...FIVE['zh-TW'],
+      S7_LINE['zh-TW']('zh-TW'),
+      '  作者："Ada"',
+      '  GitHub repository："alice/r"',
+      '  部署目標："github-pages"',
+      '  靶場網址（複製出來的每一條連結都從它開始）："https://alice.github.io/r"',
+      '  主語系："zh-TW"',
+    ])
+    expect(questionsAsked(result)).toBe(7)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W7: the same with a site address and a site name (zh-TW)', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', 'https://r.example', 'S8', '', 'y'], env: ENV['zh-TW'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout, 'zh-TW')).toEqual([
+      ...FIVE['zh-TW'],
+      S7_LINE['zh-TW']('zh-TW'),
+      '  作者："Ada"',
+      '  GitHub repository："alice/r"',
+      '  部署目標："github-pages"',
+      '  回答的網站網址："https://r.example"',
+      '  靶場網址（複製出來的每一條連結都從它開始）："https://r.example"',
+      '  網站名稱："S8"',
+      '  主語系："zh-TW"',
+    ])
+    expect(questionsAsked(result)).toBe(7)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it("W8: '1' is en", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '1', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it("W8: '2' is zh-TW", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '2', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it("W8: 'en' is en", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'en', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it("W8: 'EN' is en", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'EN', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it("W8: 'zh-tw' is zh-TW", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'zh-tw', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it("W8: ' zh-TW ' is zh-TW", async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', ' zh-TW ', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W8: an empty answer is zh-TW', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W9: the answer 0 is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '0', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"0" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer 0 is refused and S7 asked again (zh-TW)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '0', '1', 'y'], env: ENV['zh-TW'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['zh-TW']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"0" 不在語系清單上，請回答 1、2、en 或 zh-TW。', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer 3 is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '3', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"3" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer fr is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'fr', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"fr" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer fr is refused and S7 asked again (zh-TW)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'fr', '1', 'y'], env: ENV['zh-TW'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['zh-TW']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"fr" 不在語系清單上，請回答 1、2、en 或 zh-TW。', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer - is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '-', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"-" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer zh is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'zh', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"zh" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer with ESC is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', 'f\u001br', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"f\\u001br" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer e with an accent, n is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '\u00e9n', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"én" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W9: the answer full-width EN is refused and S7 asked again (en)', async () => {
+    const result = await createRun(REQUIRED, { answers: ['', '', '\uff25\uff2e', '1', 'y'], env: ENV['en'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    const ask = S7_LINE['en']('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"ＥＮ" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    expect(lines.filter((line) => line === ask)).toHaveLength(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W10: with --primary-locale en S7 is not asked and the summary shows en', async () => {
+    const result = await createRun(['--primary-locale', 'en'], { answers: ['Ada', 'alice/r', '', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).not.toContain('Primary locale, the language')
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
+    expect(questionsAsked(result)).toBe(6)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W18: the five older flags given: S7 is the one question before the summary', async () => {
+    const result = await createRun(['--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages', '--origin', 'https://r.example', '--site-name', 'S8'], { answers: ['1', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout)[0]).toBe(S7_LINE.en('zh-TW'))
+    expect(upToApply(result.stdout)[1]).toBe('  author: "Ada"')
+    expect(questionsAsked(result)).toBe(2)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W18: all six given: the summary is the first question', async () => {
+    const result = await createRun(['--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages', '--origin', 'https://r.example', '--site-name', 'S8', '--primary-locale', 'en'], { answers: ['y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout)[0]).toBe('  author: "Ada"')
+    expect(questionsAsked(result)).toBe(1)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W11: after the summary n, S7 shows en, typed before, and Enter keeps it', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', '', '', '1', 'n', '', '', '', '', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    const summary = ['  author: "Ada"', '  repository: "alice/r"', '  host: "github-pages"', '  range address, the origin of every copied link: "https://alice.github.io/r"', '  primary locale: "en"']
+    expect(upToApply(result.stdout)).toEqual([
+      ...FIVE.en, S7_LINE.en('zh-TW'), ...summary, APPLY.en, ...FIVE.en, S7_LINE.en('en'), ...summary,
+    ])
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W11: after the summary n, S7 shows en, from the flag, and Enter keeps it', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { answers: ['', '', 'n', '', '', '', '', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.split('\n').filter((line) => line.startsWith('Primary locale'))).toEqual([S7_LINE.en('en')])
+    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W11: a rejected repository: S7 comes before the engine check, and shows en in the second pass', async () => {
+    const result = await createRun([], { answers: ['Ada', 'bad', '', '', '', '1', '', 'alice/r', '', '', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(upToApply(result.stdout)).toEqual([
+      ...FIVE.en,
+      S7_LINE.en('zh-TW'),
+      'The engine rejected the answers: "--repo must be in owner/repo form, got: \\"bad\\"". Starting over with the current answers.',
+      ...FIVE.en,
+      S7_LINE.en('en'),
+      '  author: "Ada"', '  repository: "alice/r"', '  host: "github-pages"', '  range address, the origin of every copied link: "https://alice.github.io/r"', '  primary locale: "en"',
+    ])
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W11: an answer in the second pass beats the flag, in the summary and in the record', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { answers: ['', '', 'n', '', '', '', '', '', '2', 'y'] })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.split('\n').filter((line) => line.startsWith('  primary locale'))).toEqual([
+      '  primary locale: "en"',
+      '  primary locale: "zh-TW"',
+    ])
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W12: input ends at S7 in the first pass', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', '', ''] })
+    expect(result.stderr).toBe('CW-E15: input ended while a question was open.\n')
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout.endsWith(S7_LINE.en('zh-TW') + '\n')).toBe(true)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(result.after).toEqual(result.before)
+  })
+
+  it('W12: input ends at S7 in the second pass', async () => {
+    const result = await createRun([], { answers: ['Ada', 'alice/r', '', '', '', '1', 'n', '', '', '', '', ''] })
+    expect(result.stderr).toBe('CW-E15: input ended while a question was open.\n')
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout.endsWith(S7_LINE.en('en') + '\n')).toBe(true)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(result.after).toEqual(result.before)
+  })
+
+  it('S7, S7-INVALID and the flag take their numbers and codes from the locale list', async () => {
+    vi.resetModules()
+    vi.doMock('../src/layout-move.mjs', async (importOriginal) => ({ ...(await importOriginal()), LOCALES: ['en', 'zh-TW', 'ja'] }))
+    try {
+      const { run: runner } = await import('../src/run.mjs')
+      for (const answer of ['3', 'JA']) {
+        const result = await createRun(REQUIRED, { answers: ['', '', '4', answer], runner })
+        const lines = result.stdout.split('\n')
+        expect(lines.find((line) => line.startsWith('Primary locale'))).toContain('3) ja')
+        const refusal = lines.find((line) => line.startsWith('"4" is not on the locale list'))
+        expect(refusal).toMatch(/\b3\b.*\bja\b/)
+        expect(lines).toContain('  primary locale: "ja"')
+      }
+      const flagged = await createRun([...REQUIRED, '--primary-locale', 'ja'], { answers: ['', ''], runner })
+      expect(flagged.stdout).toContain('  primary locale: "ja"')
+    } finally {
+      vi.doUnmock('../src/layout-move.mjs')
+      vi.resetModules()
+    }
   })
 })
