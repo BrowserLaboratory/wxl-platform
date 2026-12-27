@@ -279,7 +279,7 @@ Run at `ce17cfb`, from the repository root:
 | 34 | `python3 scripts/prose-audit/run.py README.md --out <scratchpad>` | `verdict: PASS (exit 0)` |
 | 35 | the row's `pnpm vitest run` of four files | 491 passed, 1 skipped |
 | 35 | `git diff --name-only eb715c3 -- platform scripts .claude/skills .agents/skills` | no output |
-| 35 | the full root suite | before the pull request, below |
+| 35 | the full root suite | "The whole suites", below |
 
 ## Stage 7 security review
 
@@ -292,6 +292,19 @@ informational; an independent pass confirmed none that this ticket must fix. The
 `review/stage8-T-0087.md` (under the spec's folder), at `99373f0`: V1 (a) to (e) and V2 as expected, on a terminal and in a
 browser. V1 (f) passes in an `en` range whose repository is `ada/web-class`; in the one named `ada/my-range` four existing tests
 of `MergedNav.test.ts` fail, in a `zh-TW` range too, because they hard-code `/my-range` (a candidate ticket). RP0 (a) and (b) are there; (c) is in Comments.
+
+## The whole suites
+
+At `6db1b2a` (only records change after it), 2026-12-27, Node 24.22.3, 11 GiB free, with
+`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`. The root suite ran as two commands at the same
+time; together they are the whole of `pnpm test --run`. Reports in the session's scratchpad, not committed.
+
+| Command | Result | Report, written |
+|---|---|---|
+| `pnpm test --run --exclude tests/pre-commit-sh.test.ts --maxWorkers=4` | 7,465 passed, 0 failed, 155 files | `full-6db1b2a-rest.json`, 14:35:53 |
+| `pnpm test --run tests/pre-commit-sh.test.ts` | 262 passed, 0 failed | `full-6db1b2a-hook.json`, 14:39:54 |
+| `pnpm --dir create-wxl test` | 1,457 passed, 2 skipped, 0 failed, 47 files | `full-6db1b2a-create-wxl.json`, 14:40:46 |
+| `python3 scripts/verify-project.py` | PASS | — |
 
 ## 給使用者（zh-TW）
 
