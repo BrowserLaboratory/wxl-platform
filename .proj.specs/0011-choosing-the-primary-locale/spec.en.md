@@ -164,7 +164,8 @@ ships the behaviour (area C). No page under `platform/` is edited (D23).
 - **Learners (TB5).** Nothing changes in the pages, the runtime or what the browser stores.
 
 `create:translation` writes the skeleton only under a listed locale's folder, at a slug that passed
-the grammar, after the layout check refused links there. Both it and fork:init also write
+the grammar, after the layout check refused links there (`traceability.md` names what that check skips and
+what reaches the terminal unescaped). Both it and fork:init also write
 `_redirects`, where D24 refuses links. The pre-commit hook still
 writes that file through one: a residual this epic records and does not fix. ADR-0005 is not involved.
 

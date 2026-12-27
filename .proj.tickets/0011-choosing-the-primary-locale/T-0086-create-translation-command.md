@@ -33,7 +33,7 @@ Each line passes when its rows behave as `traceability.md` states.
 - [x] AC-13: T1–T3, T12, T14 (closed here)
 - [x] AC-14: T8–T9 (closed here)
 - [x] AC-16: C8 (closed by T-0088)
-- [ ] AC-17: V5 (closed by T-0088)
+- [x] AC-17: V5 (closed by T-0088)
 - [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
@@ -191,7 +191,8 @@ Inside a cycle each case is one test, then its code. The one exception is row 21
 - **Names that differ only in case**, on a file system that ignores case (measured on macOS, Comments). The slug grammar and the locale codes bind what is typed, not what is already on disk. With an empty `platform/EN/` and `--locale en`, or `platform/challenge/Sample/` and `--name sample`, the skeleton is written into the folder that is there and the run ends with status 2, because the layout check or the generator then refuses the name. On Linux the first makes a second folder and the second is reason 6. No case: the outcome is loud, and a test would have to skip itself on CI's Linux. The user left it as it is (Comments).
 - **A flat page `platform/<L>/challenge/<slug>.md`** passes the layout check and is no reason 8, which looks at the folder. The command then writes the brief beside it: two pages for one challenge in one locale, status 0. The user left it as it is (Comments).
 - **Links under a slug named `dist`.** The layout check skips folders of that name, and the slug grammar admits it, so PL-E07 does not see a link there. The target is still refused by `lstat` (reason 8), and the parents are still checked. No case; "Trust boundaries" is right in effect.
-- **A target that cannot be looked at.** When `platform/<L>/challenge/` can be listed and not entered, and something that is not a folder already stands at the target, status 3's message says that this run made it, which is wrong. Nothing is touched. No case.
+- **A target that cannot be looked at** (SEC-6, reproduced on the command). When `platform/<L>/challenge/` can be listed and not entered and something already stands at the target (a file; under the slug `dist`, a translation too), status 3's message says that this run made it and to delete it, which is wrong. Nothing is touched. The user decides (Comments, 2026-12-27, 狀態 3 的訊息). No case.
+- **Empty folders above the target** can stay after status 3, and after reason 8 in a race (P-3, N-1): the message does not name them, and git does not track them.
 - **A linked source under the slug `dist`** is read through the link, for the reason given above; the copy still lands inside the repository.
 - **A brief that cannot be read** is row 34, for a missing permission only. Another read error takes the same path and is not produced. The declaration is only looked for, not read (reason 6).
 
@@ -251,6 +252,19 @@ What was run after the fixes, from the repository root unless a folder is named:
 | 32 | `git diff --name-only 1d873d8 -- platform scripts/create-challenge.ts` | no output |
 | 32 | the whole suites | in "Stage 8 record" |
 | the measurements in Comments | `node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0086.mjs` | as the Comments say, `dist`, letter case and the prose audit on a skeleton included |
+
+## Stage 7 security review
+
+`review/security-T-0086.md` (under the spec's folder), read at `35cf7a3`, after the stage 6 fixes: 13 candidates, all
+low or informational; an independent pass confirmed none as a security defect of this diff. One correctness
+finding, SEC-6, needs the user (Comments). The product code did not change afterwards:
+`git diff --stat 35cf7a3 HEAD -- scripts tests package.json` prints nothing.
+
+## Stage 8 record
+
+`review/stage8-T-0086.md` (under the spec's folder), at `35cf7a3`: V5 in a browser on a local build, with the Browser
+panel and the Network panel open, and on the terminal; every row as expected. Beyond V5: statuses 1, 2 and 3 of the real
+command, and `P = en`. RP0 (a) and (b) as `docs/agents/release.md` states; RP0 (c) is in Comments.
 
 ## 給使用者（zh-TW）
 
@@ -429,3 +443,20 @@ master 在 2026-12-27 把 D15～D18、D21 連同代價列成一張表，再把 s
 - **第 (3)、(4) 項**：寫進 `spec.en.md` 的 Out of Scope 與本票的 Limits。沒有任何 C 列談到這兩件事，所以 README 不加。
 
 第 4 稿的數量：34 列、42 個 mutation、11 個循環。
+
+### 2026-12-27 — 要使用者決定：狀態 3 的訊息（SEC-6）
+
+目標語系的 `challenge/` 資料夾「列得出、進不去」（例如 mode 0444），而目標位置本來就有東西時，指令以狀態 3 結束，並說「If …/ exists now, this run made it: delete it」。那個東西不是這次建的，照做會刪錯。指令本身沒有碰它。用真正的指令重現過兩次：目標是一個檔案；slug 叫 `dist`、目標是已有的翻譯。要手動改過權限才會遇到，git 不記錄這種權限，所以很少見。現在的程式照 spec 寫，沒有自行改動。
+
+| 選項 | 代價 |
+|---|---|
+| A（建議）：無法確認目標是否存在時，當成已存在，以理由 8（結束碼 1）拒絕 | spec 的理由 8 加一句；一個測試案例與一個 mutation；訊息會說「已有翻譯」，而真正的原因是權限 |
+| B：只有這次真的建了資料夾，才說「這次建的、可以刪」；否則用另一句 | 狀態 3 多一句標準字串，測試多一到兩個案例；訊息最準確 |
+| C：不改，留在 Limits | 訊息在這個情況下是錯的；T-0089 的 skill 要規定狀態 3 不可自動刪除 |
+
+### 2026-12-27 — 候選票
+
+- **slug 叫 `dist` 的題目沒有頁面**：`create:challenge` 與 `challenge:validate` 都通過，短連結也產生，但網站不建置那一頁，打開是 404（第 8 階段重現）。版面檢查同樣略過這個名字，所以那裡的連結也不會被擋（SEC-3）。修法大概是在 slug 文法拒絕它。
+- **說明頁的文字原樣印到終端機**（SEC-1、SEC-8）：`challenge:validate`、hook 與這道指令共用同一段程式，要一起跳脫。
+- **`upgrade-report.mjs` 註解裡「六個條件行」的算法**（P-18）：屬於 T-0085 的檔案，只是註解。
+- 提醒 **T-0089**：狀態 3 時 skill 不可自動刪除，要先問使用者。

@@ -22,7 +22,7 @@ to T-0086's four questions: `create:translation` refuses a primary-locale brief 
 read with a text of its own (reason 9, T14, AC-13); reasons 1 to 3 are the argument errors, so reason 5
 prints no usage line; folder names that differ only in case, and a flat page beside the brief's folder,
 are left as they are (`spec.en.md`, Out of Scope). Revision 4.6 (2026-12-27) corrects wording found by
-T-0086's code review, and no rule: what T14 and reason 4 say of a folder without permission, the file that
+T-0086's code review and security review, and no rule: "Trust boundaries" on links and on the terminal, what T14 and reason 4 say of a folder without permission, the file that
 appears before it is written (reason 8, D18), whose paths are printed with `/`, status 2's lines, and D13's
 "the same".
 
@@ -384,7 +384,10 @@ upstream's file keeps its bytes.
 | TB5 | a learner ↔ the range | none: no page, runtime or storage changes. An `en` range is what 0010 already builds | — |
 
 `create:translation` writes the skeleton into one folder, a grammar-checked slug under a listed
-locale, after the layout check refused links in the page folders. It and fork:init also write
+locale, after the layout check refused links in the page folders. That check skips folders named `dist`, which the
+slug grammar allows: there the target is still refused by its own `lstat`, but a brief can be read through a
+linked folder (a residual, as `challenge:validate` has it). A brief's unknown keys and the parser's messages reach the
+terminal unescaped, as they do from `challenge:validate` (a residual of the kind of CT-05). It and fork:init also write
 `platform/public/_redirects`, which the layout check does not cover; D24 refuses links there. ADR-0005 (intended
 vulnerabilities) is not involved.
 

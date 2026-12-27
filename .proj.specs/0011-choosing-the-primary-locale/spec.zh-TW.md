@@ -1,6 +1,6 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 38d717cc03beae9a47bb930362a9fe586adde36f
+synced_from_sha: 76f38afeaae1060aa9f4638e9732a383c361d303
 ---
 
 # Spec 0011：選擇主語系，以及開始一份翻譯
@@ -83,7 +83,7 @@ synced_from_sha: 38d717cc03beae9a47bb930362a9fe586adde36f
 - **說明頁與它的翻譯頁（TB4）。** 同一位作者的文字出現在第二個網址。
 - **學習者（TB5）。** 頁面、執行環境與瀏覽器裡存的東西都沒有改變。
 
-`create:translation` 只把骨架寫進語系清單上某個語系的資料夾，slug 要先通過文法，版面檢查也要先拒絕那裡的連結。它和 fork:init 都還會寫 `_redirects`，由 D24 拒絕連結。pre-commit hook 仍然會穿過連結寫那個檔案：這個 epic 記下這項殘留風險，但不修。不涉及 ADR-0005。
+`create:translation` 只把骨架寫進語系清單上某個語系的資料夾，slug 要先通過文法，版面檢查也要先拒絕那裡的連結（那項檢查略過什麼、哪些文字會原樣印到終端機，寫在 `traceability.md`）。它和 fork:init 都還會寫 `_redirects`，由 D24 拒絕連結。pre-commit hook 仍然會穿過連結寫那個檔案：這個 epic 記下這項殘留風險，但不修。不涉及 ADR-0005。
 
 ## 驗收標準
 
