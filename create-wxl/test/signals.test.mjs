@@ -16,7 +16,7 @@ import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
 import { makeGitStub } from './helpers/git-stub.mjs'
 import { createSignalGuard } from '../src/signals.mjs'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
-import { createRun, REQUIRED } from './helpers/create-run.mjs'
+import { createRun, realRedirects, recordText, REQUIRED } from './helpers/create-run.mjs'
 
 const SETUP_ARGV = ['range', '--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages']
 
@@ -966,5 +966,21 @@ describe('a signal before the short links are written (spec 0011 L5)', () => {
         throw new Error('boom')
       }
     })
+  })
+})
+
+describe('CW-W05 at step 11 with a primary locale (spec 0011 W15)', () => {
+  it('W15: a signal at step 11: the printed fork:init line has no primary-locale', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], {
+      prepare: ({ deps }) => {
+        deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-11')
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toMatch(/^CW-W05/)
+    expect(result.stderr.split('\n')).toContain('pnpm fork:init --author=Ada --repo=alice/r --host=github-pages')
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(await result.read('platform/public/_redirects')).toBe(await realRedirects('en'))
   })
 })

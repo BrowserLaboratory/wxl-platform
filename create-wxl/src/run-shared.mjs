@@ -204,7 +204,7 @@ export async function generateRedirects({ io, deps, t2, guard, tmpDir, primaryLo
 
 /** P1-P4 against `tmpDir`, with the guard checked in between each write (decision 6: a signal
  * mid-step-9 stops before the next P-rule's write); `record` is P4's `{ repository, version,
- * commit }`. CW-E10 for a `PristineError`, CW-E09 for a file-system error, each through
+ * commit }`, to which only the create path adds `primaryLocale` (spec 0011, D5). CW-E10 for a `PristineError`, CW-E09 for a file-system error, each through
  * `failWithCleanup`; anything else (including a `SignalAbort` from `guard.throwIfRaised()`) is
  * rethrown, uncaught. Returns `true` on success, `false` after the message is printed and
  * `tmpDir` removed. */

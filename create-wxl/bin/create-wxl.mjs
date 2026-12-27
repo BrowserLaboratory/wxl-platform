@@ -5,7 +5,7 @@
 // of reporting CW-E01 cleanly); everything else is imported dynamically only after that check.
 //
 // Step 2's package source record check (`dist/source.json`'s fields, the engine's hash and the hashes
-// of the redirects generator's copies, which this file never loads) lives entirely inside `run()`'s
+// of the redirects generator's copies, which this file only hands over a loader for) lives entirely inside `run()`'s
 // own step 2 (`src/run.mjs`), not here: this file's own `try`/`catch` below only covers LOADING `dist/` -- a missing file, invalid JSON, or an engine that fails to
 // import at all (a syntax error) -- and turns any of those into `source: null`, `engine:
 // undefined`. `run()` then does argv parsing, the `--no-setup` conflict check and
@@ -102,6 +102,9 @@ async function main() {
     engine,
     engineFile: join(packageRoot, 'dist', 'fork-init.mjs'),
     packageDir: packageRoot,
+    // Called only once `run()`'s step 2 has checked the copy's hash, and only for a primary locale other
+    // than the default (spec 0011, D11, D12).
+    loadRedirects: () => import(pathToFileURL(join(packageRoot, 'dist', 'redirects', 'scripts', 'generate-redirects.mjs')).href),
     fetchArchive: async (repository, ref, { signal } = {}) => {
       const response = await fetch(`https://codeload.github.com/${repository}/tar.gz/${ref}`, { signal })
       const body = new Uint8Array(await response.arrayBuffer())

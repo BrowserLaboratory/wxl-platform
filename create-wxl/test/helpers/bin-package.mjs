@@ -12,11 +12,12 @@ import { makeTmpRoot } from './tmp.mjs'
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const REAL_CREATE_WXL_NODE_MODULES = fileURLToPath(new URL('../../node_modules', import.meta.url))
 
-export async function makeBinPackage() {
+/** `prefix` starts the package folder's own name. */
+export async function makeBinPackage(prefix = 'create-wxl-bin-package-') {
   const fixture = await makePublishFixture()
   await buildRelease(fixture, { tag: 'none' })
 
-  const packageDir = await makeTmpRoot('create-wxl-bin-package-')
+  const packageDir = await makeTmpRoot(prefix)
   await cp(join(REPO_ROOT, 'create-wxl/bin'), join(packageDir, 'bin'), { recursive: true })
   await cp(join(REPO_ROOT, 'create-wxl/src'), join(packageDir, 'src'), { recursive: true })
   await cp(join(REPO_ROOT, 'create-wxl/package.json'), join(packageDir, 'package.json'))
