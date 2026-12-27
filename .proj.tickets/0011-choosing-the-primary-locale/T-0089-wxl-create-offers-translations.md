@@ -2,7 +2,7 @@
 id: T-0089
 title: "wxl-create offers translations and its menus take words"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0086]
 ---
 
@@ -303,3 +303,32 @@ master 把七項已經實作、但 K2、K4 沒寫的行為列成表。前四項�
 ### 2026-12-27 — 第 8 階段
 
 三次執行與對照組的紀錄在 `review/stage8-T-0089.md`，skill 文字是 `89c6015`。run 1、run 2 照 V6 通過；run 3 真的執行了 L1～L3，自己從 wxl-verify 回到 Step 8，答 `en` 後完成翻譯；舊 skill 的對照組如預期被抓到。沒有涵蓋的（Codex、不 clean 的閘門、結束碼 1～3 與刪除詢問、沒做完的翻譯等）列在那份紀錄。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #121](https://github.com/BrowserLaboratory/wxl-platform/pull/121) 以 squash 合併到 `main`，commit `d95a2c2dc2ad8aae4ff569156cab421ccd4717e3`，時間 2026-12-27T06:45:23Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head `772e4258ecf3dbacafc325929e3d6d1939ff580e` 與 `d95a2c2` 的 tree 都是 `0ee8e7e28a1066a96a0b7328b436128dbb9c0acf`（`git rev-parse <commit>^{tree}`）。
+- **CI**：PR 在 `772e425` 的 10 項檢查全部通過（`gh pr checks 121`；Quality Gates 是 run 52070034436，第一次就過）。`main` 在 `d95a2c2` 的 push CI 沒有記在這裡。
+- **落地後重跑**（在 `d95a2c2`）：`checks-T-0089.py` 結束碼 0；`python3 scripts/verify-project.py` PASS，42 個 skill；兩棵樹的 `SKILL.md`、`SKILL.zhTW.md` 各自相同；`git hash-object spec.en.md` 等於 `spec.zh-TW.md` 的 `synced_from_sha`。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
+  - `.proj.*` 以外只改四份 wxl-create skill 檔；兩棵樹的兩份檔各自逐位元組相同；在 head 上執行檢查腳本，結束碼 0。
+  - 逐句讀過英文版 Step 8 全文，並對讀繁中版的分支、結束碼、`keep`／`delete` 與 clean 的定義，兩者一致。
+  - 自己讀了 `8b06030..772e425` 的 skill 差異，判定全部是收緊：無法判斷或列不出內容時保留且不詢問、只刪區塊顯示的完整路徑、結束碼 1 沒動過的資料夾不列入詢問。沒有放寬刪除條件，所以沒有另派審查。
+  - K2、K4 的勘誤與使用者確認的七項行為一致；繁中 spec 的 `synced_from_sha` 與英文版相符。
+  - 沒有親自看 V6 的 transcript，只確認 `review/stage8-T-0089.md` 存在並讀了本 session 的摘要。
+- **已知但沒修**：
+  1. 第 7 階段之後的補強沒有再派審查者，也沒有實際執行到；master 讀過差異（見上）。
+  2. 沒有執行過的路徑：`create:translation` 的結束碼 1～3 與刪除詢問、不 clean 的閘門、沒做完的翻譯、規格寫明的翻譯、兩個以上的語系、翻譯後的頁面在瀏覽器裡的樣子、Codex。
+  3. `create:translation` 結束碼 3 的訊息在少數權限組合下仍不準；skill 會提醒使用者，指令由另一張小票修（使用者 2026-12-27 選 A）。
+  4. 沒完成的翻譯骨架仍可能被 commit：使用者選 `keep` 之後只有文字提醒。
+  5. 換 session 時主語系沒有備援來源，只影響提問的用字。
+  6. 中文檔的提問區塊仍是英文，沿用 Step 1 的做法。
+- **候選票**：
+  - `wxl-verify`：數字選單；`SKILL.md:43` 與 `:45` 的順序；內容分析的警告不會出現在 `challenge:verify` 的輸出（讀碼得知，沒有執行驗證）。
+  - `wxl-fork-init`：`SKILL.md:34-35` 的數字選單。
+  - L1 檢查每份說明頁不含 flag。
+  - pre-commit 或 CI 拒收還留著提示段落的說明頁。
+  - 結束碼 3 訊息的小票：要一起看 Step 8 第 4 點，以及可能留下的上層空資料夾。
+- 票改為 `done`；T-0041 在同一個 commit 改為 `done`（驗證計畫第 20 列）。留給別張票的：
+  - **T-0088**：後落地，由它關閉 AC-15 與 AC-17。它會改 `wxl-fork-init` 的兩份檔，那裡的數字選單可以一起考慮。
+  - **T-0087**：spec 若要勘誤，版號從 4.9 開始；4.7、4.8 已由這張票用掉。
