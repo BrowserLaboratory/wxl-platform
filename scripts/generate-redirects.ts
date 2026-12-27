@@ -450,7 +450,8 @@ function generateFor(
 }
 
 /**
- * Rewrite `platform/public/_redirects` (the full mode; the CLI and `create:challenge` go through it).
+ * Rewrite `platform/public/_redirects` (the full mode; the CLI, `create:challenge` and
+ * `create:translation` go through it).
  *
  * `P` is read first, then the layout check runs on `platform/` (D19, D123), then a linked or
  * otherwise irregular target is refused (spec 0011, D24); generation then

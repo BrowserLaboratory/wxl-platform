@@ -1283,3 +1283,55 @@ leavesRedirects('L13 (26): platform/public is a dangling link', {
   links: true,
   message: 'redirects: platform/public is not a directory',
 })
+
+// ─── Rows 27, 28: the command (T11) ─────────────────────────────────────────
+
+it('T11 (27): package.json has the script', () => {
+  const { scripts } = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }
+  expect(scripts['create:translation']).toBe('node --experimental-strip-types scripts/create-translation.ts')
+})
+
+/**
+ * The command itself, in a copy of what it needs, run from a third, empty folder: its root is where
+ * the script is, not where it is called from. `tempDir` gives real paths, which the script's
+ * direct-run check compares.
+ */
+function command(argv: string[], tree: Tree = {}): Outcome {
+  const copy = makeRoot('zh-TW', tree)
+  cpSync(join(REPO_ROOT, 'package.json'), join(copy, 'package.json'))
+  cpSync(join(REPO_ROOT, 'scripts'), join(copy, 'scripts'), { recursive: true })
+  cpSync(join(REPO_ROOT, '.vitepress'), join(copy, '.vitepress'), {
+    recursive: true,
+    filter: (src) => !['dist', 'cache'].includes(relative(join(REPO_ROOT, '.vitepress'), src).split(sep)[0]),
+  })
+  symlinkSync(join(REPO_ROOT, 'node_modules'), join(copy, 'node_modules'), 'junction')
+  const cwd = tempDir()
+  const result = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', join(copy, 'scripts', 'create-translation.ts'), ...argv],
+    { cwd, encoding: 'utf-8', env: { ...process.env, NODE_NO_WARNINGS: '1' } },
+  )
+  expect(readdirSync(cwd)).toEqual([])
+  expect(existsSync(join(copy, briefOf('en')))).toBe(true)
+  return { status: result.status ?? -1, out: result.stdout, err: result.stderr }
+}
+
+it('T11 (28): the command: exit status 0, on stdout', () => {
+  expect(command(argvFor('en'))).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+}, 60_000)
+
+it('T11 (28): the command: exit status 1, on stderr', () => {
+  expect(command(argvFor('en'), { [briefOf('en')]: 'mine\n' })).toEqual({
+    status: 1,
+    out: '',
+    err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+  })
+}, 60_000)
+
+it('T11 (28): the command: exit status 2, on both', () => {
+  expect(command(argvFor('en'), { [REDIRECTS]: null })).toEqual({
+    status: 2,
+    out: created('en'),
+    err: 'Error: platform/public/_redirects was not regenerated:\nredirects: platform/public/_redirects is not a regular file\nFix the cause above, then run pnpm redirects:generate before you commit.\n',
+  })
+}, 60_000)

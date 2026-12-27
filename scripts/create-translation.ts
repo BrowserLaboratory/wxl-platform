@@ -1,6 +1,27 @@
+/**
+ * create-translation.ts
+ *
+ * Starts a translation of a challenge: copies the primary locale's brief
+ * (platform/<P>/challenge/<slug>/index.md) to another locale's folder, byte for byte, with a
+ * paragraph after the frontmatter that says the page is not translated yet. It then regenerates
+ * platform/public/_redirects, because that locale's short link now has a page to open.
+ * `P` comes from range.json (zh-TW when it says nothing). Nothing is translated, links are not
+ * rewritten, and an existing translation is never touched (spec 0011, D15–D18).
+ *
+ * Usage:
+ *   pnpm create:translation --name <slug> --locale en|zh-TW
+ *
+ * Exit status:
+ *   0  created, _redirects regenerated
+ *   1  refused; nothing was written
+ *   2  created, but _redirects was not regenerated
+ *   3  writing the skeleton failed; the message names the folder this run may have left
+ */
+
 import { parseArgs } from 'node:util'
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { checkBrief, type CheckResult } from './challenge-validate.ts'
 import { writeRedirects } from './generate-redirects.ts'
 import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
@@ -9,6 +30,10 @@ import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 
+/**
+ * The paragraph a skeleton gets, in the language of its locale. `Record<Locale, …>` makes a locale
+ * added to the list without a text here fail type-check.
+ */
 export const SKELETON_NOTE: Record<Locale, string> = {
   en: "> TODO: This page is not translated yet; the text below is the primary locale's. Translate the title, the description and the body, then delete this paragraph.",
   'zh-TW': '> TODO：這一頁還沒有翻譯，下面是主語系的原文。翻好標題、摘要與內文之後，刪掉這一段。',
@@ -87,6 +112,10 @@ export interface RunDeps {
   writeFile?: (path: string, data: Buffer, options?: { flag?: string }) => unknown
 }
 
+/**
+ * Create the skeleton of `--name`'s translation into `--locale` under `deps.root`. Returns the exit
+ * status. The refusals are checked in the spec's order, all before the first write.
+ */
 export function run(argv: string[], deps: RunDeps): number {
   const { root, mkdir = mkdirSync, writeFile = writeFileSync } = deps
   const out = deps.stdout ?? ((s: string) => { process.stdout.write(s) })
@@ -173,4 +202,10 @@ export function run(argv: string[], deps: RunDeps): number {
   }
   out('✓ Regenerated platform/public/_redirects.\n')
   return 0
+}
+
+const SCRIPT = fileURLToPath(import.meta.url)
+if (process.argv[1] && SCRIPT === resolve(process.argv[1])) {
+  // exitCode, not exit(): exit() can cut off output still queued for a pipe.
+  process.exitCode = run(process.argv.slice(2), { root: resolve(dirname(SCRIPT), '..') })
 }
