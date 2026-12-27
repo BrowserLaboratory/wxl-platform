@@ -2,7 +2,7 @@
 id: T-0087
 title: "npm create wxl asks for the primary locale and records it"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0084, T-0085, T-0086]
 ---
 
@@ -522,3 +522,26 @@ PR #122 在 `344755665f07c36806f2a3ce4c26a1f6cd945893` 的 10 項檢查全部通
 | `fork-init-cross-os (ubuntu-latest, 22)`（161003314305） | create-wxl | 47 個檔案，1,453 通過，6 跳過 |
 
 `build`、`site-smoke`、`challenge-verify`、`prose-audit` 也都通過，沒有重跑過任何 job。log 只有跳過的數量，沒有逐一核對是哪些測試。以 file URL 載入產生器副本的案例因此也在 Windows 與 Node 22 上跑過。之後的 commit 只加這段紀錄。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #122](https://github.com/BrowserLaboratory/wxl-platform/pull/122) 以 squash 合併到 `main`，commit `15edbef2060f9c70379c5386147af2a910f11e71`，時間 2026-12-27T06:55:12Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：分支落後 `main`，少了 T-0089 的 #121 與 #123，所以 `main` 的 tree 不等於核准的 head `a6eb69b04d5fa790ad32961ea801aed13cc7e3da` 的 tree。改用 `git merge-tree --write-tree 1eb9cbda925ff3ec2d2c9fd7d212ec9894a06264 a6eb69b04d5fa790ad32961ea801aed13cc7e3da` 算出兩者合起來的 tree：`59a2b8fd7718dccddc9da3599603ad5b3d34a3c3`，與 `git rev-parse 15edbef^{tree}` 相同；`15edbef` 的上一個 commit 就是 `1eb9cbd`。
+- **沒有一起測過的組合**：本票的改動加上 T-0089 的 skill 與 spec 改動，合併之前沒有一起跑過本機套件。以 `main` 在 `15edbef` 的 push CI 為準（下一項）。
+- **CI**：PR 在 `a6eb69b` 的 10 項檢查全部通過（`gh pr checks 122`；Quality Gates 是 run 52071026920，第一次就過）。`main` 在 `15edbef` 的 push CI（run 52071699339）也成功：8 個 job 通過，`prose-audit` 照設定只在 PR 上跑，所以是 skipped。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
+  - 逐行讀過 `create-wxl/src` 七個檔與 `bin` 的 diff，也讀過 `README.md` 的改動。
+  - 在自己的副本（head `3447556`）跑 create-wxl 套件，1,457 通過、2 略過。
+  - 六個自寫的 mutation 都讓指名的測試轉紅：選預設語系時也載入產生器、`primaryLocale` 寫在 `upstream` 之前、載入後不檢查訊號、回答做 NFKC 正規化、旗標接受任何值、產生器出錯時吞掉並繼續。
+  - 確認 `3447556..a6eb69b` 只改票檔、`f08c2c1` 之後產品程式沒有變（這兩項本 session 也用 `git diff --stat` 核對過）。
+  - 查證 `tests/unit/components/MergedNav.test.ts:670`、`:718` 確實寫死 `/my-range`。
+  - 沒有重跑根目錄全套，也沒有親自看第 8 階段的瀏覽器畫面。
+- **master 依常設授權定案的兩項**（master session 轉述，會列給使用者看，不是使用者逐項回答）：
+  1. **`/tdd` 的做法接受為偏離，照實記錄。** 每個循環的案例先一起擬好再逐一加入，許多標為 first 的案例加上時已經綠。接受的理由：完成的測試放回 `eb715c3` 有 137 個是紅的、42 個 mutation 全部轉紅、master 的六個也是。
+  2. **第 6 階段的 Spec 審查**被安全機制中止後重派一次成功，觸發原因不明，照實記錄即可。
+- **已知但沒修**：上面「候選票」的五項，都沒有開票。最值得先處理的是 `MergedNav.test.ts` 的 `/my-range`，因為老師取這個 repository 名稱就會遇到。
+- 票改為 `done`。AC-5 在本票收尾；AC-4、AC-16、AC-17 由 T-0088 收尾。留給 T-0088 的：
+  - README「設定紀錄與主語系」目前寫「已經建好的靶場……沒有工具代勞」，要補上 `fork:init --primary-locale`；GLOSSARY 設定紀錄詞條的「其他已經建好的靶場，主語系由老師自己記進去」也一樣。
+  - `upstream-config.test.mjs` 現在釘住兩份 README 的整串問題清單，以及 `npm create wxl` 一節帶反引號的 `--primary-locale`、`en`、`zh-TW`。
+  - 引擎開始接受 `--primary-locale` 之後，仍由第 29 列的測試守住「create-wxl 不把它交給引擎」；第 30 列守住兩份首頁都改名（A7 會開始讀紀錄）。
+  - create-wxl 寫短連結的函式叫 `writeShortLinks`；沒有 `platform/public/` 時它停在 CW-E09，而 L10 要求 fork:init 建立那個資料夾，兩邊不同是照 spec。
