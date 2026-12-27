@@ -4,7 +4,7 @@
 
 - **依據**：`.claude/skills/security-review/SKILL.md`（專案版，明確讀過）、它的 `references/upstream-security-review.md`、`docs/agents/review.md`、ADR-0005；信任邊界是 traceability 的 TB1～TB5，重點是 TB3。
 - **讀的 commit**：`773e21437d5f64f6292e5b38ce1cfa851015e56c`，在四輪第 6 階段的修正之後；base 與 merge-base 是 `a6307b5500dbbe5e7c80f3855087e914f03f91de`。只有 committed diff，沒有 pending 或 untracked。
-- **做法**：一個 `harness-reviewer` 列候選，另一個獨立的 `harness-reviewer` 過濾誤報。兩者都只能讀檔；diff 由這個 session 先存成檔案。SEC-1、5、6、10 由這個 session 在拋棄式副本實測。下表是摘錄，不是審查者的原文。
+- **做法**：一個 `harness-reviewer` 列候選，另一個獨立的 `harness-reviewer` 過濾誤報。兩者都只能讀檔；diff 由這個 session 先存成檔案。SEC-1、5、6、10 由這個 session 在拋棄式副本實測。下表是摘錄；原文在 [列候選](security-T-0088-candidates.md)、[過濾誤報](security-T-0088-filter.md)、[第 1 次補審](security-T-0088-rereview-1.md)、[第 2 次補審](security-T-0088-rereview-2.md)，合併之後才補存。
 
 ## 結論
 
