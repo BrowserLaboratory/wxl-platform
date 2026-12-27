@@ -469,7 +469,7 @@ master 在 2026-12-27 把 D15～D18、D21 連同代價列成一張表，再把 s
 - **slug 叫 `dist` 的題目沒有頁面**：`create:challenge` 與 `challenge:validate` 都通過，短連結也產生，但網站不建置那一頁，打開是 404（第 8 階段重現）。版面檢查同樣略過這個名字，所以那裡的連結也不會被擋（SEC-3）。修法大概是在 slug 文法拒絕它。
 - **說明頁的文字原樣印到終端機**（SEC-1、SEC-8）：`challenge:validate`、hook 與這道指令共用同一段程式，要一起跳脫。
 - **`upgrade-report.mjs` 註解裡「六個條件行」的算法**（P-18）：屬於 T-0085 的檔案，只是註解。
-- **`ChallengeList.test.ts` 偶發的 `window is not defined`**：見下一節的 CI 紀錄。修法大概是讓按了複製的案例結束時 unmount，或在元件 unmount 時清掉計時器並改用假計時器。
+- **測試偶發的 `window is not defined`**：併入 0010 回顧的 `T0079-10-cold-start-flakes`，作為新的一項。run 52054105257 第 1 次、job 160951738281，`68a13a2`；堆疊是 `@intlify/core-base` `core-base.mjs:1633` ← `vue-i18n.mjs:540` ← `ShortLinkShare.vue:77`（`tp`）← `ShortLinkShare.vue:165`（render）← `@vue/runtime-core` 的 `componentUpdateFn`，發生在 `tests/unit/components/ChallengeList.test.ts` 執行期間。元件 unmount 時會清掉計時器（`ShortLinkShare.vue:128`），所以修法大概是讓按了複製的案例結束時 unmount。
 - 提醒 **T-0089**：狀態 3 時 skill 不可自動刪除，要先問使用者。
 
 ### 2026-12-27 — RP0 (c)：PR 的 CI
@@ -479,4 +479,5 @@ PR：https://github.com/BrowserLaboratory/wxl-platform/pull/119 ，先開 draft�
 - **第一次**（run 52054105257，`68a13a2`）：10 項裡 9 項通過，包含 Windows、macOS、Ubuntu 的 `fork-init-cross-os`、`prose-audit` 與 `site-smoke`；`test` 失敗。該項 156 個檔案、7719 個案例通過、8 個略過、**0 個失敗**，但 vitest 另外回報 2 個未捕捉的 `ReferenceError: window is not defined`，所以結束碼是 1。
 - **原因**：錯誤的呼叫堆疊來自 `.vitepress/theme/components/ShortLinkShare.vue` 的重繪，發生在 `tests/unit/components/ChallengeList.test.ts` 執行期間：案例按了複製卻沒有 unmount，元件把「已複製」收回去的計時器在測試環境拆掉之後才觸發。這是讀呼叫堆疊與程式得到的判斷，沒有在本機重現。這張票沒有改這兩個檔案（`git diff --stat 1d873d8 HEAD -- .vitepress tests/unit/components` 沒有輸出），本機三次全套也沒有遇到。
 - 這張票的 155 個案例在同一次 CI 的 Linux 上全部通過。
-- **第二次**：在加上這段紀錄的 commit 上重跑，結果寫在 PR 裡，因為寫進這個檔案又會產生新的 commit。
+- **重跑**：master 執行 `gh run rerun 52054105257 --failed`，同一個 commit `68a13a2` 的第 2 次通過，`test`（job 160954474833）成功，9 個 GitHub Actions 的 job 全部成功；Cloudflare Pages 在第一次就通過。沒有為了通過而改測試或產品程式。
+- 所以 RP0 (c) 成立，但不是第一次就通過。之後的 commit 只改這份紀錄；它們的 CI 結果看 PR。
