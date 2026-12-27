@@ -35,6 +35,10 @@ LATER = {'README.md': ('\n- 已經發出去、不帶語系代號的連結', '\n-
          'README.en.md': ('\n- Links already handed out without', '\n- The brief every challenge must have becomes')}
 VERIFY = '；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了回覆'
 ASK, RUN = 'Please reply with `yes` or `none`.', '`pnpm create:translation --name'
+KEEP = ('\n第 4 步寫入說明頁之後', '\n替已經設定過的靶場換主語系時')
+KEEP_OLD = ('做完第 4 步，使用者又決定不換時', '\n替已經設定過的靶場換主語系時')
+DRY = ('\n- **How**: 執行 `pnpm fork:init <flags> --dry-run`', '\n### Step 3')
+KEEP_ASK, RUN_ASK = 'Please reply with `keep` or `delete`.', 'Please reply with `run` or `stop`.'
 skills = [read(p) for p in PATHS]
 steps = [cut(s, *STEP4)[1] for s in skills]
 later = {p: cut(read(p), *m)[1] for p, m in LATER.items()}
@@ -46,8 +50,19 @@ def bullet(text, start):
 
 
 def rest(text):
-    before, _, after = cut(text, *STEP4)
-    return (before + after).replace(VERIFY, '')
+    """The skill without the four passages T-0091 changes."""
+    text = text.replace(VERIFY, '')
+    for marks in (STEP4, KEEP if KEEP[0] in text else KEEP_OLD, DRY):
+        before, _, after = cut(text, *marks)
+        text = before.rstrip('\n') + after
+    return text
+
+
+def part(text, marks):
+    return cut(text, *marks)[1] if marks[0] in text else ''
+
+
+keeps, dries = [part(s, KEEP) for s in skills], [part(s, DRY) for s in skills]
 
 
 NEW_ZH, NEW_EN = bullet(zh, '- `/<新主語系>/…`'), bullet(en, '- Links that start with `/<new primary locale>/…`')
@@ -64,6 +79,17 @@ CHECKS = {
     'S7 a part is none, another locale answers the locale question again, any other reply is asked again, nothing missing skips the step': [
         all(w in s for w in ('只願意補一部分，就當作回覆 `none`', '回覆另一個語系代號，就當作重新回答主語系那一題', '其他回覆再問一次', '沒有題目缺說明頁時，跳過')) for s in steps],
     "S8 Step 1's Verification asks for the answer": [VERIFY in s for s in skills],
+    'S9 L3: a question before deleting, answered keep or delete, with every brief listed': [
+        all(re.search(p, s, re.M) for p in (r'^ *keep — ', r'^ *delete — ', r'^ *<路徑>（每一份一行，全部列出）$')) and KEEP_ASK in s
+        and '單獨問這一題' in s and '停下來等回覆' in s and s.index(KEEP_ASK) < s.index('`pnpm redirects:generate`') for s in keeps],
+    'S10 L3: only delete, given to the list, is consent': [
+        '得到 `delete` 之前不刪除任何檔案' in s and '其他回覆再問一次' in s
+        and any('更早的回答都不算' in x and all(w in x for w in ('不換', '不同意補頁', '都可以', '照你建議')) for x in s.split('\n')) for s in keeps],
+    'S11 L6: a question after the dry run, answered run or stop': [
+        all(re.search(p, s, re.M) for p in (r'^ *run — ', r'^ *stop — ')) and RUN_ASK in s and '單獨問這一題' in s and '停下來等回覆' in s for s in dries],
+    'S12 L6: only run, given to this dry run, is consent; changed flags are asked again': [
+        all(w in s for w in ('得到 `run` 之前不進入 Step 3', '其他回覆再問一次', '重新執行 dry-run、重新問', '並回覆了 `run`')) and '使用者確認變更清單合理' not in s
+        and any('更早的回答都不算' in x and all(w in x for w in ('選了語系', '一次回答好幾題', '都可以', '照你建議')) for x in s.split('\n')) for s in dries],
     'R1 old prefix: the old primary page, now a translation': [
         bool(re.search(r'`/<舊主語系>/…` 開頭的連結，開的是舊主語系的頁面，它現在是翻譯', zh)),
         bool(re.search(r"`/<old primary locale>/…` open the old primary locale's page, which is now a translation", en))],
@@ -76,7 +102,7 @@ CHECKS = {
     'G2 nothing else in the skill moved': [rest(s) == rest(base(p)) for s, p in zip(skills, PATHS)],
     'G3 nothing else in the READMEs moved': [
         cut(read(p), *m)[::2] == cut(base(p), *m)[::2] for p, m in LATER.items()],
-    'G4 no numbered option': [not re.search(r'(?m)^ *[0-9０-９][)）.] *`?(yes|none|en|zh-TW)\b', s) for s in skills],
+    'G4 no numbered option': [not re.search(r'(?m)^ *[0-9０-９][)）.] *`?(yes|none|en|zh-TW|keep|delete|run|stop)\b', s) for s in skills],
     'G5 step 4 still translates before the change and hands status other than 0 to the user': [
         all(w in s for w in ('趁舊主語系還記著，逐題執行', '結束碼不是 0', '譯文交給使用者確認')) for s in steps],
 }
