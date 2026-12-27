@@ -998,3 +998,70 @@ refuses('T14 (34): P = en: reason 9: the folder of the brief can be listed and n
   mode: [folderOf('en'), 0o444],
   err: 'Error: Challenge "sample" has a primary-locale brief that could not be read (EACCES): platform/en/challenge/sample/index.md\n',
 })
+
+// ─── Row 22: the order of the reasons (T2) ──────────────────────────────────
+
+refuses('T2 (22): 1 before 2: an unknown flag and no --name', {
+  argv: ['--nope', '--locale', 'en'],
+  err: `Error: ${parseMessage(['--nope', '--locale', 'en'])}\n${USAGE}`,
+})
+
+refuses('T2 (22): 2 before 3: no --name and --locale fr', {
+  argv: ['--locale', 'fr'],
+  err: `Error: Missing required argument: --name <slug>\n${USAGE}`,
+})
+
+refuses('T2 (22): 3 before 4: --locale fr and a broken range.json', {
+  tree: { 'range.json': '{' },
+  argv: argvFor('fr'),
+  err: `Error: Invalid --locale "fr". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+refuses('T2 (22): 4 before 5: a locale folder that is a link and the primary locale', {
+  link: ['platform/en/challenge/sample', 'folder'],
+  argv: argvFor('zh-TW'),
+  err: 'PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n' +
+    '  "platform/en/challenge/sample"\n',
+})
+
+refuses('T2 (22): 5 before 6: the primary locale and an unknown slug', {
+  argv: argvFor('zh-TW', 'nowhere'),
+  err: "Error: zh-TW is this range's primary locale; its brief is not a translation.\n",
+})
+
+refuses('T2 (22): 6 before 7: neither a declaration nor a primary brief', {
+  argv: argvFor('en', 'nowhere'),
+  err: 'Error: Challenge "nowhere" not found: platform/challenge/nowhere/challenge.yaml\n',
+})
+
+refuses('T2 (22): 7 before 8: no primary brief and a taken target', {
+  tree: { [briefOf('zh-TW')]: undefined, [briefOf('en')]: 'mine\n' },
+  err: 'Error: Challenge "sample" has no primary-locale brief: platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T2 (22): 8 before 9: a taken target and a bad brief', {
+  tree: { [briefOf('zh-TW')]: '', [briefOf('en')]: 'mine\n' },
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T2 (22): 8 before 9: a taken target and a brief that cannot be read', {
+  tree: { [briefOf('en')]: 'mine\n' },
+  mode: [briefOf('zh-TW'), 0o000],
+  err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+})
+
+refuses('T2 (22): 4 before 9: a broken range.json and a brief that cannot be read', {
+  tree: { 'range.json': '{' },
+  mode: [briefOf('zh-TW'), 0o000],
+  err: 'PL-E03: range.json is not valid JSON.\n',
+})
+
+refuses('T2 (22): inside 4: a broken range.json and a page outside the locale folders', {
+  tree: { 'range.json': '{', 'platform/guide.md': '# Guide\n' },
+  err: 'PL-E03: range.json is not valid JSON.\n',
+})
+
+refuses('T2 (22): inside 9: an extra key and a ---- fence', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}number: 1\n----\n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/sample/challenge.yaml\n',
+})
