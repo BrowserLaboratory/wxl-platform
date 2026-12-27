@@ -42,7 +42,7 @@ V5: a locally built clone, agent-browser, with the challenge page's Browser pane
 
 ## Test plan (stage 5)
 
-Draft 2 (2026-12-27, after the challenger; see Comments), against `1d873d8`, from `spec.en.md` and `traceability.md` revision 4.4 (its errata change no rule of this ticket). **Not approved yet:** the master session settles it; D15, D16, D17, D18 and D21 wait for the user.
+Draft 3 (2026-12-27, after the challenger and the master session's list M-1 to M-16; see Comments), against `1d873d8`, from `spec.en.md` and `traceability.md` revision 4.4 (its errata change no rule of this ticket). **Not approved yet:** the master session settles it; D15, D16, D17, D18 and D21 wait for the user.
 
 ### Conventions
 
@@ -50,7 +50,7 @@ Draft 2 (2026-12-27, after the challenger; see Comments), against `1d873d8`, fro
 - **Fixture.** Both home pages; challenge `sample`, number 1, with a valid declaration, `src/app.py`, a flag, and a brief in `P` only; challenge `other`, number 2, with briefs in both locales, so `platform/<L>/challenge/` exists. `_redirects` holds sentinel bytes, so any regeneration shows.
 - `P` is the primary locale, `L` the target. "Both `P`" is `P = zh-TW`, `L = en` and `P = en`, `L = zh-TW`.
 - **Exact** means stdout and stderr are each compared whole with literals copied from `traceability.md` "Canonical strings", never built from `SKELETON_NOTE` or another export of the script. Texts that belong to Node or the file system are measured by making the same call in the test.
-- **NW** ("nothing written"): a snapshot by `lstat` of every path under the root (type, mode, modification time; bytes for a file, `readlink` for a link) is the same before and after. It never follows a link, so a dangling one or one to a folder cannot make the helper itself throw. Permissions are restored before the second snapshot.
+- **NW** ("nothing written"): a snapshot by `lstat` of every path under the root (type, mode, modification time; bytes for a file, `readlink` for a link) is the same before and after. It never follows a link, so a dangling one or one to a folder cannot make the helper itself throw. A case that takes permissions away does so after the first snapshot and restores them, in a `finally`, before the second, so the helper never meets an unreadable path.
 - **New paths** are paths that the second snapshot has and the first has not. `_redirects` exists before the run, so it is never one of them; its content is row 4's. (`changedPaths` in `create-challenge-run.test.ts` counts changed files too.)
 - Injected `mkdir` and `writeFile` have the shape of `mkdirSync` and `writeFileSync` and pass their arguments on to the real ones, so the options the command chose are what is tested.
 - **Red** says why the row fails when its turn comes: **first** on the code as its predecessor rows left it; **guard** means it already passes, and the named mutation (MT…, below) shows that it can fail.
@@ -64,33 +64,34 @@ Draft 2 (2026-12-27, after the challenger; see Comments), against `1d873d8`, fro
 | 3 | 1 | 0011-S1 | **T4**, folders that do not exist yet | CT | status 0, the same bytes; the new paths are exactly the missing folders, the challenge folder and the file | no `platform/<L>/challenge/`; no `platform/<L>/`; both `P` | first: row 1's code makes only the last folder (`ENOENT`). Then MT2 |
 | 4 | 1 | 0011-S1 | **T6**: the short links follow | CT | stdout is exactly four lines; `_redirects` equals `generateRedirects(root)`; and, literally, the target's rule goes from `/challenge/sample/` to `/en/challenge/sample/` (`/en/c/001`), and for `P = en` to `/zh-TW/challenge/sample/` (`/zh-TW/c/001`) | both `P`; the rule before the run is read from `generateRedirects` on the untouched tree | first: row 1's code does not regenerate. Then MT3 |
 | 5 | 1 | 0011-S1 | **T10**: a paragraph for every listed locale | CT | `Object.keys(SKELETON_NOTE)` and `LOCALES` hold the same codes | the texts themselves are pinned by rows 1 and 2 | guard: MT4 |
-| 6 | 2 | 0011-S1 | **T5**: the layout rule, byte for byte | CT | status 0; the bytes equal a literal per case; the source is unchanged | (a) no `description`; (b) no body; (c) the closing fence ends the file without a newline; (d) text directly after the fence's line; (e) no final newline; (f) non-ASCII title, description and body; (g) a `---` line in the body; (h) byte `0xFF` in the body; (i) byte `0xFF` in the title; (j) the body's first line is CRLF; (k) two blank lines before the body | first for (c), (d), (j): cycle 1's code looks for LF `---` LF and adds no newline. The rest are guards: MT5–MT11. (a) has no mutation of its own: MT8 turns it red with row 1 |
+| 6 | 2 | 0011-S1 | **T5**: the layout rule, byte for byte | CT | status 0; the bytes equal a literal per case; the source is unchanged | (a) no `description`; (b) no body; (c) the closing fence ends the file without a newline; (d) text directly after the fence's line; (e) no final newline; (f) non-ASCII title, description and body; (g) a `---` line in the body; (h) byte `0xFF` in the body; (i) byte `0xFF` in the title; (j) the body's first line is CRLF; (k) two blank lines before the body | first for (c), (d), (j), because cycle 1's code looks for LF `---` LF and adds no newline, and for (h), (i), because it reads and writes text. The rest are guards; MT5–MT11. (a) has no mutation of its own: MT8 turns it red with row 1 |
 | 7 | 2 | 0011-S1 | **T7**: the new brief passes `challenge:validate`'s brief check | CT | after row 1's and row 2's runs, `validateChallenge(root, 'sample').checks` holds `brief (<L>)` with `passed` true | both `P`; the entry must be there, so a missing one is not a pass | guard: MT12 |
 | 8 | 2 | 0011-S1 | **T13**: links as written, only `index.md` copied | CT | status 0; the text of a relative link, a relative image and an absolute link is unchanged; the target folder holds exactly `index.md` | the image file stands beside the source | guard: MT13, MT14 |
 | 9 | 3 | 0011-S1 | **T1**, reason 1 | CT | status 1; stdout empty; stderr exactly `Error: ` + Node's own `parseArgs` message, then the usage line; NW (AC-13) | unknown flag; positional; `--name` last; `--name --locale en`, whose message has three lines | first: the error is not caught |
-| 10 | 3 | 0011-S1 | **T1**, reason 2 | CT | as row 9 with reason 2's literals | absent; `--name=`; `Bad`; `a_b`; `../en`; `a"b`, printed `"a\"b"` | first. Then MT15 |
-| 11 | 3 | 0011-S1 | **T1**, reason 3; a repeated flag | CT | as row 9 with reason 3's literals. `--locale fr --locale en` succeeds; `--locale en --locale fr` is refused | absent; `--locale=`; `fr`; `EN`; `zh-tw`; `" en"`; `toString` | first. Then MT16; the repeated pair is a guard: MT17 |
-| 12 | 4 | 0011-S1 | **T1**, reason 4, the PL line | CT | status 1; stdout empty; stderr is exactly the PL text and LF, without `Error:` and without usage; NW | `range.json`: a directory (PL-E01), a link (PL-E01), unreadable (PL-E02; POSIX, not root), `{` (E03), `[]` (E04), `7` (E05), `"ja"` (E06). Layout, both `P`: a link at `platform/<L>/challenge/sample` (E07, its target untouched), a page outside the locale folders (E08), `platform/<L>/en/` (E09), no home page for `P` (E10) | first: `range.json` faults are thrown, layout faults are not looked for. Then MT18, MT19 |
+| 10 | 3 | 0011-S1 | **T1**, reason 2 | CT | as row 9 with reason 2's literals | absent and `--name=`: `Missing required argument: --name <slug>`, because reason 2 says "no `--name`, or an empty one"; `Bad`; `a_b`; `../en`; `a"b`, printed `"a\"b"`: `Invalid --name …`. Repeated: `--name Bad --name sample` succeeds, `--name sample --name Bad` is refused | first. Then MT15; the repeated pair is a guard: MT17 |
+| 11 | 3 | 0011-S1 | **T1**, reason 3; a repeated flag | CT | as row 9 with reason 3's literals. `--locale fr --locale en` succeeds; `--locale en --locale fr` is refused | absent and `--locale=`: `Missing required argument: --locale <code>`, as reason 3 says; `Invalid --locale …` for `fr`; `EN`; `zh-tw`; `" en"`; `toString` | first. Then MT16; the repeated pair is a guard: MT17 |
+| 12 | 4 | 0011-S1 | **T1**, reason 4, the PL line | CT | status 1; stdout empty; stderr is exactly the PL text and LF, without `Error:` and without usage; NW | `range.json`: a directory (PL-E01), a link (PL-E01), unreadable (PL-E02; POSIX, not root), `{` (E03), `[]` (E04), `{"primaryLocale":7}` (E05), `{"primaryLocale":"ja"}` (E06). Layout, both `P`: PL-E07 for a link at `platform/<L>/challenge/sample`, at `platform/<L>/challenge`, at `platform/<L>`, and at the source `platform/<P>/challenge/sample/index.md`; each points outside the root, where nothing is added or changed, a page outside the locale folders (E08), `platform/<L>/en/` (E09), no home page for `P` (E10) | first: `range.json` faults are thrown, layout faults are not looked for. Then MT18, MT19, MT38 |
 | 13 | 4 | 0011-S1 | **T1**, reason 4, the file system's message | CT | status 1; stderr exactly `Error: ` + the measured message; no usage; NW | no `platform/`; `platform` a regular file; a folder below it of mode 0000 (POSIX, not root) | first: thrown |
-| 14 | 4 | 0011-S1 | **T1**, reason 5; **T12**, first half | CT | exact; no usage; NW | both `P`; a range changed from `zh-TW` to `en` with only the `zh-TW` brief, `--locale en` | first: another outcome |
+| 14 | 4 | 0011-S1 | **T1**, reason 5; **T12**, first half | CT | exact; no usage line (reading (b) in Comments); NW | both `P`; a range changed from `zh-TW` to `en` with only the `zh-TW` brief, `--locale en` | first: another outcome |
 | 15 | 5 | 0011-S1 | **T1**, reason 6 | CT | exact; NW | unknown slug; a challenge folder without `challenge.yaml`; `challenge.yaml` a directory; a slug only under `.archive/challenge/` | first. Then MT20 |
 | 16 | 5 | 0011-S1 | **T1**, reason 7; **T12**, second half | CT | exact; NW | both `P`; no folder; a folder without `index.md`; `index.md` a directory; row 14's changed range with `--locale zh-TW`, whose own brief exists: reason 7, not 8 | first: `ENOENT` or `EISDIR` thrown. Then MT20 |
 | 17 | 5 | 0011-S1 | **T3**, **T1** reason 8: something is there | CT | exact; NW | a folder with `index.md`; an empty folder; a folder with only an image; a regular file; the first also with `P = en` | first: cycle 1's `mkdir` is recursive and its write overwrites |
 | 18 | 5 | 0011-S1 | **T3**, D17: something appears in between | CT | reason 8, exact, status 1; what appeared is unchanged | (a) `mkdir` first makes the folder with a file in it, then calls the real one: `writeFile` is not called; (b) `writeFile` first writes another `index.md`, then calls the real one. In (b) the empty folder this run made stays: not NW, see "Limits" | first: row 17's code only looks before it writes. Then MT21, MT22 |
 | 19 | 6 | 0011-S1 | **T1**, reason 9: the brief check | CT | `Error: ` + the literal message (Comments list them); NW | both `P`; CRLF; a BOM; an empty file; `---` LF `---`; `---` LF LF `---`; an extra key | first. Then MT23 |
 | 20 | 6 | 0011-S1 | **T1**, reason 9: the fence's line | CT | the canonical text naming the `P` brief; NW | both `P`; `----`; `--- `; `---x`; `---` CR LF after an LF frontmatter; `----` with a true `---` line further down | first. Then MT24 |
-| 21 | 6 | 0011-S1 | Only the brief is checked, not the declaration's content | CT | a declaration without `backend` but with a number: status 0. A declaration that is not YAML: the skeleton is written and the status is 2, with the generator's message | reason 6 asks only that the file exists | guard for the first; the second is red until row 25 and is written there. MT25 |
+| 21 | 6 | 0011-S1 | Only the brief is checked, not the declaration's content | CT | a declaration without `backend` but with a number: status 0. A declaration that is not YAML: the skeleton is written and the status is 2, with the generator's message. The declaration without `backend` together with an extra key in the brief: reason 9, NW | reason 6 asks only that the file exists | guard for the first and the third; the second is red until row 25 and is written there. MT25 |
 | 22 | 7 | 0011-S1 | **T2**: the order of the reasons | CT | the earlier reason, exact; NW | all eight neighbouring pairs, not only T2's three: 1–2, 2–3, 3–4, 4–5, 5–6, 6–7, 7–8, 8–9; inside 4, a broken `range.json` with a stray page; inside 9, an extra key with a `----` fence | guard: MT26, one swap per case |
 | 23 | 8 | 0011-S1 | **T9**: the folder cannot be made | CT | status 3; stdout empty; stderr exact with the error's code; `_redirects` keeps its sentinel (AC-14) | `EACCES` injected on the challenge folder; on its parent; an error without a code (`unknown`); for real, `platform/<L>/challenge` a regular file, and `platform/<L>` a regular file (measured: `lstat` below a file throws `ENOTDIR`, and a recursive `mkdir` onto one gives `EEXIST`, which is not reason 8). For the real ones the code may be `EEXIST` or `ENOTDIR` | first: thrown. Then MT27, MT28, MT29 |
 | 24 | 8 | 0011-S1 | **T9**: the file cannot be written | CT | as row 23; the folder and the partial file stay, and running again gives reason 8 (D17's accepted case) | injected: `ENOSPC` after half the bytes; `EACCES` with no file | first: thrown. Then MT30, MT31 |
 | 25 | 9 | 0011-S1 | **T8**: written, but not regenerated | CT | status 2; stdout exactly the first three lines; stderr exact with the measured message; the skeleton's bytes are right; `_redirects` unchanged (AC-14) | another challenge without a number (both `P`); `_redirects` of mode 0444 (POSIX, not root); no `platform/public/`; row 21's second case | first: thrown. Then MT32, MT33 |
 | 26 | 9 | 0011-S1 | **L13**'s part, D24 | CT; links on POSIX only | as row 25 with D24's two texts; the link is still the same link (`lstat`, `readlink`) and its target is unchanged, or still absent (AC-18, closed by T-0084) | `_redirects`: a link to a file outside `platform/`, a dangling link, a directory; `platform/public`: a link to a folder holding `_redirects`, a dangling link | guard: MT34 |
 | 27 | 10 | 0011-S1 | **T11** | CT | `package.json`'s `scripts['create:translation']` is the literal | — | first: undefined |
-| 28 | 10 | 0011-S1, command line | the exit status, streams and root of the real command | CT; `node --experimental-strip-types`, in a temporary copy of `package.json`, `scripts/` and `.vitepress/` with the fixture tree, as `challenge-validate.test.ts` does | status 0 with the four lines on stdout; the same command again: 1, on stderr; after `_redirects` became a directory, another challenge: 2 | the working directory is elsewhere, so the root is the script's own | first: importing runs nothing, exit 0 without output. Then MT35, MT36 |
-| 29 | 11 | 0005-S3 | **C6**'s and **C4**'s parts: 翻譯骨架 and the README rows | `GLOSSARY.md`, `README.md`, `README.en.md`; existing `tests/unit/site/glossary.test.ts` | the entry has no `_新造詞_` line and an `_Avoid_` line for the new challenge's 骨架; its definition has no digit, backtick or file name; both command tables have a `create:translation` row, using 翻譯骨架 in `README.md`; both Node.js lines list it (AC-16, closed by T-0088) | the wording is read at stage 6: no test holds it | first: with the entry added before the README row, the corpus rule fails |
-| 30 | 11 | 0005-S3 | **C8** | `CONTRIBUTE.md` "Adding a new challenge"; `docs/agents/challenge-pipeline.md` stage 4 | both name `pnpm create:translation` (AC-16) | `git grep -n "create:translation" -- CONTRIBUTE.md docs/agents/challenge-pipeline.md` prints a line for each | no test; the command prints nothing today |
-| 31 | 11 | 0005-S3 | **C10**, on what this ticket changes | `README.md`, `GLOSSARY.md` | `python3 scripts/prose-audit/run.py` reports no blocking finding | its `placeholder_grep` rule blocks the literal word TODO (seen on a copy of this ticket), so the new sentences describe the paragraph without that word | — |
-| 32 | 11 | 0005-S3 | **Contract**: what stays as it is | the tests under "Unedited" below; `git diff --name-only 1d873d8 -- platform scripts/create-challenge.ts` | all pass unedited; the command prints nothing (D21, D23) | — | — |
+| 28 | 10 | 0011-S1, command line | the exit status, streams and root of the real command | CT; `node --experimental-strip-types`, in a temporary copy of `package.json`, `scripts/` and `.vitepress/` with the fixture tree, as `challenge-validate.test.ts` does | status 0 with the four lines on stdout; the same command again: 1, on stderr; after `_redirects` became a directory, another challenge: 2 | the copy's path goes through `realpathSync` first, because the entry guard compares paths and macOS's temporary folder is behind a link; the working directory is another, empty temporary folder, which stays empty, so the root is the script's own | first: importing runs nothing, exit 0 without output. Then MT35, MT36 |
+| 29 | 11 | 0005-S3 | **C6**'s and **C4**'s parts: 翻譯骨架 and the README rows | `GLOSSARY.md`, `README.md`, `README.en.md`; existing `tests/unit/site/glossary.test.ts` | the entry has no `_新造詞_` line and an `_Avoid_` line for the new challenge's 骨架; its definition has no digit, backtick or file name; both command tables have a `create:translation` row, using 翻譯骨架 in `README.md`; both Node.js lines list it (AC-16, closed by T-0088) | Commands, because no test holds the rows (`glossary.test.ts` would also pass with the word in `CONTRIBUTE.md` only). Each prints one line per file: ``git grep -nE '^\| `pnpm create:translation` \|' -- README.md README.en.md``; ``git grep -nE '^- \*\*Node\.js\*\*.*`create:translation`' -- README.md README.en.md``; ``git grep -nE '^\| `pnpm create:translation` \|.*翻譯骨架' -- README.md``. The wording is read at stage 6 | first: with the entry added before the README row, the corpus rule fails; the commands print nothing |
+| 30 | 11 | 0005-S3 | **C8** | `CONTRIBUTE.md` "Adding a new challenge"; `docs/agents/challenge-pipeline.md` stage 4 | both name `pnpm create:translation` (AC-16) | The place counts, not only the word: `awk '/^## /{h=$0} /create:translation/{print h}' CONTRIBUTE.md` prints only `## Adding a new challenge`; ``git grep -nE '^\| 4 \|.*create:translation' -- docs/agents/challenge-pipeline.md`` prints the stage 4 row | no test; the commands print nothing today |
+| 31 | 11 | 0005-S3 | **C10**, on what this ticket changes | `README.md`, `CONTRIBUTE.md` | `python3 scripts/prose-audit/run.py README.md CONTRIBUTE.md --out <scratchpad>` ends with 0 blocking findings, as it does at `1d873d8`. CI runs the same check on every changed file of its surface, so a finding is a red required check | `GLOSSARY.md`, `README.en.md` and `docs/agents/challenge-pipeline.md` are outside the surface and would be skipped without a word; `GLOSSARY.md` is read by eye. Without `--out` the reports land in the checkout. The new sentences may not hold a word of `placeholder_patterns` (TODO, XXX, 未完成, 待補, …) or 通過: see "What the documents call the paragraph" | guard: a copy of `CONTRIBUTE.md` with "TODO paragraph" added is blocked |
+| 32 | 11 | 0005-S3 | **Contract**: what stays as it is | the tests under "Unedited" below; `git diff --name-only 1d873d8 -- platform scripts/create-challenge.ts` | all pass unedited, `pnpm --dir create-wxl test` once in full; the command prints nothing (D21, D23) | — | — |
+| 33 | 3 | 0011-S1 | **D15**, T1: the two lists come from the locale list | CT; the locale-list module mocked with a third code, `ja`, and the script imported anew | `--locale fr`: `Must be one of: en, zh-TW, ja.` and a usage line ending in `en\|zh-TW\|ja` | `spec.en.md`, Out of Scope: "The lists here come from the locale list, so the next epic adds a locale there"; D15: "a third locale changes nothing". Rows 9–11 pin today's two codes as literals. Runs after row 11 | first: rows 9–11 are green with both strings written out. Then MT39 |
 
 V5 is stage 8's, below. It is not a row of this table because nothing before stage 8 runs it.
 
@@ -105,7 +106,7 @@ Applied with Python, the change confirmed, the tests run, the file restored.
 | MT3 | regenerate before the skeleton is written | 4 |
 | MT4 | a further key, `ja`, in `SKELETON_NOTE` | 5 |
 | MT5 | the brief read and written as UTF-8 text | 6 (h), (i) |
-| MT6 | the fence's place counted in characters and used on bytes | 6 (f), (i) |
+| MT6 | the fence's place counted in characters and used on bytes | 6 (f). Not (i): `0xFF` decodes to one character, so both counts agree there |
 | MT7 | the last `---` line taken as the closing fence | 6 (g) |
 | MT8 | the extra LF added although the rest begins with one | 1, 6 (a), (k) |
 | MT9 | the extra LF added although the rest is empty | 6 (b), (c) |
@@ -116,7 +117,7 @@ Applied with Python, the change confirmed, the tests run, the file restored.
 | MT14 | relative links rewritten to the primary page's address | 8 |
 | MT15 | the name printed between plain quotes, not by `JSON.stringify` | 10 `a"b` |
 | MT16 | "listed" asked with `in SKELETON_NOTE` | 11 `toString` |
-| MT17 | the first of a repeated flag wins | 11, repeated |
+| MT17 | the first of a repeated flag wins, for each flag | 10, 11: the repeated pairs |
 | MT18 | the PL line printed after `Error: ` | 12 |
 | MT19 | the layout checked for `zh-TW` whatever `P` is | 12, PL-E10 with `P = en` |
 | MT20 | reasons 6 and 7 asked with `existsSync` | 15, 16: the directory cases |
@@ -124,7 +125,7 @@ Applied with Python, the change confirmed, the tests run, the file restored.
 | MT22 | the file written without the exclusive flag | 18 (b) |
 | MT23 | the folder made before the brief is checked | 19, 20 (NW) |
 | MT24 | the closing fence taken as the first line that is exactly `---` | 20, the last case |
-| MT25 | the check read from `validateChallenge(root, slug)`'s result, which has no brief entry when the declaration fails | 21 |
+| MT25 | the check read from `validateChallenge(root, slug)`'s result, which has no brief entry when the declaration fails: (a) a missing entry refuses; (b) a missing entry passes | 21: (a) the first case, (b) the third |
 | MT26 | two neighbouring checks swapped (ten variants; for 1–2, the name looked for in `argv` before `parseArgs`) | 22, the pair's case |
 | MT27 | every `EEXIST` from `mkdir` treated as reason 8 | 23, `platform/<L>/challenge` a file |
 | MT28 | only `ENOENT` accepted from the `lstat` of reason 8 | 23, both real cases |
@@ -137,14 +138,16 @@ Applied with Python, the change confirmed, the tests run, the file restored.
 | MT35 | the command does not set its exit status | 28 |
 | MT36 | the root taken from the working directory | 28 |
 | MT37 | no `lstat` for reason 8, only the exclusive `mkdir` | 22, pair 8–9: the brief would be judged first |
+| MT38 | the layout check replaced by an `lstat` of the target folder only | 12: the links at `platform/<L>/challenge`, `platform/<L>` and the source; the write would land outside the root |
+| MT39 | `en, zh-TW` and `en\|zh-TW` written out | 33 |
 
 ### Cycles
 
 | Cycle | Rows | Code it ends with |
 |---|---|---|
-| 1 | 1–5 | the skeleton in both directions, and `writeRedirects` |
+| 1 | 1–5 | the skeleton in both directions, as text, and `writeRedirects` |
 | 2 | 6–8 | the whole layout rule, on bytes |
-| 3 | 9–11 | arguments and usage |
+| 3 | 9–11, 33 | arguments and usage |
 | 4 | 12–14 | the primary locale, the layout check, reason 5 |
 | 5 | 15–18 | reasons 6, 7 and 8, exclusive creation |
 | 6 | 19–21 | reason 9 |
@@ -171,15 +174,22 @@ Inside a cycle each case is one test, then its code. The one exception is row 21
 | `tests/unit/scripts/upstream-guard.test.ts` | reads the READMEs, `CONTRIBUTE.md` and `package.json` for upstream's address |
 | `tests/unit/workflows/toolchain-parity.test.ts` | reads the READMEs' wasm-pack install lines |
 | `tests/unit/scripts/create-challenge-run.test.ts`, `create-challenge.test.ts`, `tests/challenge-validate.test.ts`, `tests/unit/site/redirects-generated.test.ts` | the neighbours: their code is imported, and `challenge-validate.ts` gains an `export` |
+| the rest of `create-wxl/test/` | the comment in `generate-redirects.ts` changes the packed copy's bytes. The tests build the copy and its hash on the spot, so none should notice; the suite is run once to show it |
 | `tests/unit/site/locale-completeness.test.ts` | every upstream page in every locale: no page changes |
 
 ### Limits: what the universal sentences do and do not cover
 
 - **"Refused, nothing written"** (D18) is asserted by NW in every case of rows 9–17, 19, 20 and 22, and in 18 (a) apart from what the injected `mkdir` itself made. It does **not** hold in 18 (b): the folder is this run's. D17 says that is reason 8, so the row pins it as it is.
 - **"An existing translation is never touched"** (D17): rows 17 and 18. Not tested: a kill between `mkdir` and the end of the write (accepted by D17; row 24 shows the same state by an injected failure).
-- **Not tested:** Windows, where the root suite does not run, so `/` in printed paths is read at stage 6; a link put in place between the check and the write (D24's own limit); a hard link; a case-insensitive clash, because the slug grammar and the locale codes leave one spelling.
+- **Not tested:** Windows, where the root suite does not run, so `/` in printed paths is read at stage 6; a link put in place between the check and the write (D24's own limit); a hard link.
+- **Names that differ only in case**, on a file system that ignores case (measured on macOS, Comments). The slug grammar and the locale codes bind what is typed, not what is already on disk. With an empty `platform/EN/` and `--locale en`, or `platform/challenge/Sample/` and `--name sample`, the skeleton is written into the folder that is there and the run ends with status 2, because the layout check or the generator then refuses the name. On Linux the first makes a second folder and the second is reason 6. No case: the outcome is loud, and a test would have to skip itself on CI's Linux. Question 2.
+- **A flat page `platform/<L>/challenge/<slug>.md`** passes the layout check and is no reason 8, which looks at the folder. The command then writes the brief beside it: two pages for one challenge in one locale, status 0. Question 3.
 - **Links under a slug named `dist`.** The layout check skips folders of that name, and the slug grammar admits it, so PL-E07 does not see a link there. The target is still refused by `lstat` (reason 8), and the parents are still checked. No case; "Trust boundaries" is right in effect.
 - **A brief that exists but cannot be read** is in no reason of the table: Question 1 in Comments. No row until it is answered.
+
+### What the documents call the paragraph
+
+`README.md` and `CONTRIBUTE.md` may not hold the word TODO (row 31). They, and `GLOSSARY.md` so that one name is used, call it 「說明這一頁還沒翻譯的提示段落」 and "the paragraph that says the page is not translated yet". `spec.en.md` already describes it that way ("a paragraph saying it is still to be translated"), and no C row asks for the word, so nothing in the spec changes. `SKELETON_NOTE`, the command's own output and the skill files keep TODO: none of them is in the audited surface.
 
 ### Corrections to this ticket's "Files"
 
@@ -260,7 +270,7 @@ The challenge was created at platform/challenge/t0086-demo/ with its brief at pl
 - 檢查會通過、但結尾 fence 不是剛好 `---` 的：`----`、`--- `、LF 前置資料配 CRLF 的結尾 fence。這三種靠理由 9 的後半擋。
 - 檢查會通過的邊界：沒有內文、fence 後沒有換行、內文緊接 fence、標題裡有無效的 UTF-8 位元組。
 - 宣告不是合法 YAML 或缺 `backend` 時，`validateChallenge` 在檢查說明頁之前就回傳，結果裡沒有 `brief (…)` 那一項。產生器只看 `number`，所以缺 `backend` 仍會重新產生 `_redirects`。
-- 檔案系統（Node 24.22.3、macOS）：上層是一般檔案時，`lstatSync(…, { throwIfNoEntry: false })` 仍會丟 `ENOTDIR`；`mkdirSync(…, { recursive: true })` 指到一般檔案是 `EEXIST`。第 23 列與 MT27、MT28 由此而來。Node 22 沒有量。
+- 檔案系統（Node 24.22.3、macOS）：上層是一般檔案時，`lstatSync(…, { throwIfNoEntry: false })` 仍會丟 `ENOTDIR`；`mkdirSync(…, { recursive: true })` 指到一般檔案是 `EEXIST`。第 23 列與 MT27、MT28 由此而來。Node 22.22.3 的結果相同。
 - `platform/public/` 不存在時，`writeRedirects` 丟的是 `ENOENT: no such file or directory, open '…/platform/public/_redirects'`。
 
 ### 2026-12-27 — 需要使用者決定的問題
@@ -295,7 +305,7 @@ The challenge was created at platform/challenge/t0086-demo/ with its brief at pl
 ### 2026-12-27 — 等使用者確認的決策
 
 - **D15**：指令是 `pnpm create:translation --name <slug> --locale <代號>`，兩個旗標都必填，只做骨架、不翻譯。代價：只有一種可選語系時也要打 `--locale`。
-- **D16**：骨架是主語系說明頁的原始內容加一段 TODO；連結與圖片照抄，只複製 `index.md`。代價：相對連結或圖片沒有對應檔案時建置會失敗，要出題者自己補；忘了刪 TODO 就 commit，學習者會看到它。
+- **D16**：骨架是主語系說明頁的原始內容加一段 TODO；連結與圖片照抄，只複製 `index.md`。代價：相對連結或圖片沒有對應檔案時建置會失敗，要出題者自己補；忘了刪 TODO 就 commit，學習者會看到它。另外，骨架在 prose audit 的範圍內，所以還留著 TODO 的骨架開 PR 時，「Quality Gates」的 prose audit 會變紅（實測；靶場也帶著這個 workflow），直接 push 到 `main` 則不會檢查。
 - **D17**：目標資料夾已經有任何東西就拒絕，沒有覆寫旗標。代價：想重來，或上次寫到一半被中斷，都要自己刪掉資料夾。
 - **D18**：結束碼 0 成功、1 拒絕且沒寫、2 骨架已建立但 `_redirects` 沒重新產生、3 寫骨架時失敗。代價：3 的意思和 `create:challenge` 的 3（keygen 失敗）不同，腳本要分開處理。
 - **D21**：T-0040 維持 `pending`，不改 `create-challenge.ts`。代價：`create:challenge` 寫到一半失敗會留下半套檔案的問題還在。
@@ -303,3 +313,53 @@ The challenge was created at platform/challenge/t0086-demo/ with its brief at pl
 ### 2026-12-27 — 本票範圍外看到的
 
 題目的 slug 可以叫 `dist`，但版面檢查與網站的頁面清單都略過名為 `dist` 的資料夾（`1d873d8` 的 `.vitepress/source-layout.ts` 的 `isExcluded`、`.vitepress/pageList.ts:7`）。實測：`create:challenge` 的參數檢查接受 `dist`；`platform/en/challenge/dist` 是連結時 PL-E07 不會擋。推論：這樣的題目不會有頁面；沒有建置驗證。本票不修。
+
+### 2026-12-27 — master 的反例清單 M-1～M-16 與處置（第 3 稿）
+
+master 派的獨立審查者讀 `38ce0ad` 列出。每一項先對照 `1d873d8` 的程式；標「實測」的是在暫存資料夾執行既有函式得到的。
+
+| 編號 | 對照結果 | 處置 |
+|---|---|---|
+| M-1（P1） | 成立。`run.py` 的 `DEFAULT_SURFACE` 沒有 `GLOSSARY.md`，有 `CONTRIBUTE.md`；兩個檔現在都是 0 blocking（實測） | 第 31 列改寫；新增「What the documents call the paragraph」。spec 不用勘誤 |
+| M-2（P2） | 成立（實測：整檔 `7`、`"ja"` 都是 PL-E04） | 第 12 列改正 |
+| M-3（P2） | 成立（實測：位元組數與字元數都是 3） | MT6 只留 (f)，寫明原因 |
+| M-4（P2） | 成立：循環 1 的最小程式用文字讀寫就夠 | (h)、(i) 改為 first；循環表寫明循環 1 用文字 |
+| M-5（P1） | 成立。計畫本來就直接用 `checkBrief`，但沒有一列擋得住 (b) 變體 | 第 21 列加組合案例，MT25 拆成 (a)、(b)。這一列只看輸入與結果，不管用哪種做法都擋得住 |
+| M-6（P2） | 成立 | 第 29 列加三個指令 |
+| M-7（P2） | 成立 | 第 30 列改成看命中的章節與列 |
+| M-8（P2） | 成立，而且比推論更明確（實測，macOS）：兩種情形都會寫出骨架，再以狀態 2 停下，訊息分別是 PL-E08 與「slug 不合文法」 | 改寫 Limits；不加案例；列為問題 2 |
+| M-9（P2） | 成立。現有的版面檢查會擋下這些連結（實測），但計畫沒有案例 | 第 12 列加三個位置，加 MT38 |
+| M-10（P2） | 成立 | 第 10 列加兩個方向，MT17 涵蓋兩個旗標 |
+| M-11（P2） | (i) spec 已定：理由 2、3 寫明「or an empty one」對應 Missing；(ii) 成立，spec 沒有定義哪些理由算 argument error | (i) 寫出字面值與依據；(ii) 列為詮釋 (b) |
+| M-12（P2） | 成立 | Conventions 寫明順序 |
+| M-13（P2） | 成立；`challenge-validate.test.ts` 的複本也先 `realpathSync` | 第 28 列寫明 |
+| M-14（P2） | 成立 | 第 31 列加 `--out` |
+| M-15（P2） | 成立。traceability 那句只講 S7，但 `spec.en.md` 的 Out of Scope 說「The lists here come from the locale list」，D15 也說第三個語系不必改 | 新增第 33 列與 MT39 |
+| M-16（P2） | 成立（實測：版面檢查放行，`_redirects` 也照常產生） | 寫進 Limits；列為問題 3 |
+
+另外兩點也採用：第 32 列加上 `pnpm --dir create-wxl test`；改掉「Node 22 沒有量」。
+
+數量：表從 32 列變 33 列，mutation 從 37 個變 39 個，循環仍是 11 個；要改寫的既有測試仍是 0 個。
+
+### 2026-12-27 — 新增的待決定事項
+
+**詮釋 (b)：理由 5（`--locale` 就是主語系）要不要印用法那一行。** 計畫先照「不印」寫：理由 1～3 只看參數就能判斷，才算 argument error；理由 5 要讀過 `range.json`，而 `create:challenge` 讀過樹之後的拒絕（題目已存在）也不印用法。
+
+| 選項 | 代價 |
+|---|---|
+| A（建議）：不印 | spec 的輸出表要補一句「理由 1 到 3 是 argument error」 |
+| B：印 | 同樣要補一句；用法那一行對這種錯誤沒有幫助，因為格式沒有錯 |
+
+**問題 2：磁碟上已有只差大小寫的資料夾（macOS 這類不分大小寫的檔案系統）。**
+
+| 選項 | 代價 |
+|---|---|
+| A（建議）：不處理 | 會留下一份骨架並以狀態 2 停下，老師照訊息改資料夾名稱即可；這種名稱本來就過不了版面檢查或產生器 |
+| B：寫入前比對磁碟上的實際名稱，不同就拒絕 | 多一個理由、一句標準字串，以及只在不分大小寫系統才跑得到的測試（CI 的 Linux 跑不到） |
+
+**問題 3：同一語系已有平面頁面 `platform/<L>/challenge/<slug>.md`。**
+
+| 選項 | 代價 |
+|---|---|
+| A（建議）：不算理由 8，照常建立 | 同一題在同一語系可能有兩頁。平台只把資料夾裡的 `index.md` 當說明頁（0010 D127），平面檔原本就不是翻譯；它也不會被覆寫 |
+| B：算理由 8，拒絕 | spec 的理由 8 要加條件，測試多一個案例；`create:challenge` 不檢查這件事，兩道指令會不一致 |
