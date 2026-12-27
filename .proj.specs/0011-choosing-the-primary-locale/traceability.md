@@ -17,7 +17,11 @@ generator's copies with `HEAD` by content (L9) and TB1 says so; X10 is stricter 
 does not cover, and that 0009 repeats the overridden order of X1–X8. Revision 4.3 (2026-12-27) adds one
 more strict case to L7: a relative import that is a link. Revision 4.4 (2026-12-27) corrects text only,
 found by T-0085 and proposed with T-0086's test plan: D13, U2, U3, U7, C12, V4 and two rows of
-"Overridden contracts" (UP-E04, D120). No rule changes.
+"Overridden contracts" (UP-E04, D120). No rule changes. Revision 4.5 (2026-12-27) records the user's answers
+to T-0086's four questions: `create:translation` refuses a primary-locale brief that exists and cannot be
+read with a text of its own (reason 9, T14, AC-13); reasons 1 to 3 are the argument errors, so reason 5
+prints no usage line; folder names that differ only in case, and a flat page beside the brief's folder,
+are left as they are (`spec.en.md`, Out of Scope).
 
 **What it rests on.** The stage 1 decisions are in the local research note
 `.proj.research/2026-11-02-primary-locale-grill.md`: Q13, Q17, Q18; R3, R4 (2026-11-06); R23–R25
@@ -243,7 +247,7 @@ create:translation's output (`<path>` is `platform/<L>/challenge/<slug>/index.md
 | Status | Stream | Text |
 |---|---|---|
 | 0 | stdout | `✓ Translation skeleton created:`, `  <path>`, `Translate it, then delete its TODO paragraph. Links and images are copied as written: a relative one with no counterpart in platform/<L>/ fails the build, and an absolute one still opens the primary locale's page.`, `✓ Regenerated platform/public/_redirects.`, one line each |
-| 1 | stderr | `Error: <reason>`; for an argument error also the usage line; for a `range.json` or layout fault the PL line alone, as `create:challenge` prints it |
+| 1 | stderr | `Error: <reason>`; for an argument error, which is reasons 1 to 3 only, also the usage line; for a `range.json` or layout fault the PL line alone, as `create:challenge` prints it |
 | 2 | stdout: the first three lines of status 0. stderr: the text at the right | `Error: platform/public/_redirects was not regenerated:`, the message of whatever stopped it, `Fix the cause above, then run pnpm redirects:generate before you commit.`, one line each |
 | 3 | stderr | `Error: <path> could not be written (<code>). If platform/<L>/challenge/<slug>/ exists now, this run made it: delete it, fix the cause and run the command again.` `<code>` is the error's code, or `unknown` |
 
@@ -261,7 +265,7 @@ Status 1's reasons, checked in this order (first wins):
 | 6 | no declaration file | `Challenge "<slug>" not found: platform/challenge/<slug>/challenge.yaml` |
 | 7 | no primary-locale brief file | `Challenge "<slug>" has no primary-locale brief: platform/<P>/challenge/<slug>/index.md` |
 | 8 | something exists at the target folder's path, by `lstat`, or appears before the folder is created | `Translation already exists: platform/<L>/challenge/<slug>` |
-| 9 | the primary-locale brief fails `challenge:validate`'s brief check / it passes, but its frontmatter does not end with a line that is exactly `---` | that check's message / `platform/<P>/challenge/<slug>/index.md: the line that ends the frontmatter must be exactly ---` |
+| 9 | the primary-locale brief is there and cannot be read / it fails `challenge:validate`'s brief check / it passes, but its frontmatter does not end with a line that is exactly `---` | `Challenge "<slug>" has a primary-locale brief that could not be read (<code>): platform/<P>/challenge/<slug>/index.md`, `<code>` as in status 3 / that check's message / `platform/<P>/challenge/<slug>/index.md: the line that ends the frontmatter must be exactly ---` |
 
 A repeated flag keeps `parseArgs`' behaviour, the last value, as in `create:challenge`.
 
@@ -327,7 +331,7 @@ The skill's own numbered steps (`1. …`) are instructions, not menus, and do no
 | home pages (A7) | which exists; which is broken; `P`'s source | each of two locales × flag, record, default, unusable record |
 | `_redirects` | chosen locale; tree state; package state | default, other; inconsistent tree, missing home, write failure; altered or missing copy |
 | `upstream` | presence | file absent, key absent, `null`, wrong shape, valid × `--from` |
-| create:translation | each status-1 reason; source brief's shape; write; regeneration | the nine reasons; no body, no final newline, non-ASCII, invalid UTF-8; `mkdir` and write failure; generator refusal |
+| create:translation | each status-1 reason; source brief's shape; write; regeneration | the nine reasons, an unreadable brief included; no body, no final newline, non-ASCII, invalid UTF-8; `mkdir` and write failure; generator refusal |
 | skills and documents | file | the four wxl-create files, the two wxl-fork-init files, both READMEs, GLOSSARY, OQ-020, CONTRIBUTE, challenge-pipeline |
 
 ## Overridden contracts
@@ -488,6 +492,7 @@ vulnerabilities) is not involved.
 | T11 | `package.json` | `create:translation` is `node --experimental-strip-types scripts/create-translation.ts` | AC-12 |
 | T12 | a range that changed its primary locale from `zh-TW` to `en` while one challenge has only its `zh-TW` brief; `--locale en`, `--locale zh-TW` | reason 5; reason 7 | AC-13 |
 | T13 | a brief with a relative link and an image beside it | status 0; the text copied as written, the image not copied | AC-12 |
+| T14 | the primary-locale brief exists and cannot be read: the file, or its folder, without the permission; both `P`; and with something at the target folder's path too | reason 9's first text with the error's code, status 1, no usage line, no file system message, nothing written; with the target taken, reason 8 | AC-13 |
 
 ### Area K — skills (0005-S3 for K1, K5; reading at stage 6 for the rest)
 
@@ -560,7 +565,7 @@ page's Browser panel, not only its Code panel.
 | AC-10 | H1–H8 |
 | AC-11 | U1–U8 |
 | AC-12 | T4–T7, T10, T11, T13 |
-| AC-13 | T1–T3, T12 |
+| AC-13 | T1–T3, T12, T14 |
 | AC-14 | T8, T9 |
 | AC-15 | K1–K6 |
 | AC-16 | C1–C12 |
