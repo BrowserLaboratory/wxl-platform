@@ -2,7 +2,7 @@
 id: T-0089
 title: "wxl-create offers translations and its menus take words"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0086]
 ---
 
@@ -13,7 +13,7 @@ whole here (R36).
 
 **Decisions to show the user, and have confirmed, before implementing:** D19, D20.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.6. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.7. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
 
 ## Deliverable
 
@@ -30,9 +30,9 @@ files.
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-15: K1–K4, K6 (closed by T-0088)
+- [x] AC-15: K1–K4, K6 (closed by T-0088)
 - [ ] AC-17: V6 (closed by T-0088)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -40,10 +40,10 @@ V6: one Claude Code transcript in a throwaway clone.
 
 ## Verification plan (stage 5)
 
-Draft 3 (2026-12-27), against `2293b4c`. The ticket changes skill text only, so there is no unit test: this table takes the place of the test plan table. No skill file changes before the plan is settled and the user has confirmed D19 and D20.
+Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the standing authorization (Comments). The ticket changes skill text only, so there is no unit test: this table takes the place of the test plan table. No skill file changes before the plan is settled and the user has confirmed D19 and D20.
 
 - **Text checks** `A1`–`A13` are in [`review/checks-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0089.py): `python3 <it> [commit]`, one `FAIL` line per finding, exit status 0 when there is none.
-- **Draft text** for both languages is in [`review/draft-T-0089.patch`](../../.proj.specs/0011-choosing-the-primary-locale/review/draft-T-0089.patch), made in a throwaway clone. It is a proposal, not an approved text. It edits `.agents` only, so with it applied the `.claude` lines and A11 still fail.
+- **Draft text** was in `review/draft-T-0089.patch` until `b96eae4`; the skill files now hold it, with question 1 changed as the user decided.
 - **Read** rows are for the `harness-reviewer` at stage 6, who gets the four files, K1–K4, K6 and this table, and not the author's reasons.
 - "EN" is `SKILL.md` and "ZH" is `SKILL.zhTW.md`; line numbers are at `2293b4c` and are the same in both trees.
 
@@ -78,7 +78,7 @@ Draft 3 (2026-12-27), against `2293b4c`. The ticket changes skill text only, so 
 
 ### What the checks can and cannot see
 
-At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A11 are guards. The draft passes all but A11, which stays red because the patch edits `.agents` only; with both trees edited it passes all thirteen. [`review/mutations-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py) applies 31 mutations to the draft: 25 defects are caught, 5 changes of meaning are not, and M27 is a control, which A3 rightly leaves alone (A9 sees it because Step 0 is frozen).
+At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A11 are guards. The four files as changed pass all thirteen. [`review/mutations-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py) applies 31 mutations to them: 25 defects are caught, 5 changes of meaning are not, and M27 is a control, which A3 rightly leaves alone (A9 sees it because Step 0 is frozen).
 
 | Mutation | Caught by |
 |---|---|
@@ -170,6 +170,15 @@ These are samples. The script sees words, so what a branch does, the hand-over b
 - **Also not covered by V6:** the way from Step 7 through wxl-verify to Step 8, since run 2 starts at Step 8 (question 4).
 - **Not covered:** Codex (no run; K1 makes the text the same, not the behaviour); a gate that is not clean; statuses 1–3; a spec that states translations; the translation itself, unless question 4 adds it. One run is one sample.
 
+## Coverage report (stage 5)
+
+| Seam | Checks | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| the text of the four files | A1–A13, exit status 0; 31 mutations: 25 defects caught, 5 changes of meaning not, 1 control; the same as at draft 3 | not measured (OQ-009; Markdown) | AC-15: K1–K4 | what a branch means: stage 6 reading |
+| the pinned sentences | `sentence-map.test.ts`, 20 passed, the four `wxl-create` cases passed and not skipped | not measured | regression | — |
+| agent configuration | `python3 scripts/verify-project.py`: PASS, 42 skills | not measured | AC-15: K6 | it reads the frontmatter only |
+| an agent that follows the text | V6, stage 8 | not measured | AC-17: V6 | Codex |
+
 ## 給使用者（zh-TW）
 
 wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不要。所有選單改用文字回答，不用數字，四份檔案一致。T-0041 由這張票整張接手。
@@ -251,3 +260,19 @@ wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不
 `wxl-verify`（兩棵樹的 `SKILL.md:91-93`）與 `wxl-fork-init`（`SKILL.md:34-35`）還有數字選單，不在 D20 的四份檔裡。wxl-verify 的那一個，出題者會在 Step 7 遇到。
 
 `wxl-verify` 另外兩件事：(1) `SKILL.md:43` 把每個 exit 0 都叫 gate-clean，排在 `:45`「Exit 0 with L1/L2 warnings」之前，順序應該對調。(2) 讀碼得知，`scripts/challenge-verify.ts:317-319` 執行內容分析後丟掉結果，所以寫死 localhost 這類警告不會出現在 `challenge:verify` 的輸出，`:45` 的分支走不到；沒有實際執行驗證。
+
+### 2026-12-27 — 使用者確認決策，驗證計畫定案
+
+以下由 master session 轉述，不是使用者直接在這個 session 說的。
+
+master 在 2026-12-27 把 T-0089 的事項列成表：D19（通過驗證後新增 Step 8，預設不翻譯）、D20（選單全部用文字回答），建議都是「照 spec」；問題 1～7（翻譯另有票時留給那張票、回覆不在選項就重問、檢查相對連結、第 8 階段多跑一次、結束碼 1 不分兩種、別處失敗只轉述、未完成的骨架要問保留或刪除），建議都選 A。各項的代價在先前的訊息已列給使用者。同一則訊息也列了 T-0087 的事項。master 問：「兩張票的決策都照 spec、所有問題都選 A，可以讓它們進實作嗎？」使用者回答：「都照建議，進實作」。
+
+- **D19、D20**：已確認。D20 的代價「回 `1` 會被再問一次」以 Step 1 的重問為前提，已寫進四份檔。
+- **問題 1～7**：都選 A。問題 1、6、7 改了 K4，見 spec 第 4.7 版（獨立 commit `89157d7`）。
+- **驗證計畫**：第 3 稿（`b96eae4`）由 master 依常設授權定案，使用者沒有逐列看過。
+- master 依授權核准、已列給使用者看的：T-0041 在合併後的落地紀錄 commit 才改 `done`；`description` 不改、改開頭與 Overview；clean 由 Step 8 自己定義。
+
+### 2026-12-27 — 實作（第 5 階段）
+
+- `.claude/skills/wxl-create/` 的兩份檔用一般的 Edit 工具寫入，沒有被擋；`.agents` 的兩份是複製過去的。
+- RP0 不適用：這張票不改 `create-wxl/`、`.github/workflows/`、`tests/`、`scripts/` 底下任何檔（`docs/agents/release.md:90-91`）。

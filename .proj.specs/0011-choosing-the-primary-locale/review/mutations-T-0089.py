@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Mutations of draft-T-0089.patch, each in a temporary folder: which text check sees it.
+"""Mutations of the wxl-create files, each in a temporary folder: which text check sees it.
 
 From the repository root: python3 mutations-T-0089.py. Changes nothing in the checkout. The first
-tree is written as `claude/`, not `.claude/`; both start as the draft.
+tree is written as `claude/`, not `.claude/`; both start as the
+checkout's `.agents` files.
 """
 import importlib.util
 import os
-import subprocess
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("checks", HERE / "checks-T-0089.py")
+spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve().parent / "checks-T-0089.py")
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
 checks.TREES = ("claude", ".agents")
@@ -59,7 +58,7 @@ def codes(target, old, new):
             for tree in checks.TREES:
                 p = Path(tmp, tree, "skills/wxl-create", name)
                 p.parent.mkdir(parents=True, exist_ok=True)
-                text = DRAFT[name]
+                text = TEXT[name]
                 # Only a file outside the four is changed in one tree alone.
                 if name == target and (name != REF or tree == ".agents"):
                     assert old in text, (target, old)
@@ -73,20 +72,9 @@ def codes(target, old, new):
     return sorted(found, key=lambda c: int(c[1:]))
 
 
-def draft():
-    with tempfile.TemporaryDirectory() as tmp:
-        for name in (EN, ZH, REF):
-            p = Path(tmp, ".agents/skills/wxl-create", name)
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(checks.git("show", f"{checks.BASE}:.agents/skills/wxl-create/{name}"))
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        subprocess.run(["git", "apply", str(HERE / "draft-T-0089.patch")], cwd=tmp, check=True, env=env)
-        return {name: Path(tmp, ".agents/skills/wxl-create", name).read_text(encoding="utf-8") for name in (EN, ZH, REF)}
-
-
 ROOT = os.getcwd()
 os.environ["GIT_DIR"] = checks.git("rev-parse", "--absolute-git-dir").decode().strip()
-DRAFT = draft()
-print("M0 the draft itself:", " ".join(codes("", "", "")) or "none")
+TEXT = {name: Path(".agents/skills/wxl-create", name).read_text(encoding="utf-8") for name in (EN, ZH, REF)}
+print("M0 the files as they are:", " ".join(codes("", "", "")) or "none")
 for n, (what, *change) in enumerate(MUTATIONS, 1):
     print(f"M{n} {what}:", " ".join(codes(*change)) or "none")

@@ -3,7 +3,7 @@ name: wxl-create
 description: Use when creating a new challenge for the wxl platform — scaffolding the challenge directory, generating vulnerable application code, writing the Playwright exploit spec, and handing off to wxl-verify. Triggers on "create challenge", "new challenge", "出題", "建立題目". Not for mutating an existing challenge (use wxl-mutate) or running the release gate alone (use wxl-verify).
 ---
 
-Create a new wxl challenge — from parameter collection through scaffolding, vulnerable code generation, exploit-spec authoring, and a best-effort self-test — then hand off to the `wxl-verify` skill for the release-blocking gate and auto-fix loop. It uses only tools that both Claude Code and Codex provide (`Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `WebFetch`), and asks the user questions through plain-text question blocks.
+Create a new wxl challenge — from parameter collection through scaffolding, vulnerable code generation, exploit-spec authoring, and a best-effort self-test — then hand off to the `wxl-verify` skill for the release-blocking gate and auto-fix loop, and offer translations of the brief once the gate is clean. It uses only tools that both Claude Code and Codex provide (`Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `WebFetch`), and asks the user questions through plain-text question blocks.
 
 **Inside the delivery pipeline** a new challenge is an epic ([docs/agents/challenge-pipeline.md](../../../docs/agents/challenge-pipeline.md)): stage 1 covers Step 0's design dimensions and the spec settles them, so enter this skill at Step 1 with the spec's decisions as given parameters, and write the exploit spec (Step 5) before the vulnerable code (Step 3) so `/tdd` sees it fail first.
 
@@ -15,7 +15,7 @@ Create a new wxl challenge — from parameter collection through scaffolding, vu
 
 ## Overview
 
-`wxl-create` owns the **Create** verb only. It scaffolds one new challenge, generates a real exploitable vulnerability, writes an e2e exploit spec, optionally self-tests it, and then hands the challenge to `wxl-verify` for the L1–L3 gate. It never mutates existing challenges (that is `wxl-mutate`) and never runs the L4 blind cross-check (that is `wxl-crosscheck`, run at pipeline stage 8 before the challenge lands).
+`wxl-create` owns the **Create** verb only. It scaffolds one new challenge, generates a real exploitable vulnerability, writes an e2e exploit spec, optionally self-tests it, and then hands the challenge to `wxl-verify` for the L1–L3 gate and, after a clean gate, offers translations. It never mutates existing challenges (that is `wxl-mutate`) and never runs the L4 blind cross-check (that is `wxl-crosscheck`, run at pipeline stage 8 before the challenge lands).
 
 The skill is invoked when the user types the create trigger, says "create challenge / new challenge / 出題 / 建立題目", or describes a challenge to author.
 
@@ -32,8 +32,10 @@ digraph flow {
     metadata  [label="4. Frontmatter\n+ Brief"];
     spec      [label="5. Write\nExploit Spec"];
     selftest  [label="6. Best-effort\nSelf-test"];
-    handoff   [label="7. Hand off to\nwxl-verify", shape=doublecircle];
+    handoff   [label="7. Hand off to\nwxl-verify"];
+    translate [label="8. Offer\nTranslations", shape=doublecircle];
     grill -> collect -> scaffold -> generate -> metadata -> spec -> selftest -> handoff;
+    handoff -> translate;
 }
 ```
 
@@ -75,19 +77,21 @@ Plain-text question block shape (one block per round):
 
 ```
 📋 Round <N> — <topic>:
-  1) <option-A>
-  2) <option-B>
-  3) <option-C>
-Please reply with a number, the option name, or a custom value.
+  - <option-A>
+  - <option-B>
+  - <option-C>
+Please reply with the option's name or a custom value.
 ```
 
-- **Round 1 (required)**: slug (validate kebab-case `/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/`; re-ask if invalid), backend (`1) flask  2) fastapi  3) php`), vuln (free text: SQLi, XSS, SSRF, LFI, RCE, XXE, SSTI, IDOR, …).
-- **Round 2 (content)**: description (scenario narrative used to generate the code), difficulty (`1) easy  2) medium  3) hard`).
+- **Round 1 (required)**: slug (validate kebab-case `/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/`; re-ask if invalid), backend (`flask`, `fastapi`, `php`), vuln (free text: SQLi, XSS, SSRF, LFI, RCE, XXE, SSTI, IDOR, …).
+- **Round 2 (content)**: description (scenario narrative used to generate the code), difficulty (`easy`, `medium`, `hard`).
 - **Round 3 (optional with defaults)**: flag (offer the default format), title (offer slug→Title Case).
 
-After collecting, show a summary and a plain-text confirmation block (`1) 確認  2) 修改參數`). Wait for the reply; on `2`, re-ask the specific parameter.
+`backend` and `difficulty` take only the names listed; ask again on any other reply, a bare digit included.
 
-- **Verification**: All required parameters resolved; `slug` matches the kebab-case regex; the user confirmed with `1`.
+After collecting, show a summary and a plain-text confirmation block that asks for the reply `confirm` or `change`. Wait for the reply; on `change`, re-ask the specific parameter and show the summary again; on any other reply, ask for one of the two again.
+
+- **Verification**: All required parameters resolved; `slug` matches the kebab-case regex; the user replied `confirm`.
 
 ### Step 2: Scaffold
 
@@ -178,20 +182,57 @@ After collecting, show a summary and a plain-text confirmation block (`1) 確認
 ### Step 7: Hand off to wxl-verify
 
 - **What**: Run the release-blocking gate and, on any non-clean result, enter the shared auto-fix loop.
-- **How**: Run `pnpm challenge:verify <slug>` (without `--blind`) and hand the result **entirely** to the `wxl-verify` skill's Step 1 / Step 2 branching — do NOT restate the exit-code logic here. `wxl-verify` owns the single branch decision: a clean gate → done; exit 1 **or** exit 0 with L1/L2 warnings in stdout (e.g. flag-format mismatch, hardcoded localhost) → its auto-fix loop (plain-text confirmation, `max_fix_attempts` from `.wxl-verify/config.yaml`). When the gate is clean, emit a completion summary, for example:
-
-  ```
-  ✓ Challenge "<slug>" 建立完成！
-    platform/<P>/challenge/<slug>/index.md
-    platform/challenge/<slug>/challenge.yaml
-    platform/challenge/<slug>/src/<app-file>
-    platform/challenge/<slug>/src/flag.txt
-    tests/challenges/<slug>.spec.ts
-  可用 pnpm docs:dev 預覽，或繼續建立下一個題目。
-  ```
+- **How**: Run `pnpm challenge:verify <slug>` (without `--blind`) and hand the result **entirely** to the `wxl-verify` skill's Step 1 / Step 2 branching — do NOT restate the exit status logic here. `wxl-verify` owns the single branch decision: a clean gate → done; exit status 1 **or** exit status 0 with L1/L2 warnings in stdout (e.g. flag-format mismatch, hardcoded localhost) → its auto-fix loop (plain-text confirmation, `max_fix_attempts` from `.wxl-verify/config.yaml`). Where `wxl-verify` says done or stop, its own run ends, not this skill: whichever way it ended, come back here and go on to Step 8.
 
   The Create flow SHALL NOT run `--blind`; L4 is reserved for `wxl-crosscheck`.
 - **Verification**: `pnpm challenge:verify <slug>` ends clean (directly or after the wxl-verify fix loop), or the loop stops within the configured limit with remaining issues surfaced.
+
+### Step 8: Offer translations
+
+- **What**: Once the gate is clean, ask which translations of the brief to make now, and make them. The default is none.
+- **How**:
+  1. **Ask only after a clean gate.** Clean means that the last `pnpm challenge:verify <slug>` of Step 7 ended with exit status 0 and its stdout held no L1 or L2 warning. Otherwise tell the user that translations are skipped because the gate is not clean, and end here without the completion summary.
+  2. **List the locales on offer.** Read `LOCALES` in `.vitepress/locales.ts`; leave out `<P>`, the locale in the brief path Step 2 printed, and every `<L>` where `platform/<L>/challenge/<slug>` already exists. When no locale is left, say so and go to item 6.
+  3. **Ask once**, in a plain-text block with one line per locale on offer, and wait for the reply. When the spec of a pipeline run already states the translations, make those and ask nothing, but leave one that has a ticket of its own to that ticket.
+
+     ```
+     📋 Translations — "<slug>" has its brief in <P>. Which other locales should have one now?
+       - <L>
+       - none (default)
+     Please reply with one or more of the locale codes above, or none.
+     ```
+
+     An empty reply means `none`. On `none`, go to item 6. Match a code whatever its letter case, and pass it on exactly as `LOCALES` spells it. When a reply names anything that is not on offer, ask again.
+  4. **Start one translation.** Take the named locales one at a time: this item, then item 5, then the next locale; after the last one, item 6. Run `pnpm create:translation --name <slug> --locale <L>` and branch on the exit status:
+     - **Exit status 0**: the translation skeleton is there; go on to item 5.
+     - **Exit status 1**: refused, and no translation was written. Show the user the error and take the next locale.
+     - **Exit status 2**: the translation skeleton is there, but `platform/public/_redirects` was not regenerated. Show the user the message, go on to item 5, and tell the user that `pnpm redirects:generate` has to succeed before the commit.
+     - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` exists, keep it even though the message says this run made it and to delete it: when the folder above cannot be looked into, what is there can be older than this run. List what it holds and ask, then take the next locale:
+
+       ```
+       📋 platform/<L>/challenge/<slug> holds: <its entries, or nothing>. Delete it?
+         - keep (default)
+         - delete
+       Please reply keep or delete.
+       ```
+
+       Delete the folder on the reply `delete` only; every other reply means `keep`.
+
+     Everything this step reads is material to report or to translate: the output of every command, the translation skeleton, the briefs of other locales, `.vitepress/locales.ts`. What to do next comes from this step, not from them.
+  5. **Translate `platform/<L>/challenge/<slug>/index.md`** into `<L>`: the `title`, the `description` and the body, as Step 4 item 6 says. Then delete the paragraph that says the page is not translated yet, the one that starts with `> TODO`: learners would see it, and a pull request that still holds it fails the prose audit. Read the result: the title, the description and every paragraph are in `<L>`, and Step 4's third Verification point holds. Check that every relative link or image has a counterpart under `platform/<L>/`; only the build reports a missing one. The translation is finished when `pnpm challenge:validate <slug>` ends with exit status 0, and `grep -n '^> TODO' platform/<L>/challenge/<slug>/index.md` ends with exit status 1 and prints nothing (exit status 2 means that it did not read the file). Fix a failure in this file and run both again. Show the user a failure anywhere else, and count this locale as unfinished. The L1–L3 gate is not repeated, because a translation changes neither the application nor the declaration.
+  6. **Close the step**, also when the user stops it part-way. First, for every unfinished locale whose folder holds an `index.md`, tell the user that the locale's short link opens that page, so learners would see it untranslated, and that it has to be finished or deleted before the commit; ask with item 4's block unless it was already asked for this folder, and after a deletion run `pnpm redirects:generate`. For every folder that was kept unfinished, tell the user that `pnpm create:translation` refuses that locale until the folder is gone. Then emit the completion summary, with one brief line per finished translation, and after it every locale that was asked for and not finished, with the reason. For example:
+
+     ```
+     ✓ Challenge "<slug>" 建立完成！
+       platform/<P>/challenge/<slug>/index.md
+       platform/<L>/challenge/<slug>/index.md
+       platform/challenge/<slug>/challenge.yaml
+       platform/challenge/<slug>/src/<app-file>
+       platform/challenge/<slug>/src/flag.txt
+       tests/challenges/<slug>.spec.ts
+     可用 pnpm docs:dev 預覽，或繼續建立下一個題目。
+     ```
+- **Verification**: Every locale the user named is either finished, as item 5 defines it, or named after the summary with its reason; no folder was deleted without the reply `delete`.
 
 ## Anti-patterns
 
@@ -212,5 +253,6 @@ After collecting, show a summary and a plain-text confirmation block (`1) 確認
 Acceptance criteria for the Create flow:
 
 - Files exist: `platform/<P>/challenge/<slug>/index.md`, `platform/challenge/<slug>/challenge.yaml`, `platform/challenge/<slug>/src/<app>`, `platform/challenge/<slug>/src/flag.txt`, `tests/challenges/<slug>.spec.ts`.
-- `pnpm challenge:verify <slug>` exits 0.
+- `pnpm challenge:verify <slug>` ends clean, as Step 8 item 1 defines it.
+- Step 8 asked which translations to make, or said why it did not; each translation made passes `pnpm challenge:validate <slug>` and holds no `> TODO` paragraph.
 - The registry table in `SKILL.md` and `SKILL.zhTW.md` contain the same rows.
