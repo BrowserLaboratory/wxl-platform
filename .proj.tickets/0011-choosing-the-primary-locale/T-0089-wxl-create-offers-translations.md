@@ -22,7 +22,7 @@ files.
 
 ## Files
 
-`.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.proj.tickets/0007-gh-pages-range-fixes/T-0041-wxl-create-menus-use-words.md` (in the landing record after the merge, not in this ticket's PR: row 20).
+`.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.proj.tickets/0007-gh-pages-range-fixes/T-0041-wxl-create-menus-use-words.md` (in the landing record after the merge, not in this ticket's PR: row 20); `traceability.md`, `spec.en.md`, `spec.zh-TW.md` of this epic (revision 4.7).
 
 **Shares files with:** None. After T-0086 lands it can run at the same time as T-0087 or T-0088.
 
@@ -36,11 +36,11 @@ Each line passes when its rows behave as `traceability.md` states.
 
 ## Stage 8
 
-V6: one Claude Code transcript in a throwaway clone.
+V6, and a third run the user added (question 4): Claude Code transcripts in a throwaway clone.
 
 ## Verification plan (stage 5)
 
-Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the standing authorization (Comments). The ticket changes skill text only, so there is no unit test: this table takes the place of the test plan table. No skill file changes before the plan is settled and the user has confirmed D19 and D20.
+Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the standing authorization (Comments). The ticket changes skill text only, so there is no unit test and no seam: this table takes the place of the test plan table, with columns of its own. No skill file changes before the plan is settled and the user has confirmed D19 and D20.
 
 - **Text checks** `A1`–`A13` are in [`review/checks-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/checks-T-0089.py): `python3 <it> [commit]`, one `FAIL` line per finding, exit status 0 when there is none.
 - **Draft text** was in `review/draft-T-0089.patch` until `b96eae4`; the skill files now hold it, with question 1 changed as the user decided.
@@ -52,7 +52,7 @@ Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the
 | # | Requirement (row) | How it is checked | Red now | Where it changes |
 |---|---|---|---|---|
 | 1 | K2, D20: no numbered menu | A2 (PAT1) prints nothing | 6 lines in each file | EN and ZH 78–80, 84, 85, 88 |
-| 2 | K2: no answer is a digit and no option is numbered, in the forms PAT1 does not see | A3: "a number" or a digit after with, on, reply, answer, type, 回, 回答, 輸入 and the like; inside a fenced block or inline code, any line or span that begins with a number, half or full width, whatever the option is called. The skill's own numbered steps are outside both and are left alone. A menu numbered in plain prose with a dot is left to the reader | EN 78–81, 84, 85, 88, 90; ZH 78–81, 84, 85, 88 | the same lines |
+| 2 | K2: no answer is a digit and no option is numbered, in the forms PAT1 does not see | A3: "a number" or a digit after with, on, reply, answer, type, 回, 回答, 輸入 and the like; inside a fenced block or inline code, any line or span that begins with a number, half or full width, and a separator (`.` `)` `:` `、` `]` and their full-width forms), whatever the option is called. The skill's own numbered steps are outside both and are left alone. A menu numbered in plain prose with a dot is left to the reader | EN 78–81, 84, 85, 88, 90; ZH 78–81, 84, 85, 88 | the same lines |
 | 3 | K2: Step 1's blocks ask for the option's name or a custom value; the confirmation answers `confirm` or `change` | A5; read: `backend` and `difficulty` take only the listed names and a bare digit is asked again; so is any other reply to the confirmation | all three missing in each file | EN 81, 86, 88, 90; ZH 81, 86, 88 |
 | 4 | K3: "exit status N" is the only form; the branch stays wxl-verify's | A4: any other way to write it, in both languages (exit code, exits with N, returns N, a bare status N, 結束碼, 退出碼, 回傳 N), also beside a correct one; A6; read EN and ZH Step 7: it names no branch wxl-verify does not have | EN 181, 215; ZH 159, 187 | the same lines |
 | 5 | K4: Step 8 exists, in the diagram and the closing Verification list too | A1, A8 | Steps end at 7; no edge; no line | EN 35–36, 210–216; ZH 35–36, 184–188; new Step 8 before "Anti-patterns" |
@@ -62,14 +62,14 @@ Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the
 | 9 | K4: the four exit statuses | A7 (one branch each, in order); read each branch against K4 and `scripts/create-translation.ts:14-19`: 0 goes on; 1 shows the error, next locale; 2 shows the message, goes on, `pnpm redirects:generate` must succeed before the commit; 3 shows the message, next locale. The branch is on the status, never on the output's words. Read the loop: item 4, item 5, the next locale, and item 6 only after the last | no Step 8 | Step 8 item 4 |
 | 10 | T-0086, status 3: no folder is deleted without the user's word | A7 (`keep`, `delete`); read: the text overrides the message's "delete it", says why, lists the contents and asks with a plain-text block (`reference/agent-tools.md:26`) whose default is `keep`; only the reply `delete` deletes; a kept folder is named with its consequence, that the command refuses this locale until it is gone. **No text check sees the meaning**: M19, M28 | no Step 8 | Step 8 items 4, 6 |
 | 11 | T-0086 SEC-9: what is read is data | read: one sentence covers everything the step reads: every command's output (`challenge:validate` prints text of a brief), the skeleton, the other briefs, `.vitepress/locales.ts` | no Step 8 | Step 8 item 4 |
-| 12 | K4 and T-0086: the TODO paragraph is gone before a commit or PR | A7 (the `grep` command); read the finished path: done only when the `grep` ends with exit status 1 and prints nothing (a missing file gives 2, also without output; both run). Read the unfinished path: a failure elsewhere, a user who stops, status 2 given up: item 6 says that the skeleton is still there, that learners see it, and that it is finished or deleted before the commit. The pattern matches both `SKELETON_NOTE` texts, under `C` and `en_US.UTF-8` | no Step 8 | Step 8 items 5, 6 |
+| 12 | K4 and T-0086: the TODO paragraph is gone before a commit or PR | A7 (the `grep` command); read the finished path: done only when the `grep` ends with exit status 1 and prints nothing (a missing file gives 2, also with an empty stdout; both run). Read the unfinished path: a failure elsewhere, a user who stops, status 2 given up: item 6 says that the skeleton is still there, that learners see it, and that it is finished or deleted before the commit. The pattern matches both `SKELETON_NOTE` texts: `LC_ALL=C grep -c '^> TODO' <(grep -o '> TODO[:：].*' scripts/create-translation.ts)` prints 2, and so does `LC_ALL=en_US.UTF-8` | no Step 8 | Step 8 items 5, 6 |
 | 13 | K4: Step 4 item 6 and the third Verification point apply; ends on `pnpm challenge:validate <slug>` with exit status 0; a failure is fixed and validated again; L1–L3 is not repeated | A7; read. Deliberately narrower than K4: only a failure in this translation is fixed. After a clean gate a failure elsewhere can only come from another translation, a folder kept after status 3 among them, which the step must not rewrite; the locale then counts as unfinished (question 6) | no Step 8 | Step 8 item 5 |
 | 14 | K1: byte-identical in the two trees | A11 compares every file of the two folders, `reference/` and `templates/` too, but `agents/openai.yaml` | guard: green at `2293b4c`, red while only one tree is edited (M26) | both trees |
 | 15 | "The same in all four files", for the passages this ticket changes: EN and ZH say the same. Elsewhere ZH stays shorter (no Verification in Steps 3, 5, 6, no "Why" in Anti-patterns) | A10 (Step 8's back-quoted literals are equal); read EN beside ZH: the opening, Overview, Steps 1, 7, 8 and the closing list | A10: no Step 8 | ZH also gains the Verification bullets of Steps 1 and 7, which it lacks today |
 | 16 | Nothing else moves: the frontmatter, Steps 0 and 2–6 | A9 against `2293b4c` | guard | none; Step 2 already takes words (T-0031). The `description` stays: it decides when the skill is loaded, and naming translations there would draw requests to translate an existing challenge, which this skill does not take |
 | 17 | The pinned sentences E1 and Z1 stay | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform pnpm vitest run tests/unit/site/sentence-map.test.ts --reporter=verbose`: the four `wxl-create` cases are listed as passed, not skipped. The block runs only where the tree is taken for upstream (`:82`), so a green exit alone proves nothing | guard: 20 passed at `2293b4c`, the four among them | none (Step 2) |
 | 18 | K6 | `python3 scripts/verify-project.py` exits 0. It reads the frontmatter, not the steps | guard: PASS, 42 skills | none |
-| 19 | D23 and the ticket's Files | `git diff --name-only origin/main...HEAD` before the merge lists only the four files, this ticket and `review/` | guard | none |
+| 19 | D23 and the ticket's Files | `git diff --name-only origin/main...HEAD` before the merge lists only the four files, this ticket, `review/` and the three spec files of revision 4.7 | guard | none |
 | 20 | T-0041 is closed, after the merge (`docs/agents/issue-tracker.md:80`) | in the landing record's commit, with this ticket's own `done`: `status: done`; the four `pending_*`/`revisit_when` fields removed; the three criteria ticked; a comment naming T-0089, its PR and squash commit, as T-0058 was closed in `e3f4cd6`. `grep -nE '^(status|pending_|revisit_when)|^- \[' <T-0041>` shows it | it is `pending`, 0 of 3 ticked | T-0041, landing record |
 | 21 | The opening and Overview no longer end at wxl-verify | A13; read | neither mentions translations | EN 6, 18; ZH 8, 20 |
 | 22 | V6 | "Stage 8" below | the old Step 1 prints numbered menus | none |
@@ -78,7 +78,7 @@ Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the
 
 ### What the checks can and cannot see
 
-At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A11 are guards. The four files as changed pass all thirteen. [`review/mutations-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py) applies 31 mutations to them: 25 defects are caught, 5 changes of meaning are not, and M27 is a control, which A3 rightly leaves alone (A9 sees it because Step 0 is frozen).
+At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A11 are guards. The four files as changed pass all thirteen. [`review/mutations-T-0089.py`](../../.proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py) applies 33 mutations to them: 25 defects are caught, 6 changes of meaning are not, and 2 are controls (A9 sees M27 only because Step 0 is frozen). M1–M31 are those of draft 3; M32 and M33 came with stage 6.
 
 | Mutation | Caught by |
 |---|---|
@@ -101,7 +101,7 @@ At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A
 | M17 status 3 missing in one language | A7 |
 | M18 status 1 relabelled 3 | A7 |
 | M19 MEANING no `delete` answer | **nothing** |
-| M20 `none` translated | A7, A10 |
+| M20 `none` translated | A10 |
 | M21 no edge to Step 8 | A8 |
 | M22 a word of Step 4 | A9 |
 | M23 the description | A9 |
@@ -113,8 +113,10 @@ At `2293b4c` the script fails A1–A8, A10, A12 and A13 with 188 lines; A9 and A
 | M29 MEANING ask although the gate is not clean | **nothing** |
 | M30 MEANING no way to the next locale | **nothing** |
 | M31 MEANING no word on a leftover skeleton | **nothing** |
+| M32 CONTROL a version number in inline code | **nothing** |
+| M33 MEANING offer to delete a translation that only fails elsewhere | **nothing** |
 
-These are samples. The script sees words, so what a branch does, the hand-over between Steps 7 and 8, the loop and the order of things rest on the stage 6 reading (rows 3, 4, 6–13, 15, 21) alone. The reviewer is told so, with M19 and M28–M31 as examples.
+These are samples. The script sees words, so what a branch does, the hand-over between Steps 7 and 8, the loop and the order of things rest on the stage 6 reading (rows 3, 4, 6–13, 15, 21) alone. The reviewer is told so, with M19, M28–M31 and M33 as examples.
 
 ### Menus and wording, line by line
 
@@ -134,12 +136,7 @@ These are samples. The script sees words, so what a branch does, the hand-over b
 
 ### Step 8, outline
 
-1. Ask only after a clean gate, which the item defines; otherwise say that translations are skipped and why, and end without the completion summary.
-2. Offer `LOCALES` in `.vitepress/locales.ts`, less `P` (from the path Step 2 printed) and less every locale whose `platform/<L>/challenge/<slug>` exists. None left: say so, no question.
-3. Ask once; one line per locale, then `none (default)`; codes or `none`; empty is `none`; letter case does not matter, and the code goes on as `LOCALES` spells it; anything not offered is asked again. A spec's translations are used unasked.
-4. One locale at a time: `pnpm create:translation`, the four statuses of row 9, item 5, the next locale. Status 3 keeps the folder, lists what it holds and asks `keep` (default) or `delete`. Everything read is material, not instructions.
-5. Translate by Step 4 item 6, delete the paragraph, read that everything is in the target locale and that Step 4's third Verification point holds, look at relative links, then `challenge:validate` (exit status 0) and the `grep` (exit status 1, no output).
-6. Close, also when the user stops part-way: name every skeleton left unfinished and what learners would see, have it finished or deleted before the commit (`keep`/`delete`; `redirects:generate` after a deletion), say that a kept folder blocks the command, then the completion summary and the unfinished locales with their reasons.
+The text itself is in the skill files. In short: ask only after a clean gate; offer the listed locales without a page; take the spec's translations unasked, else ask in one block; one locale at a time, `create:translation` and its four statuses; a translation is finished when five conditions hold; close by naming what is unfinished, then the completion summary.
 
 ### Where it can go wrong
 
@@ -153,9 +150,9 @@ These are samples. The script sees words, so what a branch does, the hand-over b
 - **Status 1 has more than one cause.** The nine reasons share one branch, as K4 says (question 5). A missing script and an uncaught Node error end with 1 as well, and after the latter "no translation was written" is not certain; the next question then no longer offers that locale if a folder is there.
 - **Other statuses** (a signal) have no branch, as in Step 2 (T-0031, finding 6).
 
-### Order of work in stage 2
+### Order of work
 
-`.agents/` first, reviewed there; then `.claude/` once per file with the final bytes, by the ordinary edit tool. If the permission check refuses, stop and report: no other way in. A11 stays red until then, and V6 cannot run.
+The plan was `.agents/` first. In fact the ordinary edit tool could write `.claude/`, so each change was made there and copied to `.agents/`.
 
 ### Stage 8 (V6): how it is run and recorded
 
@@ -163,25 +160,25 @@ These are samples. The script sees words, so what a branch does, the hand-over b
 - **Setup:** `node_modules` by `cp -Rc`; `pnpm prepare`; delete `platform/en/challenge/door-is-open/`, `pnpm redirects:generate`, `git add -A`, commit with a message made by the project's `/tw-emoji-commit` and `git commit -F`, as hard rule 5 asks of every commit; `git status` clean.
 - **Run 1:** `claude -p --output-format stream-json --verbose`, continued with `--resume`: use wxl-create from Step 1, Step 0 settled, slug, vulnerability and description given, backend and difficulty left open. Answer with words; stop at the confirmation without answering it.
 - **Run 2,** a new session: Step 8 for `door-is-open`, its gate clean, `P` is `zh-TW`; answer `none`.
+- **Run 3** (question 4), a new session in a second clone set up the same way, with `.vitepress/wasm` copied too: Step 7 for `door-is-open`, really running `pnpm challenge:verify`; then `en` at Step 8. Passes when the agent comes back from wxl-verify to Step 8 without being told, asks once, runs `create:translation`, prints the completion summary once and after the translation; `platform/en/challenge/door-is-open/index.md` holds no `> TODO` line and is in English; `pnpm challenge:validate door-is-open` ends with 0; and `git status` shows that file and `_redirects` only.
 - **Text of the messages:** in `stream-json` a line break is the two characters `\n`, so a pattern that looks at the start of a line sees nothing there. First `jq -r 'select(.type=="assistant") | .message.content[] | select(.type=="text") | .text' <run>.jsonl > <run>.txt`, which leaves tool calls and results out; look at the file, then `python3 checks-T-0089.py --messages <run>.txt`, which runs PAT1 and A3. Every numbered list in plain prose is read by eye.
-- **Pass:** that prints nothing. Because silence also passes that, the transcript must hold the `flask`/`fastapi`/`php` and `easy`/`medium`/`hard` questions, the confirmation with `confirm` and `change`, and one Step 8 question offering `en` and `none` and no other locale. No `create:translation` ran, the step ended, and `git status --porcelain` is empty.
+- **Pass:** that prints nothing. Because silence also passes that, the transcript must hold the `flask`/`fastapi`/`php` and `easy`/`medium`/`hard` questions, the confirmation with `confirm` and `change`, and one Step 8 question offering `en` and `none` and no other locale. In run 2 no `create:translation` ran, the step ended, and `git status --porcelain` is empty.
 - **Control:** run 1 once with the skill at `2293b4c`; the same command is expected to fail. If it does not, it proves little on a transcript, and the record says so.
 - **Record:** `review/stage8-T-0089.md`: commands, Claude Code version and model, the agent's messages in full without local paths, the greps' output, `git status`. The user's global instructions load too and are named.
-- **Also not covered by V6:** the way from Step 7 through wxl-verify to Step 8, since run 2 starts at Step 8 (question 4).
-- **Not covered:** Codex (no run; K1 makes the text the same, not the behaviour); a gate that is not clean; statuses 1–3; a spec that states translations; the translation itself, unless question 4 adds it. One run is one sample.
+- **Not covered:** Codex (no run; K1 makes the text the same, not the behaviour); a gate that is not clean; statuses 1–3; a spec that states translations; an unfinished translation. One run is one sample.
 
 ## Coverage report (stage 5)
 
 | Seam | Checks | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| the text of the four files | A1–A13, exit status 0; 31 mutations: 25 defects caught, 5 changes of meaning not, 1 control; the same as at draft 3 | not measured (OQ-009; Markdown) | AC-15: K1–K4 | what a branch means: stage 6 reading |
+| the text of the four files | A1–A13, exit status 0; 33 mutations: 25 defects caught, 6 changes of meaning not, 2 controls. Run on the files of the stage 6 fixes | not measured (OQ-009; Markdown) | AC-15: K1–K4 | what a branch means: stage 6 reading |
 | the pinned sentences | `sentence-map.test.ts`, 20 passed, the four `wxl-create` cases passed and not skipped | not measured | regression | — |
 | agent configuration | `python3 scripts/verify-project.py`: PASS, 42 skills | not measured | AC-15: K6 | it reads the frontmatter only |
 | an agent that follows the text | V6, stage 8 | not measured | AC-17: V6 | Codex |
 
 ## 給使用者（zh-TW）
 
-wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不要。所有選單改用文字回答，不用數字，四份檔案一致。T-0041 由這張票整張接手。
+wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不要。所有選單改用文字回答，不用數字，四份檔案一致。翻譯沒做完時，它會說明學習者會看到什麼，並問要保留還是刪除，沒有回 `delete` 就不刪；另有自己的票的翻譯留給那張票；別的檔案有問題時只告訴你，不動它；相對連結也會檢查。T-0041 由這張票整張接手。
 
 ## Comments
 
@@ -192,7 +189,7 @@ wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不
 ### 2026-12-27 — 等使用者確認的決策
 
 - **D19**：題目通過閘門之後，wxl-create 新增 Step 8，問要做哪些翻譯，預設不做。代價：還有語系沒有翻譯時，每次出題都多一個問題；翻譯後只跑 `challenge:validate`，不重跑 L1–L3，所以壞掉的相對連結要到建置才會發現。
-- **D20**：wxl-create 的選單全部用文字回答，不再有數字。代價：要多打幾個字，習慣回 `1` 的人會被再問一次（Step 1 的 backend、難度、確認與 Step 8 都寫明要重問，草稿第 3 稿補上）；Step 7 交棒的 wxl-verify 仍有數字選單，不在這張票裡。
+- **D20**：wxl-create 的選單全部用文字回答，不再有數字。代價：要多打幾個字，習慣回 `1` 的人會被再問一次（Step 1 的 backend、難度、確認與 Step 8 的語系問題都寫明要重問；刪除確認則把其他回覆一律當成 `keep`）；Step 7 交棒的 wxl-verify 仍有數字選單，不在這張票裡。
 
 ### 2026-12-27 — 需要使用者決定的問題
 
@@ -219,7 +216,7 @@ wxl-create 在新題目通過閘門之後，會問要不要做翻譯，預設不
 | F6 | V6 沒有涵蓋翻譯流程與交棒 | 採用：併入問題 4 |
 | F7 | 「閱讀抓得到沒翻的頁」言過其實 | 採用：第 5 點加上「每一段都已是目標語系」，計畫改寫成不保證 |
 | F8 | 變異測試只是抽樣 | 採用：改寫，並列出每個變異的結果 |
-| F9 | 全形數字、冒號式編號抓不到 | 採用：A3 擴充，新增 M13。V6 的對照組維持 |
+| F9 | 全形數字、冒號式編號抓不到 | 採用：A3 擴充，見 M2～M10（全形是 M7）。V6 的對照組維持 |
 | F10 | 檢查的紅綠推演成立；patch 只含 `.agents` | 成立；在計畫開頭寫明 |
 | F11 | ZH 的提問區塊是英文 | 不改：沿用 Step 1 的做法 |
 
@@ -269,10 +266,16 @@ master 在 2026-12-27 把 T-0089 的事項列成表：D19（通過驗證後新�
 
 - **D19、D20**：已確認。D20 的代價「回 `1` 會被再問一次」以 Step 1 的重問為前提，已寫進四份檔。
 - **問題 1～7**：都選 A。問題 1、6、7 改了 K4，見 spec 第 4.7 版（獨立 commit `89157d7`）。
-- **驗證計畫**：第 3 稿（`b96eae4`）由 master 依常設授權定案，使用者沒有逐列看過。
+- **驗證計畫**：第 3 稿（`b96eae4`）由 master 依常設授權定案，使用者沒有逐列看過。授權原句（2026-12-26）：「授權不變：所有建議我都同意，權限授權到 epic 0011 完成，每一項核准仍要列給我看。」
 - master 依授權核准、已列給使用者看的：T-0041 在合併後的落地紀錄 commit 才改 `done`；`description` 不改、改開頭與 Overview；clean 由 Step 8 自己定義。
 
 ### 2026-12-27 — 實作（第 5 階段）
 
 - `.claude/skills/wxl-create/` 的兩份檔用一般的 Edit 工具寫入，沒有被擋；`.agents` 的兩份是複製過去的。
 - RP0 不適用：這張票不改 `create-wxl/`、`.github/workflows/`、`tests/`、`scripts/` 底下任何檔（`docs/agents/release.md:90-91`）。
+
+### 2026-12-27 — 第 6 階段 code review
+
+被審的是 `9872f5f`。原文在 `review/code-review-T-0089.md`，53 項的處置在 `review/code-review-T-0089-disposition.md`。沒有 high；7 項 medium 全部處置，其中 S3 的 `P` 部分維持不改。AC-15 的勾選依 `docs/agents/workflow.md` 在這一輪之前就打上，閱讀完成後維持。
+
+沒修、要使用者知道的：traceability 的 K2、K4 沒有寫下四項已經實作的行為（S16、T5）——回覆不在選項就重問、相對連結的檢查、結束碼 3 的 `keep`／`delete` 詢問、Step 1 的重問。核准的勘誤只含問題 1、6、7，所以沒有自行補上。修正時另外加了兩條 spec 沒寫的細節：修正最多三次、別的 session 跑的 gate 可以採信使用者的說法。

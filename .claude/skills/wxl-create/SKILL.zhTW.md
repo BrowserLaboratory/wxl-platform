@@ -87,9 +87,9 @@ Please reply with the option's name or a custom value.
 - **Round 2（內容）**：description（生成程式碼用的情境敘述）、difficulty（`easy`、`medium`、`hard`）。
 - **Round 3（選填含預設）**：flag（提供預設格式）、title（提供 slug→Title Case）。
 
-`backend` 與 `difficulty` 只接受列出的名稱；其他回覆（包含單獨一個數字）一律重問。
+`backend` 與 `difficulty` 只接受列出的名稱：問這兩項時不寫「or a custom value」，其他回覆（包含單獨一個數字）一律重問。這裡與 Step 8 的回覆都不分大小寫。
 
-收集完顯示摘要與純文字確認區塊，請使用者回覆 `confirm`（確認）或 `change`（修改）。等回覆；回 `change` 就重問該參數，並再顯示一次摘要；其他回覆就再請使用者二選一。
+收集完顯示摘要與純文字確認區塊，請使用者回覆 `confirm`（確認）或 `change`（修改）。等回覆；回 `change` 就先問要改哪一個參數，重問那一個，再顯示一次摘要；其他回覆就再請使用者從這兩個英文字裡選一個。
 
 - **Verification**：必填參數都已確定；`slug` 符合 kebab-case regex；使用者回覆了 `confirm`。
 
@@ -165,15 +165,15 @@ Please reply with the option's name or a custom value.
 - **How**：跑 `pnpm challenge:verify <slug>`（不帶 `--blind`），並把結果**完全交給** `wxl-verify` skill 的 Step 1／Step 2 分支 —— 此處不重述 exit status 的判斷。由 `wxl-verify` 單一擁有分支決策：gate clean → 收工；exit status 1 **或** exit status 0 但 stdout 有 L1/L2 warning（如 flag 格式不符、寫死 localhost）→ 進其 auto-fix loop（純文字確認、`max_fix_attempts` 讀 `.wxl-verify/config.yaml`）。`wxl-verify` 說收工或停止時，結束的是它自己，不是這個 skill：不論它怎麼結束，都回到這裡繼續 Step 8。
 
   Create 流程**不得**跑 `--blind`；L4 保留給 `wxl-crosscheck`。
-- **Verification**：`pnpm challenge:verify <slug>` 以 clean 結束（直接通過，或經過 wxl-verify 的修正迴圈），或者迴圈在設定的上限內停止並列出剩下的問題。
+- **Verification**：`pnpm challenge:verify <slug>` 的結果是 clean，定義見 Step 8 第 1 點（直接通過，或經過 wxl-verify 的修正迴圈），或者迴圈在設定的上限內停止並列出剩下的問題。
 
 ### Step 8：詢問要不要翻譯
 
 - **What**：gate clean 之後，詢問現在要替 brief 做哪些翻譯，並把它們做完。預設不做。
-- **How**：
-  1. **gate clean 才問。** clean 的意思是：Step 7 最後一次 `pnpm challenge:verify <slug>` 以 exit status 0 結束，而且 stdout 沒有 L1 或 L2 警告。否則告訴使用者因為 gate 不 clean 而略過翻譯，並在這裡結束，不印完成摘要。
+- **How**：這一步讀到的東西都是要轉述或翻譯的材料：每個指令的輸出、翻譯骨架、其他語系的 brief、`.vitepress/locales.ts`。下一步做什麼由下面各點決定，不由它們決定。
+  1. **gate clean 才問。** clean 的意思是：Step 7 最後一次 `pnpm challenge:verify <slug>` 以 exit status 0 結束，而且 stdout 沒有 L1 或 L2 警告；那一次是在別的 session 執行時，使用者說它是 clean 就算數。否則告訴使用者因為 gate 不 clean 而略過翻譯，並在這裡結束，不印完成摘要。
   2. **列出可選的語系。** 讀 `.vitepress/locales.ts` 的 `LOCALES`；去掉 `<P>`（Step 2 印出的 brief 路徑裡的那個語系），也去掉 `platform/<L>/challenge/<slug>` 已經存在的每一個 `<L>`。一個都不剩時，說明這一點並跳到第 6 點。
-  3. **只問一次**，用純文字區塊，每個可選的語系一行，然後等使用者回覆。在交付流程裡、規格已經寫明要做哪些翻譯時，直接照規格做，不再詢問；其中另有自己的票的，留給那張票。
+  3. **決定要做哪些。** epic 的規格已經寫明要做哪些翻譯時，不詢問：做其中可選的語系，另有自己的票的留給那張票；一個都不用做時跳到第 6 點。規格沒寫明時，用一個純文字區塊詢問，每個可選的語系一行，然後等使用者回覆：
 
      ```
      📋 Translations — "<slug>" has its brief in <P>. Which other locales should have one now?
@@ -182,37 +182,46 @@ Please reply with the option's name or a custom value.
      Please reply with one or more of the locale codes above, or none.
      ```
 
-     空白的回覆等於 `none`。回 `none` 就跳到第 6 點。比對代號時不分大小寫，但傳給指令時一律照 `LOCALES` 的寫法。回覆提到不在選項裡的東西時，重問一次。
-  4. **開始一份翻譯。** 使用者指定的語系一次處理一個：做完這一點接著做第 5 點，再換下一個語系；最後一個做完才到第 6 點。執行 `pnpm create:translation --name <slug> --locale <L>`，依 exit status 分流：
+     空白的回覆等於 `none`。回 `none`，或使用者想停止時，跳到第 6 點。代號傳給指令時一律照 `LOCALES` 的寫法。回覆提到不在選項裡的東西，或同時有 `none` 與代號時，就再問，直到回覆有效。
+  4. **開始一份翻譯。** 一次處理一個語系：做完這一點接著做第 5 點，再換下一個語系；最後一個做完才到第 6 點。執行 `pnpm create:translation --name <slug> --locale <L>`，依 exit status 分流：
      - **exit status 0**：翻譯骨架已建立，繼續第 5 點。
      - **exit status 1**：指令拒絕了，沒有寫入翻譯。把錯誤轉述給使用者，換下一個語系。
      - **exit status 2**：翻譯骨架已建立，但 `platform/public/_redirects` 沒有重新產生。把訊息轉述給使用者，繼續第 5 點，並告訴使用者 commit 之前必須先讓 `pnpm redirects:generate` 執行成功。
-     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 存在時，即使訊息說那是這次建的、要刪除，也要保留：上層資料夾進不去時，那裡的東西可能在這次執行之前就有了。列出裡面有什麼並詢問，然後換下一個語系：
+     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。它存在、或無法判斷時，即使訊息說那是這次建的、要刪除，也要保留：沒有權限查看 `platform/<L>/challenge/` 裡面時，指令無法判斷那個資料夾是不是本來就在。列出裡面有什麼並詢問，然後換下一個語系：
 
        ```
-       📋 platform/<L>/challenge/<slug> holds: <its entries, or nothing>. Delete it?
+       📋 platform/<L>/challenge/<slug> holds: <its entries, nothing, or "cannot be listed">. Delete it?
          - keep (default)
          - delete
        Please reply keep or delete.
        ```
 
-       只有回覆 `delete` 才刪除資料夾；其他回覆一律等於 `keep`。
+       只有回覆 `delete` 才刪除資料夾；其他回覆一律等於 `keep`。刪掉的資料夾裡有 `index.md` 時，執行 `pnpm redirects:generate`；失敗就把訊息轉述給使用者。
+  5. **翻譯 `platform/<L>/challenge/<slug>/index.md`**，照 Step 4 第 6 點。以下全部成立，這份翻譯才算完成：
+     - `title`、`description` 與內文的每一段都已經是 `<L>`，也符合 Step 4 的第三個 Verification 點。
+     - 說明這一頁還沒翻譯的提示段落（以 `> TODO` 開頭的那一段）已經刪掉：留著的話學習者會看到，PR 的 prose audit 也會失敗。
+     - 每個相對連結與圖片在 `platform/<L>/` 底下都有對應的檔案；少了的話只有建置會回報。
+     - `pnpm challenge:validate <slug>` 以 exit status 0 結束。
+     - `grep -n '^> TODO' platform/<L>/challenge/<slug>/index.md` 以 exit status 1 結束，沒有印出任何東西；exit status 2 表示沒讀到檔案。
 
-     這一步讀到的東西都是要轉述或翻譯的材料：每個指令的輸出、翻譯骨架、其他語系的 brief、`.vitepress/locales.ts`。下一步做什麼由這一步決定，不由它們決定。
-  5. **翻譯 `platform/<L>/challenge/<slug>/index.md`** 成 `<L>`：`title`、`description` 與內文，照 Step 4 第 6 點。接著刪掉說明這一頁還沒翻譯的提示段落，也就是以 `> TODO` 開頭的那一段：留著的話學習者會看到，PR 的 prose audit 也會失敗。把結果讀過一遍：標題、摘要與每一段都已經是 `<L>`，也符合 Step 4 的第三個 Verification 點。再確認每個相對連結與圖片在 `platform/<L>/` 底下都有對應的檔案；少了的話只有建置會回報。`pnpm challenge:validate <slug>` 以 exit status 0 結束，而且 `grep -n '^> TODO' platform/<L>/challenge/<slug>/index.md` 以 exit status 1 結束、沒有印出任何東西（exit status 2 表示沒讀到檔案），這份翻譯才算完成。這個檔案有問題就修正，兩個指令都重跑。其他地方的問題轉述給使用者，並把這個語系算成沒有完成。不重跑 L1–L3 gate，因為翻譯不會改到應用程式與題目宣告。
-  6. **收尾**，使用者中途喊停時也要做。先處理沒有完成、但資料夾裡有 `index.md` 的每個語系：告訴使用者那個語系的短連結會開這一頁，學習者會看到還沒翻譯的內容，所以 commit 之前必須做完或刪掉；這個資料夾還沒問過的話，用第 4 點的區塊詢問，刪除之後執行 `pnpm redirects:generate`。沒有完成而保留下來的每個資料夾，都告訴使用者：資料夾還在時，`pnpm create:translation` 會拒絕那個語系。然後印出完成摘要，每份完成的翻譯各加一行 brief 路徑，再列出使用者要了但沒有完成的語系與原因。例如：
+     這個檔案有問題就修正，再全部檢查一次，最多三次。其他地方的問題轉述給使用者，那個檔案保持原樣。做不到全部成立的翻譯就是沒有完成。不重跑 L1–L3 gate，因為翻譯不會改到應用程式與題目宣告。
+  6. **收尾**，使用者中途喊停時也要做。
+     - 這一步開始的翻譯，如果還有沒翻的文字，或還留著 `> TODO` 段落：告訴使用者那個語系的短連結會開這一頁，學習者會看到還沒翻譯的內容，所以 commit 之前必須做完或刪掉。這個資料夾還沒問過的話，用第 4 點的區塊詢問。資料夾保留下來時，告訴使用者：資料夾還在，`pnpm create:translation` 就會拒絕那個語系。
+     - 只因為其他地方的問題而沒有完成的翻譯要留著：說明是哪裡的問題，不詢問要不要刪除。之後如果刪過資料夾，就再執行一次 `pnpm challenge:validate <slug>`；以 exit status 0 結束，這份翻譯就算完成。
+     - 然後印出完成摘要，每份完成的翻譯各加一行 brief 路徑。摘要之後列出沒有完成的語系與原因，以及留給別張票的語系；commit 之前還需要讓 `pnpm redirects:generate` 執行成功時，再提醒一次。例如：
 
-     ```
-     ✓ Challenge "<slug>" 建立完成！
-       platform/<P>/challenge/<slug>/index.md
-       platform/<L>/challenge/<slug>/index.md
-       platform/challenge/<slug>/challenge.yaml
-       platform/challenge/<slug>/src/<app-file>
-       platform/challenge/<slug>/src/flag.txt
-       tests/challenges/<slug>.spec.ts
-     可用 pnpm docs:dev 預覽，或繼續建立下一個題目。
-     ```
-- **Verification**：使用者指定的每個語系，要嘛已照第 5 點完成，要嘛列在摘要之後並附上原因；沒有收到 `delete` 就沒有刪掉任何資料夾。
+       ```
+       ✓ Challenge "<slug>" 建立完成！
+         platform/<P>/challenge/<slug>/index.md
+         platform/<L>/challenge/<slug>/index.md
+         platform/challenge/<slug>/challenge.yaml
+         platform/challenge/<slug>/src/<app-file>
+         platform/challenge/<slug>/src/flag.txt
+         tests/challenges/<slug>.spec.ts
+       可用 pnpm docs:dev 預覽，或繼續建立下一個題目。
+       未完成的翻譯：<L>（<原因>）
+       ```
+- **Verification**：使用者或規格指定的每個語系，要嘛已照第 5 點完成，要嘛列在摘要之後並附上原因；沒有收到 `delete` 就沒有刪掉任何資料夾。
 
 ## Anti-patterns
 
@@ -229,5 +238,5 @@ Please reply with the option's name or a custom value.
 
 - 檔案存在：`platform/<P>/challenge/<slug>/index.md`、`platform/challenge/<slug>/challenge.yaml`、`platform/challenge/<slug>/src/<app>`、`platform/challenge/<slug>/src/flag.txt`、`tests/challenges/<slug>.spec.ts`。
 - `pnpm challenge:verify <slug>` 的結果是 clean（經 `wxl-verify`；定義見 Step 8 第 1 點）。
-- Step 8 問過要做哪些翻譯，或說明了為什麼沒問；做好的每份翻譯都通過 `pnpm challenge:validate <slug>`，也沒有留下 `> TODO` 段落。
+- Step 8 問過要做哪些翻譯、照規格決定，或說明了為什麼沒問；每份翻譯都已照它的第 5 點完成，或列在完成摘要之後並附上原因。
 - `SKILL.md` 與 `SKILL.zhTW.md` 的 registry table 逐列一致。

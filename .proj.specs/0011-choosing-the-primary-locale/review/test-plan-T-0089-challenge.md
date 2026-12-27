@@ -1,6 +1,6 @@
 # T-0089 驗證計畫的反方檢查（draft 1）
 
-`harness-challenger`（claude-opus-4-8）在 2026-12-27 對 `2293b4c` 上、尚未 commit 的 draft 1 所寫的原文，沒有改動。它的行號指 draft 1 與當時的草稿 patch。它提到的 `checks-T-0089.sh` 在第 3 稿改寫成 `checks-T-0089.py`。處置在票 T-0089 的 Comments；其中 F3 說使用者對 SEC-6 選了 C、Q6 說 E1／Z1 不在 skill 裡，兩句都不對，見處置。
+`harness-challenger`（claude-opus-4-8）在 2026-12-27 對 `2293b4c` 上、尚未 commit 的 draft 1 所寫的原文，沒有改動。它的行號指 draft 1 與當時的草稿 patch。它提到的 `checks-T-0089.sh` 在第 3 稿改寫成 `checks-T-0089.py`；它的「P3」是它自己的等級，相當於 `docs/agents/review.md` 的 P2。處置在票 T-0089 的 Comments；其中 F3 說使用者對 SEC-6 選了 C、Q6 說 E1／Z1 不在 skill 裡，兩句都不對，見處置。
 
 ---
 

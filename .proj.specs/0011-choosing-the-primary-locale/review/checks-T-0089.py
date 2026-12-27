@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """T-0089's text checks on the four wxl-create files; the ticket's plan table names each one.
 
-From the repository root:
-  python3 checks-T-0089.py [<commit>]          the files in the working tree, or at that commit
-  python3 checks-T-0089.py --messages <file>   A2 and A3 on an agent's messages (V6), plain text
+From the repository root, as `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0089.py`:
+  [<commit>]          the tracked files in the working tree, or at that commit
+  --messages <file>   A2 and A3 on an agent's messages (V6), plain text
 One FAIL line per finding; exit status 0 when there is none, 1 otherwise. Wording only: what a
 branch means is for the reader the plan names.
 """
@@ -12,9 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Where the ticket was cut. A9 compares with it, so a later change to those steps on main shows up there.
 BASE = "2293b4c8f86c8cf979d9bc3692c0f34858af38d0"
 TREES = (".claude", ".agents")
 EN, ZH = "SKILL.md", "SKILL.zhTW.md"
+# The mutation script turns this off: its files are in a temporary folder.
+LIST_TRACKED = True
 CODEX_ONLY = "agents/openai.yaml"
 DIGIT = "[0-9０-９]"
 
@@ -62,7 +65,7 @@ def part(text, name):
 
 
 def header(text):
-    return text.split("---\n", 2)[1]
+    return (text.split("---\n", 2) + ["", ""])[1]
 
 
 def check(ref):
@@ -76,7 +79,8 @@ def check(ref):
         if ref:
             names = git("ls-tree", "-r", "--name-only", ref, root + "/").decode().split("\n")[:-1]
             return {p[len(root) + 1:]: git("show", f"{ref}:{p}") for p in names}
-        return {str(p.relative_to(root)): p.read_bytes() for p in Path(root).rglob("*") if p.is_file()}
+        names = git("ls-files", "--", root + "/").decode().split("\n")[:-1] if LIST_TRACKED else [str(p) for p in Path(root).rglob("*") if p.is_file()]
+        return {p[len(root) + 1:]: Path(p).read_bytes() for p in names if Path(p).is_file()}
 
     folders = {tree: folder(tree) for tree in TREES}
     old = {name: git("show", f"{BASE}:.claude/skills/wxl-create/{name}").decode() for name in (EN, ZH)}
@@ -139,7 +143,7 @@ def check(ref):
 
 
 def main(argv):
-    if argv[:1] == ["--messages"]:
+    if argv[:1] == ["--messages"] and len(argv) == 2:
         out = [f"FAIL {c} {argv[1]}:{n}: {line}" for c, n, line in menus(Path(argv[1]).read_text(encoding="utf-8"))]
     else:
         out = check(argv[0] if argv else "")

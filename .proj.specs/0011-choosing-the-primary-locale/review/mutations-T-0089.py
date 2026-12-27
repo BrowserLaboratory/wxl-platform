@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Mutations of the wxl-create files, each in a temporary folder: which text check sees it.
 
-From the repository root: python3 mutations-T-0089.py. Changes nothing in the checkout. The first
-tree is written as `claude/`, not `.claude/`; both start as the
+From the repository root: python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py. Changes nothing in the checkout. The first
+tree is written as `claude/`, so that no agent takes the temporary folder for a skill; both start as the
 checkout's `.agents` files.
 """
 import importlib.util
@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve()
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
 checks.TREES = ("claude", ".agents")
+checks.LIST_TRACKED = False
 
 EN, ZH, REF = "SKILL.md", "SKILL.zhTW.md", "reference/agent-tools.md"
 OPT, OPT8 = "  - <option-A>", "       - <L>"
@@ -49,6 +50,8 @@ MUTATIONS = [
     ("MEANING ask although the gate is not clean", EN, "Otherwise tell the user that translations are skipped because", "Ask even when"),
     ("MEANING no way to the next locale", EN, "this item, then item 5, then the next locale; after the last one, item 6", "this item, then item 5, then item 6"),
     ("MEANING no word on a leftover skeleton", EN, "and that it has to be finished or deleted before the commit", "and nothing else"),
+    ("CONTROL a version number in inline code", EN, "`backend` and `difficulty` take", "(`3.12.1`) `backend` and `difficulty` take"),
+    ("MEANING offer to delete a translation that only fails elsewhere", EN, "and offer no deletion", "and ask with item 4's block"),
 ]
 
 
