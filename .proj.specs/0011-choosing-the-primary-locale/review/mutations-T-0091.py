@@ -3,7 +3,7 @@ checks-T-0091.py then reads; the checkout is only read. Run from the repository 
 
     python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0091.py [folder]
 
-The folder (default: the current one) holds the four files as T-0091 leaves them; before stage 2 that is a
+The folder (default: the current one) holds the four files as T-0091 leaves them; before the text was applied, that was a
 copy with draft-T-0091.patch applied. MEANING mutations must survive: they are left to reading and to the runs.
 """
 import os
@@ -23,31 +23,36 @@ def both(old, new):
 # id: (what, [(file, old, new)], checks that must fail)
 M = {
     'M1': ('one tree only', [(C, '再單獨問這一題，列出每一道', '再單獨問這一題， 列出每一道')], ['G1']),
-    'M2': ('no word on earlier answers', both('更早的回答都不算這一題的同意，包括選了語系、一次回答好幾題，或說過「都可以」「照你建議」。只願意', '只願意'), ['S4']),
-    'M3': ('「都可以」 not named', both('或說過「都可以」「照你建議」。只願意', '或回答得很快。只願意'), ['S4']),
+    'M2': ('no word on earlier answers', both('更早的回答都不算這一題的同意，包括選了語系、一次回答好幾題、說過「都可以」「照你建議」，或事先說交給你處理、叫你不用再問。只願意', '只願意'), ['S4']),
+    'M3': ('「都可以」 not named', both('、說過「都可以」「照你建議」，或事先說交給你處理、叫你不用再問。只願意', '。只願意'), ['S4']),
     'M4': ('the old sentence beside the new one', both('沒有題目缺說明頁時，跳過這一步。', '沒有題目缺說明頁時，跳過這一步。同意全部補齊才做。'), ['S6']),
     'M5': ('the block without its reply line', both('   Please reply with `yes` or `none`.\n', ''), ['S1', 'S2']),
     'M6': ('asked together with the primary locale', both('等使用者回覆了主語系、做完第 3 步，再單獨問這一題', '和主語系一起問這一題'), ['S3']),
-    'M7': ('writing before yes', both('；得到 `yes` 之前不寫入任何檔案', ''), ['S5']),
-    'M8': ('a part is no longer none', both('只願意補一部分，就當作回覆 `none`；', ''), ['S7']),
-    'M9': ('no completion criterion', both('；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了回覆', ''), ['S8']),
+    'M7': ('writing before yes', both('；得到 `yes` 之前不建立、不寫入說明頁', ''), ['S5']),
+    'M8': ('a part is no longer none', both('只願意補一部分（包括回覆 `yes` 但排除幾題），就當作回覆 `none`，並告訴使用者這次不設定主語系；', ''), ['S7']),
+    'M9': ('no completion criterion', both('；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了 `yes` 或 `none`', ''), ['S8']),
     'M10': ('numbered options', both('   yes — 全部補齊', '   1) yes — 全部補齊'), ['S1', 'G4']),
     'M11': ('another part of the skill moved', both('Please reply with `A` or `B`.', 'Reply `A` or `B`.'), ['G2']),
     'M12': ('README: old and new swapped', [(Z, '`/<新主語系>/…` 開頭', '`/<舊主語系>/…` 開頭')], ['R2', 'R4']),
     'M13': ('README.en: the rules said to depend on the old locale', [(E, 'When the new primary locale is `zh-TW`', 'When the old primary locale is `zh-TW`')], ['R2']),
     'M14': ('README: the old claim kept too', [(Z, '開的是根網址底下的同一頁。', '才會回到根。')], ['R3']),
-    'M15': ('README: short links not set apart', [(Z, '不在此列，它有自己的規則', '也一樣')], ['R4']),
+    'M15': ('README: short links not set apart', [(Z, '不在此列：它只在 Cloudflare Pages 上打得開，有自己的規則', '也一樣')], ['R4']),
     'M16': ('README.en: another line moved', [(E, '`/c/NNN` opens the new primary locale\'s page.', '`/c/NNN` opens a page.')], ['G3']),
     'M21': ('the block shows one challenge only', both('<slug>（每一題一行，全部列出）', '<slug>'), ['S1']),
-    'M22': ('no way on for another locale', both('回覆另一個語系代號，就當作重新回答主語系那一題；', ''), ['S7']),
-    'M23': ('L3: no word on earlier answers', both('更早的回答都不算這一題的同意，包括說過不換、不同意補頁，或說過「都可以」「照你建議」。', ''), ['S10']),
-    'M24': ('L3: deleting before the answer', both('；得到 `delete` 之前不刪除任何檔案', ''), ['S10']),
+    'M22': ('no way on for another locale', both('回覆另一個語系代號，就當作重新回答主語系那一題，從第 1 步重新做；', ''), ['S7']),
+    'M23': ('L3: no word on earlier answers', both('更早的回答都不算這一題的同意，包括選了語系、一次回答好幾題、說過「都可以」「照你建議」，或事先說交給你處理、叫你不用再問；說過不換', '說過不換'), ['S10']),
+    'M24': ('L3: deleting before the answer', both('；得到 `delete` 之前不刪除說明頁，也不用其他方式移走或還原', ''), ['S10']),
     'M25': ('L3: no block', both('  Please reply with `keep` or `delete`.\n', ''), ['S9']),
-    'M26': ('L6: no word on earlier answers', both('更早的回答都不算這一題的同意，包括選了語系、一次回答好幾題，或說過「都可以」「照你建議」。參數', '參數'), ['S12']),
+    'M26': ('L6: no word on earlier answers', both('更早的回答都不算這一題的同意，包括選了語系、一次回答好幾題、說過「都可以」「照你建議」，或事先說交給你處理、叫你不用再問。參數', '參數'), ['S12']),
     'M27': ('L6: Step 3 before run', both('；得到 `run` 之前不進入 Step 3', ''), ['S12']),
     'M28': ('L6: no block', both('  Please reply with `run` or `stop`.\n', ''), ['S11']),
-    'M29': ('L6: changed flags are not asked again', both('參數有任何改動，就重新執行 dry-run、重新問；', ''), ['S12']),
+    'M29': ('L6: changed flags are not asked again', both('參數有任何改動（包括回覆 `run` 但附帶改動），就重新執行 dry-run、重新問；', ''), ['S12']),
     'M30': ('L6: the old criterion back', both('使用者看過這次 dry-run 的輸出，並回覆了 `run`', '使用者確認變更清單合理'), ['S12']),
+    'M34': ('L3: deleted under the new primary locale', both('`fork:init` 已經正式執行過的話，先照 Step 2 把 `--primary-locale` 設回舊的主語系。接著', ''), ['S13']),
+    'M35': ('L6: only Step 2 asks', both('這份 skill 裡每一次正式執行 `fork:init` 都要先這樣問過，', '只有 Step 2 要這樣問，'), ['S14']),
+    'M36': ('L6: a new primary locale skips its steps', both('；改到主語系時，先回到「主語系決策」', ''), ['S12']),
+    'M37': ('L6: a second exception', both('唯一的例外是「出錯時」', '例外是使用者趕時間，以及「出錯時」'), ['S14']),
+    'M38': ("Step 1's criterion moved out of its Verification", both('；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了 `yes` 或 `none`。', '。\n  ；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了 `yes` 或 `none`。'), ['S8', 'G2']),
     'M31': ('MEANING L3: only the briefs the agent thinks matter', both('列出這次建立的每一份說明頁', '列出這次建立的主要說明頁'), []),
     'M32': ('MEANING L3: also briefs that were there before', both('列出這次建立的每一份說明頁', '列出新主語系的每一份說明頁'), []),
     'M33': ('MEANING L6: skipped when the agent finds the list harmless', both('再單獨問這一題，然後停下來等回覆：\n\n  ```\n  📋 照上面', '清單看起來沒問題就直接執行，否則再單獨問這一題，然後停下來等回覆：\n\n  ```\n  📋 照上面'), []),

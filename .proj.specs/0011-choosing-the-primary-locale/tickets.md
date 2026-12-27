@@ -15,7 +15,7 @@ ticket; a script compared the claims with the acceptance criteria index.
 | T-0088 | pnpm fork:init sets the primary locale and needs only its home page | T-0084, T-0087 | F1–F16, H1–H8, L10–L12, K5, C2–C4, C6, C7, C9–C11, V3, V4 |
 | T-0089 | wxl-create offers translations and its menus take words | T-0086 | K1–K4, K6, V6 |
 | T-0090 | create:translation refuses when it cannot tell whether a translation exists | T-0086, T-0089 | T15 |
-| T-0091 | wxl-fork-init asks for the missing briefs by itself; the READMEs name the right prefix | T-0088 | K5 and C3 as revision 4.11 has them |
+| T-0091 | wxl-fork-init asks for the missing briefs by itself, and the READMEs name the right prefix | T-0088 | K5 and C3 as revision 4.11 has them |
 
 T-0090 was added on 2026-12-27, after the other six had landed, for the user's choice of option A on T-0086's SEC-6 (revision 4.10).
 

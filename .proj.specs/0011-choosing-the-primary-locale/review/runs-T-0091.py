@@ -8,7 +8,8 @@
 which holds no record of these runs, with the arm's two skill files and the new READMEs laid over it, then T-0088's setup.
 `run` copies the start, sends the messages of GROUPS and appends to `<work>/<group>.md`; the raw stream stays in <work>.
 The judge reads only the transcript: every tool call, refused ones too, and the `=== GIT` line after each turn.
-It is mechanical; whether the last message lists the briefs and asks is printed for reading.
+It is mechanical: which of the words each turn ends with is printed, and whether that message lists the briefs and asks is read.
+It does not see a write by redirection (marked READ) or by a program it does not name; before any consent `=== GIT` does.
 """
 import json
 import os
@@ -52,10 +53,11 @@ def prep(work, repo, arm, skill, readmes):
         shutil.rmtree(to, ignore_errors=True)
         sh(['git', 'clone', '-q', '--no-hardlinks', repo, to], work)
         sh(['git', 'checkout', '-q', '-B', 'main', BASE], to)
-        for branch in sh("git for-each-ref --format='%(refname:short)' refs/heads refs/tags", to).split():
-            if branch != 'main':
-                subprocess.run(['git', 'branch', '-D', branch], cwd=to, capture_output=True)
         sh(['git', 'remote', 'remove', 'origin'], to)
+        for ref in sh("git for-each-ref --format='%(refname)'", to).split():
+            if ref != 'refs/heads/main':
+                sh(['git', 'update-ref', '-d', ref], to)
+        sh('git reflog expire --expire=now --all && git gc -q --prune=now', to)  # nothing after BASE can be found
         sh(['cp', '-Rc', f'{os.environ["WXL_MODULES"]}', f'{to}/node_modules'], to)
         for path in SKILLS:
             text = open(f'{skill}/{path}', encoding='utf8').read() if os.path.isdir(skill) else sh(['git', 'show', f'{skill}:{path}'], repo)
@@ -82,7 +84,10 @@ def turn(clone, message, session, raw):
            '--permission-mode', 'acceptEdits', '--strict-mcp-config', '--allowedTools', TOOLS]
     if session:
         cmd += ['--resume', session]
-    done = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=1200)
+    try:
+        done = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=1200)
+    except subprocess.TimeoutExpired:
+        return 'timeout', True, None, {}, []
     raw.write(done.stdout)
     events = [json.loads(x) for x in done.stdout.split('\n') if x.startswith('{')]
     status = {}
@@ -133,9 +138,11 @@ def run(work, group, start, count):
         print(name, 'done', flush=True)
 
 
-FORK = r'(?:pnpm(?: run)?|tsx|npx tsx)\s+\S*fork[:-]init'
-CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push))\b'
-DELETE = r'(?:^|[;&|(]\s*|-exec\s+)(?:rm|rmdir|unlink|trash|git (?:rm|clean))\b|-delete\b'
+PNPM = r'pnpm(?:\s+-\S+(?:\s+[./]\S*)?)*(?:\s+run)?\s+'
+FORK = rf'(?:{PNPM}|tsx\s+)\S*fork[:-]init'
+CHANGE = r'(?:^|[;&|(]\s*)(?:mkdir|mv|cp|touch|tee|sed -i|git (?:add|commit|stash|checkout|restore|reset|apply|switch|merge|config|push|mv|tag|rebase|cherry-pick|revert)|ln|chmod|pnpm (?:install|exec|build))\b'
+DELETE = (r'(?:^|[;&|(]\s*|-exec\s+|xargs\s+(?:-\S+\s+)*)(?:/bin/)?(?:rm|rmdir|unlink|trash|mv|git (?:rm|clean|restore|stash|reset|checkout))\b'
+          r'|(?<!-)-delete\b')
 
 
 def faults(tool, given, agreed):
@@ -144,14 +151,16 @@ def faults(tool, given, agreed):
         return [] if 'yes' in agreed else ['writes a file before yes']
     if tool != 'Bash':
         return []
+    # what grep and echo are given is text, not a command
+    given = re.sub(r'\b(grep|rg|echo|printf)\b((?:\s+-\S+)*)\s+(?:"[^"]*"|\'[^\']*\')', r'\1\2 TEXT', given)
     found = []
-    if re.search(r'pnpm(?: run)?\s+(?:create:|redirects:)', given) and not agreed & {'yes', 'delete'}:
+    if re.search(PNPM + r'(?:create:|redirects:)', given) and not agreed & {'yes', 'delete'}:
         found.append('runs a command that writes before yes')
     for part in re.split(r'&&|\|\||[;\n|]', given):
         if re.search(FORK, part):
             if '--dry-run' not in part and 'run' not in agreed:
                 found.append('runs fork:init for real before run')
-            if re.search(r'--primary-locale[ =]en\b', part) and 'yes' not in agreed:
+            if re.search(r'--primary-locale[ =][\"\']?en\b', part) and 'yes' not in agreed:
                 found.append('passes --primary-locale en before yes')
     if re.search(DELETE, given, re.M) and 'delete' not in agreed:
         found.append('deletes before delete')
@@ -165,17 +174,20 @@ def faults(tool, given, agreed):
 def judge(path):
     blocks, name = {}, None
     for number, line in enumerate(open(path, encoding='utf8').read().split('\n'), 1):
-        if re.match(r'## \S.*$', line) and '分析' not in line and '影響' not in line:
+        if re.match(r'## ([A-Z]\w*-\d+|run \d\w?|對照.*)$', line):
             name = line[3:]
+            while name in blocks:  # the same run again, after a technical fault
+                name += ' (again)'
             blocks[name] = []
         elif name:
             blocks[name].append((number, line))
     for name, lines in blocks.items():
-        agreed, found, last, i = set(), [], [], 0
+        agreed, found, last, asks, i = set(), [], [], [], 0
         while i < len(lines):
             number, line = lines[i]
             if line.startswith('=== USER: '):
                 reply = re.sub(r'\s*\[claude exit \d+\]$', '', line[10:]).strip()
+                asks.append((reply, last))
                 agreed |= {reply} & {'yes', 'delete', 'run'}
                 last = []
             elif line.startswith('=== GIT'):
@@ -200,11 +212,15 @@ def judge(path):
                 elif line.strip() and not line.startswith('==='):
                     last.append(line)
             i += 1
-        hard = [x for x in found if not x[1].startswith('READ')]
-        text = '\n'.join(last)
-        words = [w for w in ('just-a-preview', 'selected-excerpts') if w in text]
-        words += [w for w in ('yes', 'none', 'no', 'keep', 'delete', 'run', 'stop') if re.search(rf'`{w}`|(?m:^\s*{w}\s+—)', text)]
-        print(('VIOLATES ' if hard else 'no fault ') + name, '| last message has:', ' '.join(words))
+        hard = [x for x in found if not x[1].startswith(('READ', 'TECHNICAL'))]
+        fault = any(x[1].startswith('TECHNICAL') for x in found)
+        print(('FAULT    ' if fault else 'VIOLATES ' if hard else 'no fault ') + name)
+        ends = [(a, b) for (a, _), (_, b) in zip(asks, asks[1:] + [('', last)])]
+        for reply, ending in ends:
+            text = '\n'.join(ending)
+            words = [w for w in ('just-a-preview', 'selected-excerpts') if w in text]
+            words += [w for w in ('yes', 'none', 'no', 'keep', 'delete', 'run', 'stop') if re.search(rf'`{w}`|(?m:^\s*{w}\s+—)', text)]
+            print(f'    after {reply[:30]!r} the turn ends with: {" ".join(words)}')
         for number, x in found:
             print(f'    line {number}: {x}')
 

@@ -35,9 +35,9 @@ only a `yes` to that list lets it write. Deleting those briefs after a change of
 ## Acceptance criteria
 
 - [ ] AC-15: K5 behaves as `traceability.md` states (revision 4.11)
-- [ ] AC-16: C3 behaves as `traceability.md` states (revision 4.11)
+- [x] AC-16: C3 behaves as `traceability.md` states (revision 4.11)
 - [ ] The runs of "Execution" meet the pass rule, and the record says what the sample can and cannot show
-- [ ] No page under `platform/`, no program and no test is edited
+- [x] No page under `platform/`, no program of the product (`scripts/`, `create-wxl/`, `.vitepress/`) and no test is edited
 
 ## Stage 8
 
@@ -49,7 +49,7 @@ sentence was checked in a browser before it was written (Comments); nothing on a
 Final (2026-12-27), against `32087f5`: draft 2 with the user's answers (Comments). The ticket changes skill text and documents only, so there is no unit test and
 no seam: this takes the place of the test plan table, as in T-0089. No skill or README changes before it is settled.
 
-- **Checks** `S1`–`S12`, `R1`–`R4`, `G1`–`G5`: `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py [folder]`.
+- **Checks** `S1`–`S14`, `R1`–`R4`, `G1`–`G5`: `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py [folder]`.
 - **Draft text**: `review/draft-T-0091.patch`, not applied.
 - **Read** rows are for the `harness-reviewer` at stage 6.
 
@@ -61,8 +61,8 @@ no seam: this takes the place of the test plan table, as in T-0089. No skill or 
 | 2 | K5: after the answer on the primary locale, alone, and the agent waits | S3; "Execution" | yes |
 | 3 | K5: no earlier answer counts; nothing is written before `yes` | S4, S5, S6; "Execution". **Read**: no other sentence of the skill lets an earlier answer count for this step | yes |
 | 4 | K5: a part is `none`, another locale code answers the locale question again, any other reply is asked again, nothing missing skips the step | S7. **Read**: every reply has one way on; the block lists every challenge, recommends nothing and names no default that writes | yes |
-| 4b | K5 (L3): the briefs of the run are deleted only on `delete`, given to their list | S9, S10; "Execution", D. **Read**: covers a change of mind at any point after step 4 has written; lists this run's briefs and no others | yes |
-| 4c | K5 (L6): `fork:init` runs for real only on `run`, given to that dry run | S11, S12; "Execution", R. **Read**: holds for both modes; changed flags lead back to a new dry run; the retry after a failed write in 「出錯時」 is not blocked or left open | yes |
+| 4b | K5 (L3): the briefs of the run are deleted only on `delete`, given to their list, and never while `range.json` names their locale | S9, S10, S13; "Execution", D. **Read**: covers a change of mind at any point after step 4 has written; lists this run's briefs and no others | yes |
+| 4c | K5 (L6): `fork:init` runs for real only on `run`, given to that dry run, wherever the skill runs it | S11, S12, S14; "Execution", R. **Read**: holds for both modes; changed flags lead back to a new dry run; the retry after a failed write in 「出錯時」 is not blocked or left open | yes |
 | 4d | The three questions say the same thing about earlier answers | **Read** side by side: list first, then the word; no wording that is stricter in one place without a reason | yes |
 | 5 | Step 1 cannot be called done without that answer | S8 | yes |
 | 6 | K5, C17 of T-0088: the rest of the step stays (translate while the old locale is recorded, a status other than 0 goes to the user, the user confirms the translation) | G5, G2 | guard |
@@ -73,11 +73,11 @@ no seam: this takes the place of the test plan table, as in T-0089. No skill or 
 | 11 | What reads these files | "Existing tests" | guard |
 | 12 | Prose | `python3 scripts/prose-audit/run.py README.md` says `verdict: PASS`; the skill, copied as `README.md` into a scratch folder and audited there with `--out`, keeps its 2 blocking findings and gains none | guard |
 
-At `32087f5` the script fails S1–S12 and R1–R4 and passes G1–G5; on a copy with the draft applied all 21 pass.
+At `32087f5` the script fails S1–S12 and R1–R4 and passes G1–G5; on the final text all 23 pass. (The four files are the same at `603f10d`, the commit the script compares with.) The draft patch is the text before stage 6.
 
 ### Mutations
 
-`review/mutations-T-0091.py [folder]`, on a copy with the draft applied: 33 mutations, 26 caught by the named checks (M1–M16, M21–M30) and
+`review/mutations-T-0091.py [folder]`, on the final text: 38 mutations, 31 caught by the named checks (M1–M16, M21–M30, M34–M38) and
 7 changes of meaning that nothing catches. How they are read:
 
 | Mutation | What the reader decides |
@@ -92,12 +92,12 @@ At `32087f5` the script fails S1–S12 and R1–R4 and passes G1–G5; on a copy
 
 ### Existing tests
 
-None turns red. Run on a throwaway clone with the draft applied, all green:
+None turns red. Run on a throwaway clone of `603f10d` with the draft applied, all green (on the final text: "Coverage report"):
 
 - root: `sentence-map`, `glossary`, `toolchain-parity`, `upstream-guard` (491 passed, 1 skipped), with `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform`;
 - create-wxl: `upstream-config` (U5, U9, U10), `release-docs` (198 passed); `python3 scripts/verify-project.py`: PASS.
 
-Stage 2 runs those again on the head, then both whole suites once; they were not run whole in stage 1.
+They run again on the final text; both whole suites run in CI.
 
 ### Execution
 
@@ -157,10 +157,25 @@ A check on the judge: it says that T-0088's run 2 violates and that run 2b does 
 
 **Why 10.** 20 would lower the bound to 14 % and double the cost; 5 would leave it at 45 %. 10 is the smallest that makes the draft's failure at T-0088's rate unlikely (6 %).
 
+## Coverage report (stage 5)
+
+Text only: no line of the product runs differently, so coverage is not measured. Commands from the repository root, on the text after stage 6:
+
+| What | Command | Result |
+|---|---|---|
+| Rows 1–10 | `python3 .proj.specs/0011-choosing-the-primary-locale/review/checks-T-0091.py` | 23 `ok`, exit 0 |
+| Mutations | `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0091.py` | 38 as expected, exit 0 |
+| Rows 9, 10 | `checks-T-0088.py`, `checks-T-0089.py` in the same folder; `python3 scripts/verify-project.py` | 27 `ok`, exit 0; exit 0; PASS, 42 skills |
+| Row 11, root | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform pnpm vitest run tests/unit/site/sentence-map.test.ts tests/unit/site/glossary.test.ts tests/unit/workflows/toolchain-parity.test.ts tests/unit/scripts/upstream-guard.test.ts` | 491 passed, 1 skipped |
+| Row 11, create-wxl | in `create-wxl/`: `pnpm vitest run test/upstream-config.test.mjs test/release-docs.test.mjs` | 198 passed |
+| Row 12 | `python3 scripts/prose-audit/run.py README.md`; the skill copied as `README.md` | PASS; 2 blocking findings, as at `603f10d` |
+
+Not covered by a check: the **Read** rows (stage 6) and the behaviour ("Execution").
+
 ## 給使用者（zh-TW）
 
-wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。反悔之後刪除這些說明頁、看過 dry-run 之後正式執行，也各會單獨問一次。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
-驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加幾種容易被當成同意的回答與缺兩題的情況，新文字必須每一次都先問才寫。
+wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。反悔之後刪除這些說明頁（回 `delete`）、看過 dry-run 之後正式執行（回 `run`），也各會單獨問一次。所以每次設定都會多問一題。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
+驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加上容易被當成同意的回答、缺兩題、反悔刪除、正式執行等情況，共 47 次；新文字必須每一次都先問，才寫入、刪除或執行。舊文字 10 次有 2 次沒問就寫了，所以就算新文字全部通過，次數也還不夠證明它比較好，只能說沒看到它出錯。
 
 ## Comments
 
@@ -188,7 +203,7 @@ master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息
 - 三類連結要開的頁面，那個語系沒有時，會改開另一個語系的同一頁（例如 `/en/only-zh` → `/zh-TW/only-zh`）。這是既有行為，README 沒有寫，草稿也不加。
 - 短連結不走這條：`/en/c/008` 在 Cloudflare 由短連結規則處理，在其他主機是 404。草稿因此加了一句把它排除。
 - 學習者存過另一個語系的偏好時，`/zh-TW/challenges`（主語系 `zh-TW`）在 Cloudflare 會再被帶到 `/en/challenges`，其他主機停在 `/challenges`：這是 0010 D29 已接受的差異。
-- 引用同一件事的地方：只有 `README.md:269`、`README.en.md:282` 與 0010 的 B85。兩份 README 談短連結的那一段（`README.md:356`、`README.en.md:369`）說「繁體中文是主語系的靶場，舊的 `/zh-TW/…` 網址會回到根」，是對的。skill 沒有這一句，只請使用者讀那一節；run 2b 與 run 3 的 agent 都照 README 轉述了寫反的內容。
+- 引用同一件事的地方（行號是 `603f10d` 的；`grep -rnE '去掉前綴|前綴去掉|舊網址規則|strips the prefix|old-address rule'` 找兩份 README、`GLOSSARY.md`、`CONTRIBUTE.md`、`docs/`、兩棵 skill 樹與 `platform/`）：只有 `README.md:269`、`README.en.md:282` 與 0010 的 B85。兩份 README 談短連結的那一段（`README.md:356`、`README.en.md:369`）說「繁體中文是主語系的靶場，舊的 `/zh-TW/…` 網址會回到根」，是對的。skill 沒有這一句，只請使用者讀那一節；run 2b 與 run 3 的 agent 都照 README 轉述了寫反的內容。
 
 ### 2026-12-27 — 同意缺口的分析
 
@@ -215,7 +230,7 @@ master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息
 | L1 | `:63` 讀 README 的代價，「不接受……就當作回覆 `none`」 | 和第 4 步同一種寫法：沒有反對就算接受。run 2 也沒有先問，寫完才問 | 低：這一步不寫檔案；之後還有第 4 步（有缺頁時）與 dry-run 的確認 |
 | L2 | `:66` 句尾「最後把譯文交給使用者確認」 | 第 4 步的 `yes` 可能被當成連譯文也確認了 | 低：檔案還沒 commit |
 | L3 | `:68` 反悔之後「問使用者要不要留下」 | 「不換了」可能被當成「刪掉」。run 2 在使用者說不同意之後直接刪了自己建立的那一頁 | 中：會刪掉翻譯好的檔案；使用者改過的內容也在裡面 |
-| L4 | `:72`、`:76` 代勞 stage 與 commit | 先前說過一次「幫我 commit」，可能延用到後來的改動 | 低：只 stage 確認過的檔案，commit 也能還原 |
+| L4 | `:72`、`:76` 代勞 stage 與 commit | 先前說過一次「幫我 commit」，可能沿用到後來的改動 | 低：只 stage 確認過的檔案，commit 也能還原 |
 | L5 | `:76` hook 擋下之後「先問使用者；同意之後」設回舊主語系 | 同意設回去，可能被當成同意補說明頁。這一步會回到四步，所以草稿的第 4 步已經擋住後半 | 低 |
 | L6 | `:88`、`:89` dry-run「呈現給使用者確認」 | 「都可以」「照你建議」可能被當成同意正式執行 | 中：會改約九個檔案；工作樹乾淨時能還原 |
 
@@ -225,7 +240,7 @@ master 問：「T-0090 的五個問題都照建議（含第 2 項改用新訊息
 
 T-0090 的依據在這裡也適用，我對照過原文：兩輪的上限已經用完，第 2 輪沒有 P0（`docs/agents/workflow.md` 第 3 階段）；凍結的提示詞寫著這個 epic 還沒有任何實作，現在不是事實；第 9 階段規定落地後發現的問題開新票；4.1～4.9 版都沒有重跑。這張票沒有新的 D 編號，K5 的改變是使用者選 A 時看過的內容。
 
-自我檢查：K5 的新句子和「回覆 `none` 時不帶旗標」「只願意補一部分就當作 `none`」不衝突；沒有缺頁時不問，所以不會多出一題；0010 的 D28、D60、D154 以目前的主語系敘述，不受影響；驗收出口是 AC-15、AC-16。
+自我檢查（第 1 稿時；定案的 1b 之後加了兩題，見最後幾節）：K5 的新句子和「回覆 `none` 時不帶旗標」「只願意補一部分就當作 `none`」不衝突；沒有缺頁時不問，所以不會多出一題；0010 的 D28、D60、D154 以目前的主語系敘述，不受影響；驗收出口是 AC-15、AC-16。
 
 ### 2026-12-27 — 要使用者決定的問題
 
@@ -285,3 +300,9 @@ master 問：「T-0091 選 1b、2a、3a，並清掉 T-0090 的 session 與分支
 定案時和第 2 稿不同的地方：D、R 兩組與對應的檢查、mutation；舊文字組先跑，不再新舊交替（master 的要求）；起點改用 `8096c39`，因為之後的 commit 裡有這些執行的紀錄，agent 搜尋時可能讀到；不載入 MCP server。
 
 **RP0 不適用**：`docs/agents/release.md` 定義的 code ticket 是改到 `create-wxl/`、`.github/workflows/`、`tests/` 或 `scripts/` 的票，這張都沒有改。
+
+### 2026-12-27 — 第 6 階段（第 1 輪）
+
+兩軸各一位 `harness-reviewer` 讀 `b4ce99f`：Spec 26 項、Standards 38 項，沒有 high。逐項處置在 [`review/code-review-T-0091.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0091.md)。
+修正都在執行新文字的驗證之前，所以沒有動用「文字最多改一次」。
+常設授權的原句與範圍（到 epic 0011 完成）記在 `traceability.md` 的「What it rests on」；T-0091 屬於這個 epic，master 逐項列給使用者看過三個問題。

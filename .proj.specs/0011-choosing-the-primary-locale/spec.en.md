@@ -13,8 +13,8 @@ writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. 
 answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.10
 records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T9, T15 there; AC-13,
 one sentence and one line of Out of Scope here); the user has confirmed the exact condition and that it has a text of its own. Revision 4.11
-corrects K5 and C3 there and the paragraph on skills here (T-0091): wxl-fork-init asks one question each before it writes the missing briefs, deletes
-them or runs for real, and the READMEs' sentence on links with a locale prefix names the new primary locale. No other text here changes.
+corrects K5, C3 and one overridden contract (0010 B85) there and the paragraph on skills here (T-0091): wxl-fork-init asks one question each before it writes the missing briefs, deletes
+them or runs for real, and the READMEs' sentence on links with a locale prefix says that the new primary locale's is the one stripped. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
