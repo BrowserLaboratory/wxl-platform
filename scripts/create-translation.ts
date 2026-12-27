@@ -2,11 +2,31 @@ import { parseArgs } from 'node:util'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeRedirects } from './generate-redirects.ts'
+import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
+import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 
-export const SKELETON_NOTE: Record<string, string> = {
+export const SKELETON_NOTE: Record<Locale, string> = {
   en: "> TODO: This page is not translated yet; the text below is the primary locale's. Translate the title, the description and the body, then delete this paragraph.",
   'zh-TW': '> TODO：這一頁還沒有翻譯，下面是主語系的原文。翻好標題、摘要與內文之後，刪掉這一段。',
+}
+
+const USAGE = `Usage: pnpm create:translation --name <slug> --locale ${LOCALES.join('|')}`
+
+interface Args { slug: string; locale: Locale }
+
+/** The arguments, or an error whose message is reason 1, 2 or 3. */
+function readArgs(argv: string[]): Args {
+  const { values } = parseArgs({ args: argv, options: { name: { type: 'string' }, locale: { type: 'string' } } })
+  if (!values.name) throw new Error('Missing required argument: --name <slug>')
+  if (!SLUG_GRAMMAR.test(values.name)) {
+    throw new Error(`Invalid --name ${JSON.stringify(values.name)}. Must be kebab-case (lowercase alphanumeric and hyphens only).`)
+  }
+  if (!values.locale) throw new Error('Missing required argument: --locale <code>')
+  if (!isKnownLocale(values.locale)) {
+    throw new Error(`Invalid --locale ${JSON.stringify(values.locale)}. Must be one of: ${LOCALES.join(', ')}.`)
+  }
+  return { slug: values.name, locale: values.locale }
 }
 
 const LF = Buffer.from('\n')
@@ -32,9 +52,16 @@ export interface RunDeps {
 export function run(argv: string[], deps: RunDeps): number {
   const { root } = deps
   const out = deps.stdout ?? ((s: string) => { process.stdout.write(s) })
-  const { values } = parseArgs({ args: argv, options: { name: { type: 'string' }, locale: { type: 'string' } } })
-  const slug = values.name as string
-  const locale = values.locale as string
+  const err = deps.stderr ?? ((s: string) => { process.stderr.write(s) })
+
+  let args: Args
+  try {
+    args = readArgs(argv)
+  } catch (e) {
+    err(`Error: ${(e as Error).message}\n${USAGE}\n`)
+    return 1
+  }
+  const { slug, locale } = args
 
   const primary = readPrimaryLocale(join(root, 'range.json'))
   const source = readFileSync(join(root, `platform/${primary}/challenge/${slug}/index.md`))

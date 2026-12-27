@@ -351,3 +351,175 @@ it('T13 (8): links stay as written, and only index.md is copied', () => {
   expect(readTree(root, briefOf('en')).toString('utf-8')).toBe(`${FM}\n${EN_NOTE}\n\n${links}\n`)
   expect(readdirSync(join(root, folderOf('en')))).toEqual(['index.md'])
 })
+
+// ─── Refusals ───────────────────────────────────────────────────────────────
+
+interface Refusal {
+  P?: Locale
+  tree?: Tree
+  /** The arguments; by default the challenge `sample` and the locale that is not `P`. */
+  argv?: string[]
+  /** The whole of stderr, or how to measure it while the case's permissions hold. */
+  err: string | ((root: string) => string)
+  /** Links and other things a tree of files cannot say; runs before the first snapshot. */
+  prepare?: (root: string) => void
+  /** A path whose mode is changed for the run only, and that mode. */
+  mode?: [path: string, mode: number]
+  skip?: boolean
+}
+
+/** Status 1, nothing on stdout, exactly `err` on stderr, and nothing written (NW). */
+function refuses(name: string, c: Refusal): void {
+  it.skipIf(c.skip === true || (c.mode !== undefined && NO_MODES))(name, () => {
+    const P = c.P ?? 'zh-TW'
+    const root = makeRoot(P, c.tree)
+    c.prepare?.(root)
+    const before = snapshot(root)
+    const restricted = c.mode === undefined ? undefined : join(root, c.mode[0])
+    const normal = restricted === undefined ? 0 : lstatSync(restricted).mode & 0o777
+    let outcome: Outcome
+    let err: string
+    if (restricted !== undefined) chmodSync(restricted, c.mode![1])
+    try {
+      outcome = attempt(root, c.argv ?? argvFor(other(P)))
+      err = typeof c.err === 'string' ? c.err : c.err(root)
+    } finally {
+      if (restricted !== undefined) chmodSync(restricted, normal)
+    }
+    expect(outcome).toEqual({ status: 1, out: '', err })
+    expect(snapshot(root)).toEqual(before)
+  })
+}
+
+// ─── Rows 9–11, 33: the arguments (T1, reasons 1 to 3; D15) ─────────────────
+
+/** Node's own message for `argv`, which is reason 1's text. */
+const parseMessage = (argv: string[]): string =>
+  messageOf(() => parseArgs({ args: argv, options: { name: { type: 'string' }, locale: { type: 'string' } } }))
+
+refuses('T1 (9): reason 1: an unknown flag', {
+  argv: ['--nope', '--name', 'sample', '--locale', 'en'],
+  err: `Error: ${parseMessage(['--nope', '--name', 'sample', '--locale', 'en'])}\n${USAGE}`,
+})
+
+refuses('T1 (9): reason 1: a positional argument', {
+  argv: ['extra', '--name', 'sample', '--locale', 'en'],
+  err: `Error: ${parseMessage(['extra', '--name', 'sample', '--locale', 'en'])}\n${USAGE}`,
+})
+
+refuses('T1 (9): reason 1: --name without a value', {
+  argv: ['--locale', 'en', '--name'],
+  err: `Error: ${parseMessage(['--locale', 'en', '--name'])}\n${USAGE}`,
+})
+
+refuses('T1 (9): reason 1: --name followed by a flag', {
+  argv: ['--name', '--locale', 'en'],
+  err: `Error: ${parseMessage(['--name', '--locale', 'en'])}\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: no --name', {
+  argv: ['--locale', 'en'],
+  err: `Error: Missing required argument: --name <slug>\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: --name= (empty)', {
+  argv: ['--name=', '--locale', 'en'],
+  err: `Error: Missing required argument: --name <slug>\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: --name Bad', {
+  argv: argvFor('en', 'Bad'),
+  err: `Error: Invalid --name "Bad". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: --name a_b', {
+  argv: argvFor('en', 'a_b'),
+  err: `Error: Invalid --name "a_b". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: --name ../en', {
+  argv: argvFor('en', '../en'),
+  err: `Error: Invalid --name "../en". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE}`,
+})
+
+refuses('T1 (10): reason 2: a quote in the name is escaped', {
+  argv: argvFor('en', 'a"b'),
+  err: `Error: Invalid --name "a\\"b". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE}`,
+})
+
+it('T1 (10): the last of two --name counts: Bad, then sample', () => {
+  const root = makeRoot()
+  expect(attempt(root, ['--name', 'Bad', '--name', 'sample', '--locale', 'en'])).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+})
+
+refuses('T1 (10): the last of two --name counts: sample, then Bad', {
+  argv: ['--name', 'sample', '--name', 'Bad', '--locale', 'en'],
+  err: `Error: Invalid --name "Bad". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: no --locale', {
+  argv: ['--name', 'sample'],
+  err: `Error: Missing required argument: --locale <code>\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: --locale= (empty)', {
+  argv: ['--name', 'sample', '--locale='],
+  err: `Error: Missing required argument: --locale <code>\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: --locale fr', {
+  argv: argvFor('fr'),
+  err: `Error: Invalid --locale "fr". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: --locale EN', {
+  argv: argvFor('EN'),
+  err: `Error: Invalid --locale "EN". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: --locale zh-tw', {
+  argv: argvFor('zh-tw'),
+  err: `Error: Invalid --locale "zh-tw". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: a padded code', {
+  argv: argvFor(' en'),
+  err: `Error: Invalid --locale " en". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+refuses('T1 (11): reason 3: a name every object has', {
+  argv: argvFor('toString'),
+  err: `Error: Invalid --locale "toString". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+it('T1 (11): the last of two --locale counts: fr, then en', () => {
+  const root = makeRoot()
+  expect(attempt(root, ['--name', 'sample', '--locale', 'fr', '--locale', 'en'])).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+})
+
+refuses('T1 (11): the last of two --locale counts: en, then fr', {
+  argv: ['--name', 'sample', '--locale', 'en', '--locale', 'fr'],
+  err: `Error: Invalid --locale "fr". Must be one of: en, zh-TW.\n${USAGE}`,
+})
+
+it('D15 (33): the codes in the usage line and in reason 3 come from the locale list', async () => {
+  vi.resetModules()
+  vi.doMock('../../../.vitepress/locales', async (original) => ({
+    ...(await original<object>()),
+    LOCALES: ['en', 'zh-TW', 'ja'],
+  }))
+  try {
+    const fresh = await import('../../../scripts/create-translation')
+    let err = ''
+    const status = fresh.run(argvFor('fr'), { root: makeRoot(), stderr: (s) => { err += s } })
+    expect({ status, err }).toEqual({
+      status: 1,
+      err:
+        'Error: Invalid --locale "fr". Must be one of: en, zh-TW, ja.\n' +
+        'Usage: pnpm create:translation --name <slug> --locale en|zh-TW|ja\n',
+    })
+  } finally {
+    vi.doUnmock('../../../.vitepress/locales')
+    vi.resetModules()
+  }
+})
