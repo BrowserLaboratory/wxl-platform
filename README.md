@@ -79,7 +79,7 @@ pnpm dev
 | `pnpm wasm:build` | 建置所有 Rust WASM 模組 |
 | `pnpm wasm:test` | 執行 Rust 單元測試（`cargo test`） |
 | `pnpm wasm:tools` | 嘗試把 `wasm-tools` 裝進 Rust 工具鏈；失敗也不會報錯、一律以 0 結束，請用 `wasm-tools --version` 確認 |
-| `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）；帶 `--primary-locale <語系代號>` 時記下主語系，並重新產生短連結。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
+| `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）；帶 `--primary-locale <語系代號>` 時記下主語系，並重新產生短連結，不能和 `--rebrand` 一起用。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
 | `pnpm challenge:keygen` | 為每一題產生加密的 WASM 模組 |
 | `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束 |
 | `pnpm create:translation` | 替既有題目建立翻譯骨架：把主語系說明頁複製到另一個語系，加上一段說明這一頁還沒翻譯的提示段落，並重新產生短連結；必須帶 `--name <slug>` 和 `--locale <語系代號>`，已經有翻譯時會拒絕，不會覆寫 |
@@ -247,7 +247,7 @@ npx --yes create-wxl@latest upgrade
 - 剛建立的 `range.json` 要 commit，否則 pre-commit hook 與發布出去的網站仍然以 `zh-TW` 為主語系。
 - 也可以自己編輯這個檔案。另外，上面升級一節所說的情況，升級會自己記下 `en`。
 - 翻譯語系的首頁只能連到該翻譯自己有的頁面，連結從該語系的首頁寫起、不帶語系代號；違反時建置以 PL-E12 中止。
-- `pnpm fork:init --site-name` 只要求主語系的首頁；翻譯語系的首頁有的話，上面的靶場名稱會一起改，沒有就略過。主語系依序看 `--primary-locale`、`range.json`，都沒有就是 `zh-TW`。還留著舊版面的 `platform/index.md` 時，它會停下，先照下面「搬到語系資料夾」一節搬走。
+- `pnpm fork:init --site-name` 只要求主語系的首頁；翻譯語系的首頁存在時，那一頁的靶場名稱會一起改，沒有就略過；存在卻讀不到，或沒有可改的名稱時，整次執行會停下。主語系依序看 `--primary-locale`、`range.json`，都沒有就是 `zh-TW`。還留著舊版面的 `platform/index.md` 時，它會停下，先照下面「搬到語系資料夾」一節搬走。
 - 帶了 `--primary-locale` 或 `--site-name`，而 `range.json` 不是一般檔案、不是合法的 JSON 或不是 JSON 物件時，`pnpm fork:init` 會停下，什麼都不改。`primaryLocale` 的值不在語系清單上時，帶 `--primary-locale` 會換成新的值，只帶 `--site-name` 則會停下。
 - `platform/public/_redirects` 或 `platform/public/` 是符號連結時，`pnpm redirects:generate`、`pnpm build`，以及帶 `--primary-locale` 的 `pnpm fork:init` 都會停下。換成一般的檔案與資料夾再執行。
 - `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
@@ -257,7 +257,7 @@ npx --yes create-wxl@latest upgrade
 事後可以用 `fork:init` 改主語系，但有代價，而且要照順序做：
 
 1. **先補齊說明頁**：每道題目都要有新主語系的說明頁。缺的那幾份，趁舊主語系還記著的時候，用 `pnpm create:translation --name <slug> --locale <新主語系>` 建立翻譯骨架，翻譯好並刪掉提示段落。改了主語系之後，這個指令會拒絕替它們建立新主語系的說明頁。新主語系也要有首頁 `platform/<新主語系>/index.md`，沒有的話下一步會停下。
-2. **再執行 `pnpm fork:init`**：帶上靶場原本的全部參數，加上 `--primary-locale <新主語系>`。其他參數也會照樣套用，所以先加 `--dry-run` 看它會改哪些檔案，確認之後再正式執行。它會寫入 `range.json`，並重新產生 `platform/public/_redirects`。
+2. **再執行 `pnpm fork:init`**：帶上靶場原本的全部參數，加上 `--primary-locale <新主語系>`。用 `npm create wxl` 建立的靶場，原本的參數就是當初回答的作者、repository、部署主機、網址與網站名稱；用 `--rebrand` 改過名的靶場不能帶這個參數，請改用下面自己編輯的做法。其他參數也會照樣套用，所以先加 `--dry-run` 看它會改哪些檔案，確認之後再正式執行。它會寫入 `range.json`，並重新產生 `platform/public/_redirects`。
 3. **一起 commit**：`range.json`、`_redirects`，以及第 1 步補上的說明頁都要 stage。pre-commit hook 只看已經 stage 的內容，漏了說明頁就會擋下。
 
 第 2 步也可以改成自己編輯 `range.json` 的 `primaryLocale`；commit 時，pre-commit hook 會重新產生 `_redirects`，也可以自己執行 `pnpm redirects:generate`。

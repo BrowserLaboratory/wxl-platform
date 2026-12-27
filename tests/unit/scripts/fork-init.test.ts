@@ -5229,7 +5229,7 @@ function edits(name: string, before: string | Buffer, after: string | Buffer, lo
   })
 }
 
-edits('create-wxl’s record without the key', '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  }\n}\n', '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  },\n  "primaryLocale": "en"\n}\n')
+edits("create-wxl's record without the key", '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  }\n}\n', '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  },\n  "primaryLocale": "en"\n}\n')
 
 edits('no such key and --primary-locale zh-TW, the default', '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  }\n}\n', '{\n  "upstream": {\n    "repository": "o/n",\n    "version": "4.1.0",\n    "commit": "0"\n  },\n  "primaryLocale": "zh-TW"\n}\n', 'zh-TW')
 
@@ -5512,6 +5512,7 @@ it('L10: stale although range.json already names the locale', () => {
 it('L10: already right', () => {
   const root = localeFixture()
   put(root, { [REDIRECTS_REL]: realRedirects(root, 'en') })
+  pinMtimes(root)
   const before = treeState(root)[REDIRECTS_REL]
   const result = fork(root, ['--primary-locale', 'en'])
   expect(result.exitCode, result.message).toBe(0)
@@ -5632,19 +5633,19 @@ it('order: A8 before A11', () => {
   expectRefusal(root, ['--primary-locale', 'en', '--origin', 'https://e.example'], 'A8: .vitepress/challenge/shortLink.ts is missing')
 })
 
-/** The same argv for real and as a dry run, on twin trees: the same result, and no byte written by the second. */
-function dryRunAgrees(name: string, files: Files, exitCode: 0 | 1 = 0) {
+/** The same argv for real and as a dry run, on twin trees: the same result, and no byte written by the
+ *  second. The refusals are `expectRefusal`'s, which always tries both. */
+function dryRunAgrees(name: string, files: Files) {
   const argv = ['--primary-locale', 'en']
   it(`F12: ${name}`, () => {
     const real = fork(localeFixture(files), argv)
-    expect(real.exitCode, real.message).toBe(exitCode)
+    expect(real.exitCode, real.message).toBe(0)
     const root = localeFixture(files)
     const before = treeState(root)
     const dry = fork(root, [...argv, '--dry-run'])
     expect(treeState(root)).toEqual(before)
-    const message = real.exitCode === 0 ? `dry-run: ${real.changedFiles.length} file(s) would change` : real.message
-    expect(dry).toEqual({ ...real, message })
-    if (real.exitCode === 0) expect(dry.changedFiles).toContain(REDIRECTS_REL)
+    expect(dry).toEqual({ ...real, message: `dry-run: ${real.changedFiles.length} file(s) would change` })
+    expect(dry.changedFiles).toContain(REDIRECTS_REL)
   })
 }
 
@@ -5656,22 +5657,11 @@ dryRunAgrees('range.json already equal', { [RANGE_JSON_REL]: '{"primaryLocale":"
 
 dryRunAgrees('no platform/public yet', { 'platform/public': null })
 
-dryRunAgrees('not JSON', { [RANGE_JSON_REL]: '{' }, 1)
-
-dryRunAgrees('a folder at range.json', { 'range.json/file': '' }, 1)
-
-dryRunAgrees('not an object', { [RANGE_JSON_REL]: '[]' }, 1)
-
-dryRunAgrees('a duplicate number', { 'platform/challenge/zh-only/challenge.yaml': declaration(1) }, 1)
-
-dryRunAgrees('no home page for the new primary locale', { 'platform/en/index.md': null }, 1)
-
-dryRunAgrees('a folder at _redirects', { [REDIRECTS_REL]: null, [`${REDIRECTS_REL}/file`]: '' }, 1)
-
 for (const locale of ['en', 'zh-TW'] as const) {
   it(`F13: the same command again, ${locale}`, () => {
     const root = localeFixture()
     expect(fork(root, ['--primary-locale', locale]).exitCode).toBe(0)
+    pinMtimes(root)
     const before = treeState(root)
     const second = fork(root, ['--primary-locale', locale])
     expect(second.exitCode).toBe(0)
@@ -6138,6 +6128,7 @@ function doesBoth(name: string, files: Files, pages: Locale[]) {
     const before = treeState(twin)
     expect(fork(twin, [...argv, '--dry-run']).changedFiles).toEqual(result.changedFiles)
     expect(treeState(twin)).toEqual(before)
+    pinMtimes(root)
     const after = treeState(root)
     expect(fork(root, argv).changedFiles).toEqual([])
     expect(treeState(root)).toEqual(after)

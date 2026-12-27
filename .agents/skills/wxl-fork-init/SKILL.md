@@ -58,21 +58,27 @@ description: Use when forking or template-cloning this repo into a new project. 
 
   其他回覆（包括數字）再問一次。回覆 `none` 時不帶 `--primary-locale`，`range.json` 就不會被改動。
 
-目前的主語系是 `range.json` 的 `primaryLocale`；沒有這個檔案或這個 key 時是 `zh-TW`。使用者選的語系和它不同、靶場裡又已經有題目時，執行 `fork:init` 之前依序做完：
+目前的主語系是 `range.json` 的 `primaryLocale`；沒有這個檔案或這個 key 時是 `zh-TW`。使用者選的語系和它不同、靶場裡又已經有題目時，執行 `fork:init`（`--dry-run` 也算）之前依序做完：
 
 1. 請使用者讀 README「之後改主語系」一節。使用者不接受裡面列的代價，就當作回覆 `none`。
 2. 確認 `platform/<新主語系>/index.md` 存在。沒有首頁時 CLI 會停下，先請使用者補上。
 3. 找出缺新主語系說明頁的題目：有 `platform/challenge/<slug>/challenge.yaml`、沒有 `platform/<新主語系>/challenge/<slug>/index.md` 的都算。
 4. 趁舊主語系還記著，逐題執行 `pnpm create:translation --name <slug> --locale <新主語系>`，翻譯內容、刪掉提示段落，再執行 `pnpm challenge:validate <slug>`，最後把譯文交給使用者確認。這個指令拒絕時，把訊息轉給使用者決定，不要自己建立或刪除檔案。換了主語系之後，它會拒絕替這些題目建立新主語系的說明頁。
 
-說明頁、`range.json` 與 `platform/public/_redirects` 要在同一個 commit，或先 commit 說明頁：hook 只看已經 stage 的內容。
+第 4 步會寫入檔案；使用者之後決定不換時，問使用者要不要留下這些說明頁。
+
+替已經設定過的靶場換主語系時，要帶齊它原本的全部參數（用 `npm create wxl` 建立的，就是當初回答的作者、repo、部署主機、網址與網站名稱），再加上 `--primary-locale`。漏帶的參數不會沿用上一次的值，例如漏了 `--host` 就可能裝回 GitHub Pages workflow。
+
+說明頁、`range.json` 與 `platform/public/_redirects` 一起放進同一個 commit：hook 只看已經 stage 的內容。
 
 出錯時：
 
 - commit 被 pre-commit hook 擋下，訊息說缺說明頁：先看那份檔案是不是已經存在、只是沒有 stage，是的話 `git add` 之後再 commit。真的缺的話，先問使用者；同意之後用同樣的參數把 `--primary-locale` 設回舊的主語系，做完上面四步再換一次。不要放一份沒翻譯的說明頁充數。
 - CLI 停下，訊息以 `A10:` 開頭：`range.json` 有問題。把訊息轉給使用者修，不要重寫整份檔案，那會弄丟 `upstream`。
-- CLI 停下，訊息以 `A11:` 開頭：短連結產生不出來，例如新主語系沒有首頁、題目編號重複、頁面還在舊版面，或 `_redirects` 是連結。照訊息修好再執行一次。
-- 這兩種情況都還沒有寫入任何檔案。
+- CLI 停下，訊息以 `A7:` 開頭：首頁有問題，例如主語系沒有首頁、首頁沒有可改的名稱或讀不到，或 `platform/index.md` 還在舊版面。照訊息修好再執行一次。
+- CLI 停下，訊息以 `A11:` 開頭：短連結產生不出來，例如題目編號重複、頁面在語系資料夾以外、`_redirects` 或 `platform/public/` 是連結；沒帶 `--site-name` 時，主語系沒有首頁也在這裡回報。照訊息修好再執行一次。
+- 訊息是 `failed to write …; run the same command again`：前面的檔案可能已經寫好。排除原因後，用同一個指令再執行一次。
+- 其他停下的情況，包括 `A7:`、`A10:`、`A11:`，都還沒有寫入任何檔案。
 
 B 模式（`--rebrand`）決策：`--rebrand` 不能和 `--host`／`--origin`／`--site-name`／`--primary-locale` 同時出現（CLI 會直接拒絕），只能用 `--base` 決定 base path：GitHub Pages 專案站用 `--base '/<repo>/'`，根目錄（使用者站、自訂網域、Cloudflare Pages）用 `--base none`。部署到 Cloudflare Pages 時，B 模式裝回的 GitHub Pages workflow 要自己手動刪除。不論部署到哪裡，靶場網址（`SITE_ORIGIN`，複製出來的每一條連結都從它開始）與網站標題、首頁靶場名稱都要手動改，CLI 在 B 模式不會動這幾處。主語系也一樣：要換的話，照 README「之後改主語系」一節自己編輯 `range.json`。
 

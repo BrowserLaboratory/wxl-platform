@@ -157,7 +157,7 @@ M = {
     'MB10': ('an unlisted recorded value taken as the default', [("  if (!isListed(value.primaryLocale)) throw new RangeJsonError(", "  if (!isListed(value.primaryLocale)) return DEFAULT_PRIMARY_LOCALE\n  if (value === null) throw new RangeJsonError(")], ['H7: a recorded number', 'H7: recorded: fr']),
     'MB11': ('range.json read in every run', [(ONLY_READ, ONLY_READ.replace('if (args.primaryLocale !== undefined || args.siteName !== undefined) {', '{'))], ['H8: neither flag: range.json does']),
     'MB12': ('A11 before A7', moved('      // ── A11 (`_redirects`', "      // The config's final content: read byte-preserving", '      // ── A7 (home-page hero name), whenever'), ['H4: en by flag, not A11', 'order: the old layout before A11']),
-    'MB13': ('existsSync for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (existsSync(abs(file)))')], ["H5: a home page's folder may not be searched: zh-TW", "H5: a home page's folder may not be searched: en"]),
+    'MB13': ('existsSync for the home pages', [('const exists = statSync(abs(file), { throwIfNoEntry: false }) !== undefined', 'const exists = existsSync(abs(file))')], ["H5: a home page's folder may not be searched: zh-TW", "H5: a home page's folder may not be searched: en"]),
     'MB14': ('existsSync for platform/index.md', [('legacyHome = lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined', 'legacyHome = existsSync(abs(LEGACY_HOME_REL))')], ['H6: a dangling link']),
     'MB15': ("A10's fourth case whenever --site-name is given", [('          ' + EDITED, '          if (args.siteName !== undefined) recordedPrimaryLocale(record)\n          ' + EDITED)], ['D6, D9: both flags: an unlisted record is repaired']),
     'MB16': ('A10 before A6', moved('      // ── A10 (`range.json`, spec 0011 D6-D7, D9)', '      // ── A7 (home-page hero name), whenever', '      // ── A6 (site title), whenever'), ['order: A6 before A10']),
@@ -167,7 +167,7 @@ M = {
     'MB20': ('no D25 in a dry run', [(OLD, '        if (legacyHome && !args.dryRun) {\n')], ['H6: alone']),
     'MB20b': ('no A10 in a dry run', [(ONLY_READ, ONLY_READ.replace('args.siteName !== undefined', '(args.siteName !== undefined && !args.dryRun)'))], ['H7: not JSON', 'H2: by record']),
     'MB20c': ('both home pages required in a dry run', [(CONTINUE, CONTINUE.replace(') continue', ' && !args.dryRun) continue'))], ['H2: by record', 'H3: by record']),
-    'MB21': ('lstat for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (lstatSync(abs(file), { throwIfNoEntry: false }) !== undefined)')], ['H2, H4: a dangling link']),
+    'MB21': ('lstat for the home pages', [('const exists = statSync(abs(file)', 'const exists = lstatSync(abs(file)')], ['H2, H4: a dangling link']),
     'MB22': ('the record read with a regular expression', [("  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE\n", "  const first = /\"primaryLocale\"\\s*:\\s*(\"[^\"]*\")/.exec(raw)\n  if (first !== null) value = { primaryLocale: JSON.parse(first[1]) }\n  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE\n"), ('function recordedPrimaryLocale({ value }: RangeJson)', 'function recordedPrimaryLocale({ raw, value }: RangeJson)')], ['H3: a nested primaryLocale', 'H3: of a repeated key']),
 }
 
