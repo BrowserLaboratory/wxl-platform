@@ -2,7 +2,7 @@
 id: T-0086
 title: "pnpm create:translation starts a translation of a challenge"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0084, T-0085]
 ---
 
@@ -29,12 +29,12 @@ and never touches an existing translation.
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-12: T4–T7, T10–T11, T13 (closed here)
-- [ ] AC-13: T1–T3, T12, T14 (closed here)
-- [ ] AC-14: T8–T9 (closed here)
-- [ ] AC-16: C8 (closed by T-0088)
+- [x] AC-12: T4–T7, T10–T11, T13 (closed here)
+- [x] AC-13: T1–T3, T12, T14 (closed here)
+- [x] AC-14: T8–T9 (closed here)
+- [x] AC-16: C8 (closed by T-0088)
 - [ ] AC-17: V5 (closed by T-0088)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -208,6 +208,26 @@ Inside a cycle each case is one test, then its code. The one exception is row 21
 - **Needs:** Rust with the `wasm32-unknown-unknown` target and `wasm-pack` (`pnpm build` runs `wasm:build`), a throwaway clone of the pushed branch, `node_modules` copied with `cp -Rc`, several GiB free (`df -g .` first), port 4173 free, agent-browser. `cp` does not install the hook: run `pnpm prepare` in the clone, or say the commit had none.
 - **Setup from `docs/agents/platform-notes.md`:** clear the origin's storage and set `wxl-locale` to `en` on `/favicon.svg` first, or the session gate or the preference can move the page.
 - **Record,** in `review/stage8-T-0086.md`, each with its command, exit status and output: the two runs of `create:translation` (0, then 1); `_redirects` against `pnpm redirects:generate`; the first block of `/en/challenge/door-is-open/`; the Browser panel's own page and the Network panel's `/` with 200, with screenshots; the entry for number 1 on `/en/challenges` without a locale mark; and `pnpm docs:build` failing on `./missing.md` with the line that names it.
+
+## Coverage report (stage 5)
+
+Written 2026-12-27. No coverage provider is installed (OQ-009, the user's answer of 2026-12-27), so the
+numbers are cases, red-then-green cycles and mutations. Both logs:
+`.proj.specs/0011-choosing-the-primary-locale/review/tdd-T-0086.md`.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0011-S1, `run`: the skeleton (rows 1–4, 6–8) | 23, of them 1 beyond the plan | not measured; MT1–MT14, MT43, MT44 | AC-12 | — |
+| 0011-S1, `run`: the refusals (rows 9–17, 19–22, 33, 34) | 106, of them 1 beyond the plan | not measured; MT15–MT20, MT23–MT26, MT37–MT42, MT45, MT46 | AC-13 | a read error other than a missing permission; "Limits" lists the rest |
+| 0011-S1, `run`: races and failed writes (rows 18, 23, 24) | 9 | not measured; MT21, MT22, MT27–MT31 | AC-13, AC-14 | a kill while writing (D17 accepts it) |
+| 0011-S1, `run`: status 2 (rows 21, 25, 26) | 10 | not measured; MT32–MT34 | AC-14, AC-18 | a link put in place between the check and the write (D24) |
+| 0011-S1, `SKELETON_NOTE`, `package.json`, the command (rows 5, 27, 28) | 5 | not measured; MT4, MT35, MT36 | AC-12 | exit status 3 through the real command; Windows |
+| 0005-S3, documents (rows 29–32) | existing tests, unedited; five commands | not applicable | AC-16 | the wording: read at stage 6 |
+
+- **One case, one cycle.** Every case was added alone, run alone, and followed by its code and a run of the whole file before the next was added; a runner did it and wrote the log. The cases of a cycle were drafted together beforehand.
+- **Where the plan said "first" and the case was green when added:** 6 (i) and (j), whose neighbours (h) and (d) had brought the code; 12's cases after the first fault of each kind; 13's second and third; 24, whose code came with row 23's; most cases of 9–11, 15–17, 19, 20, 25 and 34 after the first of their row. The mutations show that each can fail.
+- **One stop:** a fixture error in cycle 4 (a link into a folder that did not exist), kept in the log.
+- **Beyond the plan:** two cases (a file where the challenge's folder would be; a YAML document marker after the opening fence) and MT43–MT46. The document marker was a real fault: the first version took `---` LF `---` LF for the closing fence, and `challenge:validate` does not.
 
 ## 給使用者（zh-TW）
 
