@@ -382,3 +382,10 @@ master 說明：這十二項處理完之後，第 3 稿即依使用者的常設�
 ### 2026-12-27 — 第 7 階段
 
 讀的是 `8927348`，報告在 [`review/security-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/security-T-0090.md)。13 個候選，獨立過濾之後沒有確認任何安全缺陷。SEC-1 是量測腳本的防護不足，已修並複審；產品程式、測試與 skill 檔沒有改動。
+
+### 2026-12-27 — 第 8 階段與 RP0 (a)(b)
+
+紀錄在 [`review/stage8-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/stage8-T-0090.md)，HEAD 是 `c0ced082c438454a2f4384eca0f35dcd907db0d7`。真正的 `pnpm create:translation`：57 種組合 0 不符，B1～B6 都符合預期。之後只改紀錄，產品程式、測試與 skill 檔不變。
+
+- **RP0 (a)**：在 `create-wxl/` 執行 `npm pkg get repository`，印出 `{"type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git", "directory": "create-wxl"}`。
+- **RP0 (b)**：在 `create-wxl/` 執行 `node scripts/check-publish.mjs`，結束碼 1，`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`。沒有執行過 `prepare-dist.mjs`。
