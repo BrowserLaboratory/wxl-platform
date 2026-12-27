@@ -1,6 +1,6 @@
 # Spec 0011: Choosing the primary locale, and starting a translation
 
-Status: revision 4.9 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
+Status: revision 4.10 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
 Revision 4.1 holds three errata in `traceability.md` (L8, L9, 0007 C09), and revision 4.2 three more
 (L7, L9, TB1) from the user's answers of 2026-12-27; revision 4.3 adds one case to L7;
 revision 4.4 corrects wording there (D13, U2, U3, U7, C12, V4 and two overridden contracts) and changes no
@@ -10,7 +10,9 @@ wording and no rule. Revision 4.7 records the user's answers to T-0089's questio
 `traceability.md` (K4): a translation with a ticket of its own is left to that ticket; a validation failure
 elsewhere is reported, not fixed; a translation skeleton left unfinished is named, with `keep` or `delete` asked. Revision 4.8
 writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. Revision 4.9 records the user's
-answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. No other text here changes.
+answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.10
+records the user's choice for T-0090: `create:translation` refuses when it cannot tell whether a translation exists (D17, T15 there; AC-13 and
+one sentence here); its exact condition and text wait for the user's answers. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
@@ -138,8 +140,8 @@ UP-E06.
 inserts one paragraph between the frontmatter and the body, in the target language, saying that the
 page is still to be translated. It then regenerates `_redirects`, because the locale's short link now
 has a page to open. It refuses, writing nothing, when the locale is the primary one or is not on the
-list, when the challenge or its primary-locale brief does not exist, and when anything exists at the
-target. Its exit statuses are 0 (created), 1 (refused, nothing written), 2 (created, `_redirects` not
+list, when the challenge or its primary-locale brief does not exist, when anything exists at the
+target, and when it cannot tell whether anything does. Its exit statuses are 0 (created), 1 (refused, nothing written), 2 (created, `_redirects` not
 regenerated) and 3 (stopped while writing). The primary-locale brief must be readable and pass
 `challenge:validate`'s check first. Links are copied as written: the build reports a relative one that has no counterpart,
 and an absolute one keeps opening the primary locale's page.
@@ -205,7 +207,7 @@ Each criterion passes when every row it names behaves as `traceability.md` state
 - **AC-12** `create:translation` writes the skeleton the layout defines, regenerates `_redirects`,
   and the new brief passes `challenge:validate`'s brief check (T4–T7, T10, T11, T13).
 - **AC-13** Each refusal gives status 1 and its text, in the stated order, and writes nothing
-  (T1–T3, T12, T14).
+  (T1–T3, T12, T14, T15).
 - **AC-14** A refused regeneration gives status 2 and a failed write status 3, with their texts (T8,
   T9).
 - **AC-15** The six skill files hold what area K states, and the two trees' copies are identical
