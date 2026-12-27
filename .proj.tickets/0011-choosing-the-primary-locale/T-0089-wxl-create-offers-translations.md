@@ -31,7 +31,7 @@ files.
 Each line passes when its rows behave as `traceability.md` states.
 
 - [x] AC-15: K1–K4, K6 (closed by T-0088)
-- [ ] AC-17: V6 (closed by T-0088)
+- [x] AC-17: V6 (closed by T-0088)
 - [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
@@ -171,10 +171,10 @@ The plan was `.agents/` first. In fact the ordinary edit tool could write `.clau
 
 | Seam | Checks | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| the text of the four files | A1–A13, exit status 0; 33 mutations: 25 defects caught, 6 changes of meaning not, 2 controls. Run on the files of the stage 6 fixes | not measured (OQ-009; Markdown) | AC-15: K1–K4 | what a branch means: stage 6 reading |
+| the text of the four files | A1–A13, exit status 0; 33 mutations: 25 defects caught, 6 changes of meaning not, 2 controls. Run on the final text, `89c6015` | not measured (OQ-009; Markdown) | AC-15: K1–K4 | what a branch means: stage 6 reading |
 | the pinned sentences | `sentence-map.test.ts`, 20 passed, the four `wxl-create` cases passed and not skipped | not measured | regression | — |
 | agent configuration | `python3 scripts/verify-project.py`: PASS, 42 skills | not measured | AC-15: K6 | it reads the frontmatter only |
-| an agent that follows the text | V6, stage 8 | not measured | AC-17: V6 | Codex |
+| an agent that follows the text | V6 and run 3: all passed, `review/stage8-T-0089.md` | not measured | AC-17: V6 | Codex |
 
 ## 給使用者（zh-TW）
 
@@ -299,3 +299,7 @@ master 列出 A（使用者在終端機執行 `claude`、用 `/login` 重新登�
 master 把七項已經實作、但 K2、K4 沒寫的行為列成表。前四項是使用者已確認過的：Step 8 的回覆不在選項就重問、檢查相對連結與圖片、結束碼 3 時詢問保留還是刪除、Step 1 的選單重問。後三項使用者先前沒看過：只因其他檔案失敗的翻譯不問刪除、重驗通過就算完成；修正最多試三次；閘門若是在別的 session 跑的，可以採信使用者的說法。master 特別指出最後一項是放寬：Step 8 的前提可以不靠執行結果成立。master 問：「前四項補進 spec，後三項（其他檔案失敗不問刪除、最多修三次、採信使用者說閘門已通過）你要保留並補進 spec，還是拿掉？」使用者回答：「登入好了，三項都保留並補進 spec」。
 
 七項都已寫進 K2、K4（第 4.8 版，獨立 commit）；skill 的文字沒有因此改動。前面記為「沒修」的 S16、T5、V3 到此結案。
+
+### 2026-12-27 — 第 8 階段
+
+三次執行與對照組的紀錄在 `review/stage8-T-0089.md`，skill 文字是 `89c6015`。run 1、run 2 照 V6 通過；run 3 真的執行了 L1～L3，自己從 wxl-verify 回到 Step 8，答 `en` 後完成翻譯；舊 skill 的對照組如預期被抓到。沒有涵蓋的（Codex、不 clean 的閘門、結束碼 1～3 與刪除詢問、沒做完的翻譯等）列在那份紀錄。
