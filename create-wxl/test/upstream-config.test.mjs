@@ -231,9 +231,17 @@ describe('U4-U10', () => {
       '部署主機',
       '網站網址',
       '網站名稱',
+      '主語系',
+      '`--primary-locale`',
+      '`en`',
+      '`zh-TW`',
     ]) {
       expect(section, `README.md's new subsection is missing ${JSON.stringify(text)}`).toContain(text)
     }
+    // Spec 0011 C1: the questions in their order, the primary locale last.
+    expect(collapsedWhitespace(section)).toMatch(
+      /依序詢問作者、GitHub repository、部署主機、網站網址、網站名稱、主語系[，。]/,
+    )
     // No still-coined term inside the new subsection (GLOSSARY.md: 原廠靶場, 開發模組).
     expect(section).not.toContain('原廠靶場')
     expect(section).not.toContain('開發模組')
@@ -271,9 +279,17 @@ describe('U4-U10', () => {
       'host',
       'site address',
       'site name',
+      'primary locale',
+      '`--primary-locale`',
+      '`en`',
+      '`zh-TW`',
     ]) {
       expect(section, `README.en.md's new subsection is missing ${JSON.stringify(text)}`).toContain(text)
     }
+    // Spec 0011 C1: the questions in their order, the primary locale last.
+    expect(collapsedWhitespace(section)).toMatch(
+      /the author, GitHub repository, host, site address, site name and primary locale[;.]/,
+    )
     expect(section).not.toContain('pristine range')
     expect(section).not.toContain('dev module')
 

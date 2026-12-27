@@ -189,9 +189,9 @@ npm create wxl <folder>
 pnpm create wxl <folder>
 ```
 
-Interactive mode asks, in order, for the author, GitHub repository, host, site address and
-site name; once applied it runs `git init` and creates the first commit. The new range gains
-a `range.json`, a setup record of which upstream version it was created from.
+Interactive mode asks, in order, for the author, GitHub repository, host, site address, site name
+and primary locale; once applied it runs `git init` and creates the first commit. The new range gains
+a `range.json`, a setup record of which upstream version it was created from and of its primary locale.
 
 Without the interactive questions, pass every flag directly:
 
@@ -199,7 +199,13 @@ Without the interactive questions, pass every flag directly:
 npm create wxl <folder> -- --author "<Your Name>" --repo <owner>/<repo> --host github-pages
 ```
 
-To get only the unconfigured files, without a git repository, add `--no-setup`:
+The primary locale is the language at the site's root address. Its values are `en` and `zh-TW`; without a
+choice it is `zh-TW` (Traditional Chinese). Without the questions, pass `--primary-locale`, for example
+`--primary-locale en`. The question and `--primary-locale` need the create-wxl release after 4.0.0, because
+the command runs the published version.
+
+To get only the unconfigured files, without a git repository, add `--no-setup` (it cannot be combined
+with `--primary-locale`; the primary locale is recorded as `zh-TW`):
 
 ```bash
 npm create wxl <folder> -- --no-setup
@@ -249,7 +255,8 @@ npx --yes create-wxl@latest upgrade
 - The values `primaryLocale` accepts are the locale list: `en` and `zh-TW`, matched exactly, with no case folding and no trimming.
 - When the file is absent, or has no `primaryLocale` key, the primary locale is `zh-TW`.
 - When the file cannot be read or the value is wrong, the build stops with a message that starts with one of these codes: PL-E01 `range.json` is not a regular file (a directory, a symbolic link and so on; a symbolic link is not followed); PL-E02 the file could not be read (the message carries the errno code); PL-E03 the content is not valid JSON; PL-E04 the content is not a JSON object; PL-E05 `primaryLocale` is not a string; PL-E06 `primaryLocale` is not on the locale list.
-- Apart from the upgrade recording `en` as the upgrade section above describes, no tool sets it until epic 0011: a teacher chooses the primary locale by editing the file.
+- `npm create wxl` asks for the primary locale when it creates a range, or takes it from `--primary-locale`, and records it in this file (this needs the create-wxl release after 4.0.0, because the command runs the published version).
+- In a range that already exists, apart from the upgrade recording `en` as the upgrade section above describes, no tool sets it: a teacher changes the primary locale by editing the file.
 - A translation's home page may link only to pages that translation has, written from that locale's own home page without a locale code; otherwise the build stops with PL-E12.
 - A range that reruns `pnpm fork:init --site-name` must keep both home pages, because `fork:init` still requires both.
 - When `range.json` has no `upstream` field, `pnpm range:upgrade` needs `--from <version>`; without it, it stops with UP-E04 (this needs the create-wxl release after 4.0.0, because the command runs the published version).
