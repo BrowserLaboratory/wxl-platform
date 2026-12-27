@@ -9,11 +9,12 @@
  * rewritten, and an existing translation is never touched (spec 0011, D15–D18).
  *
  * Usage:
- *   pnpm create:translation --name <slug> --locale en|zh-TW
+ *   pnpm create:translation --name <slug> --locale <a code on the locale list>
  *
  * Exit status:
  *   0  created, _redirects regenerated
- *   1  refused; nothing was written
+ *   1  refused; nothing was written, unless another process put index.md into the folder this run
+ *      had just made (D17): that empty folder was this run's
  *   2  created, but _redirects was not regenerated
  *   3  writing the skeleton failed; the message names the folder this run may have left
  */
@@ -31,8 +32,8 @@ import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 
 /**
- * The paragraph a skeleton gets, in the language of its locale. `Record<Locale, …>` makes a locale
- * added to the list without a text here fail type-check.
+ * The paragraph a skeleton gets, in the language of its locale. Its test compares the keys with
+ * the locale list, because nothing in this repository runs a type check.
  */
 export const SKELETON_NOTE: Record<Locale, string> = {
   en: "> TODO: This page is not translated yet; the text below is the primary locale's. Translate the title, the description and the body, then delete this paragraph.",
@@ -77,18 +78,20 @@ function skeletonOf(source: Buffer, note: string): Buffer | undefined {
 
 /** The code of a file system error, or `unknown`. */
 function codeOf(e: unknown): string {
-  return (e as NodeJS.ErrnoException).code ?? 'unknown'
+  return (e as NodeJS.ErrnoException | undefined)?.code ?? 'unknown'
 }
 
 /**
  * Whether no regular file is at `path`. An error that leaves that open, such as a missing permission,
- * is not "no file": whoever reads the file meets it and says so.
+ * is not "no file". For the brief, reading it meets the error (reason 9). The declaration is not read
+ * here; the generator reads it, and its refusal is status 2.
  */
 function isMissing(path: string): boolean {
   try {
     return lstatSync(path, { throwIfNoEntry: false })?.isFile() !== true
   } catch (e) {
-    return codeOf(e) === 'ENOTDIR' // the path runs through a file
+    // The path runs through a file, or holds a name no file can have.
+    return ['ENOTDIR', 'ENAMETOOLONG'].includes(codeOf(e))
   }
 }
 
@@ -114,7 +117,8 @@ export interface RunDeps {
 
 /**
  * Create the skeleton of `--name`'s translation into `--locale` under `deps.root`. Returns the exit
- * status. The refusals are checked in the spec's order, all before the first write.
+ * status. The refusals are checked in the spec's order, before the first write; making the folder and
+ * the file exclusively then settles the race that `isTaken` cannot (D17).
  */
 export function run(argv: string[], deps: RunDeps): number {
   const { root, mkdir = mkdirSync, writeFile = writeFileSync } = deps

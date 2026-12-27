@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: e2da9d79edd830d0b00ca2dcd2d6dccdb64cb4ad
+synced_from_sha: 38d717cc03beae9a47bb930362a9fe586adde36f
 ---
 
 # Spec 0011：選擇主語系，以及開始一份翻譯
 
-狀態：第 4.5 版（2026-12-27）。第 4 版記錄使用者對 D10 的選擇，沒有改變任何規則。第 4.1 版是 `traceability.md` 的三項勘誤（L8、L9、0007 C09），第 4.2 版依使用者 2026-12-27 的回答再加三項（L7、L9、TB1），第 4.3 版在 L7 多加一種情況，第 4.4 版只更正那份檔案的文字（D13、U2、U3、U7、C12、V4 與兩列被覆寫的契約），沒有改變規則，第 4.5 版記錄使用者 2026-12-27 對 T-0086 各項問題的回答：說明頁讀不到時的拒絕（AC-13、T14），以及兩種不處理的情況。本文其他內容不變。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
+狀態：第 4.6 版（2026-12-27）。第 4 版記錄使用者對 D10 的選擇，沒有改變任何規則。第 4.1 版是 `traceability.md` 的三項勘誤（L8、L9、0007 C09）。第 4.2 版依使用者 2026-12-27 的回答再加三項（L7、L9、TB1）。第 4.3 版在 L7 多加一種情況。第 4.4 版只更正 `traceability.md` 的文字（D13、U2、U3、U7、C12、V4 與兩列被覆寫的契約），沒有改變規則。第 4.5 版記錄使用者 2026-12-27 對 T-0086 各項問題的回答：說明頁讀不到時的拒絕（AC-13、T14），以及兩種不處理的情況。第 4.6 版只更正文字，沒有改變規則。本文其他內容不變。第 2、3 版套用第 3 階段第 1、2 輪的處置（`review/disposition.md`、`review/disposition-round-2.md`）；第 2 輪沒有 P0。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D25、seam、名詞表、schema 與標準字串、被覆寫的契約、矩陣的列（W、L、F、H、U、T、K、C 各區）與第 8 階段計畫。第 1 階段記錄在本機的研究筆記 `.proj.research/2026-11-02-primary-locale-grill.md`（Q13、Q17、Q18；R3、R4、R23–R25；2026-12-26 的 G1–G15 與 R32–R40）。
 
 **D10 已定案：使用者在 2026-12-26 選了選項 A。** 記下主語系的那一次執行，會用同一個產生器重新產生 `platform/public/_redirects`，create-wxl 與 fork:init 都一樣。問題與回答的原句、其他選項與量測結果，都留在 `traceability.md`（D10 與「D10: the options」）。
 
@@ -65,7 +65,7 @@ synced_from_sha: e2da9d79edd830d0b00ca2dcd2d6dccdb64cb4ad
 
 **相符的短連結（D10–D13；選項 A）。** 轉址產生器仍是唯一的來源。它多一個匯出：給定主語系，回傳檔案內容而不寫入。create-wxl 帶著一份去掉型別的副本，跟設定引擎一樣在準備套件時建立並記下雜湊。它在核對雜湊之後才載入這份副本，而且只在選的語系不是預設值時才載入，並在暫存資料夾上執行；選預設值時，下載來的檔案本來就是對的，發布檢查會證明這一點。fork:init 的命令列把同一個函式交給引擎。產生器拒絕這棵樹時，什麼都不寫。`_redirects` 如果是連結、或位在連結之後，產生器不再寫入，也不回傳內容（D24）。
 
-升級照舊合併 `_redirects`。兩邊都改過而且改得不同時，報告會請老師執行 `pnpm redirects:generate`，不要手動合併。
+升級照舊合併 `_redirects`。兩邊都改過、合併時要把兩邊接在一起（0006 的 M12）時，報告會請老師執行 `pnpm redirects:generate`，不要手動合併。
 
 **升級的訊息（D14）。** 沒有 `--from` 時，沒有 `range.json` 和有檔案但沒有 `upstream` 是同一種情況，用同一則訊息 UP-E04。`upstream` 存在但內容不對，仍是 UP-E06。
 
@@ -125,8 +125,8 @@ synced_from_sha: e2da9d79edd830d0b00ca2dcd2d6dccdb64cb4ad
 - 文章：這道指令只處理題目的說明頁。
 - 改寫骨架裡的連結，或拒絕發布還留著 TODO 段落的骨架。
 - 保護讀到已 commit 骨架的人：骨架一存在，那個語系的短連結與清單就會開它、看到 TODO 段落，不再退回主語系的頁面。
-- 檔案系統不分大小寫時，磁碟上的資料夾名稱和給 `create:translation` 的只差大小寫：骨架會寫進現有的資料夾，再以狀態 2 指出它。
-- 平面頁面 `platform/<語系>/challenge/<slug>.md`：它不是說明頁，所以 `create:translation` 不把它當成已有的翻譯，會在旁邊寫出說明頁。
+- 檔案系統不分大小寫時，磁碟上的資料夾名稱和給 `create:translation` 的只差大小寫。有 `platform/EN/` 時骨架會寫進去；有 `platform/challenge/Sample/` 時會替 `sample` 寫出骨架。兩種都以狀態 2 結束，訊息會指出要改名的資料夾。
+- 直接放在題目資料夾外面的頁面 `platform/<語系>/challenge/<slug>.md`：它不是說明頁，所以 `create:translation` 不把它當成已有的翻譯，會在旁邊寫出說明頁。
 - 讓升級重新產生 `_redirects`，而不是合併它。
 - 設定紀錄的其他設定值（OQ-020）、OQ-018、OQ-033、CT-10、T-0040。
 - 發布新版（R39）。create-wxl 這一半，老師要等下一個發布的版本才拿得到；這個 epic 的收尾不等發布。

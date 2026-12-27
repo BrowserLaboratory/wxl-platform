@@ -1,11 +1,12 @@
 # Spec 0011: Choosing the primary locale, and starting a translation
 
-Status: revision 4.5 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
+Status: revision 4.6 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
 Revision 4.1 holds three errata in `traceability.md` (L8, L9, 0007 C09), and revision 4.2 three more
 (L7, L9, TB1) from the user's answers of 2026-12-27; revision 4.3 adds one case to L7;
 revision 4.4 corrects wording there (D13, U2, U3, U7, C12, V4 and two overridden contracts) and changes no
 rule. Revision 4.5 records the user's answers of 2026-12-27 to T-0086's questions: a refusal for a brief
-that cannot be read (AC-13, T14), and two cases left out of scope. No other text here changes.
+that cannot be read (AC-13, T14), and two cases left out of scope. Revision 4.6 corrects
+wording and no rule. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
@@ -122,8 +123,8 @@ right, and the publish check proves it. fork:init's command line hands the same 
 engine. If the generator refuses the tree, nothing is written. The generator no longer writes, or
 returns text for, a `_redirects` that is a link or sits behind one (D24).
 
-The upgrade merges `_redirects` as before. When both sides changed it, differently, the
-report tells the teacher to run `pnpm redirects:generate` instead of merging it by hand.
+The upgrade merges `_redirects` as before. When both sides hold it changed and the merge has to
+combine them (0006's M12), the report tells the teacher to run `pnpm redirects:generate` instead of merging it by hand.
 
 **The upgrade's message (D14).** Without `--from`, a missing `range.json` and one without `upstream`
 are the same situation and get one message, UP-E04. An `upstream` that is present and wrong stays
@@ -237,7 +238,8 @@ status out.
 - Articles: the command is for challenge briefs.
 - Rewriting links in a skeleton, or refusing to publish one that still has its TODO paragraph.
 - Folder names that differ only in case from what `create:translation` is given, on a file system that
-  ignores case: the skeleton goes into the folder that is there, and status 2 names it.
+  ignores case. With `platform/EN/` the skeleton goes into it, and with `platform/challenge/Sample/` it is
+  written for `sample`; both end with status 2, whose message names the folder to rename.
 - A flat page `platform/<locale>/challenge/<slug>.md`: it is not a brief, so `create:translation` does not
   take it for an existing translation and writes the brief beside it.
 - Making the upgrade regenerate `_redirects` instead of merging it.

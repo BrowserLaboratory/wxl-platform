@@ -160,13 +160,13 @@ pnpm create:challenge --name sqli-login --title "SQL Injection Login Bypass" \
 
 ### Translation (`pnpm create:translation`)
 
-To translate a challenge that exists, start from its primary-locale brief:
+To translate an existing challenge, start from its primary-locale brief:
 
 ```bash
 pnpm create:translation --name <slug> --locale <code>
 ```
 
-The command copies the brief to the other locale's folder, adds the paragraph that says the page is not translated yet, and regenerates `platform/public/_redirects`. Translate the title, the description and the body, then delete that paragraph. Links and images are copied as written, so check that a relative one has a counterpart in the new locale. An existing translation is refused, never overwritten.
+The command copies the brief to that locale's folder, adds the paragraph that says the page is not translated yet, and regenerates `platform/public/_redirects`. Translate the title, the description and the body, then delete that paragraph: a pull request that still holds it fails the prose audit. Links and images are copied as written, so check that a relative one has a counterpart in the new locale. If the command says `_redirects` was not regenerated, fix the cause it names and run `pnpm redirects:generate`. An existing translation is refused, never overwritten.
 
 ### Mutate gate (`pnpm challenge:retype`)
 

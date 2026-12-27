@@ -3,8 +3,9 @@
  * (`.proj.specs/0011-choosing-the-primary-locale/traceability.md`, area T and L13).
  *
  * Every tree is built under `os.tmpdir()`; nothing here reads or writes the real `platform/`.
- * Expected texts are literals copied from the spec, never the script's own exports. A text that
- * belongs to Node or the file system is measured by making the same call.
+ * Expected texts are literals copied from the spec or from the tool that prints them, never the
+ * script's own exports. A text that belongs to Node or the file system is measured by making the
+ * same call; T6 also compares the whole of `_redirects` with the generator, beside the literal rule.
  */
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
@@ -816,6 +817,7 @@ it('T3 (18a): the folder appears before it is made: its content stays and nothin
     writeFile,
   })
   expect(outcome).toEqual({ status: 1, out: '', err: 'Error: Translation already exists: platform/en/challenge/sample\n' })
+  // The call itself is the behaviour: a folder that is not this run's must not be written into (D17).
   expect(writeFile).not.toHaveBeenCalled()
   expect(readTree(root, briefOf('en')).toString()).toBe('theirs\n')
   expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
@@ -1182,6 +1184,10 @@ interface Behind {
   links?: boolean
 }
 
+const noNumber = (slug: string): string =>
+  'Cannot generate _redirects: the challenge tree is inconsistent.\n' +
+  `  - ${slug} (platform/challenge/${slug}/challenge.yaml) has no \`number\` in its declaration`
+
 /** Status 2: the skeleton is there, and nothing else in the tree or outside it changed. */
 function leavesRedirects(name: string, c: Behind): void {
   it.skipIf((c.mode !== undefined && NO_MODES) || (c.links === true && NO_LINKS))(name, () => {
@@ -1195,12 +1201,13 @@ function leavesRedirects(name: string, c: Behind): void {
     const outsideBefore = snapshot(outside)
     let outcome: Outcome
     let message: string
+    const normal = c.mode === undefined ? 0 : lstatSync(join(root, c.mode[0])).mode & 0o777
     if (c.mode !== undefined) chmodSync(join(root, c.mode[0]), c.mode[1])
     try {
       outcome = attempt(root, argvFor(L))
       message = typeof c.message === 'string' ? c.message : c.message(root)
     } finally {
-      if (c.mode !== undefined) chmodSync(join(root, c.mode[0]), 0o644)
+      if (c.mode !== undefined) chmodSync(join(root, c.mode[0]), normal)
     }
     expect(outcome).toEqual({
       status: 2,
@@ -1211,21 +1218,22 @@ function leavesRedirects(name: string, c: Behind): void {
     expect(readTree(root, briefOf(L)).toString('utf-8')).toBe(`${HEAD}\n${note}\n${BODY}`)
     const after = snapshot(root)
     expect(newPaths(before, after)).toEqual([folderOf(L), briefOf(L)])
-    // The folder the new one stands in is the only path of before that differs, by its time.
-    expect([...before.keys()].filter((path) => after.get(path) !== before.get(path))).toEqual([`platform/${L}/challenge`])
+    // The folder the new one stands in may get a new time, or keep it where the clock is coarse.
+    const parent = `platform/${L}/challenge`
+    expect([...before.keys()].filter((path) => path !== parent && after.get(path) !== before.get(path))).toEqual([])
     expect(snapshot(outside)).toEqual(outsideBefore)
   })
 }
 
 leavesRedirects('T8 (25): P = zh-TW: another challenge has no number', {
   tree: { 'platform/challenge/draft/challenge.yaml': 'difficulty: easy\n' },
-  message: (root) => messageOf(() => generateRedirects(root)),
+  message: noNumber('draft'),
 })
 
 leavesRedirects('T8 (25): P = en: another challenge has no number', {
   P: 'en',
   tree: { 'platform/challenge/draft/challenge.yaml': 'difficulty: easy\n' },
-  message: (root) => messageOf(() => generateRedirects(root)),
+  message: noNumber('draft'),
 })
 
 leavesRedirects('T8 (25): _redirects cannot be opened for writing', {
@@ -1240,7 +1248,7 @@ leavesRedirects('T8 (25): there is no platform/public/', {
 
 leavesRedirects('D16 (21): a declaration that is not YAML: the brief is copied, the generator refuses', {
   tree: { 'platform/challenge/sample/challenge.yaml': 'number: [\n' },
-  message: (root) => messageOf(() => generateRedirects(root)),
+  message: noNumber('sample'),
 })
 
 leavesRedirects('L13 (26): _redirects is a link to a file outside platform/', {
@@ -1296,7 +1304,7 @@ it('T11 (27): package.json has the script', () => {
  * the script is, not where it is called from. `tempDir` gives real paths, which the script's
  * direct-run check compares.
  */
-function command(argv: string[], tree: Tree = {}): Outcome {
+function commandCopy(tree: Tree = {}): string {
   const copy = makeRoot('zh-TW', tree)
   cpSync(join(REPO_ROOT, 'package.json'), join(copy, 'package.json'))
   cpSync(join(REPO_ROOT, 'scripts'), join(copy, 'scripts'), { recursive: true })
@@ -1305,6 +1313,10 @@ function command(argv: string[], tree: Tree = {}): Outcome {
     filter: (src) => !['dist', 'cache'].includes(relative(join(REPO_ROOT, '.vitepress'), src).split(sep)[0]),
   })
   symlinkSync(join(REPO_ROOT, 'node_modules'), join(copy, 'node_modules'), 'junction')
+  return copy
+}
+
+function command(copy: string, argv: string[]): Outcome {
   const cwd = tempDir()
   const result = spawnSync(
     process.execPath,
@@ -1312,16 +1324,20 @@ function command(argv: string[], tree: Tree = {}): Outcome {
     { cwd, encoding: 'utf-8', env: { ...process.env, NODE_NO_WARNINGS: '1' } },
   )
   expect(readdirSync(cwd)).toEqual([])
-  expect(existsSync(join(copy, briefOf('en')))).toBe(true)
   return { status: result.status ?? -1, out: result.stdout, err: result.stderr }
 }
 
 it('T11 (28): the command: exit status 0, on stdout', () => {
-  expect(command(argvFor('en'))).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+  const copy = commandCopy()
+  expect(command(copy, argvFor('en'))).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+  expect(existsSync(join(copy, briefOf('en')))).toBe(true)
 }, 60_000)
 
 it('T11 (28): the command: exit status 1, on stderr', () => {
-  expect(command(argvFor('en'), { [briefOf('en')]: 'mine\n' })).toEqual({
+  const copy = commandCopy()
+  expect(command(copy, argvFor('en')).status).toBe(0)
+  // The same command again.
+  expect(command(copy, argvFor('en'))).toEqual({
     status: 1,
     out: '',
     err: 'Error: Translation already exists: platform/en/challenge/sample\n',
@@ -1329,9 +1345,21 @@ it('T11 (28): the command: exit status 1, on stderr', () => {
 }, 60_000)
 
 it('T11 (28): the command: exit status 2, on both', () => {
-  expect(command(argvFor('en'), { [REDIRECTS]: null })).toEqual({
+  expect(command(commandCopy({ [REDIRECTS]: null }), argvFor('en'))).toEqual({
     status: 2,
     out: created('en'),
     err: 'Error: platform/public/_redirects was not regenerated:\nredirects: platform/public/_redirects is not a regular file\nFix the cause above, then run pnpm redirects:generate before you commit.\n',
   })
 }, 60_000)
+
+// ─── Added after the code review (P-1, P-4) ─────────────────────────────────
+
+refuses('T1 (15): reason 6: a slug longer than a file name can be', {
+  argv: argvFor('en', 'a'.repeat(300)),
+  err: `Error: Challenge "${'a'.repeat(300)}" not found: platform/challenge/${'a'.repeat(300)}/challenge.yaml\n`,
+})
+
+refuses('T1 (13): reason 4: the folder of the primary brief cannot be listed', {
+  mode: [folderOf('zh-TW'), 0o000],
+  err: (root) => `Error: ${messageOf(() => readdirSync(join(root, folderOf('zh-TW')), { withFileTypes: true }))}\n`,
+})

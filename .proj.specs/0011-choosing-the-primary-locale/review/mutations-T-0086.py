@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""T-0086's mutations (test plan, "Mutations"): each one is applied, seen to change the file, tested,
-and undone byte for byte. Run from the repository root, with nothing else running there:
+"""T-0086's mutations (test plan, "Mutations"): each one is applied to a temporary copy of what the test
+file needs, seen to change the script, tested, and undone byte for byte. The checkout is only read. Four
+copies work at the same time. Run from the repository root:
 
     python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0086.py [id …]
 
@@ -8,10 +9,15 @@ and undone byte for byte. Run from the repository root, with nothing else runnin
 """
 import json
 import os
+import queue
+import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
+JOBS = 4
+NEEDED = ['package.json', 'vitest.config.ts', 'scripts', '.vitepress', 'tests/setup.ts', 'tests/__mocks__', 'platform/public/_redirects']
 SRC = 'scripts/create-translation.ts'
 TEST = 'tests/unit/scripts/create-translation-run.test.ts'
 CHECK = "    check = checkBrief(join(root, briefRel), primary, slug)\n"
@@ -48,6 +54,7 @@ FROM_VALIDATE = ("    check = validateChallenge(root, slug).checks.find((c) => c
 FIRST_CATCH = "    mkdir(dirname(folder), { recursive: true })\n  } catch (e) {\n    return failed(e)\n"
 LAST_CATCH = "    return codeOf(e) === 'EEXIST' ? refuse(taken) : failed(e)\n"
 ENTRY = "  process.exitCode = run(process.argv.slice(2), { root: resolve(dirname(SCRIPT), '..') })\n"
+NO_FILE = "return ['ENOTDIR', 'ENAMETOOLONG'].includes(codeOf(e))"
 BOTH = ['P = zh-TW', 'P = en']
 LINKS = ['L13 (26): _redirects is a link', 'L13 (26): _redirects is a dangling', 'L13 (26): _redirects is a folder',
          'L13 (26): platform/public is a link', 'L13 (26): platform/public is a dangling']
@@ -94,7 +101,7 @@ M = [
     ('MT26.in9', 'the fence before the brief check', [(PASSED, "  if (skeletonOf(source, '') === undefined) return refuse(`${briefRel}: the line that ends the frontmatter must be exactly ---`)\n" + PASSED)], ['inside 9']),
     ('MT27', 'every EEXIST is reason 8', [(FIRST_CATCH, FIRST_CATCH.replace('return failed(e)', "return codeOf(e) === 'EEXIST' ? refuse(taken) : failed(e)"))], ['platform/en/challenge is a file']),
     ('MT28', 'only ENOENT accepted from the lstat of reason 8', [("!== undefined\n  } catch {\n    return false\n", "!== undefined\n  } catch (e) {\n    throw e\n")], ['platform/en/challenge is a file', 'platform/en is a file']),
-    ('MT29', 'no unknown', [(".code ?? 'unknown'", ".code as string")], ['an error without a code']),
+    ('MT29', 'no unknown', [("?.code ?? 'unknown'", "?.code as string")], ['an error without a code']),
     ('MT30', 'the folder removed when the write fails', [(FS, FS_MORE), (LAST_CATCH, "    if (codeOf(e) !== 'EEXIST') rmSync(folder, { recursive: true, force: true })\n" + LAST_CATCH)], ['the disk fills', 'the file cannot be made']),
     ('MT31', 'regenerated after a failed write', [("  const failed = (e: unknown): number => {\n", "  const failed = (e: unknown): number => {\n    writeRedirects(root)\n")], ['the challenge folder cannot be made', 'the disk fills', 'the file cannot be made']),
     ('MT32', 'the fourth line printed too early', [(DONE, ''), ("  try {\n" + WRITE, DONE + "  try {\n" + WRITE)], ['T8 (25)', 'L13 (26)']),
@@ -109,63 +116,95 @@ M = [
     ('MT39b', "reason 3's codes written out", [("one of: ${LOCALES.join(', ')}", 'one of: en, zh-TW')], ['D15 (33)']),
     ('MT40', "the file system's message", [("has a primary-locale brief that could not be read (${codeOf(e)}): ${briefRel}`", "${(e as Error).message}`")], ['T14 (34)']),
     ('MT41', 'the brief read before the target is looked at', [(TAKEN, ''), (PASSED, TAKEN + PASSED)], ['8 before 9: a taken target and a brief that cannot']),
-    ('MT42', 'any lstat error is "no file"', [("    return codeOf(e) === 'ENOTDIR' // the path runs through a file\n", "    return true\n")], ['P = zh-TW: reason 9: the folder of the brief', 'P = en: reason 9: the folder of the brief']),
+    ('MT42', 'any lstat error is "no file"', [(NO_FILE, "return true")], ['P = zh-TW: reason 9: the folder of the brief', 'P = en: reason 9: the folder of the brief']),
     # Beyond the plan: for cases that had no mutation of their own.
     ('MT43', 'no extra LF at all', [(GAP, "''")], ['T5 (6d)', 'T5 (6j)']),
     ('MT44', 'the fence searched from the start', [(FENCE, "source.indexOf('\\n---') + 1")], ['T5 (6l)']),
-    ('MT45', 'ENOTDIR is not "no file"', [("    return codeOf(e) === 'ENOTDIR' // the path runs through a file\n", "    return false\n")], ['a file where the challenge folder would be']),
+    ('MT45', 'ENOTDIR is not "no file"', [(NO_FILE, "return codeOf(e) === 'ENAMETOOLONG'")], ['a file where the challenge folder would be']),
+    ('MT47', 'ENAMETOOLONG is not "no file"', [(NO_FILE, "return codeOf(e) === 'ENOTDIR'")], ['a slug longer than']),
     ('MT46', 'the usage line for every refusal', [("    err(`Error: ${reason}\\n`)\n", "    err(`Error: ${reason}\\n${USAGE}\\n`)\n")], ['T1 (14)', 'T12 (14)']),
 ]
 
 
-def tests():
-    fd, out = tempfile.mkstemp(suffix='.json')
-    os.close(fd)
-    subprocess.run(['node', 'node_modules/vitest/vitest.mjs', 'run', TEST, '--reporter=json', f'--outputFile={out}'], capture_output=True, check=False)
+def make_copy():
+    """What the test file needs, in a folder of its own; `node_modules` is linked."""
+    copy = os.path.realpath(tempfile.mkdtemp(prefix='wxl-mutation-'))
+    for rel in NEEDED + [TEST]:
+        to = os.path.join(copy, rel)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        if os.path.isdir(rel):
+            shutil.copytree(rel, to, ignore=lambda d, names: [n for n in names if d == '.vitepress' and n in ('dist', 'cache')])
+        else:
+            shutil.copy(rel, to)
+    os.symlink(os.path.realpath('node_modules'), os.path.join(copy, 'node_modules'))
+    return copy
+
+
+def tests(copy):
+    out = os.path.join(copy, 'report.json')
+    subprocess.run(['node', 'node_modules/vitest/vitest.mjs', 'run', TEST, '--reporter=json', f'--outputFile={out}'], cwd=copy, capture_output=True, check=False)
     with open(out, encoding='utf-8') as f:
         report = json.load(f)
     os.remove(out)
     return {a['title']: a for r in report['testResults'] for a in r['assertionResults']}
 
 
+def mutate(copy, original, base, mutation):
+    ident, what, edits, named = mutation
+    path = os.path.join(copy, SRC)
+    text = original
+    for old, new in edits:
+        assert text.count(old) == 1, (ident, text.count(old), old)
+        text = text.replace(old, new)
+    assert text != original, ident
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(text)
+    result = tests(copy)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(original)
+    red = [t for t, a in result.items() if a['status'] == 'failed']
+    # A named part must match a test, and every test it matches must be red.
+    green = [n for n in named if not [t for t in base if n in t]] + [t for n in named for t in base if n in t and t not in red]
+    ok = len(result) == len(base) and bool(red) and not green
+    first = result[red[0]]['failureMessages'][0].split('\n')[0][:110] if red else ''
+    line = f"{'red ' if ok else 'BAD '} {ident} | {what} | {len(red)} of {len(result)} failed | named: {'all red' if not green else f'STILL GREEN {green}'} | {first}"
+    return ok, line
+
+
 def main():
     wanted = sys.argv[1:]
     with open(SRC, encoding='utf-8') as f:
         original = f.read()
-    base = tests()
-    assert base and all(a['status'] == 'passed' for a in base.values()), 'the unmutated file must be green'
-    print(f'unmutated: {len(base)} passed')
-    survived = 0
-    ran = 0
-    for ident, what, edits, named in M:
-        if wanted and ident not in wanted:
-            continue
-        ran += 1
-        text = original
-        for old, new in edits:
-            assert text.count(old) == 1, (ident, text.count(old), old)
-            text = text.replace(old, new)
-        assert text != original, ident
+    chosen = [m for m in M if not wanted or m[0] in wanted]
+    with ThreadPoolExecutor(JOBS) as pool:
+        copies = list(pool.map(lambda _: make_copy(), range(JOBS)))
         try:
-            with open(SRC, 'w', encoding='utf-8') as f:
-                f.write(text)
-            result = tests()
+            base = tests(copies[0])
+            assert base and not [t for t, a in base.items() if a['status'] == 'failed'], 'the unmutated file must be green'
+            assert len([t for t in base if 'T1 (12)' in t]) == 21, 'MT18 names the whole of row 12'
+            print(f'unmutated: {len(base)} passed')
+            free = queue.Queue()
+            for copy in copies:
+                free.put(copy)
+
+            def work(mutation):
+                copy = free.get()
+                try:
+                    return mutate(copy, original, base, mutation)
+                finally:
+                    free.put(copy)
+
+            results = list(pool.map(work, chosen))
         finally:
-            with open(SRC, 'w', encoding='utf-8') as f:
-                f.write(original)
-        red = [t for t, a in result.items() if a['status'] == 'failed']
-        # A named part must match a test, and every test it matches must be red.
-        green = [n for n in named if not [t for t in base if n in t]] + [t for n in named for t in base if n in t and t not in red]
-        if ident == 'MT18':  # the whole of row 12
-            assert len([t for t in base if 'T1 (12)' in t]) == 21
-        ok = len(result) == len(base) and red and not green
-        survived += not ok
-        first = result[red[0]]['failureMessages'][0].split('\n')[0][:110] if red else ''
-        print(f"{'red ' if ok else 'BAD '} {ident} | {what} | {len(red)} of {len(result)} failed | named: {'all red' if not green else f'STILL GREEN {green}'} | {first}")
+            for copy in copies:
+                shutil.rmtree(copy)
+    for _, line in results:
+        print(line)
+    bad = len([1 for ok, _ in results if not ok])
     with open(SRC, encoding='utf-8') as f:
         assert f.read() == original
-    print(f'{ran - survived}/{ran} as planned; {SRC} restored')
-    return 1 if survived else 0
+    print(f'{len(chosen) - bad}/{len(chosen)} as planned; {SRC} in the checkout untouched')
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

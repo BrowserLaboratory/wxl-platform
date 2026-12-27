@@ -12,7 +12,7 @@ blocked_by: [T-0084, T-0085]
 
 **Decisions to show the user, and have confirmed, before implementing:** D15, D16, D17, D18, D21.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.5. It also carries C4's `create:translation` row, C6's 翻譯骨架 entry and L13's `create:translation` case. `create-challenge.ts` is not edited, so T-0040 stays pending (D21). It needs T-0084 only for D24, which stays under every option of D10.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.6. It also carries C4's `create:translation` row, C6's 翻譯骨架 entry and L13's `create:translation` case. `create-challenge.ts` is not edited, so T-0040 stays pending (D21). It needs T-0084 only for D24, which stays under every option of D10.
 
 ## Deliverable
 
@@ -191,6 +191,8 @@ Inside a cycle each case is one test, then its code. The one exception is row 21
 - **Names that differ only in case**, on a file system that ignores case (measured on macOS, Comments). The slug grammar and the locale codes bind what is typed, not what is already on disk. With an empty `platform/EN/` and `--locale en`, or `platform/challenge/Sample/` and `--name sample`, the skeleton is written into the folder that is there and the run ends with status 2, because the layout check or the generator then refuses the name. On Linux the first makes a second folder and the second is reason 6. No case: the outcome is loud, and a test would have to skip itself on CI's Linux. The user left it as it is (Comments).
 - **A flat page `platform/<L>/challenge/<slug>.md`** passes the layout check and is no reason 8, which looks at the folder. The command then writes the brief beside it: two pages for one challenge in one locale, status 0. The user left it as it is (Comments).
 - **Links under a slug named `dist`.** The layout check skips folders of that name, and the slug grammar admits it, so PL-E07 does not see a link there. The target is still refused by `lstat` (reason 8), and the parents are still checked. No case; "Trust boundaries" is right in effect.
+- **A target that cannot be looked at.** When `platform/<L>/challenge/` can be listed and not entered, and something that is not a folder already stands at the target, status 3's message says that this run made it, which is wrong. Nothing is touched. No case.
+- **A linked source under the slug `dist`** is read through the link, for the reason given above; the copy still lands inside the repository.
 - **A brief that cannot be read** is row 34, for a missing permission only. Another read error takes the same path and is not produced. The declaration is only looked for, not read (reason 6).
 
 ### What the documents call the paragraph
@@ -217,8 +219,8 @@ numbers are cases, red-then-green cycles and mutations. Both logs:
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| 0011-S1, `run`: the skeleton (rows 1–4, 6–8) | 23, of them 1 beyond the plan | not measured; MT1–MT14, MT43, MT44 | AC-12 | — |
-| 0011-S1, `run`: the refusals (rows 9–17, 19–22, 33, 34) | 106, of them 1 beyond the plan | not measured; MT15–MT20, MT23–MT26, MT37–MT42, MT45, MT46 | AC-13 | a read error other than a missing permission; "Limits" lists the rest |
+| 0011-S1, `run`: the skeleton (rows 1–4, 6–8) | 23, of them 1 beyond the plan | not measured; MT1–MT3, MT5–MT14, MT43, MT44 | AC-12 | — |
+| 0011-S1, `run`: the refusals (rows 9–17, 19–22, 33, 34) | 108, of them 3 beyond the plan | not measured; MT15–MT20, MT23–MT26, MT37–MT42, MT45–MT47 | AC-13 | a read error other than a missing permission; "Limits" lists the rest |
 | 0011-S1, `run`: races and failed writes (rows 18, 23, 24) | 9 | not measured; MT21, MT22, MT27–MT31 | AC-13, AC-14 | a kill while writing (D17 accepts it) |
 | 0011-S1, `run`: status 2 (rows 21, 25, 26) | 10 | not measured; MT32–MT34 | AC-14, AC-18 | a link put in place between the check and the write (D24) |
 | 0011-S1, `SKELETON_NOTE`, `package.json`, the command (rows 5, 27, 28) | 5 | not measured; MT4, MT35, MT36 | AC-12 | exit status 3 through the real command; Windows |
@@ -228,6 +230,27 @@ numbers are cases, red-then-green cycles and mutations. Both logs:
 - **Where the plan said "first" and the case was green when added:** 6 (i) and (j), whose neighbours (h) and (d) had brought the code; 12's cases after the first fault of each kind; 13's second and third; 24, whose code came with row 23's; most cases of 9–11, 15–17, 19, 20, 25 and 34 after the first of their row. The mutations show that each can fail.
 - **One stop:** a fixture error in cycle 4 (a link into a folder that did not exist), kept in the log.
 - **Beyond the plan:** two cases (a file where the challenge's folder would be; a YAML document marker after the opening fence) and MT43–MT46. The document marker was a real fault: the first version took `---` LF `---` LF for the closing fence, and `challenge:validate` does not.
+
+## Stage 6 review
+
+Two `harness-reviewer` passes on `1d873d8..021b6a3`, 2026-12-27: Standards 22 findings (2 medium) and 9
+judgement calls, Spec 19 (1 medium), none high. Reports: `review/code-review-T-0086.md`; what was done about each:
+`review/code-review-T-0086-disposition.md` (both under the spec's folder). One fault in the command: a slug
+longer than a file name can be was taken for an unreadable brief; it is reason 6 now (red first, then MT47).
+
+What was run after the fixes, from the repository root unless a folder is named:
+
+| Row | Command | Result |
+|---|---|---|
+| all of CT | `npx vitest run tests/unit/scripts/create-translation-run.test.ts` | 155 passed; the same under `umask 002` |
+| mutations | `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0086.py` | `58/58 as planned` |
+| 29 | the row's three `git grep` commands | two lines, two lines, one line (`README.md:85`) |
+| 29 | `npx vitest run tests/unit/site/glossary.test.ts` | 337 passed; 1 failed before the README row |
+| 30 | the row's `awk` and `git grep` | only `## Adding a new challenge`; `docs/agents/challenge-pipeline.md:31` |
+| 31 | `python3 scripts/prose-audit/run.py README.md CONTRIBUTE.md --out <scratchpad>` | 0 blocking in each, exit 0 |
+| 32 | `git diff --name-only 1d873d8 -- platform scripts/create-challenge.ts` | no output |
+| 32 | the whole suites | in "Stage 8 record" |
+| the measurements in Comments | `node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0086.mjs` | as the Comments say, `dist`, letter case and the prose audit on a skeleton included |
 
 ## 給使用者（zh-TW）
 
@@ -292,6 +315,8 @@ The challenge was created at platform/challenge/t0086-demo/ with its brief at pl
 
 ### 2026-12-27 — 階段 1：其他量測
 
+（以下各項與後面標「實測」的條目，都可以用 `review/probe-T-0086.mjs` 重做。）
+
 - 說明頁檢查（`validateChallenge` 的 `brief (zh-TW)`，`1d873d8`）。以下文字省略開頭的 `platform/zh-TW/challenge/x/index.md`，是第 19 列要逐字寫的內容：CRLF、BOM、空檔案、`---` 緊接 `---`：`: no YAML frontmatter found`。`---`、空行、`---`：`: title must be a non-empty string`。多一個 `number` key：` carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/x/challenge.yaml`。
 - 檢查會通過、但結尾 fence 不是剛好 `---` 的：`----`、`--- `、LF 前置資料配 CRLF 的結尾 fence。這三種靠理由 9 的後半擋。
 - 檢查會通過的邊界：沒有內文、fence 後沒有換行、內文緊接 fence、標題裡有無效的 UTF-8 位元組。
@@ -331,7 +356,7 @@ The challenge was created at platform/challenge/t0086-demo/ with its brief at pl
 ### 2026-12-27 — 等使用者確認的決策
 
 - **D15**：指令是 `pnpm create:translation --name <slug> --locale <代號>`，兩個旗標都必填，只做骨架、不翻譯。代價：只有一種可選語系時也要打 `--locale`。
-- **D16**：骨架是主語系說明頁的原始內容加一段 TODO；連結與圖片照抄，只複製 `index.md`。代價：相對連結或圖片沒有對應檔案時建置會失敗，要出題者自己補；忘了刪 TODO 就 commit，學習者會看到它。另外，骨架在 prose audit 的範圍內，所以還留著 TODO 的骨架開 PR 時，「Quality Gates」的 prose audit 會變紅（實測；靶場也帶著這個 workflow），直接 push 到 `main` 則不會檢查。
+- **D16**：骨架是主語系說明頁的原始內容加一段 TODO；連結與圖片照抄，只複製 `index.md`。代價：相對連結或圖片沒有對應檔案時建置會失敗，要出題者自己補；忘了刪 TODO 就 commit，學習者會看到它。另外，骨架在 prose audit 的範圍內，所以還留著 TODO 的骨架開 PR 時，「Quality Gates」的 prose audit 會變紅（實測，見 `review/probe-T-0086.mjs`；靶場也帶著這個 workflow），直接 push 到 `main` 則不會檢查。
 - **D17**：目標資料夾已經有任何東西就拒絕，沒有覆寫旗標。代價：想重來，或上次寫到一半被中斷，都要自己刪掉資料夾。
 - **D18**：結束碼 0 成功、1 拒絕且沒寫、2 骨架已建立但 `_redirects` 沒重新產生、3 寫骨架時失敗。代價：3 的意思和 `create:challenge` 的 3（keygen 失敗）不同，腳本要分開處理。
 - **D21**：T-0040 維持 `pending`，不改 `create-challenge.ts`。代價：`create:challenge` 寫到一半失敗會留下半套檔案的問題還在。
