@@ -55,7 +55,8 @@ cells and prints command, exit status, stdout and stderr of each. Pass: `57 cell
 only when status and whole text are those revision 4.10 expects and, except where a skeleton is created, nothing under
 `platform/` and nothing a link points to changed. Before the change it finds 8 cells not ok (Coverage report).
 
-**B. The order a teacher meets.** Each run is recorded on its own:
+**B. The order a teacher meets.** Each run is recorded on its own. B6 and B1–B5 run before A; then `git checkout -- platform/en`, because A refuses a
+clone in which git could not give back what is in `platform/en`:
 
 | Run | State before | `--name` | Expected |
 |---|---|---|---|
@@ -377,3 +378,7 @@ master 說明：這十二項處理完之後，第 3 稿即依使用者的常設�
 ### 2026-12-27 — 第 6 階段
 
 兩位獨立的審查者讀的是 `433105d`：Standards 24 項、Spec 15 項，沒有高嚴重度。處置與原文在 [`review/code-review-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/code-review-T-0090.md)。產品程式與 skill 檔沒有改動；第 8 階段的計畫因 P-1 修正，並新增 B6。
+
+### 2026-12-27 — 第 7 階段
+
+讀的是 `8927348`，報告在 [`review/security-T-0090.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/security-T-0090.md)。13 個候選，獨立過濾之後沒有確認任何安全缺陷。SEC-1 是量測腳本的防護不足，已修並複審；產品程式、測試與 skill 檔沒有改動。

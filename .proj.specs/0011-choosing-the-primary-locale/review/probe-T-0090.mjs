@@ -18,11 +18,34 @@ import { pathToFileURL } from 'node:url'
 
 if (process.platform === 'win32' || process.getuid() === 0) throw new Error('run this as a normal user on POSIX')
 const at = process.argv.indexOf('--clone')
-const clone = at === -1 ? undefined : resolve(process.argv[at + 1] ?? '.')
-// No real checkout has a challenge `dist`: this keeps the script from emptying one.
-if (clone && (clone === resolve('.') || !fs.existsSync(join(clone, 'platform/challenge/dist/challenge.yaml')))) {
-  throw new Error('--clone needs a throwaway clone, not this checkout, in which the challenge `dist` was made')
+const clone = at === -1 ? undefined : fs.realpathSync(process.argv[at + 1] ?? '.')
+if (clone) guard(clone)
+
+/**
+ * Refuse a folder whose content this script could destroy for good. It deletes folders below platform/en/, so it
+ * takes only a clone with a git store of its own, in which git can give back everything that is there, and in which
+ * `dist` was made. Folders are compared by inode: a link or another letter case names the same one.
+ */
+function guard(dir) {
+  const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
+  const store = (cwd) => {
+    const r = git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+    if (r.status !== 0) throw new Error(`--clone: ${cwd} is not in a git repository`)
+    const s = fs.statSync(r.stdout.trim())
+    return `${s.dev} ${s.ino}`
+  }
+  if (store(dir) === store('.')) throw new Error('--clone needs a clone of its own, not this checkout or another worktree of it')
+  const top = git(dir, 'rev-parse', '--show-toplevel').stdout.trim()
+  const [a, b] = [fs.statSync(top), fs.statSync(dir)]
+  if (a.ino !== b.ino || a.dev !== b.dev) throw new Error('--clone needs the top folder of the clone')
+  if (!['platform', 'platform/en'].every((p) => fs.lstatSync(join(dir, p)).isDirectory())) throw new Error('--clone: platform/en is reached through a link')
+  const left = git(dir, 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', 'platform/en')
+  if (left.status !== 0 || left.stdout.split('\n').some((line) => line !== '' && !line.startsWith(' D '))) {
+    throw new Error(`--clone: git could not give back what is in platform/en:\n${left.stdout}${left.stderr}`)
+  }
+  if (!fs.existsSync(join(dir, 'platform/challenge/dist/challenge.yaml'))) throw new Error('--clone needs the challenge `dist`; stage 8 says how to make it')
 }
+
 const BRIEF = '---\ntitle: T\nlayout: challenge\n---\n\n# T\n'
 const MODES = [0o755, 0o555, 0o444, 0o111, 0o000]
 const TARGETS = ['nothing', 'folder', 'file', 'link', 'dangling link']

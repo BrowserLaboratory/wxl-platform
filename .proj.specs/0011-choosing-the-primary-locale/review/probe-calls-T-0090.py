@@ -8,9 +8,9 @@
 On macOS it also denies reading the target's own attributes with an access list.
 """
 import errno
-import getpass
 import os
 import platform
+import pwd
 import shutil
 import subprocess
 import tempfile
@@ -24,6 +24,8 @@ def code(act):
         return errno.errorcode[e.errno]
 
 
+if os.getuid() == 0:
+    raise SystemExit('run this as a normal user')
 print(platform.system(), platform.release(), 'uid', os.getuid())
 print('| folder above | target | lstat target | names listed | mkdir target |\n|---|---|---|---|---|')
 for mode in (0o755, 0o555, 0o444, 0o111, 0):
@@ -41,12 +43,14 @@ for mode in (0o755, 0o555, 0o444, 0o111, 0):
             os.symlink(d + '/nowhere', path)
         os.chmod(above, mode)
         try:
-            names = str(os.listdir(above))
-        except OSError as e:
-            names = errno.errorcode[e.errno]
-        cells = [f'{mode:04o}', target, code(lambda: os.lstat(path)), names, code(lambda: os.mkdir(path))]
-        os.chmod(above, 0o755)
-        shutil.rmtree(d)
+            try:
+                names = str(os.listdir(above))
+            except OSError as e:
+                names = errno.errorcode[e.errno]
+            cells = [f'{mode:04o}', target, code(lambda: os.lstat(path)), names, code(lambda: os.mkdir(path))]
+        finally:
+            os.chmod(above, 0o755)
+            shutil.rmtree(d)
         print('|', ' | '.join(cells), '|')
 d = tempfile.mkdtemp()
 open(d + '/file', 'w').close()
@@ -54,7 +58,9 @@ print('lstat below a file:', code(lambda: os.lstat(d + '/file/x')))
 if platform.system() == 'Darwin':
     path = d + '/target'
     os.mkdir(path)
-    subprocess.run(['/bin/chmod', '+a', f'{getpass.getuser()} deny readattr', path], check=True)
-    print('an access list on the target denies readattr: lstat', code(lambda: os.lstat(path)), 'mkdir', code(lambda: os.mkdir(path)))
-    subprocess.run(['/bin/chmod', '-N', path], check=True)
+    subprocess.run(['/bin/chmod', '+a', f'{pwd.getpwuid(os.getuid()).pw_name} deny readattr', path], check=True)
+    try:
+        print('an access list on the target denies readattr: lstat', code(lambda: os.lstat(path)), 'mkdir', code(lambda: os.mkdir(path)))
+    finally:
+        subprocess.run(['/bin/chmod', '-N', path], check=True)
 shutil.rmtree(d)
