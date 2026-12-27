@@ -50,6 +50,109 @@ nothing; (4) after (3), the mode put back and the command run again: status 0; (
 exists"; (6) mode 0555 with nothing: status 3, as before; (7) an ordinary existing translation: "already exists".
 Then `review/probe-T-0090.mjs`, whose table must hold no `FALSE`. RP0 (a)–(c) apply: `scripts/` and `tests/` change.
 
+## Test plan (stage 5)
+
+Draft 1 (2026-12-27), against `8096c39`, from revision 4.10. No test is written before it is settled.
+
+### Conventions
+
+- **CT** is `tests/unit/scripts/create-translation-run.test.ts`, seam 0011-S1; its helpers (`refuses`, `attempt`, `snapshot`, `argvFor`) are used as they are.
+- **Text 2** is `Error: Could not check for an existing translation (<code>): platform/<L>/challenge/<slug>. Make sure that you can open the folders above it, then run the command again.` and LF, held once in CT as a literal function of locale, slug and code, copied from `traceability.md`.
+- **Exact**: status, stdout (empty) and stderr are each compared whole. **NW**: `refuses` compares a snapshot of the root, and one of a folder outside it, before and after.
+- **Permissions**: `refuses` takes both snapshots with the normal mode, changes it only for the run and puts it back in a `finally`, so neither the snapshot nor `afterEach`'s `rmSync` meets a closed folder. `chmod` changes no modification time.
+- **Fixture**: CT's base tree has the folder `platform/en/challenge/other`, which makes the layout check stop first (reason 4). Every permission row therefore leaves `other`'s translation out.
+- **Skips**: rows 1–5, 7 and 8 use `NO_MODES` (root, Windows). They run on a developer's macOS and on CI's `ubuntu-latest`, whose user is not root: T-0086's CI ran T14, which has the same guard. Row 6 uses no permission and runs everywhere, root included. In the PR's CI the root suite must report 8 skipped cases, as run 52054105257 did; more means that these rows were skipped.
+
+### Table
+
+| # | Seam | Test intent | Scope | Acceptance criterion (input → observed) | Boundary conditions | Red |
+|---|---|---|---|---|---|---|
+| 1 | 0011-S1 | **T15**: an existing translation is not called this run's | CT; `platform/en/challenge/` mode 0444, slug `dist`, a translation there | status 1, text 2 with `EACCES`, NW | the reported harm. Only `dist` gets a folder past the layout check | first: status 3 today |
+| 2 | 0011-S1 | **T15**: a file at the target | CT; slug `sample`, both `P` | as row 1 | the locale in the text follows `--locale` | guard: MN1 |
+| 3 | 0011-S1 | **T15**: nothing at the target (question 1) | CT; slug `sample` | as row 1: the text does not claim that something is there | the control: status 3 today | guard: MN6 |
+| 4 | 0011-S1 | **T15**: a link, and a dangling link, at the target | CT; slug `dist`; `NO_LINKS` too | as row 1; what the link points to is unchanged | under `sample` a link is PL-E07, which T1 (12) holds | guard: MN1 |
+| 5 | 0011-S1 | **T15**: the folder further up is the closed one | CT; `platform/en/` mode 0444, no `challenge/` in it | as row 1 | the folder directly above the target does not exist, and that cannot be seen either | guard: MN7 |
+| 6 | 0011-S1 | **T15**: an error that is not a missing permission | CT; `node:fs` mocked so that `lstat` of the target alone throws `EIO`, the script imported anew, as D15 (33) does with the locale list; no `platform/en/` | status 1, text 2 with `EIO`; `platform/en/` still does not exist, NW | runs as root. Tried in a scratch copy: the mock reaches the script | guard: MN8, MN9, MN10 |
+| 7 | 0011-S1 | **T15**, T2: its place in the order | CT; mode 0444 with (a) an empty primary brief; (b) no primary brief | (a) text 2, not reason 9; (b) reason 7 | the same place as reason 8's first text | guard: (a) MN11, (b) MN12 |
+| 8 | 0011-S1 | **T9**, T15: a folder that can be entered and not written into stays status 3 | CT; mode 0555, nothing at the target; its own `it`, with the same order of snapshot and `chmod` | status 3, today's text whole with `EACCES`; NW | the border between "cannot tell" and "cannot write". Today no case makes this with a real permission | guard: MN15 |
+| 9 | 0011-S1 | **Contract**: what T-0086 pinned stays | CT's 155 cases; the root suite | all pass; `git diff --numstat 8096c39 -- <CT>` shows 0 deleted lines | T9 (23) with `platform/en` and `platform/en/challenge` as files; T3 (18a), (18b) for the race; T4 (3) for missing parents | guard: MN4, MN5, MN14 |
+| 10 | — | the script's comments say what it does | read `isTaken`'s comment and the header | no sentence says that an unclear target ends in status 3 | — | read: today's does |
+| 11 | 0005-S3 | **K4**, question 5: Step 8 gives a reason that is true | the four skill files | the old reason is gone, the new one is there: the two commands below | — | first: the old one is there |
+| 12 | 0005-S3 | **K1**, K4: nothing else in the skill moves | `review/checks-T-0089.py`; `python3 scripts/verify-project.py`; `git diff --numstat 8096c39 -- .claude/skills .agents/skills` | both exit 0; one line changed in each of four files | A9–A11: other steps, EN/ZH literals, the two trees | guard: MS1, MS2 |
+
+12 rows; rows 1–8 are 11 cases.
+
+Row 11's commands, before → after: `git grep -lE "cannot tell whether the folder was there before|無法判斷那個資料夾是不是本來就在" -- .claude/skills .agents/skills` prints four files → none;
+`git grep -lE "another program may have made it|別的程式可能剛好" -- .claude/skills .agents/skills` prints none → four files.
+
+### Mutations
+
+Applied with Python to a temporary copy, the change confirmed, the tests run. A script beside `mutations-T-0086.py` names the cases that must turn red.
+
+| Id | Mutation of the finished code | Must turn red |
+|---|---|---|
+| MN1 | an `lstat` error means "nothing there", as today | 1–6, 7 (a) |
+| MN2 | text 2 printed, the status left at 3 | 1–6, 7 (a) |
+| MN3 | reason 8's first text for every refusal | 1–6, 7 (a) |
+| MN4 | every `lstat` error refuses, `ENOTDIR` too | 9: T9 (23), both file cases |
+| MN5 | `ENOENT` refuses too | 9: T4 |
+| MN6 | after an error, the folder is listed and only a name seen there refuses | 3, 5, 6 |
+| MN7 | when the folder above cannot be seen to exist, "nothing there" | 5, 6 |
+| MN8 | only `EACCES` refuses | 6 |
+| MN9 | `EACCES` written into the text | 6 |
+| MN10 | the target looked at after its parents are made | 6: `platform/en/challenge` is left |
+| MN11 | the target looked at after the brief | 7 (a) |
+| MN12 | the target looked at before reason 7 | 7 (b) |
+| MN13 | the file system's own message printed | 1–6, 7 (a) |
+| MN14 | `EEXIST` from the exclusive `mkdir` and write no longer reason 8 | 9: T3 (18a), (18b) |
+| MN15 | a folder that cannot be written into refuses as well | 8 |
+| MS1 | the sentence changed in one tree only | 12: A11 |
+| MS2 | a word of Step 4 changed | 12: A9 |
+
+17 mutations. **Changes of meaning in the skill that no command sees**, for the stage 6 reader: `delete` offered as the default; the warning kept but the question dropped; the new reason claiming that the message is always wrong. The standard: Step 8 still shows the message, still says that it can be wrong and why, still keeps the folder on every reply but `delete`.
+
+### Cycles
+
+| Cycle | Rows | Code it ends with |
+|---|---|---|
+| 1 | 1 | the refusal: `isTaken` lets an error other than `ENOTDIR` out, and its caller turns it into text 2 |
+| 2 | 2–8 | none expected; each guard is shown red by its mutation |
+| 3 | 9, 10 | the comments |
+| 4 | 11, 12 | the skill sentence |
+
+### When the user answers otherwise
+
+| Question | Other answer | What changes in this plan |
+|---|---|---|
+| 1: the condition | only where something is certain to be there | rows 3, 5 and 6 expect status 3 and today's text; MN6 becomes the code. Row 6 then also needs `platform/en/challenge/` |
+| 2: the text | reason 8's first text | the one literal; MN3 and MN9 go |
+| 3: status 3's text | changed too | row 8, and T9 (23) in CT, where nothing was made: 5 existing cases are rewritten; row 9 no longer says "0 deleted lines" |
+| 4: empty folders | handled | a new row and code; nothing here changes |
+| 5: Step 8 | left as it is | rows 11 and 12 go |
+
+### Existing tests
+
+**None turns red.** T-0086 recorded D7 and D8 as "No case", and a scratch copy with the planned code passed all 155 cases of CT. Its assertions on status 3's text (`notWritten`, T9 (23) and (24)) stay as they are.
+
+**Must stay green, unedited:** CT; `create-challenge-run.test.ts`; `redirects-generated.test.ts`; `tests/challenge-validate.test.ts`; `sentence-map.test.ts` (it reads the wxl-create files); then the whole root suite. `create-wxl/` neither ships nor imports the script; its suite runs in CI.
+
+### Contracts this ticket overrides
+
+| Contract | Was | Now |
+|---|---|---|
+| T-0086, D17 and reason 8 | refuses when something is there | also when it cannot tell |
+| T-0086, Limits, "A target that cannot be looked at" | status 3, an untrue text, no case | T15 |
+| `isTaken`'s comment | "Where that cannot be told, making the folder says why (status 3)" | the refusal |
+| mode 0444 above an empty place (no row, no case) | status 3 with a text that is true, since nothing is there | status 1 |
+| T-0089, Step 8 item 4 | the message is not certain, for want of permission | not certain, because of another program (question 5) |
+
+### Limits
+
+- **A race** can still make status 3's text untrue: something appears after the look, and `mkdir` then fails with a code other than `EEXIST`, so permissions have to change in the same instant. Another program can also put a file into the folder this run has just made. From reading the code; not produced. Question 3.
+- **Empty folders above the target** (T-0086, N-1) can still stay after status 3 and after a race. The new refusal makes none. Question 4.
+- **A translation folder under any slug but `dist`, or beside any other translation**, never reached the untrue message: the layout check cannot list it and stops with reason 4, whose text is true. Measured.
+- **Linux**: the errors of `lstat` and `mkdir` were measured in a container as a normal user and equal macOS's in all 25 combinations; the command itself was not run there before CI. **Windows** is not verified: the root suite does not run there.
+
 ## 給使用者（zh-TW）
 
 **問題**：放翻譯的資料夾如果「看得到清單、但打不開裡面的東西」（權限被改過），而那個位置本來就有東西，`pnpm create:translation` 會說「這是這次建立的，請刪掉」。這不是事實，照做可能刪掉既有的翻譯。
