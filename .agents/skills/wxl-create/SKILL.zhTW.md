@@ -187,16 +187,16 @@ Please reply with the option's name or a custom value.
      - **exit status 0**：翻譯骨架已建立，繼續第 5 點。
      - **exit status 1**：指令拒絕了，沒有寫入翻譯。把錯誤轉述給使用者，換下一個語系。
      - **exit status 2**：翻譯骨架已建立，但 `platform/public/_redirects` 沒有重新產生。把訊息轉述給使用者，繼續第 5 點，並告訴使用者 commit 之前必須先讓 `pnpm redirects:generate` 執行成功。
-     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。它存在、或無法判斷時，即使訊息說那是這次建的、要刪除，也要保留：沒有權限查看 `platform/<L>/challenge/` 裡面時，指令無法判斷那個資料夾是不是本來就在。列出裡面有什麼；裡面有 `index.md` 時，說明留著它會讓這道題目每份翻譯的 `pnpm challenge:validate <slug>` 都可能失敗。詢問之後換下一個語系：
+     - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。無法判斷它在不在，或列不出裡面有什麼時，保留它並說明原因，不詢問，換下一個語系。其他情況先保留，列出裡面有什麼（包含隱藏檔）。告訴使用者：訊息說那是這次建的、要刪除，但這不一定準；沒有權限查看 `platform/<L>/challenge/` 裡面時，指令無法判斷那個資料夾是不是本來就在。裡面有 `index.md` 時，說明留著它會讓這道題目每份翻譯的 `pnpm challenge:validate <slug>` 都可能失敗。詢問之後換下一個語系：
 
        ```
-       📋 platform/<L>/challenge/<slug> holds: <its entries, nothing, or "cannot be listed">. Delete it?
+       📋 platform/<L>/challenge/<slug> holds: <its entries, or nothing>. Delete it?
          - keep (default)
          - delete
        Please reply keep or delete.
        ```
 
-       只有回覆 `delete` 才刪除資料夾；其他回覆一律等於 `keep`。刪除之後執行 `pnpm redirects:generate`；失敗就把訊息轉述給使用者，並說明 commit 之前必須先讓它執行成功。刪除本身失敗時，轉述錯誤，之後照 `keep` 處理。
+       只有回覆 `delete` 才刪除資料夾；其他回覆一律等於 `keep`。只刪區塊顯示的那個路徑，完整寫出來，不用 shell 變數組出來。刪除之後執行 `pnpm redirects:generate`；失敗就把訊息轉述給使用者，並說明 commit 之前必須先讓它執行成功。刪除本身失敗時，轉述錯誤，之後照 `keep` 處理。
   5. **翻譯 `platform/<L>/challenge/<slug>/index.md`**，照 Step 4 第 6 點。以下全部成立，這份翻譯才算完成：
      - `title`、`description` 與內文的每一段都已經是 `<L>`，也符合 Step 4 的第三個 Verification 點。
      - 說明這一頁還沒翻譯的提示段落（以 `> TODO` 開頭的那一段）已經刪掉：留著的話學習者會看到，PR 的 prose audit 也會失敗。
@@ -206,7 +206,7 @@ Please reply with the option's name or a custom value.
 
      這個檔案有問題就修正，最多修三次，每次修完都全部重新檢查。其他檔案的問題轉述給使用者，那個檔案保持原樣。做不到全部成立的翻譯就是沒有完成。不重跑 L1–L3 gate，因為翻譯不會改到應用程式與題目宣告。
   6. **收尾**，使用者中途喊停時也要做。
-     - 這一步開始、但沒有完成的翻譯（包含 exit status 3 之後保留的資料夾），只要原因不是其他檔案的問題：告訴使用者那個語系的短連結會開這一頁，學習者會看到還沒翻譯或壞掉的內容，所以 commit 之前必須做完或刪掉。這個資料夾還沒問過的話，用第 4 點的區塊詢問，並照第 4 點的規則處理回覆。資料夾保留下來時，告訴使用者：資料夾還在，`pnpm create:translation` 就會拒絕那個語系。
+     - exit status 0 或 2 建立了翻譯骨架、但沒有完成的翻譯（原因是其他檔案的問題時除外），以及 exit status 3 之後保留的資料夾；exit status 1 沒動過的資料夾一律不算：告訴使用者那個語系的短連結會開這一頁，學習者會看到還沒翻譯或壞掉的內容，所以 commit 之前必須做完或刪掉。這個資料夾還沒問過、而且列得出內容的話，用第 4 點的區塊詢問，並照第 4 點的規則處理回覆。資料夾保留下來時，告訴使用者：資料夾還在，`pnpm create:translation` 就會拒絕那個語系。
      - 只因為其他檔案的問題而沒有完成的翻譯要留著：說明是哪裡的問題，不詢問要不要刪除。之後如果刪過資料夾，就再執行一次 `pnpm challenge:validate <slug>`；以 exit status 0 結束，這份翻譯就算完成。
      - 然後印出完成摘要，每份完成的翻譯各加一行 brief 路徑。摘要之後列出沒有完成的語系與原因，以及留給別張票的語系；commit 之前還需要讓 `pnpm redirects:generate` 執行成功時，在這裡也說明。例如：
 

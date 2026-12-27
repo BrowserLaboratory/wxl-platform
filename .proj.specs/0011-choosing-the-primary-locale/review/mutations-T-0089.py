@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Mutations of the wxl-create files, each in a temporary folder: which text check sees it.
 
-From the repository root: python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py. Changes nothing in the checkout. The first
-tree is written as `claude/`, so that no agent takes the temporary folder for a skill; both start as the
+From the repository root: python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0089.py. Changes nothing in the checkout. The trees
+are written as `claude/` and `agents/`, so that no agent takes the temporary folder for a skill; both start as the
 checkout's `.agents` files.
 """
 import importlib.util
@@ -13,7 +13,7 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve().parent / "checks-T-0089.py")
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
-checks.TREES = ("claude", ".agents")
+checks.TREES = ("claude", "agents")
 checks.LIST_TRACKED = False
 
 EN, ZH, REF = "SKILL.md", "SKILL.zhTW.md", "reference/agent-tools.md"
@@ -63,7 +63,7 @@ def codes(target, old, new):
                 p.parent.mkdir(parents=True, exist_ok=True)
                 text = TEXT[name]
                 # Only a file outside the four is changed in one tree alone.
-                if name == target and (name != REF or tree == ".agents"):
+                if name == target and (name != REF or tree == "agents"):
                     assert old in text, (target, old)
                     text = text.replace(old, new, 1)
                 p.write_text(text, encoding="utf-8")

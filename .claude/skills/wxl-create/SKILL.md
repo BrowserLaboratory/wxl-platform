@@ -207,16 +207,16 @@ After collecting, show a summary and a plain-text confirmation block that asks f
      - **Exit status 0**: the translation skeleton is there; go on to item 5.
      - **Exit status 1**: refused, and no translation was written. Show the user the error and take the next locale.
      - **Exit status 2**: the translation skeleton is there, but `platform/public/_redirects` was not regenerated. Show the user the message, go on to item 5, and tell the user that `pnpm redirects:generate` has to succeed before the commit.
-     - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` does not exist, take the next locale. When it exists or you cannot tell, keep it, although the message says that this run made it and to delete it: without permission to look inside `platform/<L>/challenge/`, the command cannot tell whether the folder was there before. List what it holds; when an `index.md` is there, say that `pnpm challenge:validate <slug>` can fail for every translation of this challenge while it stays. Ask, then take the next locale:
+     - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` does not exist, take the next locale. When you cannot tell, or cannot list what it holds, keep it, say so, ask nothing and take the next locale. Otherwise keep it for now and list what it holds, hidden entries included. Tell the user that the message is not certain when it says that this run made the folder and to delete it: without permission to look inside `platform/<L>/challenge/`, the command cannot tell whether the folder was there before. When an `index.md` is there, say that `pnpm challenge:validate <slug>` can fail for every translation of this challenge while it stays. Ask, then take the next locale:
 
        ```
-       📋 platform/<L>/challenge/<slug> holds: <its entries, nothing, or "cannot be listed">. Delete it?
+       📋 platform/<L>/challenge/<slug> holds: <its entries, or nothing>. Delete it?
          - keep (default)
          - delete
        Please reply keep or delete.
        ```
 
-       Delete the folder on the reply `delete` only; every other reply means `keep`. After a deletion, run `pnpm redirects:generate`; when it fails, show the user the message and say that it has to succeed before the commit. When the deletion itself fails, show the error and go on as after `keep`.
+       Delete the folder on the reply `delete` only; every other reply means `keep`. Delete exactly the path the block showed, written out in full and not built from a shell variable. After a deletion, run `pnpm redirects:generate`; when it fails, show the user the message and say that it has to succeed before the commit. When the deletion itself fails, show the error and go on as after `keep`.
   5. **Translate `platform/<L>/challenge/<slug>/index.md`** as Step 4 item 6 says. The translation is finished when all of this holds:
      - The `title`, the `description` and every paragraph of the body are in `<L>`, and Step 4's third Verification point holds.
      - The paragraph that says the page is not translated yet, the one that starts with `> TODO`, is deleted: learners would see it, and a pull request that still holds it fails the prose audit.
@@ -226,7 +226,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
 
      Fix what fails in this file, three fixes at most, and check all of it again after each. Show the user a failure in any other file, and leave that other file as it is. A translation that does not get there is unfinished. The L1–L3 gate is not repeated, because a translation changes neither the application nor the declaration.
   6. **Close the step**, also when the user stops it part-way.
-     - A translation this step started and did not finish, a folder kept after exit status 3 included, for any reason but a failure in another file: tell the user that the locale's short link opens its page, so learners would see it untranslated or broken, and that it has to be finished or deleted before the commit. Unless it was already asked for this folder, ask with item 4's block and follow item 4's rules for the reply. For a folder that is kept, tell the user that `pnpm create:translation` refuses that locale until the folder is gone.
+     - A translation that got its skeleton from exit status 0 or 2 and is not finished, for any reason but a failure in another file, and a folder kept after exit status 3; never a folder that exit status 1 left alone: tell the user that the locale's short link opens its page, so learners would see it untranslated or broken, and that it has to be finished or deleted before the commit. Unless it was already asked for this folder, or its entries cannot be listed, ask with item 4's block and follow item 4's rules for the reply. For a folder that is kept, tell the user that `pnpm create:translation` refuses that locale until the folder is gone.
      - A translation that is unfinished only because of a failure in another file stays: name that failure, and offer no deletion. When a folder was deleted since, run `pnpm challenge:validate <slug>` once more; with exit status 0 the translation is finished.
      - Then emit the completion summary, with one brief line per finished translation. After it, name every locale that is not finished, with the reason, and every one left to its own ticket; when `pnpm redirects:generate` still has to succeed before the commit, say so here too. For example:
 
