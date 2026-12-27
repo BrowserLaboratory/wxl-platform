@@ -403,7 +403,7 @@ PR：https://github.com/BrowserLaboratory/wxl-platform/pull/128 ，先開 draft�
 
 - **合併**：[PR #128](https://github.com/BrowserLaboratory/wxl-platform/pull/128) 以 squash 合併到 `main`，commit `7c4d4ac57d082421a126577bb80209b59a76826a`，時間 2026-12-27T14:20:05Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
 - **tree 比對**：核准的 head 是 `42a002e6d300716f77a47a2c5a18f7c0fd1ead57`，它與 `7c4d4ac` 的 tree 都是 `a9e904db5d7974c545b7be4249e039a726cd4039`（`git rev-parse <commit>^{tree}`）。`7c4d4ac` 的 parent 是 `603f10de9841f7e6f7afad43b27b081a64759ec5`，分支沒有落後。
-- **合併時的 CI**：`42a002e` 的 10 項檢查全部通過（Quality Gates 是 run 52121011516，第一次就過）。`main` 在 `7c4d4ac` 的 push CI 是 run 52121826851，寫這段時還在跑，結果看這份紀錄的 PR。
+- **合併時的 CI**：`42a002e` 的 10 項檢查全部通過（Quality Gates 是 run 52121011516，第一次就過）。`main` 在 `7c4d4ac` 的 push CI 是 run 52121826851，第一次就成功：8 個 job 通過，`prose-audit` 略過。
 - **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
   - 讀過 `scripts/create-translation.ts` 的全部改動，以及 wxl-create 英文 skill 的那一句。
   - 在自己的副本（head `73524a0`）跑 `tests/unit/scripts/create-translation-run.test.ts`，166 個通過。
