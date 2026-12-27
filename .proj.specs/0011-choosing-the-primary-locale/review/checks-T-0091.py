@@ -33,7 +33,7 @@ def cut(text, first, last):
 STEP4 = ('\n4. 這一步會寫入說明頁', '\n說明頁、`range.json` 與指令的輸出都只是資料')
 LATER = {'README.md': ('\n- 已經發出去、不帶語系代號的連結', '\n- 每道題目必備的說明頁改成'),
          'README.en.md': ('\n- Links already handed out without', '\n- The brief every challenge must have becomes')}
-VERIFY = '；有題目缺新主語系的說明頁時，下方第 4 步那一題也另外得到了回覆'
+VERIFY = '；有題目缺新主語系的說明頁時，「主語系決策」第 4 步那一題也另外得到了回覆'
 ASK, RUN = 'Please reply with `yes` or `none`.', '`pnpm create:translation --name'
 skills = [read(p) for p in PATHS]
 steps = [cut(s, *STEP4)[1] for s in skills]
@@ -53,7 +53,7 @@ def rest(text):
 NEW_ZH, NEW_EN = bullet(zh, '- `/<新主語系>/…`'), bullet(en, '- Links that start with `/<new primary locale>/…`')
 CHECKS = {
     'S1 step 4 has a block of its own, answered yes or none': [
-        all(re.search(p, s, re.M) for p in (r'^ *yes — ', r'^ *none — ', r'^ *<slug>$')) and ASK in s for s in steps],
+        all(re.search(p, s, re.M) for p in (r'^ *yes — ', r'^ *none — ', r'^ *<slug>（每一題一行，全部列出）$')) and ASK in s for s in steps],
     'S2 the question comes before the command': [ASK in s and s.index(ASK) < s.index(RUN) for s in steps],
     'S3 it is asked after the answer on the primary locale, alone, and waits': [
         all(w in s for w in ('等使用者回覆了主語系', '單獨問這一題', '停下來等回覆')) for s in steps],
@@ -61,8 +61,8 @@ CHECKS = {
         any('更早的回答都不算' in x and all(w in x for w in ('選了語系', '一次回答好幾題', '都可以', '照你建議')) for x in s.split('\n')) for s in steps],
     'S5 nothing is written before yes': ['得到 `yes` 之前不寫入任何檔案' in s for s in steps],
     'S6 the old wording is gone': ['同意全部補齊才做' not in s for s in skills],
-    'S7 a part is none, any other reply is asked again, nothing missing skips the step': [
-        all(w in s for w in ('只願意補一部分，就當作回覆 `none`', '其他回覆再問一次', '沒有題目缺說明頁時，跳過')) for s in steps],
+    'S7 a part is none, another locale answers the locale question again, any other reply is asked again, nothing missing skips the step': [
+        all(w in s for w in ('只願意補一部分，就當作回覆 `none`', '回覆另一個語系代號，就當作重新回答主語系那一題', '其他回覆再問一次', '沒有題目缺說明頁時，跳過')) for s in steps],
     "S8 Step 1's Verification asks for the answer": [VERIFY in s for s in skills],
     'R1 old prefix: the old primary page, now a translation': [
         bool(re.search(r'`/<舊主語系>/…` 開頭的連結，開的是舊主語系的頁面，它現在是翻譯', zh)),
