@@ -95,12 +95,16 @@ function isMissing(path: string): boolean {
   }
 }
 
-/** Whether anything is at `path`. Where that cannot be told, making the folder says why (status 3). */
+/**
+ * Whether anything is at `path`. Throws where that cannot be told, such as below a folder that may be
+ * listed and not entered; a path that runs through a file holds nothing.
+ */
 function isTaken(path: string): boolean {
   try {
     return lstatSync(path, { throwIfNoEntry: false }) !== undefined
-  } catch {
-    return false
+  } catch (e) {
+    if (codeOf(e) === 'ENOTDIR') return false
+    throw e
   }
 }
 
@@ -158,7 +162,14 @@ export function run(argv: string[], deps: RunDeps): number {
 
   const folderRel = `platform/${locale}/challenge/${slug}`
   const taken = `Translation already exists: ${folderRel}`
-  if (isTaken(join(root, folderRel))) return refuse(taken)
+  try {
+    if (isTaken(join(root, folderRel))) return refuse(taken)
+  } catch (e) {
+    return refuse(
+      `Could not check for an existing translation (${codeOf(e)}): ${folderRel}. ` +
+      'Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.',
+    )
+  }
 
   let source: Buffer
   let check: CheckResult
