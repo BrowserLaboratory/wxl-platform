@@ -13,7 +13,7 @@ whole here (R36).
 
 **Decisions to show the user, and have confirmed, before implementing:** D19, D20.
 
-Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.7. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
+Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.8. After the merge, T-0041 becomes `done` with a comment naming this ticket. The sentence `sentence-map.test.ts` pins (E1, Z1) stays.
 
 ## Deliverable
 
@@ -22,7 +22,7 @@ files.
 
 ## Files
 
-`.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.proj.tickets/0007-gh-pages-range-fixes/T-0041-wxl-create-menus-use-words.md` (in the landing record after the merge, not in this ticket's PR: row 20); `traceability.md`, `spec.en.md`, `spec.zh-TW.md` of this epic (revision 4.7).
+`.claude/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.agents/skills/wxl-create/SKILL.md`, `SKILL.zhTW.md`, `.proj.tickets/0007-gh-pages-range-fixes/T-0041-wxl-create-menus-use-words.md` (in the landing record after the merge, not in this ticket's PR: row 20); `traceability.md`, `spec.en.md`, `spec.zh-TW.md` of this epic (revisions 4.7 and 4.8).
 
 **Shares files with:** None. After T-0086 lands it can run at the same time as T-0087 or T-0088.
 
@@ -69,7 +69,7 @@ Draft 3 (2026-12-27), against `2293b4c`, settled by the master session under the
 | 16 | Nothing else moves: the frontmatter, Steps 0 and 2–6 | A9 against `2293b4c` | guard | none; Step 2 already takes words (T-0031). The `description` stays: it decides when the skill is loaded, and naming translations there would draw requests to translate an existing challenge, which this skill does not take |
 | 17 | The pinned sentences E1 and Z1 stay | `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform pnpm vitest run tests/unit/site/sentence-map.test.ts --reporter=verbose`: the four `wxl-create` cases are listed as passed, not skipped. The block runs only where the tree is taken for upstream (`:82`), so a green exit alone proves nothing | guard: 20 passed at `2293b4c`, the four among them | none (Step 2) |
 | 18 | K6 | `python3 scripts/verify-project.py` exits 0. It reads the frontmatter, not the steps | guard: PASS, 42 skills | none |
-| 19 | D23 and the ticket's Files | `git diff --name-only origin/main...HEAD` before the merge lists only the four files, this ticket, `review/` and the three spec files of revision 4.7 | guard | none |
+| 19 | D23 and the ticket's Files | `git diff --name-only origin/main...HEAD` before the merge lists only the four files, this ticket, `review/` and the three spec files of revisions 4.7 and 4.8 | guard | none |
 | 20 | T-0041 is closed, after the merge (`docs/agents/issue-tracker.md:80`) | in the landing record's commit, with this ticket's own `done`: `status: done`; the four `pending_*`/`revisit_when` fields removed; the three criteria ticked; a comment naming T-0089, its PR and squash commit, as T-0058 was closed in `e3f4cd6`. `grep -nE '^(status|pending_|revisit_when)|^- \[' <T-0041>` shows it | it is `pending`, 0 of 3 ticked | T-0041, landing record |
 | 21 | The opening and Overview no longer end at wxl-verify | A13; read | neither mentions translations | EN 6, 18; ZH 8, 20 |
 | 22 | V6 | "Stage 8" below | the old Step 1 prints numbered menus | none |
@@ -291,3 +291,11 @@ master 在 2026-12-27 把 T-0089 的事項列成表：D19（通過驗證後新�
 `claude -p` 回報 `Failed to authenticate: OAuth session expired and could not be refreshed`，V6 還沒有任何有效的執行。以下由 master session 轉述，不是使用者直接在這個 session 說的。
 
 master 列出 A（使用者在終端機執行 `claude`、用 `/login` 重新登入，之後照計畫跑三次）與 B（改用這個 session 的 subagent 在拋棄式 clone 執行，偏離驗證計畫），並問「第 8 階段選 A，由你重新登入嗎？」；使用者 2026-12-27 回答：「選 A，我來登入」。
+
+### 2026-12-27 — 登入完成，七項行為補進 spec
+
+以下由 master session 轉述，不是使用者直接在這個 session 說的。
+
+master 把七項已經實作、但 K2、K4 沒寫的行為列成表。前四項是使用者已確認過的：Step 8 的回覆不在選項就重問、檢查相對連結與圖片、結束碼 3 時詢問保留還是刪除、Step 1 的選單重問。後三項使用者先前沒看過：只因其他檔案失敗的翻譯不問刪除、重驗通過就算完成；修正最多試三次；閘門若是在別的 session 跑的，可以採信使用者的說法。master 特別指出最後一項是放寬：Step 8 的前提可以不靠執行結果成立。master 問：「前四項補進 spec，後三項（其他檔案失敗不問刪除、最多修三次、採信使用者說閘門已通過）你要保留並補進 spec，還是拿掉？」使用者回答：「登入好了，三項都保留並補進 spec」。
+
+七項都已寫進 K2、K4（第 4.8 版，獨立 commit）；skill 的文字沒有因此改動。前面記為「沒修」的 S16、T5、V3 到此結案。
