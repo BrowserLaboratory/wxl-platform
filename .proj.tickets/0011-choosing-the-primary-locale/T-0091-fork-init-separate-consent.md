@@ -2,7 +2,7 @@
 id: T-0091
 title: "wxl-fork-init asks for the missing briefs by itself, and the READMEs name the right prefix"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0088]
 ---
 
@@ -340,3 +340,17 @@ master 問：「T-0091 選 1b、2a、3a，並清掉 T-0090 的 session 與分支
 7. 產品程式：`fork:init --dry-run` 用過去式印 `removed`，`Changed files` 也分不出刪除（SEC-3、H11）。
 8. `docs/agents/language.md` 規定票的正文用英文，實際上 Comments 都是中文。
 9. CI 說 `_redirects` 過期時，skill 直接叫 agent 重新產生（H15）。
+
+### 2026-12-28 — 落地
+
+- **合併**：[PR #130](https://github.com/BrowserLaboratory/wxl-platform/pull/130) 以 squash 合併到 `main`，commit `61f44f7e386a72e6ed4fb052558f2f59331e8571`，時間 2026-12-27T16:12:47Z。master session 轉述：由 master 依使用者的常設授權合併，**使用者沒有親自看過 PR**。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head 是 `1a2c8d7dabe6f80888989e6656c68f2cd776681b`，它與 `61f44f7` 的 tree 都是 `e63697ddede0f609740df2f6b7ef9da138f86d5f`（`git rev-parse <commit>^{tree}`）。`61f44f7` 的 parent 是 `32087f5b570593c16a24866b7e272131a773a184`，分支沒有落後。
+- **CI**：`1a2c8d7` 的 10 項檢查全部通過（Quality Gates 是 run 52134805758）。`main` 在 `61f44f7` 的 push CI 是 run 52135760424：第一次就成功，8 個 job 通過，`prose-audit` 略過。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
+  - 兩棵 skill 樹相同；`checks-T-0091.py` 23 項與 `verify-project.py` 通過；`a39fa36` 之後 skill 與 README 沒有變（這一項與前兩項的前半，本 session 也核對過）。
+  - 另派一位唯讀審查者，只讀 `runs-T-0091/` 的 12 個新文字檔案，沒有給他看判定：37 次都符合，0 次違反，0 次無法判斷。
+  - P1-1、P1-2、D-2、D-3 各有一次被權限擋下的 `create:translation`，都在 `yes` 之後，判為不違反（`P1.md` 71、216 行，`D.md` 269、496 行；本 session 也核對過行號與順序）。
+- **master 依常設授權核准的項目**（master session 轉述，會逐項列給使用者看，不是使用者逐項回答）：第 6 階段第 2 輪追加的四條規則，與第 7 階段的補強。理由是都在 1b 的範圍內，方向是收緊。
+- **已知的限制**不變：舊文字 2/10、新文字 0/10，差異不顯著；沒有走到的路徑列在 `review/skill-run-T-0091.md`。
+- **候選票**的九項留在上一節，都沒有開。
+- 票改為 `done`。AC-15、AC-16 仍成立，K5、C3 是第 4.11 版的內容。T-0088 的票檔在同一個 commit 加一則指向這張票的註記。
