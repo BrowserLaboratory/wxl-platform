@@ -833,3 +833,168 @@ it('T3 (18b): index.md appears before it is written: its bytes stay', () => {
   expect(readTree(root, briefOf('en')).toString()).toBe('theirs\n')
   expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
 })
+
+// ─── Rows 19–21, 34: the primary brief must be good (T1, T14, D16) ──────────
+
+/** An opening fence and two keys, without the closing fence. */
+const OPEN = '---\ntitle: T\nlayout: challenge\n'
+
+refuses('T1 (19): P = zh-TW: reason 9: CRLF line ends', {
+  tree: { [briefOf('zh-TW')]: (OPEN + '---\n\n# T\n').replaceAll('\n', '\r\n') },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = zh-TW: reason 9: a byte order mark', {
+  tree: { [briefOf('zh-TW')]: `\ufeff${FM}\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = zh-TW: reason 9: an empty file', {
+  tree: { [briefOf('zh-TW')]: '' },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = zh-TW: reason 9: a closing fence right after the opening one', {
+  tree: { [briefOf('zh-TW')]: '---\n---\n\n# T\n' },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = zh-TW: reason 9: an empty frontmatter', {
+  tree: { [briefOf('zh-TW')]: '---\n\n---\n\n# T\n' },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: title must be a non-empty string\n',
+})
+
+refuses('T1 (19): P = zh-TW: reason 9: an extra key', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}number: 1\n---\n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/sample/challenge.yaml\n',
+})
+
+refuses('T1 (19): P = en: reason 9: CRLF line ends', {
+  P: 'en',
+  tree: { [briefOf('en')]: (OPEN + '---\n\n# T\n').replaceAll('\n', '\r\n') },
+  err: 'Error: platform/en/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = en: reason 9: a byte order mark', {
+  P: 'en',
+  tree: { [briefOf('en')]: `\ufeff${FM}\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = en: reason 9: an empty file', {
+  P: 'en',
+  tree: { [briefOf('en')]: '' },
+  err: 'Error: platform/en/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = en: reason 9: a closing fence right after the opening one', {
+  P: 'en',
+  tree: { [briefOf('en')]: '---\n---\n\n# T\n' },
+  err: 'Error: platform/en/challenge/sample/index.md: no YAML frontmatter found\n',
+})
+
+refuses('T1 (19): P = en: reason 9: an empty frontmatter', {
+  P: 'en',
+  tree: { [briefOf('en')]: '---\n\n---\n\n# T\n' },
+  err: 'Error: platform/en/challenge/sample/index.md: title must be a non-empty string\n',
+})
+
+refuses('T1 (19): P = en: reason 9: an extra key', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}number: 1\n---\n\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/sample/challenge.yaml\n',
+})
+
+refuses('T1 (20): P = zh-TW: reason 9: the closing fence: ----', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}----\n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = zh-TW: reason 9: the closing fence: a trailing space', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}--- \n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = zh-TW: reason 9: the closing fence: text joined to it', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}---x\n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = zh-TW: reason 9: the closing fence: CRLF after it', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}---\r\n\n# T\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = zh-TW: reason 9: the closing fence: ----, with a true fence further down', {
+  tree: { [briefOf('zh-TW')]: `${OPEN}----\n\n# T\n---\n` },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = en: reason 9: the closing fence: ----', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}----\n\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = en: reason 9: the closing fence: a trailing space', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}--- \n\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = en: reason 9: the closing fence: text joined to it', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}---x\n\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = en: reason 9: the closing fence: CRLF after it', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}---\r\n\n# T\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+refuses('T1 (20): P = en: reason 9: the closing fence: ----, with a true fence further down', {
+  P: 'en',
+  tree: { [briefOf('en')]: `${OPEN}----\n\n# T\n---\n` },
+  err: 'Error: platform/en/challenge/sample/index.md: the line that ends the frontmatter must be exactly ---\n',
+})
+
+lays('T5 (6l): a YAML document marker right after the opening fence is not the closing fence',
+  '---\n' + FM + '\n# T\n',
+  `---\n${FM}\n${EN_NOTE}\n\n# T\n`)
+
+it('D16 (21): a declaration without backend does not stop a good brief', () => {
+  const root = makeRoot('zh-TW', { 'platform/challenge/sample/challenge.yaml': 'number: 1\n' })
+  expect(attempt(root, argvFor('en'))).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+})
+
+refuses('D16 (21): a declaration without backend does not hide a bad brief', {
+  tree: {
+    'platform/challenge/sample/challenge.yaml': 'number: 1\n',
+    [briefOf('zh-TW')]: `${OPEN}number: 1\n---\n\n# T\n`,
+  },
+  err: 'Error: platform/zh-TW/challenge/sample/index.md carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/sample/challenge.yaml\n',
+})
+
+refuses('T14 (34): P = zh-TW: reason 9: the brief cannot be read', {
+  mode: [briefOf('zh-TW'), 0o000],
+  err: 'Error: Challenge "sample" has a primary-locale brief that could not be read (EACCES): platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T14 (34): P = zh-TW: reason 9: the folder of the brief can be listed and not looked into', {
+  mode: [folderOf('zh-TW'), 0o444],
+  err: 'Error: Challenge "sample" has a primary-locale brief that could not be read (EACCES): platform/zh-TW/challenge/sample/index.md\n',
+})
+
+refuses('T14 (34): P = en: reason 9: the brief cannot be read', {
+  P: 'en',
+  mode: [briefOf('en'), 0o000],
+  err: 'Error: Challenge "sample" has a primary-locale brief that could not be read (EACCES): platform/en/challenge/sample/index.md\n',
+})
+
+refuses('T14 (34): P = en: reason 9: the folder of the brief can be listed and not looked into', {
+  P: 'en',
+  mode: [folderOf('en'), 0o444],
+  err: 'Error: Challenge "sample" has a primary-locale brief that could not be read (EACCES): platform/en/challenge/sample/index.md\n',
+})

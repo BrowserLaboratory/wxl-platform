@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { checkBrief, type CheckResult } from './challenge-validate.ts'
 import { writeRedirects } from './generate-redirects.ts'
 import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
 import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
@@ -33,9 +34,15 @@ function readArgs(argv: string[]): Args {
 
 const LF = Buffer.from('\n')
 
-/** The skeleton: `source` with `note` as a paragraph of its own between the frontmatter and the body. */
-function skeletonOf(source: Buffer, note: string): Buffer {
-  const lineEnd = source.indexOf('\n', source.indexOf('\n---') + 1)
+/**
+ * The skeleton: `source` with `note` as a paragraph of its own between the frontmatter and the body.
+ * `undefined` when the line that ends the frontmatter is not exactly `---`.
+ */
+function skeletonOf(source: Buffer, note: string): Buffer | undefined {
+  // From byte 4, after the opening fence, where `challenge:validate`'s pattern starts too.
+  const fence = source.indexOf('\n---', 4) + 1
+  const lineEnd = source.indexOf('\n', fence)
+  if (source.toString('latin1', fence, lineEnd === -1 ? source.length : lineEnd) !== '---') return undefined
   const head = lineEnd === -1 ? Buffer.concat([source, LF]) : source.subarray(0, lineEnd + 1)
   const rest = lineEnd === -1 ? Buffer.alloc(0) : source.subarray(lineEnd + 1)
   // Without a blank line the body's first line would join the quoted paragraph.
@@ -43,12 +50,20 @@ function skeletonOf(source: Buffer, note: string): Buffer {
   return Buffer.concat([head, Buffer.from(`\n${note}\n${gap}`), rest])
 }
 
-/** Whether a regular file is at `path`. */
-function isFile(path: string): boolean {
+/** The code of a file system error. */
+function codeOf(e: unknown): string | undefined {
+  return (e as NodeJS.ErrnoException).code
+}
+
+/**
+ * Whether no regular file is at `path`. An error that leaves that open, such as a missing permission,
+ * is not "no file": whoever reads the file meets it and says so.
+ */
+function isMissing(path: string): boolean {
   try {
-    return lstatSync(path, { throwIfNoEntry: false })?.isFile() === true
-  } catch {
-    return false // below a file
+    return lstatSync(path, { throwIfNoEntry: false })?.isFile() !== true
+  } catch (e) {
+    return codeOf(e) === 'ENOTDIR' // the path runs through a file
   }
 }
 
@@ -94,17 +109,26 @@ export function run(argv: string[], deps: RunDeps): number {
   if (locale === primary) return refuse(`${locale} is this range's primary locale; its brief is not a translation.`)
 
   const declarationRel = `platform/challenge/${slug}/challenge.yaml`
-  if (!isFile(join(root, declarationRel))) return refuse(`Challenge "${slug}" not found: ${declarationRel}`)
+  if (isMissing(join(root, declarationRel))) return refuse(`Challenge "${slug}" not found: ${declarationRel}`)
 
   const briefRel = `platform/${primary}/challenge/${slug}/index.md`
-  if (!isFile(join(root, briefRel))) return refuse(`Challenge "${slug}" has no primary-locale brief: ${briefRel}`)
+  if (isMissing(join(root, briefRel))) return refuse(`Challenge "${slug}" has no primary-locale brief: ${briefRel}`)
 
   const folderRel = `platform/${locale}/challenge/${slug}`
   const taken = `Translation already exists: ${folderRel}`
   if (lstatSync(join(root, folderRel), { throwIfNoEntry: false }) !== undefined) return refuse(taken)
 
-  const source = readFileSync(join(root, briefRel))
+  let source: Buffer
+  let check: CheckResult
+  try {
+    source = readFileSync(join(root, briefRel))
+    check = checkBrief(join(root, briefRel), primary, slug)
+  } catch (e) {
+    return refuse(`Challenge "${slug}" has a primary-locale brief that could not be read (${codeOf(e)}): ${briefRel}`)
+  }
+  if (!check.passed) return refuse(check.message)
   const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
+  if (skeleton === undefined) return refuse(`${briefRel}: the line that ends the frontmatter must be exactly ---`)
 
   const folder = join(root, folderRel)
   mkdir(dirname(folder), { recursive: true })
@@ -112,7 +136,7 @@ export function run(argv: string[], deps: RunDeps): number {
     mkdir(folder)
     writeFile(join(folder, 'index.md'), skeleton, { flag: 'wx' })
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return refuse(taken)
+    if (codeOf(e) === 'EEXIST') return refuse(taken)
     throw e
   }
   out(

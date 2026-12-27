@@ -121,7 +121,8 @@ function declarationFailureMessage(reason: DeclarationReason, slug: string, path
 
 // ─── Brief checks (D74, VM6-VM9, VM14, VM15) ───────────────────────────────────────────────────
 
-function checkBrief(briefPath: string, locale: string, slug: string): CheckResult {
+/** One brief's check, by its file; `create:translation` asks the same of the brief it copies. */
+export function checkBrief(briefPath: string, locale: string, slug: string): CheckResult {
   const label = `brief (${locale})`
   const rel = `platform/${locale}/challenge/${slug}/index.md`
   const parsed = parseMd(readFileSync(briefPath, 'utf-8'))
