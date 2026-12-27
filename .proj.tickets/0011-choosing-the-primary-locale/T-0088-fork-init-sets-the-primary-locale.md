@@ -2,7 +2,7 @@
 id: T-0088
 title: "pnpm fork:init sets the primary locale and needs only its home page"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0084, T-0087]
 ---
 
@@ -593,3 +593,22 @@ master 問：「七項決策照 spec、五個問題照建議，並執行 `uv cac
 
 - **本機**，`09967b8`，`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`，分成兩個同時執行的指令：`tests/pre-commit-sh.test.ts` 262 通過；其餘 155 個檔案 7,660 通過，都是 0 失敗、0 跳過。`create-wxl` 47 個檔案：1,457 通過、2 跳過。報告是 session scratchpad 裡 `suites/` 的 `root-hook-09967b8.json`（19:47:04）、`root-rest-09967b8.json`（19:43:07）、`create-wxl-09967b8.json`（19:45:18），沒有 commit。
 - `.vitepress/wasm/` 從主 checkout 複製，比 `chall-wasm/` 最後一次變更新，沒有重新建置。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #125](https://github.com/BrowserLaboratory/wxl-platform/pull/125) 以 squash 合併到 `main`，commit `7b8b1222213160d65af5f227964becf61710417a`，時間 2026-12-27T12:00:45Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head 是 `a95ce3c686b3bcd14cd3f90de8b9f3a5507cf09e`，它的 tree 與 `git rev-parse 7b8b122^{tree}` 相同：`ea4bb18e4e350fb70f4b63283aaf6b95561dd76b`。分支沒有落後，`7b8b122` 的 parent 就是切出點 `a6307b5500dbbe5e7c80f3855087e914f03f91de`。
+- **合併時的 CI**：`a95ce3c` 的 10 項檢查全部通過（Quality Gates 是 run 52104573107，第一次就過）。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：
+  - 讀過 `scripts/fork-init.ts` 的全部程式改動、兩份 wxl-fork-init skill 的 diff、`README.md` 與 `GLOSSARY.md` 的改動。
+  - 在自己的副本（head `09967b8`）跑 `tests/unit/scripts/fork-init.test.ts`，2,094 個通過；create-wxl 的 `upstream-config`、`engine-apply`、`publish`、`bin` 四個檔，186 個通過。
+  - 六個自寫的 mutation 都讓測試轉紅：沒有 key 時視為預設而不寫、帶旗標時壞掉的記錄值也擋、翻譯首頁不存在時報錯、舊版面不擋、新增的 key 不放在自己的一行、`_redirects` 用預設語系產生。
+  - 確認 `09967b8..a95ce3c` 只改這份票檔（16 行）、兩棵 skill 樹逐位元組相同、繁中 spec 的 `synced_from_sha` 與英文版相符、`773e214` 之後 `scripts`、`tests`、`create-wxl` 沒有變、`2ee1ecc` 之後 skill 沒有變（這幾項本 session 也用 git 核對過）。
+  - 沒有重跑兩套完整測試，沒有讀第 8 階段的原始紀錄，沒有對讀 `README.en.md`。
+- **master 依常設授權定案的三項**（master session 轉述，會列給使用者看，不是使用者逐項回答）：
+  1. **`/tdd` 的做法接受為偏離，照實記錄。** 案例與程式事先一起擬好，再逐一加入。接受的理由：最終的測試檔放回舊引擎有 181 個是紅的、計畫的 mutation 全部轉紅、master 的六個也是。（文件的 MC6～MC8 照計畫不會被抓到，不在這句之內。）
+  2. **dry-run 對照用新的 helper**，沒有擴充 `runRealAndDry`，接受。
+  3. **Q3 的字串** `A7: <path> could not be read (<code>)`。
+- **第 6 階段的審查原文**：合併時只有 `review/code-review-T-0088.md` 的摘錄與處置。這次補上四輪共八份原文，檔名是 `review/code-review-T-0088-<a|b|c|whole>-<standards|spec>.md`，由程式從本 session 的對話紀錄逐字取出；形式上的三處更動寫在每一份的檔頭。
+- **已知但沒修**的八項、**候選票**與**沒有驗證**的項目留在上面，都沒有開票。沒有驗證的再補一項：沒有實際讓 agent 照新的 wxl-fork-init 跑過一遍，只有閱讀與文字檢查。
+- 票改為 `done`。AC-4、AC-7～AC-10、AC-15、AC-16、AC-17 在本票收尾，依據見「Closing the criteria」。
