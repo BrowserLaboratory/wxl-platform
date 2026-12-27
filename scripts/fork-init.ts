@@ -888,7 +888,9 @@ function sensitiveRenames(lower: string, upper: string): ReadonlyArray<{ key: st
 // ─── A6-A8 (site name, range address): anchor mode only — never reached in rebrand mode,
 // since --rebrand rejects --host/--origin/--site-name (T50) ───────────────────────────────────
 
-const PLATFORM_HOME_RELS = ['platform/en/index.md', 'platform/zh-TW/index.md'] as const
+const homeRel = (locale: Locale) => `platform/${locale}/index.md`
+/** The home page of the layout before the locale folders (0010). */
+const LEGACY_HOME_REL = 'platform/index.md'
 const SHORT_LINK_REL = '.vitepress/challenge/shortLink.ts'
 /** The upstream range address, SITE_ORIGIN (traceability.md, T81): replacing a value that is not this one
  *  warns; a run that starts from this one never does. */
@@ -1157,6 +1159,13 @@ function readRangeJson(path: string): RangeJson | null {
     throw new RangeJsonError('must be a JSON object')
   }
   return { raw: bytes.toString('latin1'), value: value as Record<string, unknown> }
+}
+
+/** The primary locale the file records; the default when it has no such key. */
+function recordedPrimaryLocale({ value }: RangeJson): Locale {
+  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE
+  if (!isListed(value.primaryLocale)) throw new RangeJsonError(`"primaryLocale" must be one of: ${LOCALES.join(', ')}`)
+  return value.primaryLocale
 }
 
 /** The file's new bytes (latin1) with its top-level `primaryLocale` set to `locale`, parsed and compared
@@ -1568,11 +1577,15 @@ export function runForkInit(
         }
       }
 
-      // ── A10 (`range.json`, spec 0011 D6-D7), whenever --primary-locale is given. ──
+      // ── A10 (`range.json`, spec 0011 D6-D7, D9): edited when --primary-locale is given; only read, for
+      //   the primary locale it records, when --site-name is given without it. ──
       let rangeWrite: { next: string; raw: string | null } | null = null
-      if (args.primaryLocale !== undefined) {
+      let primary = args.primaryLocale ?? DEFAULT_PRIMARY_LOCALE
+      if (args.primaryLocale !== undefined || args.siteName !== undefined) {
         const record = readRangeJson(abs(RANGE_JSON_REL))
-        if (record === null) {
+        if (args.primaryLocale === undefined) {
+          if (record !== null) primary = recordedPrimaryLocale(record)
+        } else if (record === null) {
           rangeWrite = { next: `{\n  "primaryLocale": ${JSON.stringify(args.primaryLocale)}\n}\n`, raw: null }
           warnings.push(
             `${RANGE_JSON_REL} is new: commit it, or the pre-commit hook and the published site keep the ` +
@@ -1588,10 +1601,27 @@ export function runForkInit(
       //   there is no separate utf8 read to keep in step with. ──
       const homeWrites: Array<{ file: string; next: string; raw: string }> = []
       if (args.siteName !== undefined) {
+        // D25: said by name, or a range on the old layout with one locale's page would be renamed by half.
+        if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined) {
+          return treeError(
+            `A7: ${LEGACY_HOME_REL} is outside the locale folders; move the range to the locale folders first ` +
+              `(README.en.md, "Moving to the locale folders")`,
+          )
+        }
         const newNameLiteral = utf8AsLatin1(JSON.stringify(args.siteName))
-        for (const file of PLATFORM_HOME_RELS) {
-          const raw = existsSync(abs(file)) ? readFileSync(abs(file)).toString('latin1') : null
-          if (raw === null) return treeError(`A7: ${file} is missing`)
+        for (const locale of LOCALES) {
+          const file = homeRel(locale)
+          let raw: string | null = null
+          try {
+            // `stat`, not `existsSync`, which calls a page it may not look at "missing" (D9).
+            if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined) raw = readFileSync(abs(file)).toString('latin1')
+          } catch (err) {
+            return treeError(`A7: ${file} could not be read (${(err as NodeJS.ErrnoException).code ?? 'unknown'})`)
+          }
+          if (raw === null) {
+            if (locale !== primary) continue // a translation's: there is nothing to rename
+            return treeError(`A7: ${file} is missing`)
+          }
           const lines = raw.split('\n')
           const candidates = findA7Candidates(lines)
           if (candidates.length !== 1) {
@@ -1683,7 +1713,7 @@ export function runForkInit(
       }
 
       // ── write phase: the config (a subdirectory file) first, then the manifest (root) whose
-      //   write was deferred above, then both home pages and the short-link module (also
+      //   write was deferred above, then the home pages and the short-link module (also
       //   subdirectory files), then the doc anchors (root) — so a root-directory write failure can
       //   still be observed, in a test, to leave an already-written subdirectory file in place
       //   (traceability.md, T55: "files already written stay"). ──

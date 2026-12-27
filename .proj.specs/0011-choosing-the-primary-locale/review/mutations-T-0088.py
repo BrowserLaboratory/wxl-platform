@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 JOBS = 4
 ENGINE, GENERATOR = 'scripts/fork-init.ts', 'scripts/generate-redirects.ts'
 TEST = 'tests/unit/scripts/fork-init.test.ts'
-ONLY = r'F\d+: |L1\d: |H\d+: |order: |0004 T3|0011|rejects --rebrand with|T41 \(site|A7: '
+ONLY = r'F\d+: |L1\d: |H\d+: |order: |0004 T3|0011|D6, D9|H2, H4|0010 U1|rejects --rebrand with|T41 \(site|A7: '
 LISTED = '  return (LOCALES as readonly unknown[]).includes(value)\n'
 VALIDATE = "    if (primaryLocale !== undefined && !isListed(primaryLocale)) {\n"
 SITE = "    const siteNameRaw = values['site-name']\n"
@@ -33,7 +33,7 @@ FOUND = "    if (JSON.parse(raw.slice(found.start, found.end)) === locale) retur
 OWN = "${ownLine === null ? ' ' : ownLine[0]}"
 READ = '  const stat = lstatSync(path, { throwIfNoEntry: false })\n  if (stat === undefined) return null\n  if (!stat.isFile())'
 PARSE = "    value = JSON.parse(bytes.toString('utf8'))\n"
-NEWFILE = '        if (record === null) {\n'
+NEWFILE = '        const record = readRangeJson(abs(RANGE_JSON_REL))\n'
 WARN = '          warnings.push(\n            `${RANGE_JSON_REL} is new:'
 TEXT = '          redirectsNext = utf8AsLatin1(redirectsFor!(root, args.primaryLocale))\n'
 REFUSED = '          return treeError(`A11: ${REDIRECTS_REL}: ${(err as Error).message}`)\n'
@@ -70,6 +70,22 @@ def moved(start, end, before):
     return change
 
 
+SKIP = '          if (raw === null) {\n'
+CONTINUE = "            if (locale !== primary) continue // a translation's: there is nothing to rename\n"
+NEEDED = CONTINUE + '            return treeError(`A7: ${file} is missing`)\n'
+PRIMARY = '      let primary = args.primaryLocale ?? DEFAULT_PRIMARY_LOCALE\n'
+BEATS = """      if (args.primaryLocale !== undefined && args.siteName !== undefined) {
+        const old = readRangeJson(abs(RANGE_JSON_REL))
+        if (old !== null && isListed(old.value.primaryLocale)) primary = old.value.primaryLocale
+      }
+"""
+ONLY_READ = """      if (args.primaryLocale !== undefined || args.siteName !== undefined) {
+        const record = readRangeJson(abs(RANGE_JSON_REL))
+"""
+OLD = '        if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined) {\n'
+# Tests of create-wxl's own suite, which runs this engine.
+PUBLISH = ['publish', '-t', 'an importable fork-init']
+CREATE = ['engine-apply', '-t', 'W17']
 ALWAYS_WRITTEN = [(SAME, '    if (next === prev && rel !== RANGE_JSON_REL && rel !== REDIRECTS_REL) return\n')]
 
 # id -> (what, engine edits or a function, [names that must be red], options)
@@ -108,11 +124,11 @@ M = {
     'MA30': ('a failing write not turned into the tree error', [('      throw new AnchorWriteError(rel, err as Error)\n', '      if (rel === RANGE_JSON_REL || rel === REDIRECTS_REL) throw err\n      throw new AnchorWriteError(rel, err as Error)\n')], ['F15: writing range.json fails', 'F15: writing platform/public/_redirects fails']),
     'MA31': ('a missing redirectsFor skipped', [(GUARD, ''), ('          redirectsNext = utf8AsLatin1(redirectsFor!(', '          if (redirectsFor !== undefined) redirectsNext = utf8AsLatin1(redirectsFor(')], ['L12: a primary locale without']),
     'MA32': ('redirectsFor called in every run', [('  const changedFiles: string[] = []\n  const warnings', "  redirectsFor?.(root, 'zh-TW')\n  const changedFiles: string[] = []\n  const warnings")], ['F11: without the flag, anchor mode', 'F11: without the flag, rebrand mode']),
-    'MA33': ('the generator imported statically', [(IMPORT, IMPORT + "import { redirectsFor as generatedFor } from './generate-redirects.ts'\n"), (LOAD, '      redirectsFor = generatedFor\n')], ['F16: not loaded without the flag', 'writes source.json, an importable'], {'publish': True}),
+    'MA33': ('the generator imported statically', [(IMPORT, IMPORT + "import { redirectsFor as generatedFor } from './generate-redirects.ts'\n"), (LOAD, '      redirectsFor = generatedFor\n')], ['F16: not loaded without the flag', 'writes source.json, an importable'], {'create': PUBLISH}),
     'MA34': ('the failing import not caught', [("      console.error(`✗ scripts/generate-redirects.ts could not be loaded: ${(err as Error).message}`)\n      process.exit(1)\n", '      throw err\n')], ['F16: the generator cannot be loaded']),
-    'MA35': ('the locale list imported from the site', [(LIST, "import { LOCALES } from '../.vitepress/locales.ts'\nexport { LOCALES }\n")], ['writes source.json, an importable'], {'publish': True}),
+    'MA35': ('the locale list imported from the site', [(LIST, "import { LOCALES } from '../.vitepress/locales.ts'\nexport { LOCALES }\n")], ['writes source.json, an importable'], {'create': PUBLISH}),
     'MA36': ("D24's refusal removed from the generator", [('  checkSourceLayout(join(root, \'platform\'), primary)\n  refuseLinkedTarget(root)\n  return generateFor(', '  checkSourceLayout(join(root, \'platform\'), primary)\n  return generateFor(')], ['L13: _redirects is a link', 'L13: platform/public is a link'], {'file': GENERATOR}),
-    'MA37': ('the warning whenever the flag is given', [(NEWFILE, "        warnings.push(`${RANGE_JSON_REL} is new`)\n" + NEWFILE)], ['F7: tabs', 'F8: the old value', 'F9: already equal: plain']),
+    'MA37': ('the warning whenever the flag is given', [(NEWFILE, "        if (args.primaryLocale !== undefined) warnings.push(`${RANGE_JSON_REL} is new`)\n" + NEWFILE)], ['F7: tabs', 'F8: the old value', 'F9: already equal: plain']),
     'MA37b': ('the warning whenever the file is edited', [(EDITED, EDITED + "\n          if (rangeWrite.next !== record.raw) warnings.push(`${RANGE_JSON_REL} changed`)")], ['F7: tabs', 'F8: the old value']),
     'MA38': ('the two files left out under cloudflare-pages', [(LAST, "    if (args.host !== 'cloudflare-pages') writePrimaryLocale()\n\n")], ['F15: writing range.json fails, cloudflare-pages']),
     'MA39': ('the home pages rewritten without --site-name', [(LAST, LAST + "    if (args.primaryLocale !== undefined) writeFileSync(abs('platform/en/index.md'), readFileSync(abs('platform/en/index.md'), 'utf8').replace('\"WXL\"', '\"me\"'))\n")], ['0004 T3']),
@@ -127,6 +143,32 @@ M = {
     'MA48': ('A10 before the deploy template', [(TEMPLATE, EARLY_A10 + TEMPLATE)], ['order: the deploy template before A10']),
     'MA49': ('A10 before A1', [(A1, '  try {\n  ' + EARLY_A10 + '  } catch (err) {\n    return treeError((err as Error).message)\n  }\n' + A1)], ['order: A1 before A10']),
     'MA50': ('the stack running out not caught', [("  } catch {\n    // no JSON, or nested so deep", "  } catch (err) {\n    if (err instanceof RangeError) throw err\n    // no JSON, or nested so deep")], ['F10: nested too deep']),
+    # ── block B
+    'MB1': ('only the primary page renamed', [(SKIP, SKIP.replace('raw === null', 'raw === null || locale !== primary')), (NEEDED, "            if (raw === null && locale === primary) return treeError(`A7: ${file} is missing`)\n            continue\n")], ['H1: both home pages, no range.json']),
+    'MB1b': ("only the English page renamed (T-0087's MW32 on today's engine)", [('        for (const locale of LOCALES) {\n          const file = homeRel(locale)\n', "        for (const locale of ['en'] as const) {\n          const file = homeRel(locale)\n")], ['H1: both home pages, no range.json', 'W17: --primary-locale en with a site name'], {'create': CREATE}),
+    'MB2': ('the record beats the flag', [(PRIMARY, PRIMARY + BEATS)], ['H4: en by flag against the record', "H4: by flag against the record, the old primary's page", 'D6, D9: both flags: the record says zh-TW, whose page is gone']),
+    'MB3': ('the record not read for the primary locale', [('        if (record !== null) primary = recordedPrimaryLocale(record)\n', '')], ['H2 (0010 U145)', 'H2: by record', 'H4: en by record']),
+    'MB4': ('a skipped page named in a warning', [(CONTINUE, CONTINUE.replace('continue //', '{ warnings.push(`${file} is missing`); continue } //'))], ['H2: by record', 'H3: by record']),
+    'MB5': ("a missing translation's page created", [(CONTINUE, CONTINUE.replace('continue //', '{ homeWrites.push({ file, next: "---\\n---\\n", raw: "" }); continue } //'))], ['H2: by record', 'H3: by record']),
+    'MB6': ("an unusable translation's page skipped", [("          if (candidates.length !== 1) {\n            return treeError(`A7:", "          if (candidates.length !== 1 && locale !== primary) continue\n          if (candidates.length !== 1) {\n            return treeError(`A7:")], ["H5: a translation's page is broken"]),
+    'MB7': ("the old layout only when the primary page is missing", [(OLD, OLD.replace('!== undefined) {', "!== undefined && !existsSync(abs(`platform/${primary}/index.md`))) {"))], ['H6: with both locale pages']),
+    'MB8': ('the old layout refused in every run', [("      // ── A7 (home-page hero name), whenever", "      if (existsSync(abs('platform/index.md'))) return treeError('A7: platform/index.md is outside')\n      // ── A7 (home-page hero name), whenever")], ['H8: neither flag: the old layout']),
+    'MB9': ('an unusable record taken as the default', [(ONLY_READ, ONLY_READ.replace('readRangeJson(abs(RANGE_JSON_REL))', "(() => { try { return readRangeJson(abs(RANGE_JSON_REL)) } catch { return null } })()"))], ['H7: not JSON', 'H7: a folder']),
+    'MB10': ('an unlisted recorded value taken as the default', [("  if (!isListed(value.primaryLocale)) throw new RangeJsonError(", "  if (!isListed(value.primaryLocale)) return DEFAULT_PRIMARY_LOCALE\n  if (value === null) throw new RangeJsonError(")], ['H7: a recorded number', 'H7: recorded: fr']),
+    'MB11': ('range.json read in every run', [(ONLY_READ, ONLY_READ.replace('if (args.primaryLocale !== undefined || args.siteName !== undefined) {', '{'))], ['H8: neither flag: range.json']),
+    'MB12': ('A11 before A7', moved('      // ── A11 (`_redirects`', "      // The config's final content: read byte-preserving", '      // ── A7 (home-page hero name), whenever'), ['H4: en by flag, not A11', 'order: the old layout before A11']),
+    'MB13': ('existsSync for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (existsSync(abs(file)))')], ["H5: a home page's folder may not be searched: zh-TW", "H5: a home page's folder may not be searched: en"]),
+    'MB14': ('existsSync for platform/index.md', [('if (lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined)', 'if (existsSync(abs(LEGACY_HOME_REL)))')], ['H6: a dangling link']),
+    'MB15': ("A10's fourth case whenever --site-name is given", [('          ' + EDITED, '          if (args.siteName !== undefined) recordedPrimaryLocale(record)\n          ' + EDITED)], ['D6, D9: both flags: an unlisted record is repaired']),
+    'MB16': ('A10 before A6', moved('      // ── A10 (`range.json`, spec 0011 D6-D7, D9)', '      // ── A7 (home-page hero name), whenever', '      // ── A6 (site title), whenever'), ['order: A6 before A10']),
+    'MB17': ('the old layout after "is missing"', lambda t: (lambda part: t.replace(part, '').replace("      // ── A8 (range address): --origin, or derived", '      if (args.siteName !== undefined) {\n' + part + "      }\n      // ── A8 (range address): --origin, or derived"))(block(t, '        // D25: said by name', '        const newNameLiteral')), ['order: the old layout before a missing home page', 'H6: alone']),
+    'MB18': ('the old layout after A8', lambda t: (lambda part: t.replace(part, '').replace("      // ── A11 (`_redirects`", '      if (args.siteName !== undefined) {\n' + part + "      }\n      // ── A11 (`_redirects`"))(block(t, '        // D25: said by name', '        const newNameLiteral')), ['order: the old layout before A8']),
+    'MB19': ('with the flag, A7 before A10', [("      let rangeWrite: { next", "      if (args.primaryLocale !== undefined && args.siteName !== undefined && !existsSync(abs(`platform/${args.primaryLocale}/index.md`))) {\n        return treeError(`A7: platform/${args.primaryLocale}/index.md is missing`)\n      }\n      let rangeWrite: { next")], ['order: A10 before a missing home page, with the flag']),
+    'MB20': ('no D25 in a dry run', [(OLD, OLD.replace('if (lstat', 'if (!args.dryRun && lstat'))], ['H6: alone']),
+    'MB20b': ('no A10 in a dry run', [(ONLY_READ, ONLY_READ.replace('args.siteName !== undefined', '(args.siteName !== undefined && !args.dryRun)'))], ['H7: not JSON', 'H2: by record']),
+    'MB20c': ('both home pages required in a dry run', [(CONTINUE, CONTINUE.replace(') continue', ' && !args.dryRun) continue'))], ['H2: by record', 'H3: by record']),
+    'MB21': ('lstat for the home pages', [('if (statSync(abs(file), { throwIfNoEntry: false }) !== undefined)', 'if (lstatSync(abs(file), { throwIfNoEntry: false }) !== undefined)')], ['H2, H4: a dangling link']),
+    'MB22': ('the record read with a regular expression', [("  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE\n", "  const first = /\"primaryLocale\"\\s*:\\s*(\"[^\"]*\")/.exec(raw)\n  if (first !== null) value = { primaryLocale: JSON.parse(first[1]) }\n  if (!Object.hasOwn(value, 'primaryLocale')) return DEFAULT_PRIMARY_LOCALE\n"), ('function recordedPrimaryLocale({ value }: RangeJson)', 'function recordedPrimaryLocale({ raw, value }: RangeJson)')], ['H3: a nested primaryLocale', 'H3: of a repeated key']),
 }
 
 
@@ -139,10 +181,10 @@ def apply(change, text):
     return text
 
 
-def run_tests(copy, publish):
+def run_tests(copy, create=None):
     out = os.path.join(copy, 'report.json')
-    if publish:
-        where, command = os.path.join(copy, 'create-wxl'), ['publish', '-t', 'an importable fork-init']
+    if create:
+        where, command = os.path.join(copy, 'create-wxl'), create
     else:
         where, command = copy, [TEST, '-t', ONLY]
     if os.path.exists(out):
@@ -187,9 +229,9 @@ def main():
             after = apply(change, before)
             assert after != before, name
             open(path, 'w', encoding='utf8').write(after)
-            red, passed = run_tests(copy, False)
-            if options.get('publish') and red is not None:
-                more, _ = run_tests(copy, True)
+            red, passed = run_tests(copy)
+            if options.get('create') and red is not None:
+                more, _ = run_tests(copy, options['create'])
                 red += more if more is not None else []
             open(path, 'w', encoding='utf8').write(before)
         finally:
@@ -202,7 +244,7 @@ def main():
 
     try:
         copy = copies.get()
-        red, passed = run_tests(copy, False)
+        red, passed = run_tests(copy)
         copies.put(copy)
         print(f'unchanged: {red if red is None else len(red)} red, {passed} green', flush=True)
         if red is None or red:
