@@ -85,7 +85,10 @@ export const PROJECT_ROOT = resolve(__dirname, '..')
  *  import only `node:*` and `yaml` statically (D8). A test compares the copies. */
 export const LOCALES = ['en', 'zh-TW'] as const
 
-type Locale = (typeof LOCALES)[number]
+export type Locale = (typeof LOCALES)[number]
+
+/** The redirects generator's `redirectsFor`: the text of `_redirects` for a primary locale. */
+type RedirectsFor = (root: string, primary: Locale) => string
 
 function isListed(value: unknown): value is Locale {
   return (LOCALES as readonly unknown[]).includes(value)
@@ -114,7 +117,7 @@ export interface ForkInitArgs {
   name?: string
   description?: string
   /** present => --primary-locale <code>, on the locale list; `range.json` gets it (A10) and
-   *  `_redirects` follows it (A11). undefined => neither file is touched */
+   *  `_redirects` follows it (A11). undefined => `range.json` is never written */
   primaryLocale?: Locale
   /** present => rebrand (B) mode */
   rebrand?: string
@@ -374,7 +377,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     const rebrandRaw = values.rebrand
 
     // T50 (before T17/T16/T35, traceability.md "Argument check order"): --rebrand together with
-    // any of --host, --origin, --site-name is an argument error naming --rebrand and every one of
+    // any of --host, --origin, --site-name, --primary-locale is an argument error naming --rebrand and every one of
     // those flags given — checked by presence alone, ahead of every value check (including
     // --rebrand's own syntax and --host's own value), so an invalid value on either side still
     // surfaces this message.
@@ -454,7 +457,8 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     const originRaw = values.origin
     const origin = originRaw !== undefined ? validateOriginValue(originRaw, host) : undefined
 
-    // --site-name (T40, then T41): validated last, after --origin, per the argument check order.
+    // --site-name (T40, then T41): validated after --origin and before --primary-locale, per the
+    // argument check order.
     const siteNameRaw = values['site-name']
     const siteName = siteNameRaw !== undefined ? validateSiteNameValue(siteNameRaw) : undefined
 
@@ -525,7 +529,9 @@ export const UPSTREAM_SLUG = 'BrowserLaboratory/wxl-platform'
 
 /**
  * A tree error (traceability.md: `exitCode` 1, nothing written) as a returned result, not a
- * throw — only `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors. The manifest
+ * throw. `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors; `runForkInit` throws
+ * when its caller gives a primary locale and no `redirectsFor`, a defect in the caller and never a
+ * state of the tree (spec 0011 L12), and for a failed read it does not check itself (T2). The manifest
  * check (A1) below and, in anchor mode, a write failure partway through (T55) both return one of
  * these. Every exitCode 1 `ForkInitResult` — every value this function returns — carries empty
  * changedFiles/sensitiveKeys/residualFiles/residualHits/warnings arrays: nothing is collected
@@ -558,7 +564,7 @@ function asPlainObject(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 
-/** T4/T11: the manifest's line ending, decided by its FIRST line break only (a file with no line
+/** T4/T11: a JSON file's line ending (the manifest's; `range.json`'s, A10), decided by its FIRST line break only (a file with no line
  *  break at all has no first line ending, so it is treated as LF). */
 function firstLineEnding(raw: string): '\r\n' | '\n' {
   const nl = raw.indexOf('\n')
@@ -1222,7 +1228,7 @@ function withPrimaryLocale(raw: string, locale: Locale): string {
 
 export function runForkInit(
   args: ForkInitArgs,
-  opts: { projectRoot: string; redirectsFor?: (root: string, primary: Locale) => string },
+  opts: { projectRoot: string; redirectsFor?: RedirectsFor },
 ): ForkInitResult {
   const root = opts.projectRoot
   const { redirectsFor } = opts
@@ -1240,9 +1246,9 @@ export function runForkInit(
 
   // Rebrand mode writes in place and fails as today; anchor mode writes through
   // `<file>.fork-init-tmp` + rename (T55), so a write failure partway through is a tree error
-  // (caught by the caller below), never a half-written file. `encoding` defaults to `utf8` (the
-  // manifest and the config are both always-valid-UTF-8 sources); doc-anchor files pass `latin1`
-  // so an invalid UTF-8 byte outside any anchor form round-trips unchanged (T1).
+  // (caught by the caller below), never a half-written file. `prev` is `null` for a file that
+  // does not exist yet. `encoding` defaults to `utf8` (the manifest, serialised as a whole); every other
+  // anchor passes `latin1`, so an invalid UTF-8 byte outside the anchor round-trips unchanged (T1).
   const applyEdit = (rel: string, next: string, prev: string | null, encoding: BufferEncoding = 'utf8') => {
     if (next === prev) return
     changedFiles.push(rel)
@@ -1497,8 +1503,9 @@ export function runForkInit(
     } else {
       // ── A mode: only the identity anchors (A1–A9, traceability.md) and the workflow — the doc
       //   anchors (A2–A5), the config's A9 line, A6 (site title) and A7 (home-page hero name) when
-      //   --site-name is given, and A8 (range address) when --origin is given or derived. No
-      //   tree walk — every file outside A1–A9 and the workflow is byte-identical (T3).
+      //   --site-name is given, A8 (range address) when --origin is given or derived, and, only with
+      //   --primary-locale, A10 (`range.json`) and A11 (`_redirects`, spec 0011). No tree walk —
+      //   every other file is byte-identical (T3).
       //
       //   Every CHECKED read/content computation below happens before anything is written —
       //   including the manifest, whose own write was deferred above, and the deploy workflow's
@@ -1830,10 +1837,11 @@ export function runForkInit(
       )
     }
   } catch (err) {
-    // A10's refusals come before the first write. In anchor mode, a write failure partway is a tree error asking the teacher to run the same
+    // A10's refusals: found before the first write.
+    if (err instanceof RangeJsonError) return treeError(err.message)
+    // In anchor mode, a write failure partway is a tree error asking the teacher to run the same
     // command again (T6 then converges); in rebrand mode a write failure still propagates
     // unwrapped, as today.
-    if (err instanceof RangeJsonError) return treeError(err.message)
     if (err instanceof AnchorWriteError) {
       return treeError(`${err.message}; run the same command again`)
     }
@@ -1926,8 +1934,8 @@ async function main() {
   }
 
   // Loaded only when it is needed (spec 0011, D11), so this file's static imports do not grow. create-wxl,
-  // which ships this file without the others, never runs `main` and never passes the flag.
-  let redirectsFor: ((root: string, primary: Locale) => string) | undefined
+  // in whose `dist/` the generator does not stand at this path, never runs `main` and never passes the flag.
+  let redirectsFor: RedirectsFor | undefined
   if (args.primaryLocale !== undefined) {
     try {
       ;({ redirectsFor } = await import('./generate-redirects.ts'))
@@ -1962,5 +1970,8 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
-  void main()
+  main().catch((err: unknown) => {
+    console.error(err)
+    process.exit(1)
+  })
 }
