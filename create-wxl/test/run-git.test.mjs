@@ -11,7 +11,7 @@ import { makeIo } from './helpers/io.mjs'
 import { makeFetchArchive } from './helpers/archive.mjs'
 import { GIT_FIXTURE, GIT_FIXTURE_WITH_LIB, PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
-import { makeGitHomeWithHook, makeGitHomeWithExcludes, makeEmptyGitHome } from './helpers/git-home.mjs'
+import { makeGitHomeWithHook, makeGitHomeWithExcludes, makeEmptyGitHome, makeQuietGitHome } from './helpers/git-home.mjs'
 import { createSpawnGitRunner } from '../src/git-runner.mjs'
 import { recordGit } from './helpers/git-recorder.mjs'
 import { verifyGit } from './helpers/real-git.mjs'
@@ -769,7 +769,7 @@ describe('git steps — --no-setup', () => {
 
 describe('git steps — the primary locale (spec 0011 L2), real git', () => {
   it('L2: the first commit holds the record and its short links', async () => {
-    const { homeDir } = await makeGitHomeWithHook()
+    const homeDir = await makeQuietGitHome()
     const xdgConfigHome = await tmpFor('create-wxl-xdg-')
     const env = { HOME: homeDir, PATH: process.env.PATH, XDG_CONFIG_HOME: xdgConfigHome, LANG: 'en_US.UTF-8' }
     try {

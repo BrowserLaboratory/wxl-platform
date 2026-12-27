@@ -867,7 +867,9 @@ describe('deps shape', () => {
   })
 })
 
-describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
+// 30 s: a run that chooses en also loads and runs the generator, and this file's 3 s is short on a slow
+// runner (T-0082).
+describe('the primary locale question (spec 0011 W7-W12, W18)', { timeout: 30_000 }, () => {
   // Literals from spec 0011's "Canonical strings" and 0005's, never read from messages.mjs.
   const FIVE = {
     en: ['Author:', 'GitHub repository (owner/name):', 'Host: 1) GitHub Pages  2) Cloudflare Pages:', 'Site address (https://...), empty to derive it when possible:', 'Site name (empty keeps the current name):'],
@@ -880,8 +882,9 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
   const APPLY = { en: 'Apply these settings? [Y/n]', 'zh-TW': '要套用這些設定嗎？[Y/n]' }
   const ENV = { en: { LANG: 'en_US.UTF-8' }, 'zh-TW': { LANG: 'zh_TW.UTF-8' } }
 
-  /** The lines up to and including the last summary's own question. */
-  const upToApply = (stdout, lang = 'en') => stdout.slice(0, stdout.lastIndexOf(APPLY[lang])).split('\n').slice(0, -1)
+  /** The lines before the last summary's own question; empty when it was never asked. */
+  const upToApply = (stdout, lang = 'en') =>
+    stdout.slice(0, Math.max(0, stdout.lastIndexOf(APPLY[lang]))).split('\n').slice(0, -1)
   const questionsAsked = (result) => result.deps.checkpoint.mock.calls.filter((c) => c[0] === 'question').length
 
   it('W7: S7 after S5 and before the summary, whose last line shows it (en)', async () => {
@@ -952,151 +955,42 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
     expect(await result.read('range.json')).toBe(recordText('zh-TW'))
   })
 
-  it("W8: '1' is en", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '1', 'y'] })
+  it.each([
+    ['the answer 1', 'en', '1'],
+    ['the answer 2', 'zh-TW', '2'],
+    ['the answer en', 'en', 'en'],
+    ['the answer EN', 'en', 'EN'],
+    ['the answer zh-tw', 'zh-TW', 'zh-tw'],
+    ['the answer zh-TW with spaces', 'zh-TW', ' zh-TW '],
+    ['an empty answer', 'zh-TW', ''],
+  ])('W8: %s is %s', async (_label, locale, answer) => {
+    const result = await createRun(REQUIRED, { answers: ['', '', answer, 'y'] })
     expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
-    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(upToApply(result.stdout).at(-1)).toBe(`  primary locale: "${locale}"`)
+    expect(await result.read('range.json')).toBe(recordText(locale))
   })
 
-  it("W8: '2' is zh-TW", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '2', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
-    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
-  })
-
-  it("W8: 'en' is en", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'en', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it("W8: 'EN' is en", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'EN', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "en"')
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it("W8: 'zh-tw' is zh-TW", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'zh-tw', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
-    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
-  })
-
-  it("W8: ' zh-TW ' is zh-TW", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', ' zh-TW ', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
-    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
-  })
-
-  it('W8: an empty answer is zh-TW', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(upToApply(result.stdout).at(-1)).toBe('  primary locale: "zh-TW"')
-    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
-  })
-
-  it('W9: the answer 0 is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '0', '1', 'y'], env: ENV['en'] })
+  const NOT_LISTED = {
+    en: ' is not on the locale list; answer 1, 2, en or zh-TW.',
+    'zh-TW': ' 不在語系清單上，請回答 1、2、en 或 zh-TW。',
+  }
+  it.each([
+    ['0', 'en', '0', '"0"'],
+    ['0', 'zh-TW', '0', '"0"'],
+    ['3', 'en', '3', '"3"'],
+    ['fr', 'en', 'fr', '"fr"'],
+    ['fr', 'zh-TW', 'fr', '"fr"'],
+    ['-', 'en', '-', '"-"'],
+    ['zh', 'en', 'zh', '"zh"'],
+    ['with ESC', 'en', 'f\u001br', '"f\\u001br"'],
+    ['e with an accent, n', 'en', '\u00e9n', '"\u00e9n"'],
+    ['full-width EN', 'en', '\uff25\uff2e', '"\uff25\uff2e"'],
+  ])('W9: the answer %s is refused and S7 asked again (%s)', async (_label, lang, answer, printed) => {
+    const result = await createRun(REQUIRED, { answers: ['', '', answer, '1', 'y'], env: ENV[lang] })
     expect(result.exitCode).toBe(0)
     const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"0" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer 0 is refused and S7 asked again (zh-TW)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '0', '1', 'y'], env: ENV['zh-TW'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['zh-TW']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"0" 不在語系清單上，請回答 1、2、en 或 zh-TW。', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer 3 is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '3', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"3" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer fr is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'fr', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"fr" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer fr is refused and S7 asked again (zh-TW)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'fr', '1', 'y'], env: ENV['zh-TW'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['zh-TW']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"fr" 不在語系清單上，請回答 1、2、en 或 zh-TW。', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer - is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '-', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"-" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer zh is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'zh', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"zh" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer with ESC is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'f\u001br', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"f\\u001br" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer e with an accent, n is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '\u00e9n', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"én" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
-    expect(lines.filter((line) => line === ask)).toHaveLength(2)
-    expect(await result.read('range.json')).toBe(recordText('en'))
-  })
-
-  it('W9: the answer full-width EN is refused and S7 asked again (en)', async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '\uff25\uff2e', '1', 'y'], env: ENV['en'] })
-    expect(result.exitCode).toBe(0)
-    const lines = result.stdout.split('\n')
-    const ask = S7_LINE['en']('zh-TW')
-    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, '"ＥＮ" is not on the locale list; answer 1, 2, en or zh-TW.', ask])
+    const ask = S7_LINE[lang]('zh-TW')
+    expect(lines.slice(lines.indexOf(ask), lines.indexOf(ask) + 3)).toEqual([ask, printed + NOT_LISTED[lang], ask])
     expect(lines.filter((line) => line === ask)).toHaveLength(2)
     expect(await result.read('range.json')).toBe(recordText('en'))
   })
@@ -1159,6 +1053,16 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
     expect(await result.read('range.json')).toBe(recordText('en'))
   })
 
+  it('W11: a rejected repository with the flag: S7 only in the second pass, showing en', async () => {
+    const argv = ['--author', 'Ada', '--repo', 'bad', '--host', 'github-pages', '--primary-locale', 'en']
+    const result = await createRun(argv, { answers: ['', '', '', 'alice/r', '', '', '', '', 'y'] })
+    expect(result.exitCode).toBe(0)
+    const lines = result.stdout.split('\n')
+    expect(lines.filter((line) => line.startsWith('Primary locale'))).toEqual([S7_LINE.en('en')])
+    expect(lines.indexOf(S7_LINE.en('en'))).toBeGreaterThan(lines.findIndex((line) => line.startsWith('The engine rejected')))
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
   it('W11: an answer in the second pass beats the flag, in the summary and in the record', async () => {
     const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { answers: ['', '', 'n', '', '', '', '', '', '2', 'y'] })
     expect(result.exitCode).toBe(0)
@@ -1175,7 +1079,7 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stdout.endsWith(S7_LINE.en('zh-TW') + '\n')).toBe(true)
     expect(result.deps.fetchArchive).not.toHaveBeenCalled()
-    expect(result.after).toEqual(result.before)
+    expect(await result.snapshot()).toEqual(result.before)
   })
 
   it('W12: input ends at S7 in the second pass', async () => {
@@ -1184,7 +1088,22 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stdout.endsWith(S7_LINE.en('en') + '\n')).toBe(true)
     expect(result.deps.fetchArchive).not.toHaveBeenCalled()
-    expect(result.after).toEqual(result.before)
+    expect(await result.snapshot()).toEqual(result.before)
+  })
+
+  it('only ASCII letter case is ignored in an answer', async () => {
+    vi.resetModules()
+    vi.doMock('../src/layout-move.mjs', async (importOriginal) => ({ ...(await importOriginal()), LOCALES: ['en', 'zh-TW', 'ko'] }))
+    try {
+      const { run: runner } = await import('../src/run.mjs')
+      // U+212A, the Kelvin sign, whose lower case is an ASCII k.
+      const result = await createRun(REQUIRED, { answers: ['', '', '\u212ao', 'KO'], runner })
+      expect(result.stdout).toContain('"\u212ao" is not on the locale list')
+      expect(result.stdout).toContain('  primary locale: "ko"')
+    } finally {
+      vi.doUnmock('../src/layout-move.mjs')
+      vi.resetModules()
+    }
   })
 
   it('S7, S7-INVALID and the flag take their numbers and codes from the locale list', async () => {
@@ -1199,9 +1118,11 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
         const refusal = lines.find((line) => line.startsWith('"4" is not on the locale list'))
         expect(refusal).toMatch(/\b3\b.*\bja\b/)
         expect(lines).toContain('  primary locale: "ja"')
+        expect(result.stderr).toBe('CW-E15: input ended while a question was open.\n')
       }
       const flagged = await createRun([...REQUIRED, '--primary-locale', 'ja'], { answers: ['', ''], runner })
       expect(flagged.stdout).toContain('  primary locale: "ja"')
+      expect(flagged.stderr).toBe('CW-E15: input ended while a question was open.\n')
     } finally {
       vi.doUnmock('../src/layout-move.mjs')
       vi.resetModules()
@@ -1209,41 +1130,15 @@ describe('the primary locale question (spec 0011 W7-W12, W18)', () => {
   })
 })
 
-describe('zh-TW chosen by an answer (spec 0011 L3)', () => {
-  it("L3: Enter: the archive's file, and the generator is not loaded", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
-    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
-    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
-  })
-
-  it("L3: the answer 2: the archive's file, and the generator is not loaded", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', '2', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
-    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
-    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
-  })
-
-  it("L3: the answer zh-tw: the archive's file, and the generator is not loaded", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', 'zh-tw', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
-    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
-    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
-  })
-
-  it("L3: the answer zh-TW with spaces: the archive's file, and the generator is not loaded", async () => {
-    const result = await createRun(REQUIRED, { answers: ['', '', ' zh-TW ', 'y'] })
-    expect(result.exitCode).toBe(0)
-    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
-    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
-    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
-  })
-
-  it("L3: the flag en, then 2 in the second pass: the archive's file, and the generator is not loaded", async () => {
-    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { answers: ['', '', 'n', '', '', '', '', '', '2', 'y'] })
+describe('zh-TW chosen by an answer (spec 0011 L3)', { timeout: 30_000 }, () => {
+  it.each([
+    ['Enter', REQUIRED, ['', '', '', 'y']],
+    ['the answer 2', REQUIRED, ['', '', '2', 'y']],
+    ['the answer zh-tw', REQUIRED, ['', '', 'zh-tw', 'y']],
+    ['the answer zh-TW with spaces', REQUIRED, ['', '', ' zh-TW ', 'y']],
+    ['the flag en, then 2 in the second pass', [...REQUIRED, '--primary-locale', 'en'], ['', '', 'n', '', '', '', '', '', '2', 'y']],
+  ])("L3: %s: the archive's file, and the generator is not loaded", async (_label, argv, answers) => {
+    const result = await createRun(argv, { answers })
     expect(result.exitCode).toBe(0)
     expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
     expect(result.deps.loadRedirects).not.toHaveBeenCalled()

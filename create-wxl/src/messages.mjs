@@ -3,7 +3,7 @@
 // (AC-18): argument/target/download checks, strict parse and entry rules 1-5 (CW-E08), pristine
 // rule failures (CW-E10), setup questions (S1-S7's prompts, reasons and summary lines, CW-E05,
 // CW-E06, CW-E12, CW-E15), git steps (CW-W01-W03), "Next steps" lines (N1-N8), and the failure
-// and signal paths (CW-E09, CW-E11, CW-E14, CW-W05). Every UP-* text (0006's upgrade path:
+// and signal paths (CW-E09, CW-E11, CW-E14, CW-E16, CW-W05). Every UP-* text (0006's upgrade path:
 // UP-E01-E14, UP-I01, UP-A1-A16) likewise begins with its code, in both tables
 // (`upgrade-messages.test.mjs` checks the whole UP-* set).
 

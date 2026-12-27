@@ -505,7 +505,7 @@ describe('the short links cannot be generated or written (spec 0011 L4, L5, L8)'
     expect(result.deps.engine.runForkInit).not.toHaveBeenCalled()
     expect(result.deps.runGit).not.toHaveBeenCalled()
     await expectOnlySentinel(result.parent, { extraNames })
-    expect(withoutRootMtime(result.after)).toEqual(withoutRootMtime(result.before))
+    expect(withoutRootMtime(await result.snapshot())).toEqual(withoutRootMtime(result.before))
   }
 
   it('L4: a number held twice -> CW-E16, on one line', async () => {

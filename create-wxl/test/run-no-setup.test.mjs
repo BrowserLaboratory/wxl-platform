@@ -17,10 +17,6 @@ function expectedPackageJsonText() {
   return JSON.stringify({ name: 'wxl', version: '0.1.0' }, null, 2) + '\n'
 }
 
-function expectedRangeJsonText({ repository, version, commit }) {
-  return JSON.stringify({ upstream: { repository, version, commit }, primaryLocale: 'zh-TW' }, null, 2) + '\n'
-}
-
 function expectedStdout(directory) {
   return en.N1({ directory }) + '\n' + en.N8() + '\n'
 }
@@ -74,7 +70,7 @@ describe('--no-setup tracer', () => {
       // the file's own parsed content.
       expect(await readFile(join(target, 'package.json'), 'utf8')).toBe(expectedPackageJsonText())
       expect(await readFile(join(target, 'range.json'), 'utf8')).toBe(
-        expectedRangeJsonText({ repository: engineModule.UPSTREAM_SLUG, version: deps.source.version, commit: FIXED_COMMIT }),
+        recordText('zh-TW', { version: deps.source.version, commit: FIXED_COMMIT }),
       )
 
       expect(fetchArchive).toHaveBeenCalledTimes(1)
@@ -206,11 +202,7 @@ describe('test-download override', () => {
       )
       expect(await readFile(join(target, 'package.json'), 'utf8')).toBe(expectedPackageJsonText())
       expect(await readFile(join(target, 'range.json'), 'utf8')).toBe(
-        expectedRangeJsonText({
-          repository: engineModule.UPSTREAM_SLUG,
-          version: deps.source.version,
-          commit: OVERRIDE_COMMIT,
-        }),
+        recordText('zh-TW', { version: deps.source.version, commit: OVERRIDE_COMMIT }),
       )
 
       // CW-W04 does not add N2: stdout is exactly N1 then N8.
@@ -237,6 +229,14 @@ describe('--no-setup: the primary locale and the short links (spec 0011 W13)', (
 
   it('W13: --no-setup --lang en', async () => {
     const result = await createRun(['--no-setup', '--lang', 'en'], { env: { LANG: 'zh_TW.UTF-8' } })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+    expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+  })
+
+  it('W13: --no-setup with an empty commit override', async () => {
+    const result = await createRun(['--no-setup'], { env: { LANG: 'en_US.UTF-8', CREATE_WXL_COMMIT: '' } })
     expect(result.exitCode).toBe(0)
     expect(await result.read('range.json')).toBe(recordText('zh-TW'))
     expect(await result.read('platform/public/_redirects')).toBe(REDIRECTS_SENTINEL)

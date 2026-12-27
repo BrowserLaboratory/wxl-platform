@@ -10,6 +10,7 @@ import { makeFetchArchive } from './helpers/archive.mjs'
 import { PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { en, zhTW } from '../src/messages.mjs'
+import { REQUIRED } from './helpers/create-run.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
 
 // Every call in this file drives a rejection path: stdout must stay empty throughout (D3/P-28).
@@ -421,9 +422,7 @@ describe('--no-setup with a setup flag', () => {
 })
 
 describe('--primary-locale (spec 0011 W2-W4)', () => {
-  // The three required flags are there, so a value taken by mistake would go on to create a range.
-  const REQUIRED = ['--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages']
-
+  // REQUIRED is there so that a value taken by mistake would go on to create a range.
   async function expectCwE02(argv, line, overrides = {}) {
     const tmpRoot = await makeTmpRoot()
     try {

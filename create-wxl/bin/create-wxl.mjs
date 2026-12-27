@@ -104,7 +104,8 @@ async function main() {
     packageDir: packageRoot,
     // Called only once `run()`'s step 2 has checked the copy's hash, and only for a primary locale other
     // than the default (spec 0011, D11, D12).
-    loadRedirects: () => import(pathToFileURL(join(packageRoot, 'dist', 'redirects', 'scripts', 'generate-redirects.mjs')).href),
+    loadRedirects: () =>
+      import(pathToFileURL(join(packageRoot, 'dist', 'redirects', 'scripts', 'generate-redirects.mjs')).href),
     fetchArchive: async (repository, ref, { signal } = {}) => {
       const response = await fetch(`https://codeload.github.com/${repository}/tar.gz/${ref}`, { signal })
       const body = new Uint8Array(await response.arrayBuffer())

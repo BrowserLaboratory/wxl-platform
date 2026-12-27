@@ -96,8 +96,8 @@ export async function applyPackageJson(fs, dir) {
   await writePristineFile(fs, path, eol === '\r\n' ? serialized.replace(/\n/g, '\r\n') : serialized)
 }
 
-/** P4: write `range.json`, replacing any copy the archive carried. `primaryLocale` is not part of P4 (spec
- * 0011, D5): only the create path gives it, and it is written in the same go; a pristine range has none. */
+/** P4: write `range.json`, with `upstream`, replacing any copy the archive carried. The create path also
+ * gives `primaryLocale`, written in the same go; for a pristine range it is left out (spec 0011, D5). */
 export async function writeRangeJson(fs, dir, { repository, version, commit, primaryLocale }) {
   const path = join(dir, 'range.json')
   const body = { upstream: { repository, version, commit }, primaryLocale } // undefined is left out

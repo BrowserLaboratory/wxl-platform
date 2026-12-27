@@ -191,7 +191,7 @@ pnpm create wxl <資料夾>
 互動模式會依序詢問作者、GitHub repository、部署主機、網站網址、網站名稱、主語系，套用設定之後會自動執行
 `git init` 並建立第一個 commit；靶場裡會多一個 `range.json`，這個設定紀錄記下靶場是從哪一版上游建立的，也記下主語系。
 
-不想互動回答，也可以直接帶齊參數：
+不想互動回答，也可以直接帶齊必要的參數：
 
 ```bash
 npm create wxl <資料夾> -- --author "<你的名字>" --repo <owner>/<repo> --host github-pages

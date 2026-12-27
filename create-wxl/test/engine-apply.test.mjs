@@ -206,15 +206,7 @@ describe('step 11: CW-E12', () => {
 
       const target = join(tmpRoot, 'd')
       const rangeJsonBytes = await readFile(join(target, 'range.json'))
-      const expectedRangeJson =
-        JSON.stringify(
-          {
-            upstream: { repository: deps.source.repository, version: deps.source.version, commit: FIXED_COMMIT },
-            primaryLocale: 'zh-TW',
-          },
-          null,
-          2,
-        ) + '\n'
+      const expectedRangeJson = recordText('zh-TW', { version: deps.source.version })
       // C33(a): byte-equal to the schema (traceability.md "Pristine processing" P4), not just the
       // one field a `JSON.parse` comparison would check.
       expect(rangeJsonBytes.equals(Buffer.from(expectedRangeJson))).toBe(true)
@@ -302,7 +294,8 @@ describe('step 11: warnings', () => {
   })
 })
 
-describe('the engine is not told the primary locale (spec 0011 W15, W17)', () => {
+// 30 s, not this file's 3 s: these runs also load and run the generator (T-0082).
+describe('the engine is not told the primary locale (spec 0011 W15, W17)', { timeout: 30_000 }, () => {
   const ENGINE_ARGV = ['--author=Ada', '--repo=alice/r', '--host=github-pages', '--site-name=S8']
   const FORK_INIT = `pnpm fork:init ${ENGINE_ARGV.join(' ')}`
 

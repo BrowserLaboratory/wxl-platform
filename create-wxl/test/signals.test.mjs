@@ -898,7 +898,7 @@ describe('SIGINT at the primary locale question (spec 0011 W12)', () => {
     expect(result.stderr).toBe('')
     expect(result.stdout).toBe(S7)
     expect(result.deps.fetchArchive).not.toHaveBeenCalled()
-    expect(result.after).toEqual(result.before)
+    expect(await result.snapshot()).toEqual(result.before)
   })
 
   it('W12: while S7 waits for an answer', async () => {
@@ -914,7 +914,7 @@ describe('SIGINT at the primary locale question (spec 0011 W12)', () => {
     expect(result.stderr).toBe('')
     expect(result.stdout).toBe(S7)
     expect(result.deps.fetchArchive).not.toHaveBeenCalled()
-    expect(result.after).toEqual(result.before)
+    expect(await result.snapshot()).toEqual(result.before)
   })
 })
 
@@ -970,6 +970,24 @@ describe('a signal before the short links are written (spec 0011 L5)', () => {
 })
 
 describe('CW-W05 at step 11 with a primary locale (spec 0011 W15)', () => {
+  it('W15: the same after the answer 1', async () => {
+    const result = await createRun(REQUIRED, {
+      answers: ['', '', '1', 'y'],
+      prepare: ({ deps }) => {
+        const drive = deps.checkpoint
+        deps.checkpoint = (name) => {
+          if (name === 'step-11') deps.signals.emit('SIGINT')
+          drive(name)
+        }
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toMatch(/^CW-W05/)
+    expect(result.stderr.split('\n')).toContain('pnpm fork:init --author=Ada --repo=alice/r --host=github-pages')
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
   it('W15: a signal at step 11: the printed fork:init line has no primary-locale', async () => {
     const result = await createRun([...REQUIRED, '--primary-locale', 'en'], {
       prepare: ({ deps }) => {

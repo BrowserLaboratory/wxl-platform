@@ -129,7 +129,14 @@ export function missingRequiredFlags(flags) {
 
 // ─── interactive setup questions (S1-S7) ──────────────────────────────────────────────────────
 
-const FIELD_FLAG_NAME = { author: 'author', repo: 'repo', host: 'host', origin: 'origin', siteName: 'site-name', primaryLocale: 'primary-locale' }
+const FIELD_FLAG_NAME = {
+  author: 'author',
+  repo: 'repo',
+  host: 'host',
+  origin: 'origin',
+  siteName: 'site-name',
+  primaryLocale: 'primary-locale',
+}
 const FIELD_ORDER = ['author', 'repo', 'host', 'origin', 'siteName', 'primaryLocale']
 
 function currentToFlags(current) {
@@ -154,14 +161,14 @@ function mapHostAnswer(trimmed) {
 /** S7's mapping (spec 0011, D2): an option's number, or its code in any ASCII letter case, already
  * trimmed by the caller; anything else is not a valid answer. */
 function mapPrimaryLocaleAnswer(trimmed) {
-  const lower = trimmed.toLowerCase()
-  return LOCALES.find((code, i) => trimmed === String(i + 1) || lower === code.toLowerCase()) ?? null
+  const lower = (text) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+  return LOCALES.find((code, i) => trimmed === String(i + 1) || lower(trimmed) === lower(code)) ?? null
 }
 
 /** Asks one field's question, re-asking on an invalid answer (printing why first), and returns
  * the accepted value. Enter keeps `current[field]` verbatim (decision C: a default that came
  * from a flag is never re-trimmed or re-mapped); a non-empty answer is trimmed, then validated
- * (and, for `host`, mapped). `origin`/`siteName` accept a lone `-` to clear the current answer
+ * (and, for `host` and `primaryLocale`, mapped). `origin`/`siteName` accept a lone `-` to clear the current answer
  * (traceability.md "Setup questions": "A single `-` answered to S4 or S5 clears the current
  * answer"). */
 async function askField(io, t, questioner, field, current) {

@@ -87,7 +87,8 @@ export async function createRun(argv, { answers, fixture = REDIRECTS_FIXTURE, fs
     parent,
     target,
     before,
-    after: await snapshotTree(parent),
+    // Only when asked: after a real `git commit` a walk through `.git` can meet a file that comes and goes.
+    snapshot: () => snapshotTree(parent),
     read: (path) => readFile(join(target, path), 'utf8'),
   }
 }

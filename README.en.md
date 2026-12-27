@@ -193,7 +193,7 @@ Interactive mode asks, in order, for the author, GitHub repository, host, site a
 and primary locale; once applied it runs `git init` and creates the first commit. The new range gains
 a `range.json`, a setup record of which upstream version it was created from and of its primary locale.
 
-Without the interactive questions, pass every flag directly:
+Without the interactive questions, pass the required flags directly:
 
 ```bash
 npm create wxl <folder> -- --author "<Your Name>" --repo <owner>/<repo> --host github-pages

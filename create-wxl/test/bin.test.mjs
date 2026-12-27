@@ -5,7 +5,7 @@
 // table (recorded in that same comment): this file is `.mjs`, not `.ts` -- vitest's `include`
 // (`vitest.config.mjs:6`) only collects `test/**/*.test.mjs`.
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, onTestFinished } from 'vitest'
 import { spawn } from 'node:child_process'
 import { readdir, rm, writeFile, appendFile, readFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -15,6 +15,7 @@ import { en, zhTW } from '../src/messages.mjs'
 import { makeBinPackage } from './helpers/bin-package.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { buildArchive } from './helpers/archive.mjs'
+import { makeQuietGitHome } from './helpers/git-home.mjs'
 import { REDIRECTS_FIXTURE } from './helpers/fixtures.mjs'
 import { realRedirects, recordText, REQUIRED, tmpFor } from './helpers/create-run.mjs'
 
@@ -292,9 +293,8 @@ globalThis.fetch = async (url) => {
 }
 `,
     )
-    const home = join(work, 'home')
-    await mkdir(home)
-    await writeFile(join(home, '.gitconfig'), '[user]\n\tname = Ada\n\temail = ada@example.com\n')
+    const home = await makeQuietGitHome()
+    onTestFinished(() => rm(home, { recursive: true, force: true }))
     const cwd = join(work, 'cwd')
     await mkdir(cwd)
     const result = await spawnBin(pkg.binPath, ['range', ...REQUIRED, '--primary-locale', primaryLocale], {

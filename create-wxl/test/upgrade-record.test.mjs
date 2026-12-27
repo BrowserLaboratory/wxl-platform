@@ -205,54 +205,11 @@ describe('range.json after the plan (U24)', () => {
 })
 
 describe('spec 0011 W16: a pristine range has no primaryLocale (D5)', () => {
-  it('W16: the range records en', async () => {
-    const primaryLocale = 'en'
-    const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
-    let tmpRoot
-    try {
-      const { fs, calls } = recordingFs()
-      const result = await runUpgradeAgainst(fixture, ['upgrade'], { fs })
-      tmpRoot = result.tmpRoot
-      expect(result.exitCode).toBe(0)
-      const pristine = calls.filter((c) => c.method === 'writeFile' && basename(c.args[0]) === 'range.json')
-      expect(pristine.map((c) => dirname(dirname(c.args[0])))).toEqual([tmpRoot, tmpRoot])
-      expect(pristine.map((c) => c.args[1]).sort()).toEqual([
-        recordText(undefined, { version: BASE_VERSION, commit: BASE_COMMIT }),
-        recordText(undefined, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
-      ])
-      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(
-        recordText(primaryLocale, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
-      )
-    } finally {
-      await cleanupFixture(fixture, tmpRoot)
-    }
-  })
-
-  it('W16: the range records zh-TW', async () => {
-    const primaryLocale = 'zh-TW'
-    const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
-    let tmpRoot
-    try {
-      const { fs, calls } = recordingFs()
-      const result = await runUpgradeAgainst(fixture, ['upgrade'], { fs })
-      tmpRoot = result.tmpRoot
-      expect(result.exitCode).toBe(0)
-      const pristine = calls.filter((c) => c.method === 'writeFile' && basename(c.args[0]) === 'range.json')
-      expect(pristine.map((c) => dirname(dirname(c.args[0])))).toEqual([tmpRoot, tmpRoot])
-      expect(pristine.map((c) => c.args[1]).sort()).toEqual([
-        recordText(undefined, { version: BASE_VERSION, commit: BASE_COMMIT }),
-        recordText(undefined, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
-      ])
-      expect(await readFile(join(fixture.root, 'range.json'), 'utf8')).toBe(
-        recordText(primaryLocale, { version: TARGET_VERSION, commit: FIXED_COMMIT }),
-      )
-    } finally {
-      await cleanupFixture(fixture, tmpRoot)
-    }
-  })
-
-  it('W16: the range records none', async () => {
-    const primaryLocale = undefined
+  it.each([
+    ['en', 'en'],
+    ['zh-TW', 'zh-TW'],
+    ['none', undefined],
+  ])('W16: the range records %s', async (_label, primaryLocale) => {
     const fixture = await buildUpgradeFixtures({ branches: [], rangeJson: { ...rangeJsonFor(BASE_COMMIT), primaryLocale } })
     let tmpRoot
     try {
