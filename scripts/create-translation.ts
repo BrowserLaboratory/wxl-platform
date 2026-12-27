@@ -162,7 +162,15 @@ export function run(argv: string[], deps: RunDeps): number {
     `✓ Translation skeleton created:\n  ${folderRel}/index.md\n` +
     `Translate it, then delete its TODO paragraph. Links and images are copied as written: a relative one with no counterpart in platform/${locale}/ fails the build, and an absolute one still opens the primary locale's page.\n`,
   )
-  writeRedirects(root)
+  try {
+    writeRedirects(root)
+  } catch (e) {
+    err(
+      `Error: platform/public/_redirects was not regenerated:\n${(e as Error).message}\n` +
+      `Fix the cause above, then run pnpm redirects:generate before you commit.\n`,
+    )
+    return 2
+  }
   out('✓ Regenerated platform/public/_redirects.\n')
   return 0
 }

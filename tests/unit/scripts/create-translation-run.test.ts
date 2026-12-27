@@ -1169,3 +1169,117 @@ it('T9 (24): the file cannot be made: the empty folder stays', () => {
     err: 'Error: Translation already exists: platform/en/challenge/sample\n',
   })
 })
+
+// ─── Rows 25, 26: written, but _redirects is not regenerated (T8, L13) ──────
+
+interface Behind {
+  P?: Locale
+  tree?: Tree
+  prepare?: (root: string, outside: string) => void
+  mode?: [path: string, mode: number]
+  /** What stopped the generator, or how to measure it while the case's permissions hold. */
+  message: string | ((root: string) => string)
+  links?: boolean
+}
+
+/** Status 2: the skeleton is there, and nothing else in the tree or outside it changed. */
+function leavesRedirects(name: string, c: Behind): void {
+  it.skipIf((c.mode !== undefined && NO_MODES) || (c.links === true && NO_LINKS))(name, () => {
+    const P = c.P ?? 'zh-TW'
+    const L = other(P)
+    const root = makeRoot(P, c.tree)
+    const outside = tempDir()
+    put(outside, { file: 'kept\n', 'folder/_redirects': 'kept\n' })
+    c.prepare?.(root, outside)
+    const before = snapshot(root)
+    const outsideBefore = snapshot(outside)
+    let outcome: Outcome
+    let message: string
+    if (c.mode !== undefined) chmodSync(join(root, c.mode[0]), c.mode[1])
+    try {
+      outcome = attempt(root, argvFor(L))
+      message = typeof c.message === 'string' ? c.message : c.message(root)
+    } finally {
+      if (c.mode !== undefined) chmodSync(join(root, c.mode[0]), 0o644)
+    }
+    expect(outcome).toEqual({
+      status: 2,
+      out: created(L),
+      err: `Error: platform/public/_redirects was not regenerated:\n${message}\nFix the cause above, then run pnpm redirects:generate before you commit.\n`,
+    })
+    const note = L === 'en' ? EN_NOTE : ZH_NOTE
+    expect(readTree(root, briefOf(L)).toString('utf-8')).toBe(`${HEAD}\n${note}\n${BODY}`)
+    const after = snapshot(root)
+    expect(newPaths(before, after)).toEqual([folderOf(L), briefOf(L)])
+    // The folder the new one stands in is the only path of before that differs, by its time.
+    expect([...before.keys()].filter((path) => after.get(path) !== before.get(path))).toEqual([`platform/${L}/challenge`])
+    expect(snapshot(outside)).toEqual(outsideBefore)
+  })
+}
+
+leavesRedirects('T8 (25): P = zh-TW: another challenge has no number', {
+  tree: { 'platform/challenge/draft/challenge.yaml': 'difficulty: easy\n' },
+  message: (root) => messageOf(() => generateRedirects(root)),
+})
+
+leavesRedirects('T8 (25): P = en: another challenge has no number', {
+  P: 'en',
+  tree: { 'platform/challenge/draft/challenge.yaml': 'difficulty: easy\n' },
+  message: (root) => messageOf(() => generateRedirects(root)),
+})
+
+leavesRedirects('T8 (25): _redirects cannot be opened for writing', {
+  mode: [REDIRECTS, 0o444],
+  message: (root) => messageOf(() => writeFileSync(join(root, REDIRECTS), 'x')),
+})
+
+leavesRedirects('T8 (25): there is no platform/public/', {
+  prepare: (root) => rmSync(join(root, 'platform/public'), { recursive: true }),
+  message: (root) => messageOf(() => writeFileSync(join(root, REDIRECTS), 'x')),
+})
+
+leavesRedirects('D16 (21): a declaration that is not YAML: the brief is copied, the generator refuses', {
+  tree: { 'platform/challenge/sample/challenge.yaml': 'number: [\n' },
+  message: (root) => messageOf(() => generateRedirects(root)),
+})
+
+leavesRedirects('L13 (26): _redirects is a link to a file outside platform/', {
+  prepare: (root, outside) => {
+    rmSync(join(root, 'platform/public/_redirects'), { recursive: true })
+    symlinkSync(join(outside, 'file'), join(root, 'platform/public/_redirects'))
+  },
+  links: true,
+  message: 'redirects: platform/public/_redirects is not a regular file',
+})
+
+leavesRedirects('L13 (26): _redirects is a dangling link', {
+  prepare: (root, outside) => {
+    rmSync(join(root, 'platform/public/_redirects'), { recursive: true })
+    symlinkSync(join(outside, 'nothing'), join(root, 'platform/public/_redirects'))
+  },
+  links: true,
+  message: 'redirects: platform/public/_redirects is not a regular file',
+})
+
+leavesRedirects('L13 (26): _redirects is a folder', {
+  tree: { [REDIRECTS]: null },
+  message: 'redirects: platform/public/_redirects is not a regular file',
+})
+
+leavesRedirects('L13 (26): platform/public is a link to a folder that holds _redirects', {
+  prepare: (root, outside) => {
+    rmSync(join(root, 'platform/public'), { recursive: true })
+    symlinkSync(join(outside, 'folder'), join(root, 'platform/public'))
+  },
+  links: true,
+  message: 'redirects: platform/public is not a directory',
+})
+
+leavesRedirects('L13 (26): platform/public is a dangling link', {
+  prepare: (root, outside) => {
+    rmSync(join(root, 'platform/public'), { recursive: true })
+    symlinkSync(join(outside, 'nothing'), join(root, 'platform/public'))
+  },
+  links: true,
+  message: 'redirects: platform/public is not a directory',
+})
