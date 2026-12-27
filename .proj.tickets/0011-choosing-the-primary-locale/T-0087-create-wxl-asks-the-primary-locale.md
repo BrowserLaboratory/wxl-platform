@@ -2,7 +2,7 @@
 id: T-0087
 title: "npm create wxl asks for the primary locale and records it"
 epic: 0011-choosing-the-primary-locale
-status: processing
+status: review
 blocked_by: [T-0084, T-0085, T-0086]
 ---
 
@@ -34,15 +34,15 @@ loaded, or refuses the tree, the run ends with CW-E16 and the target is as it wa
 
 Each line passes when its rows behave as `traceability.md` states.
 
-- [ ] AC-1: W1–W5 (closed here)
-- [ ] AC-2: W7–W12, W18 (closed here)
-- [ ] AC-3: W6, W13–W17 (closed here)
-- [ ] AC-5: L2–L5 (closed here)
-- [ ] AC-6: L8's last clause only, the failing import (AC-6 was closed by T-0084)
-- [ ] AC-4: create-wxl's half of F14 only (closed by T-0088)
-- [ ] AC-16: C1, C12, and create-wxl's parts of C2 and C6 (closed by T-0088)
+- [x] AC-1: W1–W5 (closed here)
+- [x] AC-2: W7–W12, W18 (closed here)
+- [x] AC-3: W6, W13–W17 (closed here)
+- [x] AC-5: L2–L5 (closed here)
+- [x] AC-6: L8's last clause only, the failing import (AC-6 was closed by T-0084)
+- [x] AC-4: create-wxl's half of F14 only (closed by T-0088)
+- [x] AC-16: C1, C12, and create-wxl's parts of C2 and C6 (closed by T-0088)
 - [ ] AC-17: V1–V2 (closed by T-0088)
-- [ ] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
+- [x] No page under `platform/` is edited (D23), so 0010 U130's assertion needs no change
 
 ## Stage 8
 
@@ -239,6 +239,28 @@ comment of `layout-move.mjs` (D8), the head of `bin/create-wxl.mjs` ("which this
 - **V1**, in a pseudo-terminal, S7 answered `1`. Each is recorded apart: (a) S7 is the line directly after S5 and its answer, and S6-PRIMARY-LOCALE the last before the summary's question, both compared with "Canonical strings"; (b) `range.json` equals the schema with `en` and `<HEAD>` as `commit`; (c) after `pnpm install`, `pnpm redirects:generate` leaves `git status --porcelain` empty; (d) `pnpm build` passes (Rust, `wasm-pack`); (e) under `pnpm docs:preview`, agent-browser on `/` reads `document.documentElement.lang` as `en-US`; (f) `pnpm test --run` passes in the range. About 12 GiB are free on the disk: V1 runs alone, with `df` before it.
 - **V2**, twice: (a) non-interactive without the flag; (b) `--no-setup`. For each, `range.json` records `"primaryLocale": "zh-TW"` and `_redirects` equals `git show <HEAD>:platform/public/_redirects`.
 - RP0 (a), (b) and (c), since this ticket changes `create-wxl/`.
+
+## Coverage report (stage 5)
+
+Written 2026-12-27. No coverage provider is installed (OQ-009), so the numbers are cases, red-then-green
+cycles and mutations: `.proj.specs/0011-choosing-the-primary-locale/review/tdd-T-0087.md` and
+`mutations-T-0087.py`.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| 0005-S1, `run`: the flag (rows 1–5) | 33 | not measured; MW1–MW5 | AC-1, AC-4's half | — |
+| 0005-S1, `run`: the record (rows 6–9) | 13, and 6 rewritten | not measured; MW1, MW6–MW9, MW34 | AC-3 | — |
+| 0006-S1, the pristine ranges (row 10) | 3 | not measured; MW10 | AC-3 | the publish check's own call: read at stage 6 |
+| 0005-S1, `run`: the question (rows 11–17) | 33, and 17 rewritten | not measured; MW11–MW18, MW35, MW36, MW39 | AC-2 | the wording for three codes |
+| 0005-S1, `run`: the short links (rows 18–25) | 28, and 1 rewritten | not measured; MW19–MW28, MW33, MW38, MW40, MW41 | AC-5, AC-6's last clause | "Limits" |
+| 0005-S1, the message tables (row 26) | 1 rewritten | not measured | AC-2, AC-5 | — |
+| 0005-S1, the `bin` (rows 27, 28) | 4 | not measured; MW29, MW30, MW37 | AC-5, AC-6's last clause | — |
+| 0005-S1, `run`: the engine (rows 29, 30) | 4 | not measured; MW31, MW32 | AC-3 | — |
+| 0005-S3, documents (rows 31–34) | 2 rewritten; commands | not applicable | AC-16's parts | the wording: read at stage 6 |
+
+- **One case, one cycle.** Every case was added alone, run alone, and followed by its code and a run of its whole file before the next was added; a runner did it and wrote the log. The cases of a cycle were drafted together beforehand. The existing tests that the question turns red were rewritten together with W7's first case, because its code turns them all red at once.
+- **Planned as first, green when added:** most of rows 2, 3 and 4 and part of 5 and 12, after the first of each had brought the code. Run on the base commit's code, every one of them is red (the log, "On the base commit").
+- **All 41 mutations turn their named tests red** (MW9 has two forms). `pnpm --dir create-wxl test`: 1,453 passed, 2 skipped, 47 files.
 
 ## 給使用者（zh-TW）
 
