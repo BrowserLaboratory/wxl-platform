@@ -249,10 +249,10 @@ cycles and mutations: `.proj.specs/0011-choosing-the-primary-locale/review/tdd-T
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
 | 0005-S1, `run`: the flag (rows 1–5) | 33 | not measured; MW1–MW5 | AC-1, AC-4's half | — |
-| 0005-S1, `run`: the record (rows 6–9) | 13, and 6 rewritten | not measured; MW1, MW6–MW9, MW34 | AC-3 | — |
+| 0005-S1, `run`: the record (rows 6–9) | 12, and 6 rewritten | not measured; MW1, MW6–MW9, MW34 | AC-3 | — |
 | 0006-S1, the pristine ranges (row 10) | 3 | not measured; MW10 | AC-3 | the publish check's own call: read at stage 6 |
 | 0005-S1, `run`: the question (rows 11–17) | 33, and 17 rewritten | not measured; MW11–MW18, MW35, MW36, MW39 | AC-2 | the wording for three codes |
-| 0005-S1, `run`: the short links (rows 18–25) | 28, and 1 rewritten | not measured; MW19–MW28, MW33, MW38, MW40, MW41 | AC-5, AC-6's last clause | "Limits" |
+| 0005-S1, `run`: the short links (rows 18–25) | 29, and 1 rewritten | not measured; MW19–MW28, MW33, MW38, MW40, MW41 | AC-5, AC-6's last clause | "Limits" |
 | 0005-S1, the message tables (row 26) | 1 rewritten | not measured | AC-2, AC-5 | — |
 | 0005-S1, the `bin` (rows 27, 28) | 4 | not measured; MW29, MW30, MW37 | AC-5, AC-6's last clause | — |
 | 0005-S1, `run`: the engine (rows 29, 30) | 4 | not measured; MW31, MW32 | AC-3 | — |
@@ -260,7 +260,7 @@ cycles and mutations: `.proj.specs/0011-choosing-the-primary-locale/review/tdd-T
 
 - **One case, one cycle.** Every case was added alone, run alone, and followed by its code and a run of its whole file before the next was added; a runner did it and wrote the log. The cases of a cycle were drafted together beforehand. The existing tests that the question turns red were rewritten together with W7's first case, because its code turns them all red at once.
 - **Planned as first, green when added:** most of rows 2, 3 and 4 and part of 5 and 12, after the first of each had brought the code. Run on the base commit's code, every one of them is red (the log, "On the base commit").
-- **All 41 mutations turn their named tests red** (MW9 has two forms). `pnpm --dir create-wxl test`: 1,453 passed, 2 skipped, 47 files.
+- **All 41 mutations turn their named tests red** (MW9 has two forms). `pnpm --dir create-wxl test`: 1,453 passed, 2 skipped, 47 files; 118 cases are new.
 
 ## 給使用者（zh-TW）
 
