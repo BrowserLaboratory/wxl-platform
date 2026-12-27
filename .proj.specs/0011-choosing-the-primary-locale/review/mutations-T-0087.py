@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""T-0087's mutations (test plan, "Mutations"). Each one is applied to a temporary copy of the repository's
-tracked files, seen to change a file, tested, and undone byte for byte; the checkout is only read. Run from
+"""T-0087's mutations (test plan, "Mutations"). POSIX only. Each one is applied to a temporary copy of what
+git's index holds, so commit or stage first, seen to change a file, tested, and undone byte for byte; the checkout is only read. Run from
 the repository root, after both installs:
 
     python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0087.py [id ...]
@@ -25,7 +25,7 @@ BODY = '  const body = { upstream: { repository, version, commit }, primaryLocal
 LISTED = "if (name === '--primary-locale' && !LOCALES.includes(value)) throw new ArgvError(value)"
 CHOICE = "  let primaryLocale = parsed.flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE\n"
 STEP9 = '''  if (primaryLocale !== DEFAULT_PRIMARY_LOCALE) {
-    if (!(await generateRedirects({ io, deps, t2, guard, tmpDir, primaryLocale }))) return 1
+    if (!(await writeShortLinks({ io, deps, t2, guard, tmpDir, primaryLocale }))) return 1
   }
 '''
 MOVED = '  setTmpDir(null) // step 10 succeeded: the range stays on disk whatever happens from here on\n'
@@ -34,7 +34,6 @@ TEXT = '    text = redirectsFor(tmpDir, primaryLocale)\n'
 RAISED = '    guard.throwIfRaised() // a signal already received wins over a failure found after\n'
 E16 = "    await failWithCleanup(io, deps, tmpDir, t2['CW-E16']({ value: primaryLocale, message: err?.message ?? String(err) }))\n"
 WRITE = '    await deps.fs.writeFile(path, text)\n'
-MAPPED = '  return LOCALES.find((code, i) => trimmed === String(i + 1) || lower === code.toLowerCase()) ?? null\n'
 FIRST_PASS = 'pass === 1 ? FIELD_ORDER.filter((field) => !(FIELD_FLAG_NAME[field] in flags)) : FIELD_ORDER'
 PROCEED = "return { parsedArgs, argv, primaryLocale: current.primaryLocale }"
 LOADER = "import(pathToFileURL(join(packageRoot, 'dist', 'redirects', 'scripts', 'generate-redirects.mjs')).href)"
@@ -68,9 +67,9 @@ M = {
     'MW10': ('the default inside writeRangeJson', [(PRISTINE, 'commit, primaryLocale }) {', "commit, primaryLocale = 'zh-TW' }) {")],
              ['upgrade-record'], ['W16: the range records en', 'W16: the range records zh-TW', 'W16: the range records none']),
     'MW11': ('a typed code not mapped to its spelling', [(QUESTIONS, LINES, REFUSED + '      candidate = /^\\d$/.test(trimmed) ? mapped : trimmed\n')],
-             [SETUP], ["W8: 'EN' is en", "W8: 'zh-tw' is zh-TW"]),
+             [SETUP], ['W8: the answer EN is en', 'W8: the answer zh-tw is zh-TW']),
     'MW12': ('only the flag reaches the record', [(QUESTIONS, PROCEED, "return { parsedArgs, argv, primaryLocale: flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE }")],
-             [SETUP], ["W8: '1' is en", 'W11: after the summary n, S7 shows en, typed']),
+             [SETUP], ['W8: the answer 1 is en', 'W11: after the summary n, S7 shows en, typed']),
     'MW13': ('- clears the answer', [(QUESTIONS, "field === 'origin' || field === 'siteName'\n", "field === 'origin' || field === 'siteName' || field === 'primaryLocale'\n"), (QUESTIONS, "if (field === 'primaryLocale' && trimmed !== '') {", "if (field === 'primaryLocale' && trimmed !== '' && trimmed !== '-') {")],
              [SETUP], ['W9: the answer - is refused']),
     'MW14': ('S7 asked although the flag was given', [(QUESTIONS, FIRST_PASS, FIRST_PASS.replace('!(FIELD_FLAG_NAME[field] in flags)', "field === 'primaryLocale' || !(FIELD_FLAG_NAME[field] in flags)"))],
@@ -114,7 +113,7 @@ M = {
              [FAIL], ['L4: no English home page', 'L4: the old layout']),
     'MW34': ('messages follow the chosen locale', [(RUN, '  const lang2 = selectLanguage(deps, parsed.lang)\n', "  const lang2 = selectLanguage(deps, parsed.lang ?? parsed.flags['primary-locale'])\n")],
              [PRISTINE_T], ['LANG=zh_TW.UTF-8, --primary-locale en', 'LANG=en_US.UTF-8, --primary-locale zh-TW']),
-    'MW35': ('a locale-aware comparison', [(QUESTIONS, 'lower === code.toLowerCase()', "trimmed.localeCompare(code, undefined, { sensitivity: 'base' }) === 0")],
+    'MW35': ('a locale-aware comparison', [(QUESTIONS, 'lower(trimmed) === lower(code)', "trimmed.localeCompare(code, undefined, { sensitivity: 'base' }) === 0")],
              [SETUP], ['the answer e with an accent, n', 'the answer full-width EN']),
     'MW36': ("the summary prints the flag's value", [(QUESTIONS, "t['S6-PRIMARY-LOCALE']({ value: current.primaryLocale })", "t['S6-PRIMARY-LOCALE']({ value: current.flag ?? current.primaryLocale })"), (QUESTIONS, "    primaryLocale: flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE,\n", "    primaryLocale: flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE,\n    flag: flags['primary-locale'],\n")],
              [SETUP], ['W11: an answer in the second pass']),
@@ -128,6 +127,8 @@ M = {
              [SETUP], ['L3: the answer zh-tw', 'L3: the answer zh-TW with spaces']),
     'MW41': ('a coded error from the generator is CW-E09', [(SHARED, E16, "    if (isFileSystemError(err)) {\n      await failWithCleanup(io, deps, tmpDir, t2['CW-E09']({ path: tmpDir, detail: err.message }))\n      return false\n    }\n" + E16)],
              [FAIL], ['L4: no platform folder', 'L4: an error with a file-system code']),
+    'MW42': ('letter case ignored beyond ASCII (added at stage 6)', [(QUESTIONS, 'text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())', 'text.toLowerCase()')],
+             [SETUP], ['only ASCII letter case is ignored']),
 }
 
 
@@ -152,17 +153,21 @@ def make_copy():
 
 def run_tests(root, files, tag):
     report = os.path.join(root, f'{tag}.json')
-    subprocess.run(['node_modules/.bin/vitest', 'run', *[f'test/{f}.test.mjs' for f in files], '--reporter=json', f'--outputFile={report}'],
-                   cwd=f'{root}/create-wxl', capture_output=True, timeout=240)
+    try:
+        subprocess.run(['node_modules/.bin/vitest', 'run', *[f'test/{f}.test.mjs' for f in files], '--reporter=json', f'--outputFile={report}'],
+                       cwd=f'{root}/create-wxl', capture_output=True, timeout=240)
+        results = json.loads(read(report))['testResults']
+    except (subprocess.TimeoutExpired, OSError) as err:
+        return [], 0, f'NO RESULT: {type(err).__name__}'
     red, total = [], 0
-    for suite in json.load(open(report, encoding='utf8'))['testResults']:
+    for suite in results:
         if suite['status'] == 'failed' and not suite['assertionResults']:
             red.append('SUITE ' + suite['name'])
         for case in suite['assertionResults']:
             total += 1
             if case['status'] == 'failed':
                 red.append(case['fullName'])
-    return red, total
+    return red, total, ''
 
 
 def one(ident, copies):
@@ -178,10 +183,12 @@ def one(ident, copies):
                 return ident, what, f'NOT APPLIED: {path} holds the text {text.count(old)} times', []
             write(f'{root}/{path}', text.replace(old, new))
         changed = all(read(f'{root}/{path}') != text for path, text in before.items())
-        red, total = run_tests(root, files, ident)
+        red, total, problem = run_tests(root, files, ident)
         for path, text in before.items():
             write(f'{root}/{path}', text)
         missing = [name for name in names if not any(name in test for test in red)]
+        if problem:
+            return ident, what, problem, []
         verdict = 'KILLED' if changed and not missing else 'SURVIVED'
         return ident, what, f'{verdict}; {len(red)} of {total} red', missing
     finally:
@@ -204,9 +211,9 @@ def main():
         for root in roots:
             copies.put(root)
         files = sorted({f for ident in wanted for f in M[ident][2]})
-        red, total = run_tests(roots[0], files, 'control')
-        print(f'control, nothing changed: {len(red)} of {total} red', flush=True)
-        bad = len(red)
+        red, total, problem = run_tests(roots[0], files, 'control')
+        print(f'control, nothing changed: {problem or f"{len(red)} of {total} red"}', flush=True)
+        bad = len(red) + bool(problem)
         with ThreadPoolExecutor(JOBS) as pool:
             for ident, what, verdict, missing in pool.map(lambda i: one(i, copies), wanted):
                 print(f'| {ident} | {what} | {verdict} |' + (f' not red: {missing}' if missing else ''), flush=True)

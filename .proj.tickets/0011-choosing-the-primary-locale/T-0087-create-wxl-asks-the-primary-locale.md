@@ -12,7 +12,7 @@ Every range create-wxl makes starts in Traditional Chinese, and its `range.json`
 
 **Gate lifted: D10 is settled as option A** (the user, 2026-12-26; see Comments).
 
-**Decisions to show the user, and have confirmed, before implementing:** D1, D2, D3, D4, D5, D8 (create-wxl half), D10 (settled: option A), D12.
+**Decisions the user confirmed before the implementation (2026-12-27, Comments):** D1, D2, D3, D4, D5, D8 (create-wxl half), D10 (settled: option A), D12.
 
 Spec: `.proj.specs/0011-choosing-the-primary-locale/spec.en.md` and `traceability.md`, revision 4.6. It also carries create-wxl's half of F14, the create-wxl flag in C2 and create-wxl's sentences in C6.
 
@@ -26,7 +26,7 @@ loaded, or refuses the tree, the run ends with CW-E16 and the target is as it wa
 
 ## Files
 
-`create-wxl/src/argv.mjs`, `questions.mjs`, `run.mjs`, `pristine.mjs`, `run-shared.mjs`, `messages.mjs`, `layout-move.mjs`, `README.md`, `README.en.md`, `GLOSSARY.md`; for L8's last clause, `create-wxl/bin/create-wxl.mjs` (`deps.loadRedirects`); tests: `setup-questions`, `pristine`, `run-*`, `write-scope`, `engine-apply`, `layout-move`, `upstream-config` (`.test.mjs`); and, found by the test plan, `bin`, `language`, `failures`, `signals`, `upgrade-grammar`, `upgrade-record` (`.test.mjs`), `helpers/deps.mjs` and `helpers/fixtures.mjs`.
+`create-wxl/src/argv.mjs`, `questions.mjs`, `run.mjs`, `pristine.mjs`, `run-shared.mjs`, `messages.mjs`, `layout-move.mjs`, `README.md`, `README.en.md`, `GLOSSARY.md`; for L8's last clause, `create-wxl/bin/create-wxl.mjs` (`deps.loadRedirects`); tests: `setup-questions`, `pristine`, `run-*`, `write-scope`, `engine-apply`, `layout-move`, `upstream-config` (`.test.mjs`); and, found by the test plan, `bin`, `language`, `failures`, `signals`, `upgrade-grammar`, `upgrade-record` (`.test.mjs`), `helpers/deps.mjs` and `helpers/fixtures.mjs`; and, while implementing, `helpers/create-run.mjs` (new), `helpers/bin-package.mjs` and `helpers/git-home.mjs`.
 
 **Shares files with:** T-0084 (`run.mjs`, `bin/create-wxl.mjs`, `helpers/deps.mjs`), T-0085 (`messages.mjs`, READMEs), T-0086 and T-0088 (READMEs, `GLOSSARY.md`), T-0088 (`upstream-config.test.mjs`): ordered by `blocked_by`. None with T-0089.
 
@@ -249,18 +249,37 @@ cycles and mutations: `.proj.specs/0011-choosing-the-primary-locale/review/tdd-T
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
 | 0005-S1, `run`: the flag (rows 1–5) | 33 | not measured; MW1–MW5 | AC-1, AC-4's half | — |
-| 0005-S1, `run`: the record (rows 6–9) | 12, and 6 rewritten | not measured; MW1, MW6–MW9, MW34 | AC-3 | — |
+| 0005-S1, `run`: the record (rows 6–9) | 13, and 6 rewritten | not measured; MW1, MW6–MW9, MW34 | AC-3 | — |
 | 0006-S1, the pristine ranges (row 10) | 3 | not measured; MW10 | AC-3 | the publish check's own call: read at stage 6 |
-| 0005-S1, `run`: the question (rows 11–17) | 33, and 17 rewritten | not measured; MW11–MW18, MW35, MW36, MW39 | AC-2 | the wording for three codes |
-| 0005-S1, `run`: the short links (rows 18–25) | 29, and 1 rewritten | not measured; MW19–MW28, MW33, MW38, MW40, MW41 | AC-5, AC-6's last clause | "Limits" |
+| 0005-S1, `run`: the question (rows 11–17) | 35, and 17 rewritten | not measured; MW11–MW18, MW35, MW36, MW39, MW42 | AC-2 | the wording for three codes |
+| 0005-S1, `run`: the short links (rows 18–25) | 29, and `write-scope`'s, counted above, again | not measured; MW19–MW28, MW33, MW38, MW40, MW41 | AC-5, AC-6's last clause | "Limits" |
 | 0005-S1, the message tables (row 26) | 1 rewritten | not measured | AC-2, AC-5 | — |
 | 0005-S1, the `bin` (rows 27, 28) | 4 | not measured; MW29, MW30, MW37 | AC-5, AC-6's last clause | — |
-| 0005-S1, `run`: the engine (rows 29, 30) | 4 | not measured; MW31, MW32 | AC-3 | — |
+| 0005-S1, `run`: the engine (rows 29, 30) | 5 | not measured; MW31, MW32 | AC-3 | — |
 | 0005-S3, documents (rows 31–34) | 2 rewritten; commands | not applicable | AC-16's parts | the wording: read at stage 6 |
 
 - **One case, one cycle.** Every case was added alone, run alone, and followed by its code and a run of its whole file before the next was added; a runner did it and wrote the log. The cases of a cycle were drafted together beforehand. The existing tests that the question turns red were rewritten together with W7's first case, because its code turns them all red at once.
 - **Planned as first, green when added:** most of rows 2, 3 and 4 and part of 5 and 12, after the first of each had brought the code. Run on the base commit's code, every one of them is red (the log, "On the base commit").
-- **All 41 mutations turn their named tests red** (MW9 has two forms). `pnpm --dir create-wxl test`: 1,453 passed, 2 skipped, 47 files; 118 cases are new.
+- **All 42 mutations turn their named tests red** (MW9 has two forms; MW42 came with stage 6): `python3 .proj.specs/0011-choosing-the-primary-locale/review/mutations-T-0087.py`.
+- **`pnpm --dir create-wxl test`** at `ce17cfb`: 1,457 passed, 2 skipped, 47 files; 122 cases are new.
+- **A departure from row 14:** the existing "(every flag given)" test was changed, not replaced by W18's, because it also checks the order of the download and the engine's argv.
+
+## Stage 6 review
+
+Two `harness-reviewer` passes on `eb715c3..c60d5ef`, 2026-12-27: Standards 18 findings (4 medium) and 4 smells, Spec 12 (all
+low), none high. Reports: `review/code-review-T-0087.md`; what was done about each, and why the Spec pass ran twice:
+`review/code-review-T-0087-disposition.md` (both under the spec's folder). One behaviour changed: an answer's letter case is
+ignored for ASCII letters only (red first, then MW42).
+
+Run at `ce17cfb`, from the repository root:
+
+| Row | Command | Result |
+|---|---|---|
+| 32 | `grep -c 'epic 0011' README.md README.en.md`; the snippet "C12" | 0 and 0; 2 and 2 |
+| 34 | `python3 scripts/prose-audit/run.py README.md --out <scratchpad>` | `verdict: PASS (exit 0)` |
+| 35 | the row's `pnpm vitest run` of four files | 491 passed, 1 skipped |
+| 35 | `git diff --name-only eb715c3 -- platform scripts .claude/skills .agents/skills` | no output |
+| 35 | the full root suite | before the pull request, below |
 
 ## 給使用者（zh-TW）
 
