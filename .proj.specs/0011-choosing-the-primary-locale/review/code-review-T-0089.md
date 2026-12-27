@@ -540,3 +540,174 @@
 | 使用者中途喊停 | 翻譯進行中喊停：第 6 點涵蓋得到 | 在提問階段喊停會被一直重問（S4） |
 | 全部語系都已有翻譯 | 第 2 點說明後到第 6 點，印摘要 | 走得通 |
 | 規格寫明的翻譯全部另有票 | 不問，什麼都不做 | 沒寫去向，也沒在摘要說明留給別張票（S10） |
+
+---
+
+# 修正複查（`53e9783`）
+
+同一種角色、另一個 context，2026-12-27，讀第一輪修正後的文字。原文：
+
+## T-0089 第 6 階段修正複查（Spec 軸）
+
+我讀了 `.claude/skills/wxl-create/SKILL.md` 與 `SKILL.zhTW.md` 的 Step 1、7、8 與結尾 Verification 全文。`.agents` 兩份抽讀了 Step 8 第 5、6 點，與 `.claude` 相同，manifest 的雜湊也相同。比對依據是 K1～K4、D16～D20、`scripts/create-translation.ts`、`scripts/challenge-validate.ts:337-348`（它會檢查同一個 slug 所有語系的 brief）和 `wxl-verify/SKILL.md`。下文 EN 指 `SKILL.md`，ZH 指 `SKILL.zhTW.md`。
+
+**結論：** 處置表寫「修」的項目都修到了。M19、M28～M31、M33 這六種寫錯都沒犯。修正帶進一個 medium（V1，是一處退步），其餘都是 low。
+
+### 1. 寫「修」的各項
+
+| # | EN 原句 | ZH 原句 | 判定 |
+|---|---|---|---|
+| S1 | :230 "unfinished only because of a failure elsewhere stays… offer no deletion. When a folder was deleted since, run `pnpm challenge:validate <slug>` once more" | :210「只因為其他地方的問題而沒有完成的翻譯要留著…不詢問要不要刪除」 | 成立。和 K4 的字面不一致，見 V3 |
+| S2／T26 | :220-225 "finished when all of this holds"，下面列五點 | :200-205「以下全部成立，這份翻譯才算完成」 | 成立。連結那一點見 V4 |
+| S4 | :205 "or when the user wants to stop, go to item 6" | :185「或使用者想停止時，跳到第 6 點」 | 只修了第 3 點，見 V5 |
+| S5／T19 | :227 "three times at most… A translation that does not get there is unfinished" | :207「最多三次」 | 成立。次數怎麼算見 V6 |
+| S6 | :210 "When … does not exist, take the next locale"；:213 "or \"cannot be listed\"" | :190、:193 | 成立。後續處理見 V10 |
+| S7／T22 | :90 "Here and in Step 8, a reply counts whatever its letter case"；:92 "one of the two words" | :90「這裡與 Step 8 的回覆都不分大小寫」；:92「從這兩個英文字裡選一個」 | 成立。適用範圍見 V7 |
+| S8／T21 | :90 "leave \"or a custom value\" out of their question" | :90「問這兩項時不寫「or a custom value」」 | 成立。一輪一個區塊的情況見 V8 |
+| S9 | :92 "ask which parameter, re-ask that one" | :92「先問要改哪一個參數」 | 成立 |
+| S10／T16 | :196 "When the epic's spec already states… make those that are on offer… with none to make, go to item 6"；:231 "every one left to its own ticket"；:244 "the user or the spec named"；:266 "took them from the spec" | :176、:211、:224、:241 | 成立。不在可選清單上的語系見 V9 |
+| S11／T18 | :196 標題改成 "Settle which ones to make"；:205 "Ask again as long as… or `none` together with a code" | :176；:185「就再問，直到回覆有效」 | 成立 |
+| S12／T25 | :219 "When a deleted folder held an `index.md`, run `pnpm redirects:generate`, and show the user the message when it fails"；:231 "say so again" | :199、:211 | 成立。第 6 點怎麼引用這條規則見 V2 |
+| S13 | :229 "A translation this step started" | :209「這一步開始的翻譯」 | 成立。結束碼 1 寫的是 "no translation was written"，所以不算這一步開始的 |
+| T15 | :266 "each one is finished as its item 5 defines it, or named after the completion summary" | :241 | 成立 |
+| T20 | :196 "the epic's spec" | — | 成立 |
+| T23 | :210 "without permission to look inside `platform/<L>/challenge/`, the command cannot tell…" | :190 | 成立，和 `create-translation.ts:99-105` 相符 |
+| T24 | :193 這段移到 How 開頭 | :173 | 成立 |
+| T27 | :242 "未完成的翻譯：<L>（<原因>）" | :222 | 成立。範例還缺兩行，見 V13 |
+
+### 2. 發現
+
+**V1（medium，信心：中）收尾第一點的條件變窄了：檔案內的問題修三次仍失敗、或結束碼 3 留下空檔或空資料夾時，沒有警告也沒有詢問**
+- 位置：EN:229；ZH:209（`.agents` 同）。
+- 原句："A translation this step started that still has untranslated text or its `> TODO` paragraph: …"
+- 證據：
+  - 修正前的寫法是 "every folder that was kept unfinished"（diff :70），涵蓋所有保留下來、沒完成的資料夾。
+  - 現在第一種情況只認「還有沒翻的文字或 TODO」，第二種只認「只因別處失敗」，兩種之間有漏洞：
+    - 已經翻好、TODO 也刪了，但檔案本身驗證失敗，例如 YAML 壞了或多了 key（`checkBrief`）。
+    - 結束碼 3 時 `wx` 已經建檔，但一個位元組都沒寫進去，留下空的 `index.md`；或者只留下空資料夾。
+  - 這些情況既不會告訴使用者 commit 前要處理，也不會問 keep／delete，更不會提醒「資料夾還在，`create:translation` 就會拒絕那個語系」。
+- 影響：
+  - K4 要求 "For a translation skeleton left unfinished, the step says … finished or deleted before the commit, and asks keep or delete"，這幾種情況做不到。
+  - 空的 `index.md` 會讓每次 `challenge:validate <slug>` 都失敗。
+- 建議：
+  - 第一點的條件改成「這一步開始、因為自己資料夾裡的問題而沒完成的翻譯」，也就是第二點以外的全部。
+  - 「保留就會被拒絕」那句拆出來，套用到每個保留下來的資料夾。
+
+**V2（low～medium，信心：中）第 6 點只說用第 4 點的「區塊」，沒說要照第 4 點的規則處理**
+- 位置：EN:229 "Ask with item 4's block"；ZH:209「用第 4 點的區塊詢問」。
+- 證據：
+  - 「只有回 `delete` 才刪」和「刪掉含 `index.md` 的資料夾後跑 `redirects:generate`」都寫在第 4 點區塊之後的段落（EN:219）。
+  - 修正前第 6 點自己就寫了 "after a deletion run `pnpm redirects:generate`"，現在拿掉了。
+- 影響：收尾時刪掉的資料夾可能漏掉重新產生 `_redirects`，CI 會判它過期。M19、M28 的防護也只能靠 agent 自己往回推。
+- 建議：改成 "Ask and act as item 4's exit status 3 says"／「依第 4 點 exit status 3 的區塊與規則詢問和處理」。
+
+**V3（low，信心：中）S1 的修法和 K4 字面不一致**
+- 位置：EN:230；ZH:210，對照 `traceability.md:512`。
+- 證據：
+  - K4 寫 "one anywhere else … leaves the locale unfinished"，也寫 "for a translation skeleton left unfinished … asks keep or delete"。
+  - skill 卻讓這種翻譯在重驗通過後算完成，而且不詢問刪除。
+  - 處置表新增了 M33，但 K4 沒有修訂。
+- 影響：照 K4 判 AC-15 時會有爭議。我認為 skill 的行為是對的，問題在規格沒跟上。
+- 建議：K4 補記這兩項（和 S16 一起由使用者裁決）。
+
+**V4（low，信心：中）相對連結缺對應檔時，算「這個檔案」的問題還是「別處」的問題不明；"that file" 指哪個檔案也不明**
+- 位置：EN:223、:227 "leave that file as it is"；ZH:203、:207「那個檔案保持原樣」。
+- 證據：修法可以是改這個檔的連結，也可以是在 `platform/<L>/` 補檔。如果歸成別處，第二點會「留著、不問刪除」，也不說建置會失敗。
+- 影響：使用者可能 commit 一份會讓建置失敗的翻譯。
+- 建議：
+  - 寫明缺對應檔要在這個檔裡改連結；改不了就算沒完成，原因寫「建置會失敗」。
+  - "that file" 改成 "the file elsewhere"。
+
+**V5（low，信心：中）想停止的回覆只有第 3 點接得住**
+- 位置：EN:92、:205、:219；ZH:92、:185、:199。
+- 證據：
+  - Step 1 寫 "on any other reply, ask for one of the two words again"：說停會一直被重問。
+  - 結束碼 3 的區塊寫 "every other reply means `keep`" 加上 "then take the next locale"：說停會變成 keep，然後繼續做下一個語系。這和第 6 點的 "also when the user stops it part-way" 互相拉扯。
+  - 第 3 點的 "Ask again as long as a reply names anything that is not on offer" 本身也可以涵蓋 "stop"。
+- 建議：在大小寫那句旁邊加一條共通規則：表示要停止的回覆，在 Step 8 就到第 6 點（結束碼 3 時先當 `keep`），在 Step 1 就停止這個 skill。
+
+**V6（low，信心：中）「最多三次」數的是什麼不明**
+- 位置：EN:227；ZH:207。
+- 證據：處置表說「和 Step 6 相同」，但 Step 6 是三次嘗試、兩次修改。"Fix … and check all of it again, three times at most" 可以讀成修三次、驗四次。grep 結束碼 2（讀不到檔案）也會落進修正迴圈。
+- 建議：寫成 "at most three fixes, then it is unfinished"，並寫明 grep 結束碼 2 直接算沒完成。
+
+**V7（low，信心：中）大小寫規則只寫在 Step 1，範圍也不完整**
+- 位置：EN:90；ZH:90。
+- 證據：
+  - "Here and in Step 8" 不包含 Step 2 的 `change`／`cancel`。
+  - Step 8 本身沒有重述這條規則。
+  - 沒寫要不要去掉回覆前後的空白。
+- 建議：在 Step 8 第 3 點與 Step 2 各放一句，或者改成整份檔通用的一句。
+
+**V8（low，信心：低）一輪一個區塊、區塊只有一句結尾，無法對其中單一項省略「or a custom value」**
+- 位置：EN:76-83、:90；ZH 同行。
+- 證據：Round 1 同時問 slug、vuln（收自訂值）與 backend（只收列出的名稱），Round 2 同時問 description 與 difficulty。K2 又寫 "Step 1's blocks ask for … or a custom value"。
+- 建議：backend、difficulty 各用一行提示；或者寫明含這兩項的區塊結尾改成 "or, for <param>, one of the names above"。
+
+**V9（low，信心：中）規格指定、但不在可選清單上的語系沒有去向**
+- 位置：EN:195-196、:231、:244；ZH:175-176、:211、:224。
+- 證據：
+  - "make those that are on offer" 沒交代其餘的語系（已經存在，或就是 `P`）。
+  - Step 8 的 Verification 卻要求規格指定的每個語系都要完成，或在摘要後附上原因。
+  - 第 2 點一個語系都不剩時直接跳到第 6 點，第 3 點那句「另有票的留給那張票」就走不到了。
+- 建議：第 3 點補一句「規格指定但不在可選清單上的語系，在摘要後列出並說明原因」。
+
+**V10（low，信心：低）資料夾 "cannot be listed" 之後的刪除路徑沒交代**
+- 位置：EN:210-219；ZH:190-199。
+- 證據：讀不到內容時，刪除多半也會因為同樣的權限問題失敗，文中沒有處置。而且這時無從判斷 "held an `index.md`"。
+- 建議：列不出內容時，刪除後一律跑 `redirects:generate`；刪除失敗就轉述給使用者，並當成 keep。
+
+**V11（low，信心：低）採信使用者說的 clean，但沒寫怎麼取得**
+- 位置：EN:194；ZH:174。
+- 證據：沒說要不要主動問使用者，也沒說使用者不知道時怎麼辦。K4 沒有記錄這一條（S3 是部分修）。我沒看到會讓 M29 成立的路徑：這條只適用於別的 session 跑的 gate。
+- 建議：補一句「看不到 Step 7 的輸出時問使用者；使用者答不出 clean 就當成不 clean」。
+
+**V12（low，信心：低）"say so again" 前面不一定說過**
+- 位置：EN:231；ZH:211「再提醒一次」。
+- 證據：這個提醒的來源如果是刪除後 `redirects:generate` 失敗（EN:219），當時只轉述了失敗訊息，沒說過「commit 前必須成功」。
+- 建議：改成 "say so"，或者在 :219 也補上「commit 前必須成功」。
+
+**V13（low，信心：低）範例還缺兩行**
+- 位置：EN:233-243；ZH:213-223。
+- 證據：範例只示範了沒完成的語系，沒示範「留給別張票」那一行和 `redirects:generate` 的提醒。
+- 建議：範例各補一行。
+
+**V14（low，信心：低）結尾 Verification 中英文的措辭不同**
+- 位置：EN:265；ZH:240。
+- 證據：ZH 多了「經 `wxl-verify`」。這在修正前就有，意思沒有衝突。
+- 建議：同步其中一邊。
+
+**V15（low，信心：中）結束碼 3 詢問時，使用者不知道選 keep 會擋住後面的語系**
+- 位置：EN:210-217；ZH:190-197。
+- 證據：
+  - 保留下來的半截 `index.md` 會讓後面每個語系的 `challenge:validate` 都失敗（`challenge-validate.ts:337-340`）。
+  - 收尾因為 "unless it was already asked" 不會再問一次，所以後面的語系在這次執行裡不可能變成完成。
+- 建議：列出的內容含 `index.md` 時，區塊加一句「留著的話，這道題目的 `challenge:validate` 會失敗」。
+
+### 3. 六種意思寫錯
+
+| # | 判定 | 依據 |
+|---|---|---|
+| M19 | 成立（沒犯） | EN:219 "Delete the folder on the reply `delete` only; every other reply means `keep`"；ZH:199 |
+| M28 | 成立（沒犯） | 同上；EN:244「沒有收到 `delete` 就沒有刪」；ZH:224。第 6 點怎麼引用這條見 V2 |
+| M29 | 成立（沒犯） | EN:194 "Otherwise tell the user that translations are skipped … end here without the completion summary"；ZH:174 |
+| M30 | 成立（沒犯） | EN:206 "after the last one, item 6"；ZH:186「最後一個做完才到第 6 點」 |
+| M31 | 成立（沒犯） | 骨架帶著 TODO 的情況，EN:229、ZH:209 都說了學習者會看到、commit 前要處理。V1 是旁邊的漏洞 |
+| M33 | 成立（沒犯） | EN:230 "offer no deletion"；ZH:210「不詢問要不要刪除」 |
+
+### 4. 中英文是否說同一件事
+
+範圍內逐句比對過，意思一致。差別只有兩處：ZH:92 多了「英文字」三個字，這是刻意的，用來對應中文版的括號附註；另一處是 V14。
+
+### 5. 重走五種情境
+
+- **(a) 第一個語系結束碼 3 留下殘檔、第二個翻好：** 第一個語系轉述訊息、列出內容、詢問（預設 keep），再換下一個；第二個結束碼 0，照第 5 點翻好。如果第一個的殘檔沒有完整的 frontmatter，`challenge:validate` 會失敗，這屬於別處的問題，第二個留著、不提議刪除，M33 成立。第一個在收尾時只收到提醒、不會再問一次。路徑走得通。但殘檔是空檔時會落進 V1 的漏洞，選 keep 的後果也沒在詢問時說清楚（V15）。如果第一個當時就回 delete，會跑 `redirects:generate`，第二個就能完成。
+- **(b) 結束碼 2 後完成：** 轉述訊息並提醒，接著完成第 5 點，摘要列出這份翻譯，並再提醒一次 `redirects:generate`（EN:209、:231）。成立。
+- **(c) 使用者在提問時說停：** 第 3 點的提問會跳到第 6 點，印出沒有翻譯行的摘要。成立。但在 Step 1 確認區塊和結束碼 3 的區塊裡說停，走不到收尾（V5）。
+- **(d) 規格寫明的翻譯全部另有票：** 第 3 點一個都不用做，跳到第 6 點；摘要後列出留給哪張票；兩份 Verification 都涵蓋這條路徑。成立（不在清單上的語系見 V9）。
+- **(e) 同一檔修三次仍失敗：** 算沒完成。如果還有沒翻的文字或 TODO，走第一點，路徑成立。如果文字已經翻完、只是檔案驗證失敗，不會有提醒也不會詢問（V1）。次數怎麼算見 V6。
+
+### 其他
+
+- 沒有新增的 high。
+- K4 方面，S16 那類「規格沒記」的行為仍在：結束碼 3 時的詢問、三次上限、採信使用者說的 clean。V3、V11 也屬於這一類，要不要補進 K4 由使用者裁決。

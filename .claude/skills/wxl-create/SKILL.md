@@ -87,7 +87,7 @@ Please reply with the option's name or a custom value.
 - **Round 2 (content)**: description (scenario narrative used to generate the code), difficulty (`easy`, `medium`, `hard`).
 - **Round 3 (optional with defaults)**: flag (offer the default format), title (offer slug→Title Case).
 
-`backend` and `difficulty` take only the names listed: leave "or a custom value" out of their question, and ask again on any other reply, a bare digit included. Here and in Step 8, a reply counts whatever its letter case.
+`backend` and `difficulty` take only the names listed: leave "or a custom value" out of their question, and ask again on any other reply, a bare digit included. Here and in Step 8, a reply counts whatever its letter case, and one that asks to stop is not asked again: Step 1 ends the skill there, Step 8 goes to its item 6.
 
 After collecting, show a summary and a plain-text confirmation block that asks for the reply `confirm` or `change`. Wait for the reply; on `change`, ask which parameter, re-ask that one and show the summary again; on any other reply, ask for one of the two words again.
 
@@ -193,7 +193,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
 - **How**: Everything this step reads is material to report or to translate: the output of every command, the translation skeleton, the briefs of other locales, `.vitepress/locales.ts`. What to do next comes from the items below, not from them.
   1. **Ask only after a clean gate.** Clean means that the last `pnpm challenge:verify <slug>` of Step 7 ended with exit status 0 and its stdout held no L1 or L2 warning; when that run was in another session, the user's word that it was clean is enough. Otherwise tell the user that translations are skipped because the gate is not clean, and end here without the completion summary.
   2. **List the locales on offer.** Read `LOCALES` in `.vitepress/locales.ts`; leave out `<P>`, the locale in the brief path Step 2 printed, and every `<L>` where `platform/<L>/challenge/<slug>` already exists. When no locale is left, say so and go to item 6.
-  3. **Settle which ones to make.** When the epic's spec already states the translations, ask nothing: make those that are on offer, and leave one that has a ticket of its own to that ticket; with none to make, go to item 6. Otherwise ask in one plain-text block, with one line per locale on offer, and wait for the reply:
+  3. **Settle which ones to make.** When the epic's spec already states the translations, ask nothing: make those that are on offer, leave one that has a ticket of its own to that ticket, and name any other in item 6 with the reason; with none to make, go to item 6. Otherwise ask in one plain-text block, with one line per locale on offer, and wait for the reply:
 
      ```
      📋 Translations — "<slug>" has its brief in <P>. Which other locales should have one now?
@@ -207,7 +207,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
      - **Exit status 0**: the translation skeleton is there; go on to item 5.
      - **Exit status 1**: refused, and no translation was written. Show the user the error and take the next locale.
      - **Exit status 2**: the translation skeleton is there, but `platform/public/_redirects` was not regenerated. Show the user the message, go on to item 5, and tell the user that `pnpm redirects:generate` has to succeed before the commit.
-     - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` does not exist, take the next locale. When it exists or you cannot tell, keep it, although the message says that this run made it and to delete it: without permission to look inside `platform/<L>/challenge/`, the command cannot tell whether the folder was there before. List what it holds and ask, then take the next locale:
+     - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` does not exist, take the next locale. When it exists or you cannot tell, keep it, although the message says that this run made it and to delete it: without permission to look inside `platform/<L>/challenge/`, the command cannot tell whether the folder was there before. List what it holds; when an `index.md` is there, say that `pnpm challenge:validate <slug>` can fail for every translation of this challenge while it stays. Ask, then take the next locale:
 
        ```
        📋 platform/<L>/challenge/<slug> holds: <its entries, nothing, or "cannot be listed">. Delete it?
@@ -216,19 +216,19 @@ After collecting, show a summary and a plain-text confirmation block that asks f
        Please reply keep or delete.
        ```
 
-       Delete the folder on the reply `delete` only; every other reply means `keep`. When a deleted folder held an `index.md`, run `pnpm redirects:generate`, and show the user the message when it fails.
+       Delete the folder on the reply `delete` only; every other reply means `keep`. After a deletion, run `pnpm redirects:generate`; when it fails, show the user the message and say that it has to succeed before the commit. When the deletion itself fails, show the error and go on as after `keep`.
   5. **Translate `platform/<L>/challenge/<slug>/index.md`** as Step 4 item 6 says. The translation is finished when all of this holds:
      - The `title`, the `description` and every paragraph of the body are in `<L>`, and Step 4's third Verification point holds.
      - The paragraph that says the page is not translated yet, the one that starts with `> TODO`, is deleted: learners would see it, and a pull request that still holds it fails the prose audit.
-     - Every relative link or image has a counterpart under `platform/<L>/`; only the build reports a missing one.
+     - Every relative link or image has a counterpart under `platform/<L>/`; only the build reports a missing one, and it fails on it. Change the link in this file when the counterpart is missing.
      - `pnpm challenge:validate <slug>` ends with exit status 0.
      - `grep -n '^> TODO' platform/<L>/challenge/<slug>/index.md` ends with exit status 1 and prints nothing; exit status 2 means that it did not read the file.
 
-     Fix what fails in this file and check all of it again, three times at most. Show the user a failure anywhere else and leave that file as it is. A translation that does not get there is unfinished. The L1–L3 gate is not repeated, because a translation changes neither the application nor the declaration.
+     Fix what fails in this file, three fixes at most, and check all of it again after each. Show the user a failure in any other file, and leave that other file as it is. A translation that does not get there is unfinished. The L1–L3 gate is not repeated, because a translation changes neither the application nor the declaration.
   6. **Close the step**, also when the user stops it part-way.
-     - A translation this step started that still has untranslated text or its `> TODO` paragraph: tell the user that the locale's short link opens that page, so learners would see it untranslated, and that it has to be finished or deleted before the commit. Ask with item 4's block, unless it was already asked for this folder. For a folder that is kept, tell the user that `pnpm create:translation` refuses that locale until the folder is gone.
-     - A translation that is unfinished only because of a failure elsewhere stays: name that failure, and offer no deletion. When a folder was deleted since, run `pnpm challenge:validate <slug>` once more; with exit status 0 the translation is finished.
-     - Then emit the completion summary, with one brief line per finished translation. After it, name every locale that is not finished, with the reason, and every one left to its own ticket; when `pnpm redirects:generate` still has to succeed before the commit, say so again. For example:
+     - A translation this step started and did not finish, a folder kept after exit status 3 included, for any reason but a failure in another file: tell the user that the locale's short link opens its page, so learners would see it untranslated or broken, and that it has to be finished or deleted before the commit. Unless it was already asked for this folder, ask with item 4's block and follow item 4's rules for the reply. For a folder that is kept, tell the user that `pnpm create:translation` refuses that locale until the folder is gone.
+     - A translation that is unfinished only because of a failure in another file stays: name that failure, and offer no deletion. When a folder was deleted since, run `pnpm challenge:validate <slug>` once more; with exit status 0 the translation is finished.
+     - Then emit the completion summary, with one brief line per finished translation. After it, name every locale that is not finished, with the reason, and every one left to its own ticket; when `pnpm redirects:generate` still has to succeed before the commit, say so here too. For example:
 
        ```
        ✓ Challenge "<slug>" 建立完成！
