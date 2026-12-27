@@ -577,3 +577,19 @@ master 問：「七項決策照 spec、五個問題照建議，並執行 `uv cac
 - `docs/agents/language.md` 規定 skill 用英文，`wxl-fork-init` 整份是中文。
 - hook 對「工作目錄比 index 多」的提醒文字（第 5 項）。
 - T-0089 列的 `wxl-verify` 候選票仍在；`wxl-fork-init` 的數字選單已由這張票處理。
+
+### 2026-12-27 — PR、RP0 (c) 與全套測試
+
+- **PR**：[BrowserLaboratory/wxl-platform#125](https://github.com/BrowserLaboratory/wxl-platform/pull/125)。
+- **RP0 (c)**：`09967b8e258fd03d3936ec715d2901b56dcb28da` 的 10 項檢查第一次就全部通過（`gh pr checks 125`；Quality Gates 是 run 52103807845，attempt 1，沒有重跑任何 job）。之後的 commit 只加這段紀錄。
+
+| job | `fork-init.test.ts` 與 `upstream-guard.test.ts` | create-wxl |
+|---|---|---|
+| windows-latest，Node 24 | 2,200 通過、17 跳過（連結、權限與 FIFO 案例） | 1,409 通過、49 跳過 |
+| ubuntu-latest，Node 22 | 2,217 通過 | 1,453 通過、6 跳過 |
+| macos-latest，Node 24 | 2,217 通過 | 1,457 通過、2 跳過 |
+
+`test`（根目錄全套）：156 個檔案，7,914 通過、8 跳過。`build`、`site-smoke`、`challenge-verify`、`prose-audit` 也都通過。
+
+- **本機**，`09967b8`，`GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true`，分成兩個同時執行的指令：`tests/pre-commit-sh.test.ts` 262 通過；其餘 155 個檔案 7,660 通過，都是 0 失敗、0 跳過。`create-wxl` 47 個檔案：1,457 通過、2 跳過。報告是 session scratchpad 裡 `suites/` 的 `root-hook-09967b8.json`（19:47:04）、`root-rest-09967b8.json`（19:43:07）、`create-wxl-09967b8.json`（19:45:18），沒有 commit。
+- `.vitepress/wasm/` 從主 checkout 複製，比 `chall-wasm/` 最後一次變更新，沒有重新建置。
