@@ -13,7 +13,10 @@ import {
   ENGINE_READY_FIXTURE_NO_A9,
   ENGINE_READY_FIXTURE_NO_README,
   ENGINE_READY_DEPLOY_TEMPLATE_CONTENT,
+  ENGINE_READY_CONFIG_NO_A9_CONTENT,
+  REDIRECTS_FIXTURE,
 } from './helpers/fixtures.mjs'
+import { createRun, realRedirects, recordText, REQUIRED } from './helpers/create-run.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { makePromptDriver } from './helpers/prompts.mjs'
 import { attachEventLog } from './helpers/events.mjs'
@@ -133,9 +136,9 @@ describe('step 11: apply the last parse', () => {
     try {
       const fetchArchive = makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT })
       const { io } = makeIo({ interactive: true })
-      // 1st pass: S1-S5, S6 n. 2nd pass: Enter x4, S5 'a<b' (engine rejects). 3rd pass (still
-      // "second pass" semantics): Enter x4, S5 'S8', S6 y.
-      const answers = ['Ada', 'alice/r', '1', '', 'First', 'n', '', '', '', '', 'a<b', '', '', '', '', 'S8', 'y']
+      // 1st pass: S1-S5, S7, S6 n. 2nd pass: Enter x4, S5 'a<b', S7 (engine rejects). 3rd pass (still
+      // "second pass" semantics): Enter x4, S5 'S8', S7, S6 y.
+      const answers = ['Ada', 'alice/r', '1', '', 'First', '', 'n', '', '', '', '', 'a<b', '', '', '', '', '', 'S8', '', 'y']
       const checkpoint = makePromptDriver(io.stdin, answers)
       const deps = makeDeps({ cwd: tmpRoot, fetchArchive, checkpoint })
 
@@ -203,12 +206,7 @@ describe('step 11: CW-E12', () => {
 
       const target = join(tmpRoot, 'd')
       const rangeJsonBytes = await readFile(join(target, 'range.json'))
-      const expectedRangeJson =
-        JSON.stringify(
-          { upstream: { repository: deps.source.repository, version: deps.source.version, commit: FIXED_COMMIT } },
-          null,
-          2,
-        ) + '\n'
+      const expectedRangeJson = recordText('zh-TW', { version: deps.source.version })
       // C33(a): byte-equal to the schema (traceability.md "Pristine processing" P4), not just the
       // one field a `JSON.parse` comparison would check.
       expect(rangeJsonBytes.equals(Buffer.from(expectedRangeJson))).toBe(true)
@@ -292,6 +290,48 @@ describe('step 11: warnings', () => {
       }
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+// 30 s, not this file's 3 s: these runs also load and run the generator (T-0082).
+describe('the engine is not told the primary locale (spec 0011 W15, W17)', { timeout: 30_000 }, () => {
+  const ENGINE_ARGV = ['--author=Ada', '--repo=alice/r', '--host=github-pages', '--site-name=S8']
+  const FORK_INIT = `pnpm fork:init ${ENGINE_ARGV.join(' ')}`
+
+  it('W15: CW-E12 after --primary-locale en; the range that stays has the record and the short links', async () => {
+    const fixture = REDIRECTS_FIXTURE.map((entry) =>
+      entry.path === '.vitepress/config.mts' ? { ...entry, content: ENGINE_READY_CONFIG_NO_A9_CONTENT } : entry,
+    )
+    const result = await createRun([...REQUIRED, '--site-name', 'S8', '--primary-locale', 'en'], { fixture })
+    expect(result.exitCode).toBe(1)
+    expect(result.deps.engine.parseForkInitArgs.mock.calls.at(-1)[0]).toEqual(ENGINE_ARGV)
+    expect(result.stderr).toMatch(/^CW-E12/)
+    expect(result.stderr.split('\n')).toContain(FORK_INIT)
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(await result.read('platform/public/_redirects')).toBe(await realRedirects('en'))
+  })
+
+  it('W15: CW-E12 after the answer 1', async () => {
+    const fixture = REDIRECTS_FIXTURE.map((entry) =>
+      entry.path === '.vitepress/config.mts' ? { ...entry, content: ENGINE_READY_CONFIG_NO_A9_CONTENT } : entry,
+    )
+    const result = await createRun([...REQUIRED, '--site-name', 'S8'], { fixture, answers: ['', '1', 'y'] })
+    expect(result.exitCode).toBe(1)
+    expect(result.deps.engine.parseForkInitArgs.mock.calls.at(-1)[0]).toEqual(ENGINE_ARGV)
+    expect(result.stderr).toMatch(/^CW-E12/)
+    expect(result.stderr.split('\n')).toContain(FORK_INIT)
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(await result.read('platform/public/_redirects')).toBe(await realRedirects('en'))
+  })
+
+  it('W17: --primary-locale en with a site name: both home pages carry it', async () => {
+    const result = await createRun([...REQUIRED, '--site-name', 'S8', '--primary-locale', 'en'])
+    expect(result.exitCode).toBe(0)
+    for (const locale of ['en', 'zh-TW']) {
+      expect(extractA7Value(await result.read(`platform/${locale}/index.md`))).toBe('S8')
     }
   })
 })

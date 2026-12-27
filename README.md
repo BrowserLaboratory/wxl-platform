@@ -188,16 +188,19 @@ npm create wxl <資料夾>
 pnpm create wxl <資料夾>
 ```
 
-互動模式會依序詢問作者、GitHub repository、部署主機、網站網址、網站名稱，套用設定之後會自動執行
-`git init` 並建立第一個 commit；靶場裡會多一個 `range.json`，記下它是從哪一版上游建立的設定紀錄。
+互動模式會依序詢問作者、GitHub repository、部署主機、網站網址、網站名稱、主語系，套用設定之後會自動執行
+`git init` 並建立第一個 commit；靶場裡會多一個 `range.json`，這個設定紀錄記下靶場是從哪一版上游建立的，也記下主語系。
 
-不想互動回答，也可以直接帶齊參數：
+不想互動回答，也可以直接帶齊必要的參數：
 
 ```bash
 npm create wxl <資料夾> -- --author "<你的名字>" --repo <owner>/<repo> --host github-pages
 ```
 
-只想要還沒套用任何設定的檔案、不建立 git repository，可以加 `--no-setup`：
+主語系是網站根網址所用的語言，可用的值是 `en` 和 `zh-TW`；沒有選就是 `zh-TW`（繁體中文）。不想互動回答時用
+`--primary-locale` 指定，例如英文是 `--primary-locale en`。這一題和 `--primary-locale` 需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本。
+
+只想要還沒套用任何設定的檔案、不建立 git repository，可以加 `--no-setup`（不能和 `--primary-locale` 一起用，主語系一律記成 `zh-TW`）：
 
 ```bash
 npm create wxl <資料夾> -- --no-setup
@@ -239,7 +242,8 @@ npx --yes create-wxl@latest upgrade
 - `primaryLocale` 可用的值就是語系清單：`en`、`zh-TW`；大小寫要完全相同，前後也不能有空白。
 - 檔案不存在、或檔案裡沒有 `primaryLocale` 這個 key 時，主語系是 `zh-TW`。
 - 讀不了或值不對時，建置會中止，訊息以下列錯誤碼開頭：PL-E01 `range.json` 不是一般檔案（目錄、符號連結等，符號連結不會被跟隨）；PL-E02 讀不到檔案（訊息附 errno 名稱）；PL-E03 內容不是合法的 JSON；PL-E04 內容不是 JSON 物件；PL-E05 `primaryLocale` 不是字串；PL-E06 `primaryLocale` 的值不在語系清單上。
-- 除了上面升級一節所說記下 `en` 的情況，在 epic 0011 之前沒有工具代勞：老師要改主語系，就自己編輯這個檔案。
+- 用 `npm create wxl` 建立靶場時會問主語系，也可以用 `--primary-locale` 指定，選好的值就記在這個檔案裡（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。
+- 已經建好的靶場，除了上面升級一節所說記下 `en` 的情況，沒有工具代勞：老師要改主語系，就自己編輯這個檔案。
 - 翻譯語系的首頁只能連到該翻譯自己有的頁面，連結從該語系的首頁寫起、不帶語系代號；違反時建置以 PL-E12 中止。
 - 重跑 `pnpm fork:init --site-name` 的靶場，兩個語系的首頁都要留著，因為 `fork:init` 仍然要求兩份首頁都在。
 - `range.json` 沒有 `upstream` 欄位時，`pnpm range:upgrade` 要帶 `--from <版本>`，否則會停在 UP-E04（需要 create-wxl 4.0.0 之後的發布版，因為這個指令執行的是已發布的版本）。

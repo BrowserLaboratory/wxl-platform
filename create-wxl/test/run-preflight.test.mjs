@@ -10,6 +10,7 @@ import { makeFetchArchive } from './helpers/archive.mjs'
 import { PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { en, zhTW } from '../src/messages.mjs'
+import { REQUIRED } from './helpers/create-run.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
 
 // Every call in this file drives a rejection path: stdout must stay empty throughout (D3/P-28).
@@ -418,4 +419,96 @@ describe('--no-setup with a setup flag', () => {
       }
     }
   }
+})
+
+describe('--primary-locale (spec 0011 W2-W4)', () => {
+  // REQUIRED is there so that a value taken by mistake would go on to create a range.
+  async function expectCwE02(argv, line, overrides = {}) {
+    const tmpRoot = await makeTmpRoot()
+    try {
+      const { exitCode, ioHelper, deps, calls, before, after } = await runPreflightCase(tmpRoot, overrides, argv)
+      expect(ioHelper.stderrText).toBe(line + '\n')
+      expect(exitCode).toBe(1)
+      expect(deps.checkpoint).not.toHaveBeenCalled()
+      expect(deps.fetchArchive).not.toHaveBeenCalled()
+      expect(calls).toEqual([])
+      expect(after).toEqual(before)
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true })
+    }
+  }
+
+  it.each([
+    ['fr, space form', '--primary-locale', 'fr'],
+    ['fr, = form', '--primary-locale=fr'],
+    ['EN, space form', '--primary-locale', 'EN'],
+    ['EN, = form', '--primary-locale=EN'],
+    ['zh-tw, space form', '--primary-locale', 'zh-tw'],
+    ['zh-tw, = form', '--primary-locale=zh-tw'],
+    ['zh, space form', '--primary-locale', 'zh'],
+    ['zh, = form', '--primary-locale=zh'],
+    ['a space before, space form', '--primary-locale', ' en'],
+    ['a space before, = form', '--primary-locale= en'],
+    ['a space after, space form', '--primary-locale', 'en '],
+    ['a space after, = form', '--primary-locale=en '],
+  ])('W2: a value that is not listed: %s', async (_label, ...tokens) => {
+    const value = tokens[tokens.length - 1].replace('--primary-locale=', '')
+    await expectCwE02(['range', ...REQUIRED, ...tokens], `CW-E02: ${JSON.stringify(value)} is not a valid argument.`)
+  })
+
+  it('W2: with a broken package source record it is still the argument error', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale', 'fr'], 'CW-E02: "fr" is not a valid argument.', { source: undefined })
+  })
+
+  it('W2: in Traditional Chinese', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale', 'fr'], 'CW-E02："fr" 不是合法的參數。', { env: { LANG: 'zh_TW.UTF-8' } })
+  })
+
+  it('W3: no value: the last argument', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale'], 'CW-E02: "--primary-locale" is missing its value.')
+  })
+
+  it('W3: no value: a flag follows', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale', '--lang', 'en'], 'CW-E02: "--primary-locale" is missing its value.')
+  })
+
+  it('W3: no value: a lone - follows', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale', '-'], 'CW-E02: "--primary-locale" is missing its value.')
+  })
+
+  it('W3: no value: = with nothing after', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale='], 'CW-E02: "--primary-locale" is missing its value.')
+  })
+
+  it('W3: given twice with the same value', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale', 'en', '--primary-locale', 'en'], 'CW-E02: "--primary-locale" was given more than once.')
+  })
+
+  it('W3: given twice, once in each form', async () => {
+    await expectCwE02(['range', ...REQUIRED, '--primary-locale=en', '--primary-locale', 'zh-TW'], 'CW-E02: "--primary-locale" was given more than once.')
+  })
+
+  it('W4: before --no-setup', async () => {
+    await expectCwE02(['range', '--primary-locale', 'en', '--no-setup'], 'CW-E02: "--primary-locale" cannot be combined with --no-setup.')
+  })
+
+  it('W4: after --no-setup', async () => {
+    await expectCwE02(['range', '--no-setup', '--primary-locale', 'en'], 'CW-E02: "--primary-locale" cannot be combined with --no-setup.')
+  })
+
+  it('W4: = form, before --no-setup', async () => {
+    await expectCwE02(['range', '--primary-locale=zh-TW', '--no-setup'], 'CW-E02: "--primary-locale" cannot be combined with --no-setup.')
+  })
+
+  it('W4: = form, after --no-setup', async () => {
+    await expectCwE02(['range', '--no-setup', '--primary-locale=zh-TW'], 'CW-E02: "--primary-locale" cannot be combined with --no-setup.')
+  })
+
+  it('W4: an unlisted value is named, not the flag', async () => {
+    await expectCwE02(['range', '--no-setup', '--primary-locale', 'fr'], 'CW-E02: "fr" is not a valid argument.')
+  })
+
+  it('W4: with an older setup flag, the older one is named', async () => {
+    await expectCwE02(['range', '--primary-locale', 'en', '--site-name', 'X', '--no-setup'], 'CW-E02: "--site-name" cannot be combined with --no-setup.')
+  })
 })

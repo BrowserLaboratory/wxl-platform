@@ -16,6 +16,7 @@ import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
 import { makeGitStub } from './helpers/git-stub.mjs'
 import { createSignalGuard } from '../src/signals.mjs'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
+import { createRun, realRedirects, recordText, REQUIRED } from './helpers/create-run.mjs'
 
 const SETUP_ARGV = ['range', '--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages']
 
@@ -879,5 +880,125 @@ describe('the guard leaves no listener behind', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('SIGINT at the primary locale question (spec 0011 W12)', () => {
+  const FIVE_FLAGS = [...SETUP_ARGV.slice(1), '--origin', 'https://r.example', '--site-name', 'S8']
+  const S7 = "Primary locale, the language at the site's root address: 1) en  2) zh-TW (Enter for zh-TW):\n"
+
+  it('W12: exactly at the question checkpoint', async () => {
+    const result = await createRun(FIVE_FLAGS, {
+      answers: [],
+      prepare: ({ deps }) => {
+        deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'question')
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(S7)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(await result.snapshot()).toEqual(result.before)
+  })
+
+  it('W12: while S7 waits for an answer', async () => {
+    const result = await createRun(FIVE_FLAGS, {
+      answers: [],
+      prepare: ({ deps }) => {
+        deps.checkpoint = vi.fn((name) => {
+          if (name === 'question') setImmediate(() => deps.signals.emit('SIGINT'))
+        })
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe(S7)
+    expect(result.deps.fetchArchive).not.toHaveBeenCalled()
+    expect(await result.snapshot()).toEqual(result.before)
+  })
+})
+
+describe('a signal before the short links are written (spec 0011 L5)', () => {
+  const CHOOSE_EN = [...REQUIRED, '--primary-locale', 'en']
+
+  /** Exit 130 without a word; the archive's `_redirects` was extracted and nothing wrote it again. */
+  async function expectStopped(prepare) {
+    const result = await createRun(CHOOSE_EN, {
+      prepare: async (context) => {
+        await placeSentinel(context.parent)
+        prepare(context.deps)
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toBe('')
+    expect(result.calls.filter((c) => c.method === 'writeFile' && c.args[0].endsWith('_redirects'))).toHaveLength(1)
+    await expectOnlySentinel(result.parent)
+  }
+
+  it('L5: SIGINT at step-9-redirects', async () => {
+    await expectStopped((deps) => {
+      deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-9-redirects', 'SIGINT')
+    })
+  })
+
+  it('L5: SIGTERM at step-9-redirects', async () => {
+    await expectStopped((deps) => {
+      deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-9-redirects', 'SIGTERM')
+    })
+  })
+
+  it('L5: SIGINT while the generator is loading: the tree is not read', async () => {
+    const redirectsFor = vi.fn(() => 'x')
+    await expectStopped((deps) => {
+      deps.loadRedirects = async () => {
+        deps.signals.emit('SIGINT')
+        return { redirectsFor }
+      }
+    })
+    expect(redirectsFor).not.toHaveBeenCalled()
+  })
+
+  it('L5: SIGINT while the generator is loading, which then fails: no CW-E16', async () => {
+    await expectStopped((deps) => {
+      deps.loadRedirects = async () => {
+        deps.signals.emit('SIGINT')
+        throw new Error('boom')
+      }
+    })
+  })
+})
+
+describe('CW-W05 at step 11 with a primary locale (spec 0011 W15)', () => {
+  it('W15: the same after the answer 1', async () => {
+    const result = await createRun(REQUIRED, {
+      answers: ['', '', '1', 'y'],
+      prepare: ({ deps }) => {
+        const drive = deps.checkpoint
+        deps.checkpoint = (name) => {
+          if (name === 'step-11') deps.signals.emit('SIGINT')
+          drive(name)
+        }
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toMatch(/^CW-W05/)
+    expect(result.stderr.split('\n')).toContain('pnpm fork:init --author=Ada --repo=alice/r --host=github-pages')
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('W15: a signal at step 11: the printed fork:init line has no primary-locale', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], {
+      prepare: ({ deps }) => {
+        deps.checkpoint = makeSignalingCheckpoint(deps.signals, 'step-11')
+      },
+    })
+    expect(result.exitCode).toBe(130)
+    expect(result.stderr).toMatch(/^CW-W05/)
+    expect(result.stderr.split('\n')).toContain('pnpm fork:init --author=Ada --repo=alice/r --host=github-pages')
+    expect(result.stderr).not.toContain('primary-locale')
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(await result.read('platform/public/_redirects')).toBe(await realRedirects('en'))
   })
 })

@@ -4,7 +4,7 @@
 // (so a run that forgets `-c commit.gpgsign=false` fails loudly instead of silently finding the
 // real system `gpg`), and (C59) an optional global `core.excludesFile`.
 
-import { mkdir, writeFile, chmod } from 'node:fs/promises'
+import { mkdir, writeFile, appendFile, chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makeTmpRoot } from './tmp.mjs'
 
@@ -85,5 +85,14 @@ export async function makeEmptyGitHome() {
 export async function makeGitHomeIdentityOnly({ mergeConflictStyle } = {}) {
   const homeDir = await makeTmpRoot()
   await writeFile(join(homeDir, '.gitconfig'), buildGitconfig({ mergeConflictStyle }))
+  return homeDir
+}
+
+/** The identity-only `HOME` for a create run with real git: its commit starts no background maintenance,
+ * which could still hold or change files under `.git` when the test removes them (platform-notes). The
+ * program drops every `GIT_*` variable, so this can only be said in the configuration file. */
+export async function makeQuietGitHome() {
+  const homeDir = await makeGitHomeIdentityOnly()
+  await appendFile(join(homeDir, '.gitconfig'), '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n')
   return homeDir
 }

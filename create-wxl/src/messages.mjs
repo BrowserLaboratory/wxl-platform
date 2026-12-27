@@ -1,9 +1,9 @@
 // Message tables, one per language, keyed by message id. Every CW-E/CW-W text begins with its
 // code (D3: CW-E/CW-W go to stderr; N-lines go to stdout). Both tables carry the same id set
 // (AC-18): argument/target/download checks, strict parse and entry rules 1-5 (CW-E08), pristine
-// rule failures (CW-E10), setup questions (S1-S6's prompts, reasons and summary lines, CW-E05,
+// rule failures (CW-E10), setup questions (S1-S7's prompts, reasons and summary lines, CW-E05,
 // CW-E06, CW-E12, CW-E15), git steps (CW-W01-W03), "Next steps" lines (N1-N8), and the failure
-// and signal paths (CW-E09, CW-E11, CW-E14, CW-W05). Every UP-* text (0006's upgrade path:
+// and signal paths (CW-E09, CW-E11, CW-E14, CW-E16, CW-W05). Every UP-* text (0006's upgrade path:
 // UP-E01-E14, UP-I01, UP-A1-A16) likewise begins with its code, in both tables
 // (`upgrade-messages.test.mjs` checks the whole UP-* set).
 
@@ -75,6 +75,16 @@ const CW_E02_REASON_TEXT = {
       (badValue !== undefined ? `，而不是 ${jsonValue(badValue)}` : '') +
       '。',
   },
+}
+
+/** S7's options, `1) en  2) zh-TW`. The list is a field, not an import: `layout-move.mjs` needs `yaml`, and
+ * the `bin` loads this module on a Node too old for the rest. */
+const numbered = (locales) => locales.map((code, i) => `${i + 1}) ${code}`).join('  ')
+
+/** S7-INVALID's answers: every number, then every code. */
+function localeAnswers(locales, comma, or) {
+  const answers = [...locales.map((_code, i) => String(i + 1)), ...locales]
+  return `${answers.slice(0, -1).join(comma)}${or}${answers.at(-1)}`
 }
 
 /** CW-E05's missing-flags text (traceability.md "Error and warning codes"): each missing flag
@@ -437,6 +447,8 @@ export const en = {
       : `CW-W05: a signal stopped the run; the range is already complete, nothing is left to run.`,
   'Q-DIRECTORY': () => `Directory name (default: wxl-range):`,
   'Q-DIRECTORY-TILDE': () => `A directory beginning with ~ is not expanded here; type the directory itself.`,
+  'CW-E16': ({ value, message }) =>
+    `CW-E16: the short links could not be generated for the primary locale ${jsonValue(value)}: ${jsonValue(message)}.`,
   S1: () => `Author:`,
   'S1-EMPTY': () => `The author name cannot be empty.`,
   S2: () => `GitHub repository (owner/name):`,
@@ -447,12 +459,16 @@ export const en = {
   S4: () => `Site address (https://...), empty to derive it when possible:`,
   'S4-REQUIRED': () => `A site address is required for Cloudflare Pages.`,
   S5: () => `Site name (empty keeps the current name):`,
+  S7: ({ current, locales }) => `Primary locale, the language at the site's root address: ${numbered(locales)} (Enter for ${current}):`,
+  'S7-INVALID': ({ value, locales }) =>
+    `${jsonValue(value)} is not on the locale list; answer ${localeAnswers(locales, ', ', ' or ')}.`,
   'S6-AUTHOR': ({ value }) => `  author: ${jsonValue(value)}`,
   'S6-REPO': ({ value }) => `  repository: ${jsonValue(value)}`,
   'S6-HOST': ({ value }) => `  host: ${jsonValue(value)}`,
   'S6-ORIGIN-ANSWER': ({ value }) => `  site address answered: ${jsonValue(value)}`,
   'S6-ORIGIN': ({ origin }) => `  range address, the origin of every copied link: ${jsonValue(origin)}`,
   'S6-SITE-NAME': ({ value }) => `  site name: ${jsonValue(value)}`,
+  'S6-PRIMARY-LOCALE': ({ value }) => `  primary locale: ${jsonValue(value)}`,
   S6: () => `Apply these settings? [Y/n]`,
   'S6-INVALID': () => `Please answer y, yes, n or no (empty counts as yes).`,
   'ENGINE-REJECTED': ({ message }) =>
@@ -584,6 +600,7 @@ export const zhTW = {
       : `CW-W05：收到訊號而停止；靶場已經完成，沒有剩下的指令。`,
   'Q-DIRECTORY': () => `資料夾名稱（預設：wxl-range）：`,
   'Q-DIRECTORY-TILDE': () => `以 ~ 開頭的答案這裡不會展開，請直接輸入資料夾本身。`,
+  'CW-E16': ({ value, message }) => `CW-E16：無法替主語系 ${jsonValue(value)} 產生短連結：${jsonValue(message)}。`,
   S1: () => `作者：`,
   'S1-EMPTY': () => `作者名稱不能是空的。`,
   S2: () => `GitHub 上的 repository（owner/name）：`,
@@ -593,12 +610,15 @@ export const zhTW = {
   S4: () => `網站網址（https://...），可自動推導時直接按 Enter：`,
   'S4-REQUIRED': () => `Cloudflare Pages 一定要填網站網址。`,
   S5: () => `網站名稱（留空保留目前的名稱）：`,
+  S7: ({ current, locales }) => `主語系（網站根網址的語言）：${numbered(locales)}（直接按 Enter 用 ${current}）：`,
+  'S7-INVALID': ({ value, locales }) => `${jsonValue(value)} 不在語系清單上，請回答 ${localeAnswers(locales, '、', ' 或 ')}。`,
   'S6-AUTHOR': ({ value }) => `  作者：${jsonValue(value)}`,
   'S6-REPO': ({ value }) => `  GitHub repository：${jsonValue(value)}`,
   'S6-HOST': ({ value }) => `  部署目標：${jsonValue(value)}`,
   'S6-ORIGIN-ANSWER': ({ value }) => `  回答的網站網址：${jsonValue(value)}`,
   'S6-ORIGIN': ({ origin }) => `  靶場網址（複製出來的每一條連結都從它開始）：${jsonValue(origin)}`,
   'S6-SITE-NAME': ({ value }) => `  網站名稱：${jsonValue(value)}`,
+  'S6-PRIMARY-LOCALE': ({ value }) => `  主語系：${jsonValue(value)}`,
   S6: () => `要套用這些設定嗎？[Y/n]`,
   'S6-INVALID': () => `請回答 y、yes、n 或 no（留空視為 yes）。`,
   'ENGINE-REJECTED': ({ message }) => `引擎拒絕了這些答案：${jsonValue(message)}。改用目前的答案重新開始。`,

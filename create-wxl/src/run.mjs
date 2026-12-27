@@ -11,8 +11,9 @@ import { runGitSteps, orderedPrintedForms } from './git-steps.mjs'
 import { buildNextSteps } from './next-steps.mjs'
 import { createSignalGuard, SignalAbort } from './signals.mjs'
 import { VERSION_RE, COMMIT_RE } from './patterns.mjs'
-import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine } from './run-shared.mjs'
+import { removeTmpDir, downloadArchive, readArchiveEntries, makeTmpDir, extractInto, applyPristine, writeShortLinks } from './run-shared.mjs'
 import { runUpgrade } from './upgrade.mjs'
+import { DEFAULT_PRIMARY_LOCALE } from './layout-move.mjs'
 
 /** The redirects generator's copy, relative to the package's `dist/redirects/` (spec 0011, D11). */
 const REDIRECTS_COPY = 'scripts/generate-redirects.mjs'
@@ -52,7 +53,7 @@ async function validateSourceRecord(deps) {
 /**
  * create-wxl's one exported seam (0005-S1): the Step order table's steps 1-13, every signal
  * window (traceability.md "Signals"), and the full set of failure-path messages (CW-E09,
- * CW-E11, CW-E14, CW-W05). An argv whose first positional is `upgrade` is dispatched to
+ * CW-E11, CW-E14, CW-E16, CW-W05). An argv whose first positional is `upgrade` is dispatched to
  * 0006's upgrade path instead (0006-S1, `runUpgrade` in upgrade.mjs).
  */
 export async function run(argv, io, deps) {
@@ -252,6 +253,7 @@ async function runStepsBody(
 
   let setupArgs = null
   let setupArgv = null
+  let primaryLocale = parsed.flags['primary-locale'] ?? DEFAULT_PRIMARY_LOCALE
   if (!parsed.noSetup) {
     deps.checkpoint('step-5')
     guard.throwIfRaised()
@@ -272,7 +274,7 @@ async function runStepsBody(
         throw err
       }
     } else {
-      ;({ parsedArgs: setupArgs, argv: setupArgv } = await collectInteractiveAnswers(io, deps, t2, parsed.flags, questioner))
+      ;({ parsedArgs: setupArgs, argv: setupArgv, primaryLocale } = await collectInteractiveAnswers(io, deps, t2, parsed.flags, questioner))
     }
   }
 
@@ -315,10 +317,14 @@ async function runStepsBody(
       t2,
       guard,
       tmpDir,
-      record: { repository: deps.source.repository, version: deps.source.version, commit },
+      record: { repository: deps.source.repository, version: deps.source.version, commit, primaryLocale },
     }))
   ) {
     return 1
+  }
+  // The archive's file is already the default locale's (spec 0011, D12).
+  if (primaryLocale !== DEFAULT_PRIMARY_LOCALE) {
+    if (!(await writeShortLinks({ io, deps, t2, guard, tmpDir, primaryLocale }))) return 1
   }
 
   deps.checkpoint('step-10')

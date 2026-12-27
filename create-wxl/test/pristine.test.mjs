@@ -4,17 +4,19 @@
 
 import { describe, it, expect } from 'vitest'
 import { readdir, readFile, rm, lstat } from 'node:fs/promises'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT, PACKAGE_VERSION } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { buildArchive } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
+import { PRISTINE_FIXTURE, REDIRECTS_FIXTURE, REDIRECTS_SENTINEL } from './helpers/fixtures.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { snapshotTree, withoutRootMtime } from './helpers/snapshot.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { expectE10 } from './helpers/expect-codes.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
+import { createRun, realRedirects, recordText, REQUIRED } from './helpers/create-run.mjs'
 
 const REPO_NAME = engineModule.UPSTREAM_SLUG.split('/')[1]
 
@@ -256,7 +258,8 @@ function expectedRangeJsonTemplate({ repository, version, commit }) {
     `    "repository": ${JSON.stringify(repository)},\n` +
     `    "version": ${JSON.stringify(version)},\n` +
     `    "commit": ${JSON.stringify(commit)}\n` +
-    '  }\n' +
+    '  },\n' +
+    '  "primaryLocale": "zh-TW"\n' +
     '}\n'
   )
 }
@@ -282,10 +285,11 @@ describe('P4', () => {
     const tmpRoot = await makeTmpRoot()
     try {
       const foreignRangeJson =
-        JSON.stringify({ upstream: { repository: 'someone/else', version: '9.9.9', commit: 'f'.repeat(40) } }, null, 2).replace(
-          /\n/g,
-          '\r\n',
-        ) + '\r\n'
+        JSON.stringify(
+          { primaryLocale: 'en', upstream: { repository: 'someone/else', version: '9.9.9', commit: 'f'.repeat(40) }, extra: 1 },
+          null,
+          2,
+        ).replace(/\n/g, '\r\n') + '\r\n'
       const entries = [...buildFixture(), { path: 'range.json', type: 'file', mode: 0o644, content: foreignRangeJson }]
       const result = await runFixture(tmpRoot, entries)
       expect(result.exitCode).toBe(0)
@@ -298,5 +302,148 @@ describe('P4', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the primary locale in range.json (spec 0011 W1, W6, W14)', () => {
+  it('W6: no --primary-locale, no --lang: the default', async () => {
+    const result = await createRun([...REQUIRED])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W6: no --primary-locale, --lang en: still the default', async () => {
+    const result = await createRun([...REQUIRED, '--lang', 'en'])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W6: no --primary-locale, --lang zh-TW: the default', async () => {
+    const result = await createRun([...REQUIRED, '--lang', 'zh-TW'])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it('W1: --primary-locale en', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(result.deps.checkpoint.mock.calls.filter((c) => c[0] === 'question')).toEqual([])
+  })
+
+  it('W1: --primary-locale=en', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale=en'])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+    expect(result.deps.checkpoint.mock.calls.filter((c) => c[0] === 'question')).toEqual([])
+  })
+
+  it('W1: --primary-locale zh-TW', async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'zh-TW'])
+    expect(result.stderr).toBe('')
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+    expect(result.deps.checkpoint.mock.calls.filter((c) => c[0] === 'question')).toEqual([])
+  })
+
+  it('D1: the messages do not follow it: LANG=zh_TW.UTF-8, --primary-locale en', async () => {
+    const env = { LANG: 'zh_TW.UTF-8' }
+    const without = await createRun(REQUIRED, { env })
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { env })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('下一步：')
+    expect(result.stdout).toBe(without.stdout)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+
+  it('D1: the messages do not follow it: LANG=en_US.UTF-8, --primary-locale zh-TW', async () => {
+    const env = { LANG: 'en_US.UTF-8' }
+    const without = await createRun(REQUIRED, { env })
+    const result = await createRun([...REQUIRED, '--primary-locale', 'zh-TW'], { env })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('Next: ')
+    expect(result.stdout).toBe(without.stdout)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW'))
+  })
+
+  it("W14: the archive's range.json names zh-TW and en is chosen", async () => {
+    const fixture = [
+      ...REDIRECTS_FIXTURE,
+      { path: 'range.json', type: 'file', mode: 0o644, content: '{"primaryLocale":"zh-TW","extra":1}' },
+    ]
+    const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { fixture })
+    expect(result.exitCode).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('en'))
+  })
+})
+
+describe('the short links follow the primary locale (spec 0011 L2, L3)', () => {
+  const REDIRECTS = 'platform/public/_redirects'
+
+  /** Runs a create and reads the temporary folder's file at step 10, before the move into place. */
+  async function redirectsBeforeTheMove(argv, answers) {
+    let seen
+    const result = await createRun(argv, {
+      answers,
+      prepare: ({ deps, parent, target }) => {
+        const checkpoint = deps.checkpoint
+        deps.checkpoint = (name) => {
+          if (name === 'step-10') {
+            const tmpDir = readdirSync(parent).find((entry) => entry.startsWith('.create-wxl-'))
+            seen = { text: readFileSync(join(parent, tmpDir, REDIRECTS), 'utf8'), targetExists: existsSync(target) }
+          }
+          checkpoint(name)
+        }
+      },
+    })
+    return { result, seen }
+  }
+
+  it('L2: --primary-locale en: the generated file is there before the move', async () => {
+    const { result, seen } = await redirectsBeforeTheMove([...REQUIRED, '--primary-locale', 'en'], undefined)
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it('L2: the answer 1', async () => {
+    const { result, seen } = await redirectsBeforeTheMove(REQUIRED, ['', '', '1', 'y'])
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it('L2: the answer EN', async () => {
+    const { result, seen } = await redirectsBeforeTheMove(REQUIRED, ['', '', 'EN', 'y'])
+    const expected = await realRedirects('en')
+    expect(expected).not.toBe(await realRedirects('zh-TW'))
+    expect(result.exitCode).toBe(0)
+    expect(seen).toEqual({ text: expected, targetExists: false })
+    expect(await result.read(REDIRECTS)).toBe(expected)
+  })
+
+  it("L3: zh-TW by default: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun(REQUIRED)
+    expect(result.exitCode).toBe(0)
+    expect(await result.read(REDIRECTS)).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
+  })
+
+  it("L3: zh-TW by --primary-locale zh-TW: the archive's file, and the generator is not loaded", async () => {
+    const result = await createRun([...REQUIRED, '--primary-locale', 'zh-TW'])
+    expect(result.exitCode).toBe(0)
+    expect(await result.read(REDIRECTS)).toBe(REDIRECTS_SENTINEL)
+    expect(result.deps.loadRedirects).not.toHaveBeenCalled()
+    expect(result.deps.checkpoint).not.toHaveBeenCalledWith('step-9-redirects')
   })
 })

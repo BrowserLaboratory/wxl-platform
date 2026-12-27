@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { planLayoutMove, isLegacyPage, LOCALES } from '../src/layout-move.mjs'
+import { planLayoutMove, isLegacyPage, LOCALES, DEFAULT_PRIMARY_LOCALE } from '../src/layout-move.mjs'
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/layout-move/door-is-open/', import.meta.url))
 
@@ -721,6 +721,13 @@ describe('U133: the locale list literal equals the site module', () => {
     const siteLocales = [...match[1].matchAll(/'([^']*)'/g)].map((m) => m[1])
     expect(siteLocales.length).toBeGreaterThan(0)
     expect(LOCALES).toEqual(siteLocales)
+  })
+
+  it("DEFAULT_PRIMARY_LOCALE equals .vitepress/locales.ts's", () => {
+    const text = readFileSync(new URL('../../.vitepress/locales.ts', import.meta.url), 'utf8')
+    const match = /export const DEFAULT_PRIMARY_LOCALE: Locale = '([^']*)'/.exec(text)
+    expect(match).not.toBeNull()
+    expect(DEFAULT_PRIMARY_LOCALE).toBe(match[1])
   })
 })
 

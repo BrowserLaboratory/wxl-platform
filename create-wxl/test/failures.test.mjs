@@ -12,10 +12,13 @@ import { makeIo } from './helpers/io.mjs'
 import { recordingFs } from './helpers/fs-recorder.mjs'
 import { failAt, fsError } from './helpers/fail-at.mjs'
 import { makeFetchArchive } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
+import { PRISTINE_FIXTURE, REDIRECTS_FIXTURE, withFiles } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
 import { placeSentinel, expectOnlySentinel } from './helpers/sentinel.mjs'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
+import { createRun, platformTree, REQUIRED } from './helpers/create-run.mjs'
+import { withoutRootMtime } from './helpers/snapshot.mjs'
+import { redirectsFor } from '../../scripts/generate-redirects.ts'
 
 function fetchFixture() {
   return makeFetchArchive(PRISTINE_FIXTURE, { commit: FIXED_COMMIT })
@@ -457,5 +460,176 @@ describe('unexpected errors (original)', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the short links cannot be generated or written (spec 0011 L4, L5, L8)', () => {
+  const CHOOSE_EN = [...REQUIRED, '--primary-locale', 'en']
+  const without = (test) => REDIRECTS_FIXTURE.filter((entry) => !test(entry.path))
+  const FIXTURES = {
+    'a number held twice': withFiles(REDIRECTS_FIXTURE, {
+      'platform/challenge/four/challenge.yaml': 'title: Four\nnumber: 1\n',
+      'platform/en/challenge/four/index.md': '# Four\n',
+    }),
+    'no English home page': without((path) => path === 'platform/en/index.md'),
+    'the old layout': withFiles(without((path) => path.startsWith('platform/en/')), {
+      'platform/index.md': '# Home\n',
+      'platform/challenge/one/index.md': '# One\n',
+    }),
+    'platform/public a file': [
+      ...without((path) => path.startsWith('platform/public/')),
+      { path: 'platform/public', type: 'file', mode: 0o644, content: 'x' },
+    ],
+    'no platform folder': without((path) => path.startsWith('platform/')),
+    'no platform/public folder': without((path) => path.startsWith('platform/public/')),
+  }
+
+  /** The generator's own message for the same tree. */
+  async function refusalOf(fixture) {
+    const root = await platformTree(fixture)
+    try {
+      redirectsFor(root, 'en')
+    } catch (err) {
+      return err.message
+    }
+    throw new Error('the generator accepted the tree')
+  }
+
+  const withSentinel = async ({ parent }) => placeSentinel(parent)
+  const redirectsWrites = (result) => result.calls.filter((c) => c.method === 'writeFile' && c.args[0].endsWith('_redirects'))
+
+  /** Exit 1, nothing on stdout, no later step, and the parent folder as it was. */
+  async function expectNothingLeft(result, extraNames = []) {
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.deps.engine.runForkInit).not.toHaveBeenCalled()
+    expect(result.deps.runGit).not.toHaveBeenCalled()
+    await expectOnlySentinel(result.parent, { extraNames })
+    expect(withoutRootMtime(await result.snapshot())).toEqual(withoutRootMtime(result.before))
+  }
+
+  it('L4: a number held twice -> CW-E16, on one line', async () => {
+    const fixture = FIXTURES['a number held twice']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: no English home page -> CW-E16', async () => {
+    const fixture = FIXTURES['no English home page']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: the old layout -> CW-E16, on one line', async () => {
+    const fixture = FIXTURES['the old layout']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: platform/public a regular file -> CW-E16', async () => {
+    const fixture = FIXTURES['platform/public a file']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: an existing empty target keeps its identity', async () => {
+    const fixture = FIXTURES['a number held twice']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: async (context) => {
+        await withSentinel(context)
+        await mkdir(context.target)
+      } })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result, ['range'])
+  })
+
+  it('L4: in Traditional Chinese', async () => {
+    const fixture = FIXTURES['a number held twice']
+    const message = await refusalOf(fixture)
+    const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel, env: { LANG: 'zh_TW.UTF-8' } })
+    expect(result.stderr).toBe(`CW-E16：無法替主語系 "en" 產生短連結：${JSON.stringify(message)}。\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: no platform folder, a real file-system error while reading -> CW-E16, not CW-E09', async () => {
+    const result = await createRun(CHOOSE_EN, { fixture: FIXTURES['no platform folder'], prepare: withSentinel })
+    expect(result.stderr.startsWith('CW-E16: the short links could not be generated for the primary locale "en": "ENOENT')).toBe(true)
+    await expectNothingLeft(result)
+  })
+
+  it('L4: an error with a file-system code from the generator -> CW-E16, not CW-E09', async () => {
+    const loadRedirects = async () => ({
+      redirectsFor: () => {
+        throw fsError('EACCES', 'EACCES: permission denied')
+      },
+    })
+    const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel })
+    expect(result.stderr).toBe('CW-E16: the short links could not be generated for the primary locale "en": "EACCES: permission denied".\n')
+    await expectNothingLeft(result)
+  })
+
+  it('L8: the import fails: an error -> CW-E16', async () => {
+    const loadRedirects = () => Promise.reject(new Error('boom'))
+    const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel })
+    expect(result.stderr).toBe('CW-E16: the short links could not be generated for the primary locale "en": "boom".\n')
+    await expectNothingLeft(result)
+  })
+
+  it('L8: the import fails: an error whose message holds a newline and ESC -> CW-E16', async () => {
+    const loadRedirects = () => Promise.reject(new Error('a\nb\u001bc'))
+    const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel })
+    expect(result.stderr).toBe('CW-E16: the short links could not be generated for the primary locale "en": "a\\nb\\u001bc".\n')
+    await expectNothingLeft(result)
+  })
+
+  it('L8: the import fails: a rejection that is not an error -> CW-E16', async () => {
+    const loadRedirects = () => Promise.reject('plain')
+    const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel })
+    expect(result.stderr).toBe('CW-E16: the short links could not be generated for the primary locale "en": "plain".\n')
+    await expectNothingLeft(result)
+  })
+
+  it('L5: writing the file fails -> CW-E09 naming it', async () => {
+    // The first write of the path is the extraction's: failing that one gives the same line (0005 C54).
+    let writes = 0
+    const writeFile = failAt('writeFile', (_count, args) =>
+      args[0].endsWith('_redirects') && ++writes === 2 ? fsError('EACCES', 'EACCES: permission denied') : null,
+    )
+    const result = await createRun(CHOOSE_EN, { fsOverrides: { writeFile }, prepare: withSentinel })
+    expect(writes).toBe(2)
+    const path = redirectsWrites(result)[1].args[0]
+    expect(path.startsWith(join(result.parent, '.create-wxl-'))).toBe(true)
+    expect(path.endsWith(join('platform', 'public', '_redirects'))).toBe(true)
+    expect(result.stderr).toBe(`CW-E09: a file-system error at ${JSON.stringify(path)}: "EACCES: permission denied".\n`)
+    const written = result.calls.filter((c) => c.method === 'writeFile').map((c) => basename(c.args[0]))
+    expect(written.slice(-2)).toEqual(['range.json', '_redirects'])
+    await expectNothingLeft(result)
+  })
+
+  it('L5: an archive without platform/public -> CW-E09, the real ENOENT', async () => {
+    const result = await createRun(CHOOSE_EN, { fixture: FIXTURES['no platform/public folder'], prepare: withSentinel })
+    const [write] = redirectsWrites(result)
+    expect(result.stderr.startsWith(`CW-E09: a file-system error at ${JSON.stringify(write.args[0])}: "ENOENT`)).toBe(true)
+    await expectNothingLeft(result)
+  })
+
+  it('L5: an ERR_ code while writing is a bug, CW-E14 (0005 C-12)', async () => {
+    // The first write of the path is the extraction's: failing that one gives the same line (0005 C54).
+    let writes = 0
+    const writeFile = failAt('writeFile', (_count, args) =>
+      args[0].endsWith('_redirects') && ++writes === 2 ? fsError('ERR_INVALID_ARG_TYPE', 'bad argument') : null,
+    )
+    const result = await createRun(CHOOSE_EN, { fsOverrides: { writeFile }, prepare: withSentinel })
+    expect(writes).toBe(2)
+    expect(result.stderr).toBe('CW-E14: an unexpected error happened: "bad argument".\n')
+    await expectNothingLeft(result)
   })
 })

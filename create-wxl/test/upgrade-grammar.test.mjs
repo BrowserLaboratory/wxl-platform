@@ -153,3 +153,33 @@ describe('dispatch', () => {
     }
   })
 })
+
+describe('--primary-locale with upgrade (spec 0011 W5)', () => {
+  it.each([
+    ['after upgrade', ['upgrade', '--primary-locale', 'en'], '--primary-locale'],
+    ['before upgrade', ['--primary-locale', 'en', 'upgrade'], '--primary-locale'],
+    ['= form, after upgrade', ['upgrade', '--primary-locale=en'], '--primary-locale'],
+    ['= form, before upgrade', ['--primary-locale=en', 'upgrade'], '--primary-locale'],
+    ['an unlisted value after upgrade', ['upgrade', '--primary-locale', 'fr'], 'fr'],
+    ['an unlisted value before upgrade', ['--primary-locale', 'fr', 'upgrade'], 'fr'],
+  ])('W5: %s', async (_label, argv, token) => {
+    const cwd = await makeTmpRoot('create-wxl-upgrade-cwd-')
+    const env = await makeIsolatedEnv()
+    try {
+      const deps = makeDeps({ cwd, env, runGit: vi.fn(createSpawnGitRunner()) })
+      const before = await snapshotTree(cwd)
+      const ioHelper = makeIo()
+      const exitCode = await run(argv, ioHelper.io, deps)
+
+      expect(ioHelper.stderrText).toBe(`CW-E02: ${JSON.stringify(token)} is not a valid argument.\n`)
+      expect(exitCode).toBe(1)
+      expect(deps.fetchArchive).not.toHaveBeenCalled()
+      expect(deps.checkpoint).not.toHaveBeenCalled()
+      expect(deps.runGit).not.toHaveBeenCalled()
+      expect(await snapshotTree(cwd)).toEqual(before)
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+      await rm(env.HOME, { recursive: true, force: true })
+    }
+  })
+})

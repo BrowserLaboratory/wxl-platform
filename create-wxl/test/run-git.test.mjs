@@ -11,13 +11,14 @@ import { makeIo } from './helpers/io.mjs'
 import { makeFetchArchive } from './helpers/archive.mjs'
 import { GIT_FIXTURE, GIT_FIXTURE_WITH_LIB, PRISTINE_FIXTURE } from './helpers/fixtures.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
-import { makeGitHomeWithHook, makeGitHomeWithExcludes, makeEmptyGitHome } from './helpers/git-home.mjs'
+import { makeGitHomeWithHook, makeGitHomeWithExcludes, makeEmptyGitHome, makeQuietGitHome } from './helpers/git-home.mjs'
 import { createSpawnGitRunner } from '../src/git-runner.mjs'
 import { recordGit } from './helpers/git-recorder.mjs'
 import { verifyGit } from './helpers/real-git.mjs'
 import { makeGitStub } from './helpers/git-stub.mjs'
 import { jsonValue } from '../src/text.mjs'
 import { en } from '../src/messages.mjs'
+import { createRun, realRedirects, recordText, REQUIRED, tmpFor } from './helpers/create-run.mjs'
 
 async function listFiles(dir, base = '') {
   const names = await readdir(dir, { withFileTypes: true })
@@ -762,6 +763,30 @@ describe('git steps — --no-setup', () => {
       expect(deps.checkpoint.mock.calls.map((c) => c[0])).not.toContain('step-12')
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('git steps — the primary locale (spec 0011 L2), real git', () => {
+  it('L2: the first commit holds the record and its short links', async () => {
+    const homeDir = await makeQuietGitHome()
+    const xdgConfigHome = await tmpFor('create-wxl-xdg-')
+    const env = { HOME: homeDir, PATH: process.env.PATH, XDG_CONFIG_HOME: xdgConfigHome, LANG: 'en_US.UTF-8' }
+    try {
+      const result = await createRun([...REQUIRED, '--primary-locale', 'en'], { env, runGit: createSpawnGitRunner() })
+      expect(result.stderr).toBe('')
+      expect(result.exitCode).toBe(0)
+      const git = async (...args) => {
+        const { code, stdout } = await verifyGit(args, { cwd: result.target, env })
+        expect(code).toBe(0)
+        return stdout
+      }
+      expect(await git('cat-file', 'blob', 'HEAD:platform/public/_redirects')).toBe(await realRedirects('en'))
+      expect(await git('cat-file', 'blob', 'HEAD:range.json')).toBe(recordText('en'))
+      expect((await git('rev-list', '--count', 'HEAD')).trim()).toBe('1')
+      expect(await git('status', '--porcelain', '--untracked-files=all')).toBe('')
+    } finally {
+      await rm(homeDir, { recursive: true, force: true })
     }
   })
 })

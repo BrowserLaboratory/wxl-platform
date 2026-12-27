@@ -1,12 +1,14 @@
 // The transform (seam 0010-S45; D95, D97-D99, D104, D110, D112). `planLayoutMove({ files })` is a
-// pure function with no I/O. create-wxl cannot import the site's modules (D112), so the locale
-// list and the page predicate (`isLegacyPage`, D116) are literal copies here, tested equal to the
-// site's single source by U136 (the switch ticket, T-0077).
+// pure function with no I/O. The locale list, its default and the page predicate (`isLegacyPage`, D116)
+// are literal copies of the site's (0010 D112), tested equal to its single source. The package carries
+// the site's own list too, inside the redirects generator's copy, but the arguments are checked in every
+// mode and that copy is loaded only when it is needed (spec 0011, D8).
 
 import { parseDocument, visit, isScalar } from 'yaml'
 
-// D112: literal copy of the site's locale list (`.vitepress/locales.ts`).
+// D112, 0011 D8: literal copies of the site's locale list and default (`.vitepress/locales.ts`).
 export const LOCALES = ['en', 'zh-TW']
+export const DEFAULT_PRIMARY_LOCALE = 'zh-TW'
 
 const LOCALE_FOLDER_PREFIXES = LOCALES.map((code) => `platform/${code}/`)
 

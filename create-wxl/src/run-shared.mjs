@@ -5,7 +5,8 @@
 // instead of being tied to `deps.source`/`commit`), and the archive-read/mkdtemp/extract/
 // pristine-apply window (`readArchiveEntries` also gained the optional `tag` parameter here, for
 // 0006's tag-mode bases, and, with T-0061, `expectedCommit`/`tagVersion`/`remedies` for J6 and
-// D18; `downloadArchive` gained `remediesOn404`). The create path passes none of these.
+// D18; `downloadArchive` gained `remediesOn404`). The create path passes none of these; it alone calls
+// `writeShortLinks` (spec 0011).
 
 import { join } from 'node:path'
 import { SignalAbort } from './signals.mjs'
@@ -176,9 +177,35 @@ export async function extractInto({ io, deps, t2, guard, entries, tmpDir }) {
   return true
 }
 
+/** Step 9's last part, on the create path only and only when the primary locale is not the default (spec
+ * 0011, D11, D12): writes the short links the packaged generator gives for it. */
+export async function writeShortLinks({ io, deps, t2, guard, tmpDir, primaryLocale }) {
+  let text
+  try {
+    const { redirectsFor } = await deps.loadRedirects()
+    guard.throwIfRaised()
+    text = redirectsFor(tmpDir, primaryLocale)
+  } catch (err) {
+    guard.throwIfRaised() // a signal already received wins over a failure found after
+    await failWithCleanup(io, deps, tmpDir, t2['CW-E16']({ value: primaryLocale, message: err?.message ?? String(err) }))
+    return false
+  }
+  deps.checkpoint('step-9-redirects')
+  guard.throwIfRaised()
+  const path = join(tmpDir, 'platform', 'public', '_redirects')
+  try {
+    await deps.fs.writeFile(path, text)
+  } catch (err) {
+    if (!isFileSystemError(err)) throw err
+    await failWithCleanup(io, deps, tmpDir, t2['CW-E09']({ path, detail: err.message }))
+    return false
+  }
+  return true
+}
+
 /** P1-P4 against `tmpDir`, with the guard checked in between each write (decision 6: a signal
  * mid-step-9 stops before the next P-rule's write); `record` is P4's `{ repository, version,
- * commit }`. CW-E10 for a `PristineError`, CW-E09 for a file-system error, each through
+ * commit }`, to which only the create path adds `primaryLocale` (spec 0011, D5). CW-E10 for a `PristineError`, CW-E09 for a file-system error, each through
  * `failWithCleanup`; anything else (including a `SignalAbort` from `guard.throwIfRaised()`) is
  * rethrown, uncaught. Returns `true` on success, `false` after the message is printed and
  * `tmpDir` removed. */

@@ -5,15 +5,19 @@
 // table (recorded in that same comment): this file is `.mjs`, not `.ts` -- vitest's `include`
 // (`vitest.config.mjs:6`) only collects `test/**/*.test.mjs`.
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, onTestFinished } from 'vitest'
 import { spawn } from 'node:child_process'
-import { readdir, rm, writeFile, appendFile, readFile } from 'node:fs/promises'
+import { readdir, rm, writeFile, appendFile, readFile, mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { en, zhTW } from '../src/messages.mjs'
 import { makeBinPackage } from './helpers/bin-package.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
+import { buildArchive } from './helpers/archive.mjs'
+import { makeQuietGitHome } from './helpers/git-home.mjs'
+import { REDIRECTS_FIXTURE } from './helpers/fixtures.mjs'
+import { realRedirects, recordText, REQUIRED, tmpFor } from './helpers/create-run.mjs'
 
 /** P-05/S-13: the package's OWN `dist/` must be untouched by a broken run, not only the cwd --
  * `null` means `dist/` itself does not exist (the (a) scenario breaks it that way on purpose). */
@@ -35,6 +39,7 @@ async function distSnapshot(distPath) {
 
 const BIN_SOURCE_PATH = fileURLToPath(new URL('../bin/create-wxl.mjs', import.meta.url))
 
+const GENERATOR_COPY = 'redirects/scripts/generate-redirects.mjs'
 const MESSAGES_BY_LANG = { en, 'zh-TW': zhTW }
 
 function envFor(langValue) {
@@ -44,9 +49,9 @@ function envFor(langValue) {
   return env
 }
 
-function spawnBin(binPath, argv, { cwd, env }) {
+function spawnBin(binPath, argv, { cwd, env, nodeArgs = [] }) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [binPath, ...argv], { cwd, env })
+    const child = spawn(process.execPath, [...nodeArgs, binPath, ...argv], { cwd, env })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => {
@@ -61,8 +66,8 @@ function spawnBin(binPath, argv, { cwd, env }) {
 }
 
 const packages = []
-async function getPackage() {
-  const pkg = await makeBinPackage()
+async function getPackage(prefix) {
+  const pkg = await makeBinPackage(prefix)
   packages.push(pkg)
   return pkg
 }
@@ -140,7 +145,6 @@ describe('bin', () => {
 
   // Spec 0011 L8. The argv is control (d)'s: were the check missing, the run would stop at CW-E04
   // instead of going on to the download.
-  const GENERATOR_COPY = 'redirects/scripts/generate-redirects.mjs'
   it.each([
     ['altered, saying so when it is loaded', 'zh_TW.UTF-8', 'zh-TW', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
     ['altered, saying so when it is loaded', 'en_US', 'en', (path) => appendFile(path, "\nprocess.stderr.write('LOADED')\n")],
@@ -268,5 +272,88 @@ describe('bin', () => {
     // locale), rather than a hand-rolled fallback that stops at 'en'.
     expect(source).toMatch(/import\(\s*['"]\.\.\/src\/language\.mjs['"]\s*\)/)
     expect(source).toMatch(/selectLanguage\(/)
+  })
+})
+
+describe('the packed redirects generator, loaded by the real bin (spec 0011 L2, L8, D11, D12)', () => {
+  /** Runs the bin on RF's archive. The stub takes the place of `fetch`: codeload's address gives the
+   * archive, any other throws, and nothing reaches the network. */
+  async function create(pkg, primaryLocale) {
+    const work = await tmpFor('create-wxl-bin-work-')
+    const { repository, version, commit } = JSON.parse(await readFile(join(pkg.distPath, 'source.json'), 'utf8'))
+    const archive = join(work, 'archive.tgz')
+    await writeFile(archive, buildArchive(REDIRECTS_FIXTURE, { comment: commit, repoName: repository.split('/')[1], commit }))
+    const stub = join(work, 'stub-fetch.mjs')
+    await writeFile(
+      stub,
+      `import { readFileSync } from 'node:fs'
+globalThis.fetch = async (url) => {
+  if (url !== ${JSON.stringify(`https://codeload.github.com/${repository}/tar.gz/${commit}`)}) throw new Error('no network: ' + url)
+  return { status: 200, arrayBuffer: async () => new Uint8Array(readFileSync(${JSON.stringify(archive)})).buffer }
+}
+`,
+    )
+    const home = await makeQuietGitHome()
+    onTestFinished(() => rm(home, { recursive: true, force: true }))
+    const cwd = join(work, 'cwd')
+    await mkdir(cwd)
+    const result = await spawnBin(pkg.binPath, ['range', ...REQUIRED, '--primary-locale', primaryLocale], {
+      cwd,
+      env: { ...envFor('en_US.UTF-8'), HOME: home },
+      nodeArgs: ['--import', pathToFileURL(stub).href],
+    })
+    return { ...result, cwd, record: { version, commit }, read: (path) => readFile(join(cwd, 'range', path), 'utf8') }
+  }
+
+  /** Changes the generator's copy; `renewHash` also changes its entry in the package source record. */
+  async function changeCopy(pkg, prefix, { renewHash }) {
+    const copy = join(pkg.distPath, GENERATOR_COPY)
+    const text = prefix + (await readFile(copy, 'utf8'))
+    await writeFile(copy, text)
+    if (!renewHash) return
+    const recordFile = join(pkg.distPath, 'source.json')
+    const record = JSON.parse(await readFile(recordFile, 'utf8'))
+    record.redirectsFiles['scripts/generate-redirects.mjs'] = createHash('sha256').update(text).digest('hex')
+    await writeFile(recordFile, JSON.stringify(record))
+  }
+
+  it('L2: --primary-locale en, from a package folder whose name holds a space, # and %', async () => {
+    const pkg = await getPackage('create wxl#bin%41-')
+    const result = await create(pkg, 'en')
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+    expect(await result.read('platform/public/_redirects')).toBe(await realRedirects('en'))
+    expect(await result.read('range.json')).toBe(recordText('en', result.record))
+  })
+
+  it('L8: the copy cannot be imported and its hash is right -> CW-E16, nothing left', async () => {
+    const pkg = await getPackage()
+    await changeCopy(pkg, "import 'not-installed-wxl'\n", { renewHash: true })
+    const result = await create(pkg, 'en')
+    expect(result.stderr.startsWith(
+      "CW-E16: the short links could not be generated for the primary locale \"en\": \"Cannot find package 'not-installed-wxl'",
+    )).toBe(true)
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(1)
+    expect(await readdir(result.cwd)).toEqual([])
+  })
+
+  it('D12: the same package creates a zh-TW range: the copy is not loaded', async () => {
+    const pkg = await getPackage()
+    await changeCopy(pkg, "import 'not-installed-wxl'\n", { renewHash: true })
+    const result = await create(pkg, 'zh-TW')
+    expect(result.stderr).toBe('')
+    expect(result.code).toBe(0)
+    expect(await result.read('range.json')).toBe(recordText('zh-TW', result.record))
+  })
+
+  it('D11: an altered copy is not loaded before step 2 has checked it, en included', async () => {
+    const pkg = await getPackage()
+    await changeCopy(pkg, "process.stderr.write('LOADED')\n", { renewHash: false })
+    const result = await create(pkg, 'en')
+    expect(result.stderr).toBe('CW-E13: the create-wxl package is broken. Retry with npm create wxl@latest.\n')
+    expect(result.stdout).toBe('')
+    expect(result.code).toBe(1)
+    expect(await readdir(result.cwd)).toEqual([])
   })
 })

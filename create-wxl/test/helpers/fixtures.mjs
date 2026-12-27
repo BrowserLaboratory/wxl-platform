@@ -174,3 +174,41 @@ export const GIT_FIXTURE_WITH_LIB = [
   { path: 'lib/', type: 'dir', mode: 0o755 },
   { path: 'lib/x.js', type: 'file', mode: 0o644, content: 'export const x = 1\n' },
 ]
+
+// ─── short links (spec 0011, T-0087): the git fixture plus challenges in both locales and in only one, a
+// Traditional Chinese page and a folder of pages (old-address rules), and the archive's own
+// `platform/public/_redirects`, in bytes no generator writes, so both "regenerated" and "left alone" show.
+
+export const REDIRECTS_SENTINEL = "# the archive's own bytes, from no generator\n"
+
+const REDIRECTS_FILES = {
+  'platform/challenge/one/challenge.yaml': 'title: One\nnumber: 1\n',
+  'platform/en/challenge/one/index.md': '# One\n',
+  'platform/zh-TW/challenge/one/index.md': '# 一\n',
+  'platform/challenge/two/challenge.yaml': 'title: Two\nnumber: 2\n',
+  'platform/zh-TW/challenge/two/index.md': '# 二\n',
+  'platform/challenge/three/challenge.yaml': 'title: Three\nnumber: 3\n',
+  'platform/en/challenge/three/index.md': '# Three\n',
+  'platform/zh-TW/about.md': '# 關於\n',
+  'platform/zh-TW/guide/notes.md': '# 筆記\n',
+  'platform/public/_redirects': REDIRECTS_SENTINEL,
+}
+
+/** `fixture` plus `files` (path to content), each new folder before what it holds. */
+export function withFiles(fixture, files) {
+  const paths = new Set(fixture.map((entry) => entry.path))
+  const added = []
+  for (const [path, content] of Object.entries(files)) {
+    const parts = path.split('/').slice(0, -1)
+    for (let i = 1; i <= parts.length; i++) {
+      const dir = `${parts.slice(0, i).join('/')}/`
+      if (paths.has(dir)) continue
+      paths.add(dir)
+      added.push({ path: dir, type: 'dir', mode: 0o755 })
+    }
+    added.push({ path, type: 'file', mode: 0o644, content })
+  }
+  return [...fixture, ...added]
+}
+
+export const REDIRECTS_FIXTURE = withFiles(GIT_FIXTURE, REDIRECTS_FILES)

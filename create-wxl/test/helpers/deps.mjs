@@ -80,6 +80,9 @@ export function makeDeps(overrides = {}) {
       redirectsFiles: DEFAULT_PACKAGE.redirectsFiles,
     },
     packageDir: DEFAULT_PACKAGE.packageDir,
+    // Spec 0011 (T-0087): the repository's own generator, so a run's file can be compared with it; the
+    // packed copy is loaded by the real `bin` only (bin.test.mjs).
+    loadRedirects: vi.fn(() => import('../../../scripts/generate-redirects.ts')),
     engine: {
       parseForkInitArgs: vi.fn(engineModule.parseForkInitArgs),
       runForkInit: vi.fn(engineModule.runForkInit),
