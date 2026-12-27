@@ -1065,3 +1065,107 @@ refuses('T2 (22): inside 9: an extra key and a ---- fence', {
   tree: { [briefOf('zh-TW')]: `${OPEN}number: 1\n----\n\n# T\n` },
   err: 'Error: platform/zh-TW/challenge/sample/index.md carries key(s) number that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/sample/challenge.yaml\n',
 })
+
+// ─── Rows 23, 24: the skeleton cannot be written (T9) ───────────────────────
+
+const notWritten = (locale: Locale, code: string): string =>
+  `Error: platform/${locale}/challenge/sample/index.md could not be written (${code}). If platform/${locale}/challenge/sample/ exists now, this run made it: delete it, fix the cause and run the command again.\n`
+const injectedError = (code?: string): Error => Object.assign(new Error('injected'), code === undefined ? {} : { code })
+
+it('T9 (23): the challenge folder cannot be made', () => {
+  const root = makeRoot()
+  const before = snapshot(root)
+  const outcome = attempt(root, argvFor('en'), {
+    mkdir: (path, options) => {
+      if (path === join(root, folderOf('en'))) throw injectedError('EACCES')
+      return mkdirSync(path, options)
+    },
+  })
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'EACCES') })
+  expect(snapshot(root)).toEqual(before)
+})
+
+it('T9 (23): the folder above it cannot be made', () => {
+  const root = makeRoot()
+  const before = snapshot(root)
+  const outcome = attempt(root, argvFor('en'), {
+    mkdir: (path, options) => {
+      if (path === join(root, 'platform/en/challenge')) throw injectedError('EACCES')
+      return mkdirSync(path, options)
+    },
+  })
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'EACCES') })
+  expect(snapshot(root)).toEqual(before)
+})
+
+it('T9 (23): an error without a code is unknown', () => {
+  const root = makeRoot()
+  const before = snapshot(root)
+  const outcome = attempt(root, argvFor('en'), {
+    mkdir: (path, options) => {
+      if (path === join(root, folderOf('en'))) throw injectedError()
+      return mkdirSync(path, options)
+    },
+  })
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'unknown') })
+  expect(snapshot(root)).toEqual(before)
+})
+
+it('T9 (23): platform/en/challenge is a file', () => {
+  const root = makeRoot('zh-TW', { [briefOf('en', 'other')]: undefined, 'platform/en/challenge': 'a file\n' })
+  const before = snapshot(root)
+  const { status, out, err } = attempt(root, argvFor('en'))
+  expect({ status, out }).toEqual({ status: 3, out: '' })
+  expect([notWritten('en', 'EEXIST'), notWritten('en', 'ENOTDIR')]).toContain(err)
+  expect(snapshot(root)).toEqual(before)
+})
+
+it('T9 (23): platform/en is a file', () => {
+  const root = makeRoot('zh-TW', {
+    [briefOf('en', 'other')]: undefined,
+    'platform/en/index.md': undefined,
+    'platform/en': 'a file\n',
+  })
+  const before = snapshot(root)
+  const { status, out, err } = attempt(root, argvFor('en'))
+  expect({ status, out }).toEqual({ status: 3, out: '' })
+  expect([notWritten('en', 'EEXIST'), notWritten('en', 'ENOTDIR')]).toContain(err)
+  expect(snapshot(root)).toEqual(before)
+})
+
+it('T9 (24): the disk fills after half the bytes: the half stays', () => {
+  const root = makeRoot()
+  const outcome = attempt(root, argvFor('en'), {
+    writeFile: (path, data, options) => {
+      writeFileSync(path, data.subarray(0, 40), options)
+      throw injectedError('ENOSPC')
+    },
+  })
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'ENOSPC') })
+  expect(readdirSync(join(root, folderOf('en')))).toEqual(['index.md'])
+  expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
+  // D17 accepts it: what a stopped run left counts as an existing translation.
+  expect(attempt(root, argvFor('en'))).toEqual({
+    status: 1,
+    out: '',
+    err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+  })
+})
+
+it('T9 (24): the file cannot be made: the empty folder stays', () => {
+  const root = makeRoot()
+  const outcome = attempt(root, argvFor('en'), {
+    writeFile: (path, data, options) => {
+      throw injectedError('EACCES')
+    },
+  })
+  expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'EACCES') })
+  expect(readdirSync(join(root, folderOf('en')))).toEqual([])
+  expect(readTree(root, REDIRECTS).toString()).toBe(SENTINEL)
+  // D17 accepts it: what a stopped run left counts as an existing translation.
+  expect(attempt(root, argvFor('en'))).toEqual({
+    status: 1,
+    out: '',
+    err: 'Error: Translation already exists: platform/en/challenge/sample\n',
+  })
+})

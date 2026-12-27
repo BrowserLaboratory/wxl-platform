@@ -50,9 +50,9 @@ function skeletonOf(source: Buffer, note: string): Buffer | undefined {
   return Buffer.concat([head, Buffer.from(`\n${note}\n${gap}`), rest])
 }
 
-/** The code of a file system error. */
-function codeOf(e: unknown): string | undefined {
-  return (e as NodeJS.ErrnoException).code
+/** The code of a file system error, or `unknown`. */
+function codeOf(e: unknown): string {
+  return (e as NodeJS.ErrnoException).code ?? 'unknown'
 }
 
 /**
@@ -64,6 +64,15 @@ function isMissing(path: string): boolean {
     return lstatSync(path, { throwIfNoEntry: false })?.isFile() !== true
   } catch (e) {
     return codeOf(e) === 'ENOTDIR' // the path runs through a file
+  }
+}
+
+/** Whether anything is at `path`. Where that cannot be told, making the folder says why (status 3). */
+function isTaken(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined
+  } catch {
+    return false
   }
 }
 
@@ -116,7 +125,7 @@ export function run(argv: string[], deps: RunDeps): number {
 
   const folderRel = `platform/${locale}/challenge/${slug}`
   const taken = `Translation already exists: ${folderRel}`
-  if (lstatSync(join(root, folderRel), { throwIfNoEntry: false }) !== undefined) return refuse(taken)
+  if (isTaken(join(root, folderRel))) return refuse(taken)
 
   let source: Buffer
   let check: CheckResult
@@ -131,13 +140,23 @@ export function run(argv: string[], deps: RunDeps): number {
   if (skeleton === undefined) return refuse(`${briefRel}: the line that ends the frontmatter must be exactly ---`)
 
   const folder = join(root, folderRel)
-  mkdir(dirname(folder), { recursive: true })
+  const failed = (e: unknown): number => {
+    err(
+      `Error: ${folderRel}/index.md could not be written (${codeOf(e)}). ` +
+      `If ${folderRel}/ exists now, this run made it: delete it, fix the cause and run the command again.\n`,
+    )
+    return 3
+  }
+  try {
+    mkdir(dirname(folder), { recursive: true })
+  } catch (e) {
+    return failed(e)
+  }
   try {
     mkdir(folder)
     writeFile(join(folder, 'index.md'), skeleton, { flag: 'wx' })
   } catch (e) {
-    if (codeOf(e) === 'EEXIST') return refuse(taken)
-    throw e
+    return codeOf(e) === 'EEXIST' ? refuse(taken) : failed(e)
   }
   out(
     `✓ Translation skeleton created:\n  ${folderRel}/index.md\n` +
