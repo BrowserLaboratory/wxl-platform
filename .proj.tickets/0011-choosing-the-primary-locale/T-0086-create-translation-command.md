@@ -250,8 +250,18 @@ What was run after the fixes, from the repository root unless a folder is named:
 | 30 | the row's `awk` and `git grep` | only `## Adding a new challenge`; `docs/agents/challenge-pipeline.md:31` |
 | 31 | `python3 scripts/prose-audit/run.py README.md CONTRIBUTE.md --out <scratchpad>` | 0 blocking in each, exit 0 |
 | 32 | `git diff --name-only 1d873d8 -- platform scripts/create-challenge.ts` | no output |
-| 32 | the whole suites | in "Stage 8 record" |
+| 32 | the whole suites | below |
 | the measurements in Comments | `node --experimental-strip-types .proj.specs/0011-choosing-the-primary-locale/review/probe-T-0086.mjs` | as the Comments say, `dist`, letter case and the prose audit on a skeleton included |
+
+**The whole suites**, at `42b0198` (only records changed after it), 2026-12-27 11:58–12:01, Node 24.22.3, 12 GiB free: root 7727
+passed, 0 failed; create-wxl 1335 passed, 2 skipped (both existed before), 0 failed; `python3 scripts/verify-project.py`
+passes. The root suite is `GITHUB_REPOSITORY=BrowserLaboratory/wxl-platform WXL_EXPECT_UPSTREAM=true CI=true pnpm test --run`,
+run in four parts at the same time: `--exclude tests/pre-commit-sh.test.ts --maxWorkers=3` (7465), and that file in three parts
+by `-t` (92, 81, 89); the names of the three parts together are exactly the file's own list, each once. Then
+`pnpm --dir create-wxl test`. Reports, in the session's scratchpad: `full-42b0198-{rest,hook0,hook1,hook2,create-wxl}.json`,
+written 11:59:58, 12:01:10, 12:01:09, 12:01:20 and 12:01:20. At `35cf7a3` the same parts, with
+create-wxl beside them, gave one timeout (`config-base.test.ts`, B14/B47: 5 s limit, 1.5 s on its own) on the overloaded machine; that file alone passed
+twice. At `021b6a3` the unsplit command gave 7725 passed.
 
 ## Stage 7 security review
 
