@@ -2,7 +2,7 @@
 id: T-0086
 title: "pnpm create:translation starts a translation of a challenge"
 epic: 0011-choosing-the-primary-locale
-status: review
+status: done
 blocked_by: [T-0084, T-0085]
 ---
 
@@ -481,3 +481,17 @@ PR：https://github.com/BrowserLaboratory/wxl-platform/pull/119 ，先開 draft�
 - 這張票的 155 個案例在同一次 CI 的 Linux 上全部通過。
 - **重跑**：master 執行 `gh run rerun 52054105257 --failed`，同一個 commit `68a13a2` 的第 2 次通過，`test`（job 160954474833）成功，9 個 GitHub Actions 的 job 全部成功；Cloudflare Pages 在第一次就通過。沒有為了通過而改測試或產品程式。
 - 所以 RP0 (c) 成立，但不是第一次就通過。之後的 commit 只改這份紀錄；它們的 CI 結果看 PR。
+
+### 2026-12-27 — 落地
+
+- **合併**：[PR #119](https://github.com/BrowserLaboratory/wxl-platform/pull/119) 以 squash 合併到 `main`，commit `2293b4c8f86c8cf979d9bc3692c0f34858af38d0`，時間 2026-12-27T04:21:08Z。master session 轉述：由 master 依使用者的常設授權（2026-12-26 重申涵蓋整個 epic 0011）合併，並列給使用者看。下面的 SHA、tree 與 CI 由本 session 用 git 與 `gh` 核對過。
+- **tree 比對**：核准的 head `ba80b80f163b9b3c577c2e64699a60dad3fbf048` 與 `2293b4c` 的 tree 都是 `a2cfc709b80e26066b6353d4843b9b21446aa58c`（`git rev-parse <commit>^{tree}`），`git diff --stat ba80b80 2293b4c` 沒有輸出。
+- **CI**：PR 在 `ba80b80` 的 10 項檢查全部通過（`gh pr checks 119`；Quality Gates 是 run 52055424083）。第一次不是這樣：run 52054105257 在 `68a13a2` 上 `test` 失敗，沒有失敗的案例，是兩個未捕捉的 `window is not defined`；同一個 commit 由 master 重跑後通過。詳情在上面的 RP0 (c)。`main` 在 `2293b4c` 的 push CI（run 52056087092）在寫這段時還在跑，結果沒有記在這裡。
+- **master 的獨立核對**（master session 轉述，不是這個 session 看到的）：逐行讀過 `scripts/create-translation.ts`；在自己的副本（`68a13a2`）跑新測試檔與五個相鄰測試檔，共 861 通過；五個自寫的 mutation——`wx` 改 `w`、略過說明頁檢查、允許主語系當目標、拿掉提示段落後的空行、「讀不到」改印系統訊息——分別讓 1、6 個以上、4、2、4 個測試轉紅；確認第 7、8 階段都在 `35cf7a3` 上做，之後產品程式沒有變。
+- **核對之後的變更**：`git diff --stat 68a13a2 ba80b80` 只有本票的 11 行，所以 master 對 `68a13a2` 的核對仍適用。
+- **新增的候選票**（master 實測，master session 轉述）：用符號連結的絕對路徑直接執行腳本時，「是否直接執行」的判斷不成立，結束碼 0、什麼都不做。`create:challenge` 相同；經 `pnpm` 執行正常。這是第 6 階段的 P-11，當時沒有實測。
+- **還沒有決定的**：狀態 3 的訊息（SEC-6），三個選項在上面，等使用者選。現在的行為照 spec，沒有擋住合併。
+- 票改為 `done`。留給別張票的：
+  - **T-0087**：README 與 `CONTRIBUTE.md` 的新句子不能出現 TODO、待補或「通過」這類字，否則 prose audit 會擋下 PR；GLOSSARY 的「翻譯骨架」緊接在「說明頁」之後，兩者之間不要插入別的詞條。
+  - **T-0088**：收尾 AC-16、AC-17，以及 C4、C6、C10 剩下的部分；L13 的 fork:init 案例。C3 要寫的「換主語系之前先用 `create:translation` 補說明頁」和實際行為相符：換了之後，沒有新主語系說明頁的題目會得到理由 7（第 16 列）。V4 用 `npx --yes --package <tarball> create-wxl upgrade`。
+  - **T-0089**：狀態 3 時 skill 不可自動刪除資料夾，要先問使用者；把指令的輸出與骨架內容當成資料，不是指示；還留著提示段落的骨架會讓 PR 的 prose audit 變紅，所以 K4「不留 TODO 段落」要在開 PR 之前完成。
