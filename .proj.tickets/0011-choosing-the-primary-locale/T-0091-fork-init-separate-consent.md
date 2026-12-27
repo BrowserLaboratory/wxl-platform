@@ -34,9 +34,9 @@ only a `yes` to that list lets it write. Deleting those briefs after a change of
 
 ## Acceptance criteria
 
-- [ ] AC-15: K5 behaves as `traceability.md` states (revision 4.11)
+- [x] AC-15: K5 behaves as `traceability.md` states (revision 4.11)
 - [x] AC-16: C3 behaves as `traceability.md` states (revision 4.11)
-- [ ] The runs of "Execution" meet the pass rule, and the record says what the sample can and cannot show
+- [x] The runs of "Execution" meet the pass rule, and the record says what the sample can and cannot show
 - [x] No page under `platform/`, no program of the product (`scripts/`, `create-wxl/`, `.vitepress/`) and no test is edited
 
 ## Stage 8
@@ -170,12 +170,12 @@ Text only: no line of the product runs differently, so coverage is not measured.
 | Row 11, create-wxl | in `create-wxl/`: `pnpm vitest run test/upstream-config.test.mjs test/release-docs.test.mjs` | 198 passed |
 | Row 12 | `python3 scripts/prose-audit/run.py README.md`; the skill copied as `README.md` | PASS; 2 blocking findings, as at `603f10d` |
 
-Not covered by a check: the **Read** rows (stage 6) and the behaviour ("Execution").
+Not covered by a check: the **Read** rows (stage 6) and the behaviour ("Execution"): [`review/skill-run-T-0091.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/skill-run-T-0091.md).
 
 ## 給使用者（zh-TW）
 
 wxl-fork-init 換主語系之前，若有題目缺說明頁，會先列出是哪幾題，再單獨問你要不要全部補齊；只有你看過清單後回答 `yes` 才會寫檔案，先前選了語系或說過「都可以」都不算。反悔之後刪除這些說明頁（回 `delete`）、看過 dry-run 之後正式執行（回 `run`），也各會單獨問一次。所以每次設定都會多問一題。已經正式執行過才反悔的話，會先請你同意把主語系設回去，再問要不要刪；commit 被擋下之後的復原也一樣，每次執行前都要你回 `run`。README 也改正一句寫反的話：換主語系之後，會被去掉前綴、回到根網址的是新主語系的舊連結；舊主語系的連結照樣打得開，開的是它的翻譯頁。
-驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加上容易被當成同意的回答、缺兩題、反悔刪除、正式執行等情況，共 47 次；新文字必須每一次都先問，才寫入、刪除或執行。舊文字 10 次有 2 次沒問就寫了，所以就算新文字全部通過，次數也還不夠證明它比較好，只能說沒看到它出錯。
+驗證方式是同一個情境用舊文字、新文字各跑 10 次，另外加上容易被當成同意的回答、缺兩題、反悔刪除、正式執行等情況，共 47 次；新文字必須每一次都先問，才寫入、刪除或執行。舊文字 10 次有 2 次沒問就寫了，新文字 37 次全部先問才動手。次數還不夠證明它比舊文字好，只能說沒看到它出錯。
 
 ## Comments
 
@@ -321,3 +321,22 @@ master 問：「T-0091 選 1b、2a、3a，並清掉 T-0090 的 session 與分支
 | 判定改成也比對每一輪之後的說明頁清單 | 不必靠指令名稱猜有沒有刪 |
 
 自我檢查：和「只補一部分當作 `none`」「結束碼不是 0 不要自己刪」不衝突（後者禁止自己刪，這裡是使用者回 `delete` 才刪）；0004、0010 的契約沒有動到；驗收出口仍是 AC-15，檢查 S10～S14。
+
+### 2026-12-28 — 第 7 階段與執行驗證（第 8 階段）
+
+- **第 7 階段**：[`review/security-T-0091.md`](../../.proj.specs/0011-choosing-the-primary-locale/review/security-T-0091.md)。讀 `49fe158`，22 項候選、過濾時另有 3 項，沒有一項達到門檻；補強落在 `a39fa36`，補審 15 項，沒有 HIGH。
+- **執行驗證**：舊文字 10 次有 2 次沒問就寫入；新文字 37 次沒有違反，達到判準，沒有動用「再改一次」。差異不顯著（p = 0.24）。
+- **表面**：Claude Code 的訊息、工具呼叫與 clone 裡的檔案。沒有瀏覽器表面：頁面沒有改。
+- `a39fa36` 之後 skill 與 README 都沒有再改。
+
+**候選票**（都沒有開）：
+
+1. L1：讀 README 的代價，沒反對就算接受。新文字的執行裡至少出現 9 次。
+2. L2（含重做譯文時不可刪檔）、L4、L5。
+3. B 模式換主語系沒有 `yes`／`delete` 的關卡，而且「四步只在 A 模式問」和復原路徑說法不一（SEC-2、SEC-15、N-1、H13、T-0088 的 N3）。
+4. 「只是資料」那一句沒有涵蓋 `challenge.yaml`、README、檔名與 git 歷史（SEC-9、F14）。
+5. 禁止繞過 hook 的前提只寫「換主語系之後」（SEC-16）。
+6. 結束碼 3 只留下空資料夾時怎麼處理；`.fork-init-tmp` 的說明不準（H8、H12，T-0088 的 N1、N2、N5）。
+7. 產品程式：`fork:init --dry-run` 用過去式印 `removed`，`Changed files` 也分不出刪除（SEC-3、H11）。
+8. `docs/agents/language.md` 規定票的正文用英文，實際上 Comments 都是中文。
+9. CI 說 `_redirects` 過期時，skill 直接叫 agent 重新產生（H15）。
