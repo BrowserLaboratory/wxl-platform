@@ -1,6 +1,6 @@
 # Spec 0011: Choosing the primary locale, and starting a translation
 
-Status: revision 4.9 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
+Status: revision 4.11 (2026-12-27). Revision 4 records the user's choice for D10 and changes no rule.
 Revision 4.1 holds three errata in `traceability.md` (L8, L9, 0007 C09), and revision 4.2 three more
 (L7, L9, TB1) from the user's answers of 2026-12-27; revision 4.3 adds one case to L7;
 revision 4.4 corrects wording there (D13, U2, U3, U7, C12, V4 and two overridden contracts) and changes no
@@ -10,7 +10,9 @@ wording and no rule. Revision 4.7 records the user's answers to T-0089's questio
 `traceability.md` (K4): a translation with a ticket of its own is left to that ticket; a validation failure
 elsewhere is reported, not fixed; a translation skeleton left unfinished is named, with `keep` or `delete` asked. Revision 4.8
 writes seven behaviours of T-0089 that the user confirmed into K2 and K4 there. Revision 4.9 records the user's
-answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. No other text here changes.
+answers to T-0088's questions 1, 3, 4 and 5 there (D9, D22, H5, K5, two texts of fork:init) and in two paragraphs here. Revision 4.11 (4.10 is
+T-0090's, on its own branch) corrects K5 and C3 there and the paragraph on skills here: wxl-fork-init asks for the missing briefs by itself, and the
+READMEs' sentence on links with a locale prefix names the new primary locale. No other text here changes.
 Revisions 2 and 3 apply the dispositions of stage 3 rounds 1 and 2
 (`review/disposition.md`, `review/disposition-round-2.md`); round 2 found no P0. Derived from
 `traceability.md`, which holds the decisions D1–D25, the seams, the vocabulary, the schemas and
@@ -147,7 +149,7 @@ and an absolute one keeps opening the primary locale's page.
 **Skills (D19, D20, D22).** wxl-create gains a Step 8 after the gate: which translations to make, by
 default none; each one is created, translated and read under Step 4's existing rules, and validated.
 All its menus answer with words. wxl-fork-init learns the flag, takes words
-in its menu, and has the missing briefs started before the primary locale changes, never past the pre-commit hook. T-0040 stays pending (D21): the new
+in its menu, and has the missing briefs started before the primary locale changes, after a question of their own that no earlier answer settles, never past the pre-commit hook. T-0040 stays pending (D21): the new
 command does not share `create:challenge`'s writes.
 
 **Documents.** Both READMEs, the glossary (a new entry for the skeleton, and who writes the setup
