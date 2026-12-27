@@ -2,6 +2,7 @@
 // The `--no-setup` + setup-flag rule (C03) is checked separately by `run.mjs`.
 
 import { VERSION_RE, COMMIT_RE } from './patterns.mjs'
+import { LOCALES } from './layout-move.mjs'
 
 export class ArgvError extends Error {
   constructor(token, { usage = false, reason = 'unknown' } = {}) {
@@ -13,8 +14,8 @@ export class ArgvError extends Error {
   }
 }
 
-const VALUE_FLAGS = new Set(['--author', '--repo', '--host', '--origin', '--site-name', '--lang'])
-export const SETUP_FLAG_NAMES = ['author', 'repo', 'host', 'origin', 'site-name']
+const VALUE_FLAGS = new Set(['--author', '--repo', '--host', '--origin', '--site-name', '--primary-locale', '--lang'])
+export const SETUP_FLAG_NAMES = ['author', 'repo', 'host', 'origin', 'site-name', 'primary-locale']
 
 export function parseArgvStrict(argv) {
   const result = { directory: undefined, noSetup: false, lang: undefined, flags: {}, mode: undefined }
@@ -109,6 +110,7 @@ export function parseArgvStrict(argv) {
         if (value !== 'en' && value !== 'zh-TW') throw new ArgvError(value)
         result.lang = value
       } else {
+        if (name === '--primary-locale' && !LOCALES.includes(value)) throw new ArgvError(value)
         result.flags[name.slice(2)] = value
         createOnlyFlagsSeen.push(name)
       }

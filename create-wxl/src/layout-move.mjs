@@ -7,6 +7,7 @@ import { parseDocument, visit, isScalar } from 'yaml'
 
 // D112: literal copy of the site's locale list (`.vitepress/locales.ts`).
 export const LOCALES = ['en', 'zh-TW']
+export const DEFAULT_PRIMARY_LOCALE = 'zh-TW'
 
 const LOCALE_FOLDER_PREFIXES = LOCALES.map((code) => `platform/${code}/`)
 
