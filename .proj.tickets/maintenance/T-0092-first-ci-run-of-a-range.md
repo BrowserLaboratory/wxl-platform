@@ -320,7 +320,7 @@ U-1、U-2 與第 2 列由 [checks-T-0092.md](../../docs/reviews/checks-T-0092.md
 
 - (a) `npm pkg get repository`：`type` 是 `git`，`url` 是 `git+https://github.com/BrowserLaboratory/wxl-platform.git`，`directory` 是 `create-wxl`。
 - (b) `node scripts/check-publish.mjs`：`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`，exit 1。
-- (c) PR 的 CI：開 PR 後補記。
+- (c) PR 的 CI：`d32ac60`，run 52287888461，10 項檢查全部通過。`test` job 是 `Test Files 156 passed (156)`、`Tests 7926 passed | 8 skipped (7934)`，沒有未處理的錯誤，包含 W01–W14 的 workflow 測試。重現：`gh run view --job 161703870737 --log`。之後的 commit 只補這一行。
 
 沒有跑 `prepare-dist.mjs`，不需要清理。另外 `pnpm --dir create-wxl test`：`1457 passed | 2 skipped (1459)`。C-02 的證據是刻意重現的紅與綠，不是 CI 的一次綠燈。
 
