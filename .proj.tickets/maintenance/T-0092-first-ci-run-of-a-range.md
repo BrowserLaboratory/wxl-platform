@@ -95,5 +95,5 @@ the user; if one appears, the user sees it first.
 
 ### 2026-12-28 — 開票
 
-- 使用者決定開六張票，這是第一張（master session 轉述，原句「都照建議」）。只有這一張不需要新的規則，所以提議直接建成維護票，其餘五張先進 epic 0012 的第 1 階段。這個分法是開票的 session 的判斷，要由使用者決定（PR 的「待使用者決定」）；理由在 `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`。
+- 使用者決定開六張票，這是第一張（master session 轉述，原句「都照建議」）。只有這一張不需要新的規則，所以提議直接建成維護票，其餘五張先進 epic 0012 的第 1 階段。使用者 2026-12-28 直接在開票的 session 回答：問「六張票要照這個分法建檔嗎？」，答「照建議分」。理由在 `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`。
 - 上面 C-01 的重現是開票的 session 在 2026-12-28 做的；C-02 沒有重現。
