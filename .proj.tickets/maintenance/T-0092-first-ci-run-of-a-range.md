@@ -32,7 +32,7 @@ days, on pull requests that touch none of the files involved:
 | 52225588557, job 161501334523 | `cf01a6d` | #133, documents only; 7,925 tests passed |
 
 Both stacks end in `.vitepress/theme/components/ShortLinkShare.vue:77` ← `:165`, a re-render, and vitest names
-`tests/unit/components/ChallengeList.test.ts` as the file that was running. **Inferred, never reproduced locally:** a case clicks the copy control and
+`tests/unit/components/ChallengeList.test.ts` as the file that was running. **Inferred when the ticket was opened; reproduced on purpose at stage 5 (Comments):** a case clicks the copy control and
 does not unmount, so the timer that takes "copied" back fires after the test environment is gone; the component clears that timer when it
 unmounts (`ShortLinkShare.vue:128`). Sources: `T-0086:472` and `:479-483`.
 
@@ -55,7 +55,7 @@ turns red because of a timer.
 
 ## Acceptance criteria
 
-- [ ] M1
+- [x] M1
 - [x] M2
 - [x] M3
 - [x] M4
@@ -75,7 +75,7 @@ go first or beside them.
 
 ## Test plan
 
-To be written at stage 5. No row is expected to state a new rule or to cover behaviour that deletes or changes files, the two kinds that OQ-041 sends to
+Settled on 2026-12-28; see 「test plan 定案」 in the Comments. When the ticket was opened: no row is expected to state a new rule or to cover behaviour that deletes or changes files, the two kinds that OQ-041 sends to
 the user; if one appears, the user sees it first.
 
 ## Out of scope
@@ -109,7 +109,7 @@ the user; if one appears, the user sees it first.
   `expected 'https://ada.github.io/my-range/…' not to contain '/my-range'`。
 - 原因：這兩行在「整段複製網址」裡找虛構的 base，而靶場自己的 `SITE_ORIGIN` 就以 `/my-range` 結尾。
 
-**M2：另外兩個檔讀過，不會以同樣方式失敗，不改。**
+**M2：另外兩個檔讀過，不會以同樣方式失敗。**（後來 U-2 仍改了 `ChallengeList.test.ts`，見定案。）
 
 - `ChallengeList.test.ts:313-364` 用同一個 `/my-range`，這個區塊只用 `toBe` 比對：複製的網址對 `SITE_ORIGIN` 加路徑，`href` 對 mock 的 base 加路徑，沒有「不包含」的斷言。同檔 `:201` 與 `:458` 有「不包含」，找的是 `/zh/c/` 與 `/<另一個語系>/c/`；
   `SITE_ORIGIN` 之後接的是 `/<語系>/c/`，單一段的 repository 名稱拼不出這兩個字串。
@@ -178,7 +178,7 @@ const busy = { onInit() { const ms = Number(process.env.BUSY); setInterval(() =>
 
 **第 1 列的變異表**：在 clone 裡把 base 故意漏進元件，跑那 4 個測試（`-t "non-root base"`），數字是紅的個數。A：`origin + base + 路徑`；B：`主機 + base + 路徑`（origin 的路徑被 base 取代）；C：只有顯示的文字外漏。
 
-| 靶場的 origin | 外漏 | 現況 | 刪掉 `not.toContain` | 改用 `/made+up`（本計畫） | 只檢查 origin 之後 |
+| 靶場網址 | 外漏 | 現況 | 刪掉 `not.toContain` | 改用 `/made+up`（本計畫） | 只檢查 origin 之後 |
 |---|---|---|---|---|---|
 | `wxl.browserlab.online` | 無 / A / B / C | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 |
 | `ada.github.io/my-range` | 無 / A / B / C | **4** / 4 / 4 / 4 | 0 / 4 / **0** / 4 | 0 / 4 / 4 / 4 | 0 / 4 / **0** / 4 |
@@ -242,27 +242,28 @@ master 定案、不需使用者看的項目：
 
 ### 2026-12-28 — 紅 → 綠紀錄
 
-重現指令都是 `python3 docs/reviews/T-0092/checks.py <拋棄式 clone> [測試檔的版本]`，它會改寫 clone 的檔案。clone 要有 `node_modules`。給 `3af3ba5` 是改前，不給是改後。
+U-1、U-2 與第 2 列由 [checks-T-0092.md](../../docs/reviews/checks-T-0092.md) 的腳本重現，跑法和輸出都在那裡。U-3：把 `tests/__helpers__/madeUpBase.ts` 的常數改回 `/my-range`，跑
+`npx vitest run tests/unit/components/ShortLinkShare.test.ts -t "made-up base"`。
 
 | 列 | 紅 | 綠 |
 |---|---|---|
 | U-3 | 常數先設成舊值 `/my-range`：`expected true to be false`，`1 failed` | 換成 `/made+up`：`1 passed` |
-| U-1 | 改前，origin 為 `ada.github.io/my-range`、沒有外漏：`MergedNav` 4/4 紅 | 改後 0/4。外漏 A、B、C 在兩種 origin 都是 4/4 紅（M1 後半） |
+| U-1 | 改前，靶場網址為 `ada.github.io/my-range`、沒有外漏：`MergedNav` 4/4 紅 | 改後 0/4。外漏 A、B、C 在兩種 origin 都是 4/4 紅（M1 後半） |
 | U-2 | 改前，同一個 origin、外漏 B：`ChallengeList` **0/9 紅**（盲的） | 改後 9/9 紅。沒有外漏時 0/9 |
-| 第 2 列 | 改前 39 個案例留下計時器；對準時間後 `ChallengeList` 與 `ShortLinkShare` 各 2 次，4 次都是 exit 1，有 1～4 個 `window is not defined` | 改後 0 個；同樣的跑法 4 次都 exit 0，檔案結束時沒有計時器 |
+| 第 2 列 | 改前 39 個案例留下計時器；對準時間後 `ChallengeList` 與 `ShortLinkShare` 各 2 次，4 次都在第一次嘗試就 exit 1，有 1～4 個 `window is not defined` | 改後 0 個；同樣的跑法 4 次都 exit 0，檔案結束時沒有計時器 |
 
 外漏 C（只有顯示的文字）在 `ChallengeList` 是 8/9，改前改後相同：`copies the Traditional Chinese page URL from a zh-TW row` 本來就不檢查顯示的文字。
 
-**U-4 實測：警告沒有出現，手動 unmount 與 `mounted` 陣列都不動。** `npx vitest run --reporter=default` 跑四個檔，加 `enableAutoUnmount` 前後的 stderr 相同：都是 7 種「has already been registered」各 232 則（既有），`Cannot unmount an app that is not mounted.` 都是 0 則。
+**U-4 實測：警告沒有出現，手動 unmount 與 `mounted` 陣列都不動。** `npx vitest run --reporter=default` 跑四個檔，用 `grep "Vue warn" | sort | uniq -c` 計數，加 `enableAutoUnmount` 前後相同：都是 7 種「has already been registered」各 232 則（既有），`Cannot unmount an app that is not mounted.` 都是 0 則。
 原因：Vue 3.5.34 的 `app.unmount()` 只在 `isMounted` 為否時警告，而它在 unmount 後不會改回否（`runtime-core.cjs.js:4250-4264`）。
 
-根目錄全套（這個分支，macOS）：`Test Files 156 passed (156)`、`Tests 7933 passed | 1 skipped (7934)`，exit 0，沒有未處理的錯誤。
+根目錄全套（`08e8fd0`，macOS，`npx vitest run --reporter=default`）：`Test Files 156 passed (156)`、`Tests 7933 passed | 1 skipped (7934)`，exit 0，沒有未處理的錯誤。
 
 **偏離 `/tdd` 的地方**：
 
 - U-1、U-2 與第 2 列改的是測試本身，沒有「先寫失敗的測試，再改產品」這一步。紅由變異與探針提供，見上表。
 - 第 2 列一次改四個檔，因為是同一個改法。
-- 第 2 列的紅不是可提交的測試（票的「RP0」一段已說明）；探針與腳本放在 `docs/reviews/T-0092/`。
+- 第 2 列的紅不是可提交的測試（票的「RP0」一段已說明）；探針與腳本的內容在 `docs/reviews/checks-T-0092.md`。
 
 ### 2026-12-28 — coverage report table
 
@@ -270,6 +271,63 @@ master 定案、不需使用者看的項目：
 |---|---|---|---|---|
 | `MergedNav` 的複製鈕 | `MergedNav.test.ts` 的 4 個「non-root base」案例 | not measured：沒有安裝 coverage 工具；以變異 A、B、C 為證 | M1 | 不經 `withBase` 的外漏、只漏在 `title` 的外漏（M-1，既有缺口） |
 | `ChallengeList` 的複製鈕 | `ChallengeList.test.ts` 的 9 個「non-root base」案例 | not measured；同上 | M2 | 其中一個案例不檢查顯示的文字（既有） |
-| 虛構的 base | `ShortLinkShare.test.ts`：「no range's address can hold the made-up base …」 | not measured；放回 `/my-range` 會紅 | M1 | — |
+| 虛構的 base | `ShortLinkShare.test.ts`：「the made-up base of the base-leak tests is outside the origin grammar …」 | not measured；放回 `/my-range` 會紅 | M1 | — |
 | 元件的卸載 | 四個檔的全部 355 個案例 | not measured；以改前改後的計時器數與對準實驗為證 | M3 | 以後新增的測試檔（問題 2，不加自動檢查）；Linux 上的重現 |
 | 變更範圍 | `git diff --stat origin/main` | 不適用 | M4 | — |
+
+### 2026-12-28 — 第 6 階段：審查與處置
+
+兩份 `harness-reviewer` 報告（Standards 16 項加 4 個 smell；Spec 13 項），沒有 high。原文：[code-review-T-0092.md](../../docs/reviews/code-review-T-0092.md)。test plan 的反方檢查原文：[test-plan-T-0092-challenge.md](../../docs/reviews/test-plan-T-0092-challenge.md)。
+
+| 項目 | 處置 |
+|---|---|
+| SP-1：`ChallengeList.test.ts` 的 `ships no progress summary at all` 在整段 HTML 裡找 `Solved`，而 HTML 含靶場網址 | **實測成立**：`--repo ada/CTF-Solved` 的靶場 1 個測試紅（`expected '<div …' not to contain 'Solved'`），其餘 3621 個通過（`npx vitest run tests/unit/{components,challenge,i18n,theme,site,layouts}`）。4.0.0 就有。`Solved` 不是虛構的 base，不在 M2 的字面內；修它要改寫既有測試，所以沒有動，列為下面的問題 |
+| ST-1、SP-2、ST-11：`docs/reviews/T-0092/` 的兩支腳本是程式檔，不符合 M4 與 M-5 | **已修**：刪除，內容放進 `checks-T-0092.md`。`tests/` 以外現在只有這張票與 `docs/reviews/` 的 Markdown |
+| ST-2、ST-13、SP-4、SP-13：重現指令說得太滿 | **已修**：上面逐列寫明。反方檢查第 7 項的五個檔是四個目標檔加 `SessionGate-truth.test.ts`；第 9 項的完整指令是 `pnpm -s fork:init --author Ada --repo ada/made+up --host github-pages --dry-run` |
+| ST-3、SM-2：調查段的探針和後來的不是同一版 | 調查段的「9 次」表是較早的版本量的，照原樣保留；要重現請用 `checks-T-0092.md` 的版本 |
+| ST-4、ST-5：行號的基準 | Comments 裡沒有另外註明的行號都是 `3af3ba5`；票本文是 `340ca8c`。`copiedFrom` 是 `:321-329`，不是 `:322-330` |
+| ST-6、SP-12：U-2 改了 M2 說「只有會以同樣方式失敗才改」的檔 | U-2 是使用者同意的例外，以 U-2 為準 |
+| ST-7、SP-8：註解與測試名稱比斷言大 | **已修**（`1ceca4f`）：只說 origin 文法與靶場自己的位址 |
+| ST-8 | **已修** |
+| ST-9、SP-3：票本文過時 | **已修**：Context 與 Test plan 兩處 |
+| ST-10：origin 與詞彙表的詞撞名 | **部分已修**：表格改稱「靶場網址」；引用 `--origin`、變異名稱處保留 |
+| ST-12：虛構 base 的 grep 不完整 | 補記：`initial-locale-redirect.test.ts` 也用 `/wxl/`，不讀 `SITE_ORIGIN`，結論不變 |
+| ST-14：`platform-notes.md` 沒有補這次的兩個陷阱 | 不在 `tests/` 內，這張票不改（M4）；留給 master 決定要不要另開票 |
+| ST-15 | 參數檢查與還原**已修**；寫法不改 |
+| ST-16、SP-6、SP-7：探針量得到的範圍 | 寫進 `checks-T-0092.md` |
+| SP-5：重試次數 | **已修**：每次嘗試都會印出；改前 4 組都在第一次就紅。較早一版有 4 次沒對準、沒有紅 |
+| SP-9：M-3 的例子 | 更正：`https://x.example/zh-TW/c` 只會讓 `:458` 紅；`:201` 要路徑是 `/zh/c` 才會紅。範圍不變 |
+| SP-10：「這兩種都不會再出現」說得比保證強 | 照實補充：以後新增的測試仍可能留下計時器（問題 2），其他元件的計時器沒有盤點 |
+| SP-11 | 已照實寫在定案 |
+| SM-1、SM-3、SM-4 | 不改：每個檔都要自己呼叫，說明放在呼叫旁邊；斷言放在既有的 origin 文法測試旁邊 |
+
+### 2026-12-28 — 第 7 階段
+
+[security-T-0092.md](../../docs/reviews/security-T-0092.md)：候選 8 項，獨立篩選後可利用的缺陷 0 項。三項強化已修。
+
+### 2026-12-28 — 第 8 階段
+
+**表面**：終端機指令（ADR-0010），拋棄式 clone，macOS。沒有頁面變更，沒有用瀏覽器。
+
+| 靶場 | 建立 | 根目錄全套 `npx vitest run --reporter=default --maxWorkers=5` |
+|---|---|---|
+| 一般 | `pnpm -s fork:init --author Ada --repo ada/my-range --host github-pages`，exit 0 | `Test Files 156 passed (156)`、`Tests 7740 passed \| 80 skipped (7820)`，exit 0 |
+| 中文主語系（M-2） | 同上，加 `--site-name 'Ada Range' --primary-locale zh-TW`，exit 0 | 相同：`7740 passed \| 80 skipped (7820)`，exit 0 |
+
+兩個都建自 `b589af3`，`SITE_ORIGIN` 都是 `https://ada.github.io/my-range`，沒有未處理的錯誤。之後的 `1ceca4f` 只改註解與一個測試名稱；把它放進兩個靶場重跑四個目標檔，都是 `355 passed`。改前的同一個靶場是 4 failed。
+
+**RP0**（`pnpm --dir create-wxl install --frozen-lockfile` 之後，在 `create-wxl/`）：
+
+- (a) `npm pkg get repository`：`type` 是 `git`，`url` 是 `git+https://github.com/BrowserLaboratory/wxl-platform.git`，`directory` 是 `create-wxl`。
+- (b) `node scripts/check-publish.mjs`：`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`，exit 1。
+- (c) PR 的 CI：開 PR 後補記。
+
+沒有跑 `prepare-dist.mjs`，不需要清理。另外 `pnpm --dir create-wxl test`：`1457 passed | 2 skipped (1459)`。C-02 的證據是刻意重現的紅與綠，不是 CI 的一次綠燈。
+
+### 2026-12-28 — 待使用者決定
+
+**`ChallengeList.test.ts` 的 `Solved` 要在哪裡修？**（SP-1）名稱含 `Solved` 的靶場，第一次 CI 仍會紅 1 個測試。
+
+- A（建議）：在這張票修。比對之前先從 HTML 拿掉靶場網址，三個斷言都留著。代價：這張票多改一個既有測試，合併前要再驗一次。
+- B：另開一張維護票。代價：下一次發布若沒有排進去，這種名稱仍會紅。
+- C：不修。代價：老師遇到時會以為是自己弄錯；機率低。
