@@ -22,7 +22,10 @@
   - X3 兩位都判不跨越：spec 已明文接受。
   - `docs/agents/review.md` 規定：跨越信任邊界的鏈，要在 epic 宣告完成前開票。0010 的紀錄兩邊都支持：它把「靶場根目錄以外的讀寫」算成效果（`.proj.specs/0010-primary-locale-layout/review/chain-analysis.md:46`），也用「同等權力」排除過類似的候選（同檔 `:83`）。
   - **我的建議**：X1、X2、X3 都開票（C-03、C-04）。理由不是攻擊者多強，而是連結在 PR 裡只顯示成一行路徑，比改 `scripts/` 不顯眼；而且修法都很小。
-- **BA-1 仍未裁定。** 0010 留給使用者的問題「印出的內容被貼進 shell，算不算在威脅模型內」（`.proj.specs/0010-primary-locale-layout/review/chain-analysis.md:199`），我找不到答案。CB-7 與 X4 的結論取決於它。
+- **使用者的裁定（2026-12-28，master session 轉述，原句「都照建議」）**：
+  - X1、X2 **不算**跨越信任邊界；X3 維持不算。所以 epic 可以宣告完成，不必等票開出來。三類仍然開票修：X1 是 C-03，X2、X3 是 C-04。
+  - 「印出來的內容被老師貼進 shell」**不在**威脅模型內，由下一份 spec 寫進「不保護」（OQ-040）。CB-7 因此不跨越。X4 是 agent 自己組指令，不在這個回答裡，由 C-05 處理。
+- **BA-1 在分析當時還沒有裁定。** 0010 留給使用者的問題「印出的內容被貼進 shell，算不算在威脅模型內」（`.proj.specs/0010-primary-locale-layout/review/chain-analysis.md:199`），我找不到答案。CB-7 與 X4 的結論取決於它。
 
 ## 做法
 

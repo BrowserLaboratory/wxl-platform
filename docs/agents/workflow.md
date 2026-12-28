@@ -165,7 +165,8 @@ Report which surface a verification covered. A browser screenshot is evidence ab
 surface, and saying so keeps it from being read as evidence about anything else.
 
 Record the choice of non-browser harness as an ADR once it is made; until then it belongs in
-`.proj.specs/OPEN-QUESTIONS.md`.
+`.proj.specs/OPEN-QUESTIONS.md`. The choices made here are in
+[ADR-0010](../adr/0010-stage-8-harness-by-surface.md).
 
 ## Stage 9 — Land it
 

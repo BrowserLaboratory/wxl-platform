@@ -651,7 +651,7 @@ longer a live limit (OQ-023, resolved on 2026-11-06).
 ## OQ-017 — Is driving static build output an adequate stage 8 harness for a configured range?
 
 **Deferred on:** 2026-10-14
-**Status:** open
+**Status:** resolved
 
 **Reason.** Workflow stage 8 expects behaviour verified on a preview deployment, with a real page
 driven in a browser (AGENTS.md hard rule 4). A configured range has no preview: it only exists as
@@ -700,6 +700,12 @@ rows V1(a) to V1(e) and X2). It shows nothing about a host: not Cloudflare's `_r
 A draft ADR that would close this entry and OQ-022 is in
 `.proj.specs/0011-choosing-the-primary-locale/adr-drafts/stage-8-harness-by-surface.md`. The status stays open until the
 user decides on it.
+
+**Resolved on 2026-12-28 (epic 0011 close-out).** The user accepted
+[ADR-0010](../docs/adr/0010-stage-8-harness-by-surface.md) (question 4 of the retrospective of epic 0011, relayed by the master
+session). A configured range is verified as a local build driven in a real browser. Reading static files alone, as 0004
+did, is no longer enough for what a page shows. A spec names its harness from the ADR's table instead of overriding the
+workflow. What depends on the host still needs a real instance of that host. The draft the updates above link to became the ADR.
 
 ---
 
@@ -892,7 +898,7 @@ locally.
 ## OQ-022 — Is a terminal run of the packed package adequate stage 8 for create-wxl?
 
 **Deferred on:** 2026-10-16
-**Status:** open
+**Status:** resolved
 
 **Reason.** Stage 8 (workflow.md) normally verifies behaviour on the ticket's preview deployment,
 in a browser (hard rule 4). create-wxl has no browser surface of its own: it is a terminal command
@@ -923,6 +929,12 @@ T-0088's V4: the packed tarball in a macOS terminal) and, for T-0087, also opene
 A draft ADR would settle this question together with OQ-017:
 `.proj.specs/0011-choosing-the-primary-locale/adr-drafts/stage-8-harness-by-surface.md`. The status stays open until the
 user decides on it.
+
+**Resolved on 2026-12-28 (epic 0011 close-out).** The user accepted
+[ADR-0010](../docs/adr/0010-stage-8-harness-by-surface.md) (question 4 of the retrospective of epic 0011, relayed by the master
+session). A terminal run of the packed package is adequate stage 8 for create-wxl's own behaviour; the range it makes is
+verified in a real browser. A browser surface of create-wxl's own, such as a setup page, would still need a browser. The draft
+the update above links to became the ADR.
 
 ---
 
@@ -1598,3 +1610,56 @@ configuration; or keep the limit as a sentence in every record of a run.
 **Not blocked.** Comparing two texts of a skill under one configuration, which is what T-0091 did.
 
 **Revisit when.** A skill ticket next plans runs, or a teacher reports an agent acting in a way the runs did not show.
+
+---
+
+## OQ-040 — Where is it written that pasting printed text into a shell is outside the threat model?
+
+**Deferred on:** 2026-12-28
+**Status:** open
+
+**Reason.** Epic 0010 asked the user whether a name or a message that a tool prints, and a teacher then pastes into a shell,
+belongs to the threat model (BA-1). Epic 0011 met it again (CB-7; X4 is its neighbour).
+
+**Decided on 2026-12-28 (epic 0011 close-out); closes when the next spec states it.** The user chose option B: it is **not** in
+the threat model (question 3 of the retrospective of epic 0011, relayed by the master session; the user's words cover all
+eight questions: 「都照建議」). Escaping terminal output stays ordinary hardening (C-06), not a security ticket.
+
+**What the next spec writes.** In "What it does not protect" of every boundary whose content reaches a terminal: "Text that a
+tool prints from the range's files may be pasted into a shell by a person; a printed name or message is not safe to paste."
+
+**Evidence.** `.proj.specs/0010-primary-locale-layout/review/chain-analysis.md:107` and `:199` (BA-1, and the sentence for TB6,
+TB-S4 and area U's B5 if the answer is no); `.proj.specs/0011-choosing-the-primary-locale/review/chain-analysis.md` (CB-7).
+The answer covers a person who pastes. It does not cover an agent that builds a command from a folder's name (X4): C-05 is
+opened for that.
+
+**Blocks.** Nothing. Specs 0010 and 0011 are not edited for it.
+
+**Not blocked.** The tickets of epic 0011's candidate list.
+
+**Revisit when.** The next spec writes its trust boundaries, or a printed text is shown to run something without a person's paste.
+
+---
+
+## OQ-041 — After epic 0011, who approves a test plan and a merge?
+
+**Deferred on:** 2026-12-28
+**Status:** open
+
+**Reason.** The user's standing authorization ran "to the completion of epic 0011"
+(`.proj.specs/0011-choosing-the-primary-locale/traceability.md`, "What it rests on"), under which the master session settled all eight test
+plans and merged every pull request. One half has a new answer, the other does not.
+
+**Decided on 2026-12-28 for test plans** (question 8 of the retrospective of epic 0011, option B, relayed by the master session;
+「都照建議」): the user reviews only the rows that carry a new rule, or that delete or change files. The master session
+may settle the rest.
+
+**Not decided.** (a) Whether merging still runs under the standing authorization. The question did not mention it. The
+master session reads the answer as leaving merges as they were; that is its reading, not the user's words, and it asks the user when the
+next epic starts. (b) Whether hard rule 2 in `AGENTS.md`, which says the user approves the test plan table, is reworded to match. It is unchanged.
+
+**Blocks.** Treating the authorization as covering anything after epic 0011 other than those test plan rows.
+
+**Not blocked.** The decision record of epic 0011 and the drafting of tickets.
+
+**Revisit when.** The next epic starts, or the first ticket after epic 0011 reaches its test plan, whichever is first.

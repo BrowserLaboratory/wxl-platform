@@ -196,7 +196,7 @@ BA-7、BA-8、BA-12 也被第二關判為已反駁，它們的組成與上一節
 - **候選 ticket**：CT-05（TB-S4 以外仍原樣印名稱與 yaml 文字的終端機輸出）；CT-07（遞迴別名落到 CW-E14）；CT-08（RC3 的摺疊鍵比檔案系統窄）；T0076-followups-open（T-1 的根目錄包含性檢查、T-2 的補救句引號、T-4 的測試、T-6 的符號連結 `challenge.yaml` case）；BA-9 的 rebrand 不對稱（把 IndexedDB 名稱納入 `fork:init --rebrand`）。
 - **open question**：OQ-018 的更新（同一 owner 下的靶場共用偏好）；OQ-034（flag 的自動檢查，N20）；OQ-037（S61 何時要重看，含靜態檔與 splat 的優先序）；OQ-038（升級搬移的殘留情況 (a)～(e)）。
 - **請使用者裁定**：
-  1. 「老師把 hook 或升級報告印出的名稱貼進 shell」是否納入威脅模型（BA-1、I-S3-1）。納入的話，W4a 與 legacy-brief 句要改成不放名稱的固定句子，並修訂 E6；不納入的話，在 TB6、TB-S4 與 Area U 的 B5 補一句「印出的名稱不能直接貼進 shell」。
+  1. 「老師把 hook 或升級報告印出的名稱貼進 shell」是否納入威脅模型（BA-1、I-S3-1）。納入的話，W4a 與 legacy-brief 句要改成不放名稱的固定句子，並修訂 E6；不納入的話，在 TB6、TB-S4 與 Area U 的 B5 補一句「印出的名稱不能直接貼進 shell」。**2026-12-28 裁定：不納入**（master session 轉述；見 OQ-040，由下一份 spec 寫明，這份 spec 不改）。
   2. BA-15 的縱深防禦要不要做：在 8a 讀取前與 step 9 寫入前確認路徑仍在靶場根目錄底下（T-0076 T-1），並補一個在 Windows 執行的案例。
   3. T-0077 被駁回的 55 個候選所附的建議，依主題決定（T77-22）：keygen 的 `app`／`flag` 路徑限制、`retype` 的 `lstat`、`release.yml` 的 smoke fixture 檢查、L4 的 CRLF。
 - **下一次有機會時補的查證**：在 Windows 與 NTFS 上重做 V-2 與 V-3；用一次真實的跨版面升級跑 V-2 的兩個目的地；用一次 `curl` 觀察 `platform/public/zh-TW/<頁面資料夾>/` 底下的靜態檔（OQ-037）。
