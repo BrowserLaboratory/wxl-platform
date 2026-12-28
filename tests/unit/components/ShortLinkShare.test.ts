@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
@@ -81,6 +81,10 @@ beforeEach(() => {
   mode.value = 'short'
   mockPrimaryLocale.value = 'en'
 })
+
+// Unmounts what each case mounted: a copy control left mounted keeps its 2 s timer, which can fire after
+// the test environment is gone and fail the whole run (T-0092).
+enableAutoUnmount(afterEach)
 
 describe('ShortLinkShare', () => {
   afterEach(() => {

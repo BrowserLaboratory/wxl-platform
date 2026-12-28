@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, config } from '@vue/test-utils'
+import { mount, flushPromises, config, enableAutoUnmount } from '@vue/test-utils'
 import { LOCALE_LANG } from '../../../.vitepress/locales'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
@@ -112,6 +112,10 @@ const CHINESE_ONLY_ZH: ChallengeData[] = [
 const listsOf = (list: ChallengeData[]): ChallengeLists => ({ en: list, 'zh-TW': list })
 
 let ChallengeList: typeof import('../../../.vitepress/theme/components/ChallengeList.vue').default
+
+// Unmounts what each case mounted: a copy control left mounted keeps its 2 s timer, which can fire after
+// the test environment is gone and fail the whole run (T-0092).
+enableAutoUnmount(afterEach)
 
 beforeEach(async () => {
   sessionStorage.clear()
