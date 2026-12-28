@@ -331,3 +331,11 @@ U-1、U-2 與第 2 列由 [checks-T-0092.md](../../docs/reviews/checks-T-0092.md
 - A（建議）：在這張票修。比對之前先從 HTML 拿掉靶場網址，三個斷言都留著。代價：這張票多改一個既有測試，合併前要再驗一次。
 - B：另開一張維護票。代價：下一次發布若沒有排進去，這種名稱仍會紅。
 - C：不修。代價：老師遇到時會以為是自己弄錯；機率低。
+
+### 2026-12-28 — 決定：`Solved` 照 A，在這張票修
+
+master session 轉述：master 把上面三個選項列給使用者，問「`Solved` 那個測試要照 A，在這個 PR 一起修嗎？」，使用者原句：「照 A 一起修」（2026-12-28）。做法：比對前先拿掉靶場網址，斷言全留。
+
+**master 的獨立核對**（head `b0e4479`，master 在自己的副本跑的，不是這個 session 跑的）：四個測試檔 355 通過；把 `SITE_ORIGIN` 改成 `https://ada.github.io/my-range` 也是 355 通過；把虛構的 base 改回 `/my-range`，在該模擬靶場紅 5 個；讓元件把 base 接在主機後漏進複製網址，紅 13 個；`Cannot unmount` 0 則。
+
+**候選事項**（不在這張票做）：`docs/agents/platform-notes.md` 可以補兩個測試陷阱：元件的計時器在測試環境拆掉後才到期，會讓沒有任何失敗測試的執行變紅；`enableAutoUnmount` 每個檔只能呼叫一次，不能放進 `tests/setup.ts`。
