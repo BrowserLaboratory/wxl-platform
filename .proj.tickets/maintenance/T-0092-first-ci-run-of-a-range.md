@@ -2,7 +2,7 @@
 id: T-0092
 title: A new range's first CI run does not fail for a reason the teacher did not cause
 epic: maintenance
-status: todo
+status: processing
 blocked_by: []
 ---
 
@@ -97,3 +97,121 @@ the user; if one appears, the user sees it first.
 
 - 使用者決定開六張票，這是第一張（master session 轉述，原句「都照建議」）。只有這一張不需要新的規則，所以提議直接建成維護票，其餘五張先進 epic 0012 的第 1 階段。使用者 2026-12-28 直接在開票的 session 回答：問「六張票要照這個分法建檔嗎？」，答「照建議分」。理由在 `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`。
 - 上面 C-01 的重現是開票的 session 在 2026-12-28 做的；C-02 沒有重現。
+
+### 2026-12-28 — 第 5 階段：調查結果
+
+基準是 `3af3ba5`，macOS，vitest 4.1.6，happy-dom 20.9.0。所有實驗都在拋棄式 clone 做，這個分支沒有改 `tests/`。
+
+**C-01：重現，而且範圍就是這 4 個。**
+
+- `pnpm -s fork:init --author Ada --repo ada/my-range --host github-pages`（exit 0）之後跑根目錄全套 `npx vitest run`：
+  `Test Files  1 failed | 155 passed (156)`、`Tests  4 failed | 7735 passed | 80 skipped (7819)`，exit 1。4 個都是 `MergedNav.test.ts:679` 或 `:725` 的
+  `expected 'https://ada.github.io/my-range/…' not to contain '/my-range'`。
+- 原因：這兩行在「整段複製網址」裡找虛構的 base，而靶場自己的 `SITE_ORIGIN` 就以 `/my-range` 結尾。
+
+**M2：另外兩個檔讀過，不會以同樣方式失敗，不改。**
+
+- `ChallengeList.test.ts:313-364` 用同一個 `/my-range`，這個區塊只用 `toBe` 比對：複製的網址對 `SITE_ORIGIN` 加路徑，`href` 對 mock 的 base 加路徑，沒有「不包含」的斷言。同檔 `:201` 與 `:458` 有「不包含」，找的是 `/zh/c/` 與 `/<另一個語系>/c/`；
+  `SITE_ORIGIN` 之後接的是 `/<語系>/c/`，單一段的 repository 名稱拼不出這兩個字串。
+- `shortLink.test.ts:65-67`、`:83-84`、`:133-135` 把 origin 當參數傳入，期望值是寫死的字串，不讀靶場的 `SITE_ORIGIN`。
+- 測試裡其他虛構的 base（`git grep -nE "(prefix|base|mockBase\.value|BASE) *[:=] *['\"]/" -- tests`）有 `/repo`、`/my-base`、`/wxl`。用 `--repo ada/repo` 和 `--repo ada/my-base` 各做一個靶場，跑
+  `npx vitest run tests/unit/{components,challenge,i18n,theme,site,layouts,composables,workflows}`，兩個都是 `110 passed (110)`、`4245 passed | 64 skipped (4309)`。`/wxl` 只讀過、沒有實跑：它在
+  `theme-locale-wiring.test.ts:188`、`:231`，不碰 `SITE_ORIGIN`。Playwright 的 `*.spec.ts` 不在根目錄全套（`vitest.config.ts` 的 `include`），`my-range` 在那裡也沒有出現；沒有在靶場實跑。
+
+**C-02：刻意重現了，機制和票裡的推論一致。** 兩次 CI 的錯誤、堆疊與元件 props 都吻合；CI 當時的時序沒有直接量到，所以「就是這兩次的原因」仍是由吻合推得，不是直接證明。
+
+1. 兩次 CI 的 log 都印出出錯元件的 props，兩次都是 `ChallengeList.test.ts` 的 N04 區塊（`copiedFrom`，`:322-330`：按複製鈕，不 unmount）。run 52054105257 第一次嘗試是
+   `/en/challenge/sqli-demo/` 與 `/challenge/zh-only/` 兩列（P = zh-TW），run 52225588557 是 `/challenge/sqli-demo` 與 `/challenge/sqli-demo/` 兩列。重現：`gh run view 52054105257 --attempt 1 --log-failed`、
+   `gh run view 52225588557 --log-failed`，找 `Unhandled error during execution of render function`。第一次的錯誤在該檔結束後約 46 ms 出現（`04:03:35.391` → `.437`）。
+2. 量每個案例結束時還沒到期的 2000 ms 計時器（下面的 `leaks.ts`）：39 個案例有殘留，`ChallengeList` 17、`ShortLinkShare` 14、`MergedNav` 6、`ShortLinkShare.mode-default` 2。
+3. 直接跑 `ChallengeList.test.ts` 3 次，都不紅：本機這個檔在計時器到期前就結束，worker 也跟著結束。
+4. 只延後檔案結束的時間，讓計時器在環境拆掉後才到期（下面的 `align.ts`）：仍不紅。量到 `window` 消失後，worker 在本機只多活約 0～6 ms。
+5. 再讓 vitest 的主行程忙碌（每 45 ms 佔用 40 ms，代替 CI 上同時處理其他檔案），worker 多活約 37～39 ms，錯誤就出現了。測試檔與元件都沒有改：
+
+   | `ChallengeList.test.ts`，9 次 | 到期時刻落在「`window` 消失」與「worker 結束」之間 | `window is not defined` |
+   |---|---|---|
+   | 4 次 | 是（消失後 2、13、22、31 ms） | 4 次都有，1～2 個錯誤，exit 1 |
+   | 5 次 | 否（消失前 3～29 ms 就到期） | 都沒有，exit 0 |
+
+   `ShortLinkShare.test.ts` 同一個做法 3 次都紅（2、2、4 個錯誤，exit 1），CI 還沒遇過。`MergedNav.test.ts` 做不出來：它在本機跑到結束時計時器都已到期；殘留仍在，只是還沒對上時間。
+6. 試修（clone）：四個檔各加 `enableAutoUnmount(afterEach)`，殘留從 39 變 0，四個檔 `354 passed (354)`，第 5 點的兩種跑法都不再有計時器，也不紅。
+
+**元件：不是這次的原因，另有一件小事。** `ShortLinkShare.vue` 在 unmount 時會清計時器，C-02 是測試沒有 unmount。另外，若在剪貼簿寫入完成**之前**就 unmount，元件會在 unmount 之後再設一個計時器；實測它到期時不重繪，沒有錯誤也沒有警告，所以不影響使用者，也不會造成 C-02。
+不在這張票改（M4）。
+
+<details><summary>探針（放進 clone 的 tests/__helpers__/，用另一份 vitest 設定把它加進 setupFiles）</summary>
+
+```ts
+// 共用：記住 ShortLinkShare 設的 2000 ms 計時器
+const st = globalThis.setTimeout, ct = globalThis.clearTimeout
+const live = new Map<unknown, number>()
+globalThis.setTimeout = ((f: any, ms?: number, ...a: any[]) => {
+  if (ms !== 2000 || !/ShortLinkShare/.test(new Error().stack ?? '')) return st(f, ms, ...a)
+  const h: any = st(() => { live.delete(h); f(...a) }, ms); live.set(h, Date.now() + 2000); return h
+}) as any
+globalThis.clearTimeout = ((h: any) => { live.delete(h); ct(h) }) as any
+
+// leaks.ts：每個案例（含它自己的 afterEach）結束後
+afterEach(() => { if (live.size) appendFileSync(process.env.LEAK_OUT!, `${live.size}\t${expect.getState().currentTestName}\n`); live.clear() })
+
+// align.ts：檔案最後等到「最後一個計時器到期前 X ms」才結束
+afterAll(async () => {
+  if (!live.size) return
+  const wait = Math.max(...live.values()) - Number(process.env.X) - Date.now()
+  if (wait > 0) await new Promise((r) => st(r, wait))
+})
+
+// vitest 設定：reporters: ['default', busy]，BUSY=40、X=95/110/125（ShortLinkShare 用 120）
+const busy = { onInit() { const ms = Number(process.env.BUSY); setInterval(() => { const t = Date.now(); while (Date.now() - t < ms); }, 5).unref() } }
+```
+
+</details>
+
+### 2026-12-28 — test plan table（草案，等 master 定案）
+
+| # | Seam | 測試意圖與改法 | 範圍 | M | 邊界條件與證據 | 新增規則？ | 刪除或改寫既有斷言？ |
+|---|---|---|---|---|---|---|---|
+| 1 | `MergedNav` 的複製鈕 | 4 個「non-root base」測試的虛構 base 由 `/my-range` 改成 `/made+up`（一個具名常數，註解說明原因）。`+` 不在 GitHub repository 名稱的文法（`REPO_NAME_RE`），也不在 `--origin` 路徑的文法（`ORIGIN_PATH_SEGMENT_RE`），所以沒有任何靶場的位址會包含它 | `MergedNav.test.ts` 兩處 `mockBase.value`、兩處 `not.toContain` | M1 | 紅：現況在 `my-range` 靶場 4 紅。綠：改後 0 紅。外漏時仍會紅，用下面的變異表證明，實作後在真正的檔案上重跑 | 否 | **是，改寫**：斷言的形式和嚴格度不變，只換虛構的字串 |
+| 2 | 元件的卸載 | 每個案例結束後卸載它掛載的元件：檔案層級加 `enableAutoUnmount(afterEach)`，和 `SessionGate-truth.test.ts:134` 同一個寫法 | `ChallengeList`、`MergedNav`、`ShortLinkShare`、`ShortLinkShare.mode-default` 四個測試檔 | M3 | 紅：`leaks.ts` 39 個案例、`align.ts` 對準時間會紅。綠：0 個、不紅。假計時器的案例與自己會 unmount 的案例都要照過 | 否 | 否 |
+| 3 | 靶場的根目錄測試 | 不新增測試。第 8 階段：`--repo ada/my-range` 的靶場跑根目錄全套，全綠 | 指令 | M1、M2 | 另跑 `repo`、`my-base` 兩個名稱 | 否 | 否 |
+| 4 | 變更範圍 | `git diff --stat origin/main` 在 `tests/` 以外只有這張票與第 6、7 階段的紀錄 | 指令 | M4 | 不含 `tests/` 以外的程式 | 否 | 否 |
+
+**第 1 列的變異表**：在 clone 裡把 base 故意漏進元件，跑那 4 個測試（`-t "non-root base"`），數字是紅的個數。A：`origin + base + 路徑`；B：`主機 + base + 路徑`（origin 的路徑被 base 取代）；C：只有顯示的文字外漏。
+
+| 靶場的 origin | 外漏 | 現況 | 刪掉 `not.toContain` | 改用 `/made+up`（本計畫） | 只檢查 origin 之後 |
+|---|---|---|---|---|---|
+| `wxl.browserlab.online` | 無 / A / B / C | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 | 0 / 4 / 4 / 4 |
+| `ada.github.io/my-range` | 無 / A / B / C | **4** / 4 / 4 / 4 | 0 / 4 / **0** / 4 | 0 / 4 / 4 / 4 | 0 / 4 / **0** / 4 |
+
+所以選換字串：另外兩種寫法在 `my-range` 靶場會漏掉 B，因為虛構的 base 剛好等於真的 base。
+
+抓到外漏的是前面的 `toEqual`，加上「虛構的 base 不等於真的 base」；`not.toContain` 沒有多抓到什麼。補跑「只改 `mockBase.value`、刪掉兩行 `not.toContain`」，兩種 origin 都是 0 / 4 / 4 / 4，和本計畫相同。本計畫仍保留那兩行，因為不必刪斷言，也直接寫出測試的意圖。
+
+**沒有採用：把 `enableAutoUnmount(afterEach)` 放進 `tests/setup.ts`。** clone 實測 `tests/unit/{components,layouts,theme,i18n,composables}`：53 個測試失敗，`SessionGate-truth.test.ts` 整檔載入失敗（同一個檔只能呼叫一次）。
+
+### 2026-12-28 — 反方檢查（`harness-challenger`）與處置
+
+沒有 P0 或 P1。它認為站得住腳的：C-01 的原因與 4 個測試的計數、`/made+up` 不會和任何靶場相撞、`enableAutoUnmount` 逐檔加與它的執行順序、M2 的結論、不放進 `tests/setup.ts`。以下是全部異議，都是 P2：
+
+| # | 異議 | 處置 |
+|---|---|---|
+| 1 | `not.toContain` 是多餘的，抓到外漏的是 `toEqual` 與虛構的 base | **接受**，補跑變異並寫在上面。寫法列為問題 1 |
+| 2 | 「C-02 的推論成立」比證據強：重現靠人工負載，沒有排除別的原因 | **接受**，改寫措辭 |
+| 3 | 「`ChallengeList` 只用 `toBe`」不準，`:201` 有「不包含」的斷言 | **接受**，限定為 N04 區塊，並補上 `:201`、`:458` 的判斷 |
+| 4 | 第 2 列改了四個測試檔，若 OQ-041 的「變更檔案」照字面解釋，也要給使用者看 | **不改標記**：這一列只加卸載，不刪改斷言。第 1 列本來就要給使用者看，請 master 一併附上第 2 列 |
+| 5 | 沒有防止以後的測試再留下計時器的檢查；C-02 不會留下可提交的回歸測試 | **接受這個缺口**，列為問題 2 |
+| 6 | 若案例按了複製鈕卻沒等寫入完成，計時器會在 unmount 之後才設，M3 的字面就不成立 | **現在沒有這種案例**：試修後殘留 0。實作後用 `leaks.ts` 重量；到期時也無害 |
+| 7 | 逐檔呼叫靠 vitest 的檔案隔離；關掉隔離就會「不能呼叫兩次」 | **不改**：現行設定是預設的隔離，且 `SessionGate-truth` 已有同樣的依賴。五個檔一起跑 `418 passed (418)` |
+| 8 | `ChallengeList` 有一組在 `afterEach` 清空 `document.body`，之後才卸載，要實跑確認 | **已確認**：試修後該檔全過，沒有未處理的錯誤 |
+| 9 | `/made+up` 也不是合法的 base，不像真的 | **不改**：mock 的 `withBase` 只相接字串，而「不可能是真的」正是選它的理由。`fork:init` 對 `--repo ada/made+up` 與 `--origin https://x.example/made+up` 都以 exit 1 拒絕 |
+
+### 2026-12-28 — 等待決定
+
+1. **第 1 列（改寫既有測試的字串）可以照做嗎？**
+   - A（建議）：四處 `/my-range` 換成 `/made+up`，斷言都留著。代價：留著兩行多餘的斷言。
+   - B：只換 `mockBase.value`，刪掉兩行 `not.toContain`。抓外漏的能力相同，少兩行；代價是刪斷言。
+2. **要不要加自動檢查，防止以後的測試又留下這種計時器？**
+   - A（建議）：不加。這張票只清掉現有的 39 個案例。代價：以後新增的測試檔若按了複製鈕又不卸載，偶發的紅燈可能再出現。
+   - B：在 `tests/setup.ts` 加檢查，案例結束時還有 `ShortLinkShare` 的計時器就失敗。代價：這是新規則，而且要攔截每個測試檔的 `setTimeout`，可能影響使用假計時器的測試；沒有試過。
+
+未確認：CI 當時的實際時序；Linux 上的重現（只在 macOS 做）；`/wxl` 當 repository 名稱的實跑；Playwright 測試在靶場的結果。
