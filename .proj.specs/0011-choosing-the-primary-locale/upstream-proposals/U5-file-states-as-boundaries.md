@@ -1,7 +1,11 @@
-# U5：traceability 的邊界固定列出檔案的狀態與每一題的回答
+---
+title: "traceability 的邊界固定列出檔案的狀態，以及 skill 每一題的回答"
+target: CXPhoenix/harness-agile
+status: draft, not sent
+decided: 2026-12-28, the user chose to send it (relayed by the master session)
+---
 
-> 提案稿，**還沒有送出**。使用者在 2026-12-28 決定先送 U1、U2、U5（master session 轉述）。
-> 「現行文字」取自 `CXPhoenix/harness-agile` 的 `548c06c1de89856eaaae7b86cf4714d269878b78`。證據在 wxl-platform，連結固定在 `601e67a`。
+> 來自 [wxl-platform](https://github.com/BrowserLaboratory/wxl-platform)（採用 harness-agile 的專案）一個 epic 的回顧。「現行文字」取自這個 repository 的 `548c06c1de89856eaaae7b86cf4714d269878b78`；證據的連結固定在 wxl-platform 的 `601e67a`。
 
 ## 問題
 
@@ -45,4 +49,4 @@ List the file states and question replies that `docs/agents/workflow.md` stage 2
 ## 代價
 
 - 矩陣變長。一個指令碰三個檔案，最多多十幾列；寫明「不可能發生」的可以合成一列。
-- 「無法判斷」通常會導向拒絕，使用者會多遇到一些停下來的訊息。wxl-platform 已為此另立 ADR（ADR-0011）。
+- 「無法判斷」通常會導向拒絕，使用者會多遇到一些停下來的訊息。wxl-platform 已為此另立 ADR（[ADR-0011](https://github.com/BrowserLaboratory/wxl-platform/blob/340ca8c131e033207194689fd15143c5dd975c8d/docs/adr/0011-cannot-tell-means-refuse.md)）。

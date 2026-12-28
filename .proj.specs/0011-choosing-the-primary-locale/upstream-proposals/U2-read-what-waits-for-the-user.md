@@ -1,7 +1,11 @@
-# U2：合併前必讀「待使用者決定」
+---
+title: "合併前必讀 PR 的「待使用者決定」，PR 描述固定有這一節"
+target: CXPhoenix/harness-agile
+status: draft, not sent
+decided: 2026-12-28, the user chose to send it (relayed by the master session)
+---
 
-> 提案稿，**還沒有送出**。使用者在 2026-12-28 決定先送 U1、U2、U5（master session 轉述）。
-> 「現行文字」取自 `CXPhoenix/harness-agile` 的 `548c06c1de89856eaaae7b86cf4714d269878b78`。證據在 wxl-platform，連結固定在 `601e67a`。
+> 來自 [wxl-platform](https://github.com/BrowserLaboratory/wxl-platform)（採用 harness-agile 的專案）一個 epic 的回顧。「現行文字」取自這個 repository 的 `548c06c1de89856eaaae7b86cf4714d269878b78`；證據的連結固定在 wxl-platform 的 `601e67a`。
 
 ## 問題
 
