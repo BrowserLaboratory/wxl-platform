@@ -1,7 +1,11 @@
-# U1：`/tdd` 的單位從「一個測試」改成「一個行為」
+---
+title: "`/tdd` 的單位從「一個測試」改成「一個行為」"
+target: CXPhoenix/harness-agile
+status: draft, not sent
+decided: 2026-12-28, the user chose to send it (relayed by the master session)
+---
 
-> 提案稿，**還沒有送出**。使用者在 2026-12-28 決定先送 U1、U2、U5（master session 轉述）。
-> 「現行文字」取自 `CXPhoenix/harness-agile` 的 `548c06c1de89856eaaae7b86cf4714d269878b78`。證據在 wxl-platform，連結固定在 `601e67a`。
+> 來自 [wxl-platform](https://github.com/BrowserLaboratory/wxl-platform)（採用 harness-agile 的專案）一個 epic 的回顧。「現行文字」取自這個 repository 的 `548c06c1de89856eaaae7b86cf4714d269878b78`；證據的連結固定在 wxl-platform 的 `601e67a`。
 
 ## 問題
 
@@ -55,6 +59,22 @@ minimal implementation, repeat.
 **Between the tables — the red → green loop, governed by `/tdd`.** One seam, one failing test for a
 behaviour, one minimal implementation, repeat. Further inputs of the same behaviour may follow together, each with the
 mutation or the earlier code that turns it red.
+```
+
+**`AGENTS.md`，硬規則 2 的最後一句**
+
+現行：
+
+```md
+Between them, `/tdd` governs
+   the loop: one seam, one test, one minimal implementation per cycle.
+```
+
+改成：
+
+```md
+Between them, `/tdd` governs
+   the loop: one seam, one behaviour, one minimal implementation per cycle.
 ```
 
 「Horizontal slicing」那一段不用改：先寫完所有**行為**的測試仍然是反模式。
