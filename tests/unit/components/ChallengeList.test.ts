@@ -837,7 +837,8 @@ describe('ChallengeList server rendering', () => {
     // Comments stripped first: Vue's server renderer emits template comments verbatim,
     // and the comment above this element explains itself using the very words the
     // assertion looks for. Checking raw HTML fails on the explanation, not on a render.
-    const rendered = html.replace(/<!--[\s\S]*?-->/g, '')
+    // The range's address goes too: each row ships it, and a repository can be named `CTF-Solved` (T-0092).
+    const rendered = html.replace(/<!--[\s\S]*?-->/g, '').replaceAll(DISPLAY_ORIGIN, '')
     expect(rendered).not.toContain('data-progress-summary')
     expect(rendered).not.toContain('Solved')
     expect(rendered).not.toContain('已完成')
