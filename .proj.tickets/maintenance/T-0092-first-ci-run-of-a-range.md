@@ -215,3 +215,27 @@ const busy = { onInit() { const ms = Number(process.env.BUSY); setInterval(() =>
    - B：在 `tests/setup.ts` 加檢查，案例結束時還有 `ShortLinkShare` 的計時器就失敗。代價：這是新規則，而且要攔截每個測試檔的 `setTimeout`，可能影響使用假計時器的測試；沒有試過。
 
 未確認：CI 當時的實際時序；Linux 上的重現（只在 macOS 做）；`/wxl` 當 repository 名稱的實跑；Playwright 測試在靶場的結果。
+
+### 2026-12-28 — test plan 定案
+
+以下由 master session 轉述，這個 session 沒有直接聽到使用者的話。master 另派一位唯讀 `harness-reviewer` 找反例（沒有實跑），沒有找到讓第 1、2 列失效的輸入，找到八項缺口。master 把要使用者看的整理成四列，問「四列都照建議嗎？」，使用者原句：「都照建議」（2026-12-28）。
+
+使用者看過的四列：
+
+| 列 | 內容 |
+|---|---|
+| U-1 | `MergedNav.test.ts` 四處虛構的 base `/my-range` 換成 `/made+up`，原本的斷言全留（問題 1 選 A） |
+| U-2 | `ChallengeList.test.ts:313`、`:335`、`:344`、`:364` 一併換成同一個常數，`toBe` 的字串跟著換。它不會紅，但在 `my-range` 靶場對「主機＋base＋路徑」的外漏是盲的 |
+| U-3 | 加一個小斷言：`matchesOriginGrammar('https://a.example' + 常數)` 是 `false`，而且 `SITE_ORIGIN` 不含這個常數。前提「`+` 不在文法裡」（`scripts/fork-init.ts:153`、`:165`）目前沒有測試鎖住 |
+| U-4 | 加 `enableAutoUnmount(afterEach)` 後，已自己 unmount 的 wrapper 會再被 unmount 一次，Vue 可能印警告（審查者讀原始碼估約 60 則）。先實測：警告出現就拿掉手動 unmount 與 `mounted` 陣列；沒出現就不動，並記錄結果 |
+
+問題 2（自動檢查殘留的計時器）：**不加**。這是 master 的建議，代價寫在同一則訊息裡；使用者的「都照建議」回答的是上面四列，**沒有單獨回答這一題**。
+
+master 定案、不需使用者看的項目：
+
+- M-1：「外漏時仍會紅」限定為**經由 `withBase`** 的外漏。只漏在 `title` 屬性，或不經 `withBase`（`import.meta.env.BASE_URL`、`site.value.base`）的外漏，改前改後都抓不到，是既有的缺口，這張票不處理。
+- M-2：第 8 階段多驗證一個 `my-range` 靶場，帶 `--site-name` 與 `--primary-locale zh-TW`，跑根目錄全套。
+- M-3：M2 的判斷限定為**由 `--repo` 推導的位址**。多段的 `--origin`（例如 `https://x.example/zh-TW/c`）會讓 `ChallengeList.test.ts:201`、`:458` 紅，不在範圍內。前面「拼不出這兩個字串」一句以此為準。
+- M-4：只記錄、不改元件：剪貼簿寫入完成前連按兩次，會留下一個清不到的計時器（`ShortLinkShare.vue:110-118`、`:128`），目前無害；`ChallengeList.vue:159-162` 的 debounce 計時器在 unmount 時不清。
+- M-5：M4 的字面（「no file outside `tests/` changes」）與第 4 列不一致。以「`tests/` 以外沒有程式或產品檔案變更」為準，票檔與審查紀錄不算。這是對票的文字的解讀。
+- M-6：實作後看測試的 stderr（警告數），不能只看通過數；U-4 前後各記一次。
