@@ -1648,18 +1648,28 @@ opened for that.
 
 **Reason.** The user's standing authorization ran "to the completion of epic 0011"
 (`.proj.specs/0011-choosing-the-primary-locale/traceability.md`, "What it rests on"), under which the master session settled all eight test
-plans and merged every pull request. One half has a new answer, the other does not.
+plans and merged every pull request. Both halves have a new answer now.
 
 **Decided on 2026-12-28 for test plans** (question 8 of the retrospective of epic 0011, option B, relayed by the master session;
 「都照建議」): the user reviews only the rows that carry a new rule, or that delete or change files. The master session
 may settle the rest.
 
-**Not decided.** (a) Whether merging still runs under the standing authorization. The question did not mention it. The
-master session reads the answer as leaving merges as they were; that is its reading, not the user's words, and it asks the user when the
-next epic starts. (b) Whether hard rule 2 in `AGENTS.md`, which says the user approves the test plan table, is reworded to match. It is unchanged.
+**Decided on 2026-12-28 for merges and for hard rule 2.** The two halves that #133 left open. The master session put the
+four open items of #133 in a table, each with a suggestion, and asked 「四題都照建議嗎？」; the user answered 「都照建議」. The question,
+the suggestions and the answer are as the master session relayed them; the table itself is not in the repository.
 
-**Blocks.** Treating the authorization as covering anything after epic 0011 other than those test plan rows.
+- **(a) Merges.** The question was 「epic 0011 之後，合併還由我代做嗎？」. The suggestion the user took: the master session keeps merging. It merges
+  only when CI is all green and it has checked the change independently and read the section 「待使用者決定」 of the pull
+  request, and it lists every merge to the user. A pull request with something left to decide stops and waits for the user.
+- **(b) Hard rule 2.** `AGENTS.md` is not changed. The rule by rows is recorded only here and in the master session's memory file, and is
+  proposed upstream (`.proj.specs/0011-choosing-the-primary-locale/upstream-proposals/U9-test-plan-approval-by-row.md`, not sent yet).
+
+**Not decided.** Nothing that waits for the user. Neither answer names an end, unlike the authorization before it ("to the completion of
+epic 0011"). Until upstream answers U9, `AGENTS.md` says that the user approves the whole test plan table and this entry says
+which rows; this entry is the user's later word. It closes when upstream's answer is known and the two texts agree.
+
+**Blocks.** Treating the answers as covering more than they say: spec decisions, the breakdown of an epic and release tags stay the user's.
 
 **Not blocked.** The decision record of epic 0011 and the drafting of tickets.
 
-**Revisit when.** The next epic starts, or the first ticket after epic 0011 reaches its test plan, whichever is first.
+**Revisit when.** `CXPhoenix/harness-agile` accepts or declines U9, or the user changes either answer.
