@@ -68,17 +68,24 @@ def timers():
     print(f'cases that leave a timer: {len(rows)}', {n: sum(r[2] == n for r in rows) for n in sorted({r[2] for r in rows})})
 
     def align(job):
-        file, x, n = job
-        out = Path(f'probe-align-{Path(file).stem}-{n}.txt').absolute()
-        out.write_text('')
-        run = vitest('-c', CONFIG, file, PROBE_OUT=str(out), BUSY='40', X=str(x))
-        text = re.sub(r'\x1b\[[0-9;]*m', '', run.stdout + run.stderr)
-        errors = len(re.findall(r'^ReferenceError: window is not defined', text, re.M))
-        last = (out.read_text().splitlines() or ['no record'])[-1]
-        return f'  {Path(file).name:28}exit {run.returncode}, {errors} "window is not defined"; {last}'
+        """Up to five runs; each corrects X by how far the last one missed the time between teardown and exit."""
+        file, n = job
+        x, lines = 125, []
+        for _ in range(5):
+            out = Path(f'probe-align-{Path(file).stem}-{n}.txt').absolute()
+            out.write_text('')
+            run = vitest('-c', CONFIG, file, PROBE_OUT=str(out), BUSY='40', X=str(x))
+            errors = len(re.findall(r'^ReferenceError: window is not defined', re.sub(r'\x1b\[[0-9;]*m', '', run.stdout + run.stderr), re.M))
+            last = (out.read_text().splitlines() or ['no record'])[-1]
+            lines.append(f'  {Path(file).name:26}X={x:<5}exit {run.returncode}, {errors} "window is not defined"; {last}')
+            seen = re.match(r'due (-?\d+) ms after window went, worker alive (\d+)', last)
+            if errors or not seen:
+                break
+            x += 15 - int(seen[1])
+        return '\n'.join(lines)
     print('file ended just before the timer is due:')
-    with ThreadPoolExecutor(3) as pool:
-        print('\n'.join(pool.map(align, [(f, x, n) for f, x in ((FILES[0], 125), (FILES[2], 120)) for n in (1, 2, 3)])))
+    with ThreadPoolExecutor(2) as pool:
+        print('\n'.join(pool.map(align, [(FILES[0], 1), (FILES[0], 2), (FILES[2], 1), (FILES[2], 2)])))
 
 
 for f in FILES:

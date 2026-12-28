@@ -2,7 +2,7 @@
 id: T-0092
 title: A new range's first CI run does not fail for a reason the teacher did not cause
 epic: maintenance
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -56,9 +56,9 @@ turns red because of a timer.
 ## Acceptance criteria
 
 - [ ] M1
-- [ ] M2
-- [ ] M3
-- [ ] M4
+- [x] M2
+- [x] M3
+- [x] M4
 
 ## Files
 
@@ -239,3 +239,37 @@ master 定案、不需使用者看的項目：
 - M-4：只記錄、不改元件：剪貼簿寫入完成前連按兩次，會留下一個清不到的計時器（`ShortLinkShare.vue:110-118`、`:128`），目前無害；`ChallengeList.vue:159-162` 的 debounce 計時器在 unmount 時不清。
 - M-5：M4 的字面（「no file outside `tests/` changes」）與第 4 列不一致。以「`tests/` 以外沒有程式或產品檔案變更」為準，票檔與審查紀錄不算。這是對票的文字的解讀。
 - M-6：實作後看測試的 stderr（警告數），不能只看通過數；U-4 前後各記一次。
+
+### 2026-12-28 — 紅 → 綠紀錄
+
+重現指令都是 `python3 docs/reviews/T-0092/checks.py <拋棄式 clone> [測試檔的版本]`，它會改寫 clone 的檔案。clone 要有 `node_modules`。給 `3af3ba5` 是改前，不給是改後。
+
+| 列 | 紅 | 綠 |
+|---|---|---|
+| U-3 | 常數先設成舊值 `/my-range`：`expected true to be false`，`1 failed` | 換成 `/made+up`：`1 passed` |
+| U-1 | 改前，origin 為 `ada.github.io/my-range`、沒有外漏：`MergedNav` 4/4 紅 | 改後 0/4。外漏 A、B、C 在兩種 origin 都是 4/4 紅（M1 後半） |
+| U-2 | 改前，同一個 origin、外漏 B：`ChallengeList` **0/9 紅**（盲的） | 改後 9/9 紅。沒有外漏時 0/9 |
+| 第 2 列 | 改前 39 個案例留下計時器；對準時間後 `ChallengeList` 與 `ShortLinkShare` 各 2 次，4 次都是 exit 1，有 1～4 個 `window is not defined` | 改後 0 個；同樣的跑法 4 次都 exit 0，檔案結束時沒有計時器 |
+
+外漏 C（只有顯示的文字）在 `ChallengeList` 是 8/9，改前改後相同：`copies the Traditional Chinese page URL from a zh-TW row` 本來就不檢查顯示的文字。
+
+**U-4 實測：警告沒有出現，手動 unmount 與 `mounted` 陣列都不動。** `npx vitest run --reporter=default` 跑四個檔，加 `enableAutoUnmount` 前後的 stderr 相同：都是 7 種「has already been registered」各 232 則（既有），`Cannot unmount an app that is not mounted.` 都是 0 則。
+原因：Vue 3.5.34 的 `app.unmount()` 只在 `isMounted` 為否時警告，而它在 unmount 後不會改回否（`runtime-core.cjs.js:4250-4264`）。
+
+根目錄全套（這個分支，macOS）：`Test Files 156 passed (156)`、`Tests 7933 passed | 1 skipped (7934)`，exit 0，沒有未處理的錯誤。
+
+**偏離 `/tdd` 的地方**：
+
+- U-1、U-2 與第 2 列改的是測試本身，沒有「先寫失敗的測試，再改產品」這一步。紅由變異與探針提供，見上表。
+- 第 2 列一次改四個檔，因為是同一個改法。
+- 第 2 列的紅不是可提交的測試（票的「RP0」一段已說明）；探針與腳本放在 `docs/reviews/T-0092/`。
+
+### 2026-12-28 — coverage report table
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| `MergedNav` 的複製鈕 | `MergedNav.test.ts` 的 4 個「non-root base」案例 | not measured：沒有安裝 coverage 工具；以變異 A、B、C 為證 | M1 | 不經 `withBase` 的外漏、只漏在 `title` 的外漏（M-1，既有缺口） |
+| `ChallengeList` 的複製鈕 | `ChallengeList.test.ts` 的 9 個「non-root base」案例 | not measured；同上 | M2 | 其中一個案例不檢查顯示的文字（既有） |
+| 虛構的 base | `ShortLinkShare.test.ts`：「no range's address can hold the made-up base …」 | not measured；放回 `/my-range` 會紅 | M1 | — |
+| 元件的卸載 | 四個檔的全部 355 個案例 | not measured；以改前改後的計時器數與對準實驗為證 | M3 | 以後新增的測試檔（問題 2，不加自動檢查）；Linux 上的重現 |
+| 變更範圍 | `git diff --stat origin/main` | 不適用 | M4 | — |
