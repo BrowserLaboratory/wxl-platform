@@ -129,7 +129,7 @@ describe('ShortLinkShare', () => {
     expect(matchesOriginGrammar(SITE_ORIGIN)).toBe(true)
   })
 
-  it('no range\'s address can hold the made-up base of the base-leak tests (T-0092)', () => {
+  it('the made-up base of the base-leak tests is outside the origin grammar and this range\'s address (T-0092)', () => {
     expect(matchesOriginGrammar(`https://a.example${MADE_UP_BASE}`)).toBe(false)
     expect(SITE_ORIGIN).not.toContain(MADE_UP_BASE)
   })
