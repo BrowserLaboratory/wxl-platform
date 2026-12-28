@@ -1,10 +1,11 @@
 ---
-status: draft, awaiting the user's decision (epic 0011 close-out, 2026-12-28)
+status: accepted
+date: 2026-12-28
 ---
 
 # A command that writes into a range refuses what it cannot read, cannot tell, or reaches through a link
 
-> **Draft.** Not an accepted decision. If the user accepts it, it moves to `docs/adr/` with the next free number.
+The user accepted this on 2026-12-28 (epic 0011 close-out, question 5; relayed by the master session).
 
 Before a command creates, rewrites or deletes a file in a teacher's range, it settles for every path it uses which
 of these holds: absent, a regular file it can read, there but unreadable, not a regular file, a symbolic link, or
@@ -24,17 +25,17 @@ The last one landed as a message that told the teacher to delete a folder the co
 
 ## Considered options
 
-- **Decide per command, as now.** Rejected in this draft: three spec revisions and one ticket went to the same
+- **Decide per command, as now.** Rejected: three spec revisions and one ticket went to the same
   question.
 - **Treat "cannot tell" as absent and let the write fail.** That is what `create:translation` did. The write did
   fail safely, but the message after it was untrue.
 
 ## Consequences
 
-- Three places are known not to follow it today. `create:translation` reads a brief through a linked folder named `dist`
-  (C-03 in `candidate-tickets.md`). `fork:init --site-name` reads a home page through a link and puts a regular file in
-  the link's place, and the pre-commit hook writes `_redirects` through one (both C-04). Accepting this ADR means
-  opening those two tickets.
+- Three places are known not to follow it on the day it was accepted. `create:translation` reads a brief through a linked
+  folder named `dist` (C-03 in `.proj.specs/0011-choosing-the-primary-locale/candidate-tickets.md`). `fork:init --site-name`
+  reads a home page through a link and puts a regular file in the link's place, and the pre-commit hook writes
+  `_redirects` through one (both C-04). The user chose to open both tickets.
 - A link that a teacher made on purpose now stops commands that used to work; D24 already costs this for `pnpm build`.
 - A race between the check and the write, and a hard link, stay outside the rule, as D24 says.
 - Every traceability matrix gains these states as boundary values for each file a command touches.

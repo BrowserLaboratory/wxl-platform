@@ -7,11 +7,12 @@ Which language a document is written in follows from who has to accept it.
 | Document | Language | Why |
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md`, `docs/agents/*`, `docs/adr/*` | **English** | Read by agents only |
-| `.agents/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md` | **English** | Read by agents only |
+| `.agents/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md` | **English**; **Traditional Chinese** is allowed | Read by agents; some speak to the user in Chinese |
 | `spec.en.md` | **English** | Source of truth for implementation |
 | `spec.zh-TW.md` | **Traditional Chinese** | The user audits the spec in this |
 | Ticket body | **English** | Drives implementation |
 | Ticket `## 給使用者（zh-TW）` section | **Traditional Chinese** | The user audits intent in this |
+| Ticket `## Comments` section | **English** or **Traditional Chinese** | The record of the work, which the user reads |
 | Commit messages, PR descriptions, release notes | **Traditional Chinese** | Produced by `/tw-emoji-*` |
 | README, user guides and research for the user | **Traditional Chinese** | Setup and evidence; `README.en.md` is the English companion |
 | Standalone HTML reports | **Traditional Chinese** | Written for the user |

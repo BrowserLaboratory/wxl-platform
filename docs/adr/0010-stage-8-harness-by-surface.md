@@ -1,16 +1,17 @@
 ---
-status: draft, awaiting the user's decision (epic 0011 close-out, 2026-12-28)
+status: accepted
+date: 2026-12-28
 ---
 
 # Stage 8 runs on the surface that carries the behaviour, and a skill's surface is an agent that runs it
 
-> **Draft.** Not an accepted decision. If the user accepts it, it moves to `docs/adr/` with the next free
-> number, `docs/agents/workflow.md` stage 8 links to it, and OQ-017 and OQ-022 close by pointing at it.
+The user accepted this on 2026-12-28 (epic 0011 close-out, question 4; relayed by the master session).
 
 `docs/agents/workflow.md` takes the ticket's preview deployment as the default surface of stage 8 and asks
 for an ADR once another harness is chosen. Epics 0004 to 0008 and 0011 overrode that default in their own specs
 instead (OQ-017 records those of 0004, 0007, 0008 and 0011, OQ-022 those of 0005 and 0006). In epic 0011 no ticket could use the
-preview: upstream's own site shows none of what changed. This draft writes down what those epics did.
+preview: upstream's own site shows none of what changed. This decision writes down what those epics did, and it
+replaces the override: a spec names its harness from this table instead of overriding the workflow.
 
 | What the ticket changes | Harness | What it cannot show |
 |---|---|---|
@@ -23,7 +24,7 @@ preview: upstream's own site shows none of what changed. This draft writes down 
 For a skill the rule is stricter than for a command, because one run is one sample:
 
 - **Before landing.** T-0088 ran its skill only after the merge, and that run found the consent gap that four
-  rounds of code review, the security review and its two re-reads had not (`review/skill-run-T-0088.md`).
+  rounds of code review, the security review and its two re-reads had not (`.proj.specs/0011-choosing-the-primary-locale/review/skill-run-T-0088.md`).
 - **More than once where a wrong action writes or deletes.** The same start failed in run 2 and passed in
   run 2b. A step that must never happen without consent gets at least ten runs; any other branch, one.
 - **State the bound, not "works".** Ten runs without a violation bound the rate below 26 % (95 %, one-sided),
@@ -33,11 +34,11 @@ For a skill the rule is stricter than for a command, because one run is one samp
 
 ## Considered options
 
-- **Keep overriding per spec.** Rejected in this draft: six epics have restated the same reasons, and the two
-  open questions never reach the state that would close them.
-- **Reading and text checks are enough for a skill.** Rejected in this draft: they pin the words, and T-0089's
+- **Keep overriding per spec.** Rejected: six epics have restated the same reasons, and the two
+  open questions never reached the state that would close them.
+- **Reading and text checks are enough for a skill.** Rejected: they pin the words, and T-0089's
   own mutation list records six changes of meaning that they cannot see.
-- **A fixed number of runs for every skill ticket.** Rejected in this draft: T-0091 took 47 runs, T-0089 four.
+- **A fixed number of runs for every skill ticket.** Rejected: T-0091 took 47 runs, T-0089 four.
   The number follows from what a wrong action costs.
 
 ## Consequences

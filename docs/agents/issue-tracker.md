@@ -65,7 +65,7 @@ Traced back to rows of the epic's `traceability.md`.
 ```
 
 Tickets are single-file and English-primary, with the one Traditional Chinese section above for the
-user's audit. They change too often for a parallel translated file to stay in sync — see
+user's audit; `## Comments` may be in either language. They change too often for a parallel translated file to stay in sync — see
 [language.md](language.md).
 
 ## The six statuses
