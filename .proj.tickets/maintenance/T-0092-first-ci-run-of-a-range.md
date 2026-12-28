@@ -339,3 +339,45 @@ master session 轉述：master 把上面三個選項列給使用者，問「`Sol
 **master 的獨立核對**（head `b0e4479`，master 在自己的副本跑的，不是這個 session 跑的）：四個測試檔 355 通過；把 `SITE_ORIGIN` 改成 `https://ada.github.io/my-range` 也是 355 通過；把虛構的 base 改回 `/my-range`，在該模擬靶場紅 5 個；讓元件把 base 接在主機後漏進複製網址，紅 13 個；`Cannot unmount` 0 則。
 
 **候選事項**（不在這張票做）：`docs/agents/platform-notes.md` 可以補兩個測試陷阱：元件的計時器在測試環境拆掉後才到期，會讓沒有任何失敗測試的執行變紅；`enableAutoUnmount` 每個檔只能呼叫一次，不能放進 `tests/setup.ts`。
+
+### 2026-12-28 — `Solved` 的修正與證據
+
+改法（`600934a`）：`ships no progress summary at all` 比對之前，除了拿掉註解，也拿掉靶場網址（`DISPLAY_ORIGIN`）；三個 `not.toContain` 都沒改。
+
+`npx --no vitest run tests/unit/components/ChallengeList.test.ts -t "ships no progress summary at all"`，在 clone 裡破壞 `ChallengeList.vue` 的行為：
+
+| 靶場網址 | 測試 | 元件沒有改 | 摘要一律輸出（`v-if="true"`） | 同左，再拿掉 `data-progress-summary` 屬性 |
+|---|---|---|---|---|
+| `wxl.browserlab.online` | 改前 | 綠 | 紅 | 紅（`Solved`） |
+| `wxl.browserlab.online` | 改後 | 綠 | 紅 | 紅（`Solved`） |
+| `ada.github.io/CTF-Solved` | 改前 | **紅** | 紅 | 紅（`Solved`） |
+| `ada.github.io/CTF-Solved` | 改後 | 綠 | 紅 | 紅（`Solved`） |
+
+最後一欄證明 `not.toContain('Solved')` 這一行自己仍抓得到，不是靠前一行。
+
+`fork:init --author Ada --repo ada/CTF-Solved --host github-pages` 的靶場，改後跑根目錄全套（分兩個 shard）：`5284 passed | 54 skipped`、`2456 passed | 26 skipped`，合計 7740 passed，兩個都 exit 0。第 8 階段的兩個 `my-range` 靶場換上改後的檔，四個目標檔都是 `355 passed`。這個修正沒有再送審查者。
+
+### 2026-12-28 — 同類寫法的掃描（只列，不改）
+
+**怎麼掃**：建一個 `--author Zzauthor --repo zzowner/Zzrepo --site-name Zzsite` 的靶場，用額外的 setup file 記錄根目錄全套裡每一次 `toContain`、`toMatch` 與 `String.includes`，只留被搜尋的字串含這四個值之一的，再逐項讀、逐項用真的名稱實測。這個靶場的全套也是 7740 passed。
+
+**會誤紅的（每一個都實測過）**：
+
+| # | 位置（`600934a`） | 在哪裡找什麼 | 會紅的例子 | 紅幾個 | 老師取到的機會 |
+|---|---|---|---|---|---|
+| 1 | `ChallengeList.test.ts:438`、`:447` 等（S53，用 `r.text().includes(title)` 找列） | 整列文字，含靶場網址；找 `Plain`、`Borrowed` | repository 名稱含 `Plain` | 4 | 低 |
+| 2 | 同上 | 同上 | repository 名稱含 `Borrowed` | 4 | 低 |
+| 3 | `ChallengeList.test.ts:999`（`rowOf`） | 整列文字；找 `Unnumbered` | repository 名稱含 `Unnumbered` | 1 | 很低 |
+| 4 | `glossary.test.ts:338` | 專案的中文文字，含網站名稱；13 個標為新造詞的詞不可以出現 | `--site-name 委託書挑戰賽` | 1 | 低，但網站名稱是老師自由填的中文；其他詞如「開發模組」「一次嘗試」 |
+| 5 | `ChallengeList.test.ts:821` | 整頁 HTML；`ch-badge-done` | repository 名稱含 `ch-badge-done` | 1 | 幾乎沒有 |
+| 6 | `ChallengeList.test.ts:570` | 整列 HTML；`data-challenge-done` | repository 名稱含 `data-challenge-done` | 1 | 幾乎沒有 |
+| 7 | `ChallengeList.test.ts:1402` | 整頁 HTML；`D-ONLY-IN-THE-DESCRIPTION` | repository 名稱含這個字串 | 2 | 幾乎沒有 |
+| 8 | `client-graph-no-smoke-fixtures.test.ts:87` | 主題原始碼，含 `SITE_ORIGIN`；`smoke-fixtures` | repository 名稱含 `smoke-fixtures` | 1 | 幾乎沒有 |
+
+第 1～3、5～8 項是把 clone 的 `SITE_ORIGIN` 改成 `https://ada.github.io/<名稱>` 後跑相關的五個檔；第 4 項是真的跑 `fork:init`。
+
+**不會紅，但會變弱的**（字串剛好在網址裡時，斷言不靠畫面也會通過）：`ChallengeList.test.ts:157`（`easy`）、`:158`（`web`）、`MergedNav.test.ts:142`（`WXL`）、`:501`（`Challenges`）。名稱為 `WXL-Challenges-web-easy` 時全綠。
+
+**不可能相撞的**：找的字含空白、中文、`#`、`[`、`>` 或多段路徑，而被搜尋的只有靶場網址（`ChallengeList.test.ts:151`、`:174-176`、`:206`、`:461-463`、`:571`、`:773-815`、`:1138`、`:1166`、`:1380`、`:1394` 等）。`challenge-data-loaders.test.ts:163`、`:172` 與 `config-base.test.ts:430` 找的是程式碼片段，網站名稱要剛好寫成那段程式碼才會撞。
+
+**沒有掃到的**：在靶場裡被略過的 80 個案例；直接用正規表示式 `.test()`、`.exec()`、`.match()` 或 `split()` 的寫法；Playwright 的 `tests/site-smoke/` 與 `tests/challenges/`（只用 `git grep` 讀過「不包含」的斷言，沒有看到對象含靶場網址的，沒有實跑）；作者名稱只在這四個值的掃描裡沒有命中。
