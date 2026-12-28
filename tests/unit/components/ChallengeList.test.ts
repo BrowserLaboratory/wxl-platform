@@ -4,6 +4,7 @@ import { LOCALE_LANG } from '../../../.vitepress/locales'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
+import { MADE_UP_BASE } from '../../__helpers__/madeUpBase'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
 import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
@@ -310,7 +311,7 @@ describe('ChallengeList copy controls', () => {
 describe('ChallengeList in page mode with a non-root base (N04)', () => {
   beforeEach(() => {
     mockMode.value = 'page'
-    mockWithBase.prefix = '/my-range'
+    mockWithBase.prefix = MADE_UP_BASE
     Object.defineProperty(globalThis.navigator, 'clipboard', {
       value: { writeText: vi.fn(() => Promise.resolve()) },
       configurable: true,
@@ -332,7 +333,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
     const { copied, href, shown } = await copiedFrom([{ id: 1, number: 1, title: 'SQL', url, locale: 'en', difficulty: 'easy', category: 'web' }])
     expect(copied).toBe(`${SITE_ORIGIN}/challenge/sqli-demo/`)
     expect(shown).toBe(`${DISPLAY_ORIGIN}/challenge/sqli-demo/`)
-    expect(href).toBe(`/my-range${url}`)
+    expect(href).toBe(`${MADE_UP_BASE}${url}`)
   })
 
   it('copies the Traditional Chinese page URL from a zh-TW row', async () => {
@@ -341,7 +342,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
       'zh-TW',
     )
     expect(copied).toBe(`${SITE_ORIGIN}/zh-TW/challenge/selected-excerpts/`)
-    expect(href).toBe('/my-range/zh-TW/challenge/selected-excerpts/')
+    expect(href).toBe(`${MADE_UP_BASE}/zh-TW/challenge/selected-excerpts/`)
   })
 
   // S54: the page URL follows P (D68): the primary locale's pages have no segment, the other
@@ -361,7 +362,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
     )
     expect(copied).toBe(`${SITE_ORIGIN}${path}`)
     expect(shown).toBe(`${DISPLAY_ORIGIN}${path}`)
-    expect(href).toBe(`/my-range${url}`)
+    expect(href).toBe(`${MADE_UP_BASE}${url}`)
   })
 })
 

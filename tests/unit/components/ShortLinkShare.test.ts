@@ -7,6 +7,7 @@ import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
 import ShortLinkShare from '../../../.vitepress/theme/components/ShortLinkShare.vue'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
 import { matchesOriginGrammar } from '../../../scripts/fork-init'
+import { MADE_UP_BASE } from '../../__helpers__/madeUpBase'
 
 // The link mode is a build-time constant read through one module. Replaced here so each test
 // picks its mode; `vi.mock` is hoisted per file, so the mode itself has to be mutable. Short
@@ -122,6 +123,11 @@ describe('ShortLinkShare', () => {
 
   it('SITE_ORIGIN matches the origin grammar (traceability.md)', () => {
     expect(matchesOriginGrammar(SITE_ORIGIN)).toBe(true)
+  })
+
+  it('no range\'s address can hold the made-up base of the base-leak tests (T-0092)', () => {
+    expect(matchesOriginGrammar(`https://a.example${MADE_UP_BASE}`)).toBe(false)
+    expect(SITE_ORIGIN).not.toContain(MADE_UP_BASE)
   })
 
   it('announces a successful copy through a live region and then returns to rest', async () => {

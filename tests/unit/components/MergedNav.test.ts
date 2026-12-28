@@ -52,6 +52,7 @@ import MergedNav from '../../../.vitepress/theme/components/MergedNav.vue'
 import { LOCALE_CHOICE, MISSING_TRANSLATION_LOCALE } from '../../../.vitepress/theme/i18n/missingTranslation'
 import ShortLinkShare from '../../../.vitepress/theme/components/ShortLinkShare.vue'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
+import { MADE_UP_BASE } from '../../__helpers__/madeUpBase'
 
 // T70/AC-C1: built from SITE_ORIGIN with plain string operations, not shortLinkDisplay, so this
 // file tests the component's own output against the real origin.
@@ -667,7 +668,7 @@ describe('MergedNav in page mode with a non-root base (N04)', () => {
     ['zh-TW', '/zh-TW/challenge/sqli-demo/'],
   ] as const)('copies the %s page URL from both controls', async (locale, path) => {
     mockMode.value = 'page'
-    mockBase.value = '/my-range'
+    mockBase.value = MADE_UP_BASE
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
     const wrapper = mountIn(locale)
@@ -676,7 +677,7 @@ describe('MergedNav in page mode with a non-root base (N04)', () => {
     expect(texts.map((t) => t.text())).toEqual([`${DISPLAY_ORIGIN}${path}`, `${DISPLAY_ORIGIN}${path}`])
     for (const button of wrapper.findAll('[data-copy-link]')) await button.trigger('click')
     expect(writeText.mock.calls).toEqual([[`${SITE_ORIGIN}${path}`], [`${SITE_ORIGIN}${path}`]])
-    for (const [url] of writeText.mock.calls as unknown as [string][]) expect(url).not.toContain('/my-range')
+    for (const [url] of writeText.mock.calls as unknown as [string][]) expect(url).not.toContain(MADE_UP_BASE)
   })
 })
 
@@ -715,14 +716,14 @@ describe.each([
 
   it('shows and copies the page URL under a non-root base, the base not in the copied value', async () => {
     mockMode.value = 'page'
-    mockBase.value = '/my-range'
+    mockBase.value = MADE_UP_BASE
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
     const wrapper = mountUnderZh(locale === 'en' ? 'zh-TW' : 'en')
     expect(wrapper.findAll('[data-short-link]').map((t) => t.text())).toEqual([`${DISPLAY_ORIGIN}${pagePath}`, `${DISPLAY_ORIGIN}${pagePath}`])
     for (const button of wrapper.findAll('[data-copy-link]')) await button.trigger('click')
     expect(writeText.mock.calls).toEqual([[`${SITE_ORIGIN}${pagePath}`], [`${SITE_ORIGIN}${pagePath}`]])
-    for (const [url] of writeText.mock.calls as unknown as [string][]) expect(url).not.toContain('/my-range')
+    for (const [url] of writeText.mock.calls as unknown as [string][]) expect(url).not.toContain(MADE_UP_BASE)
   })
 })
 
