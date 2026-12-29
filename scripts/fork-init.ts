@@ -574,7 +574,7 @@ export const UPSTREAM_SLUG = 'BrowserLaboratory/wxl-platform'
  * A tree error (traceability.md: `exitCode` 1, nothing written) as a returned result, not a
  * throw. `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors; `runForkInit` throws
  * when its caller gives a primary locale and no `redirectsFor`, a defect in the caller and never a
- * state of the tree (spec 0011 L12), and for a file that B mode's walk finds and cannot read. A fixed
+ * state of the tree (spec 0011 L12), and for a file or folder that B mode's walk finds and cannot read. A fixed
  * path that cannot be used is a tree error, A0 (spec 0012, D8). Every
  * check of an anchor below and, in anchor mode, a write failure partway through (T55) return one of
  * these. Every exitCode 1 `ForkInitResult` — every value this function returns — carries empty
@@ -709,7 +709,8 @@ const TMP_SUFFIX = '.fork-init-tmp'
  *  is swallowed, but if the leftover DOES exist and its `unlinkSync` fails, that failure is NOT
  *  swallowed — it propagates (becoming an `AnchorWriteError` at the call site) rather than falling
  *  through to write the fresh content through whatever that leftover name still points at (e.g. a
- *  symlink). A0 refuses a link there before the run (spec 0012, D8); this is for one put there since. The fresh temp file is then written and renamed over the original, and only THEN does
+ *  symlink). A0 refuses a link there before the run (spec 0012, D8); this is for one put there since.
+ *  The fresh temp file is then written and renamed over the original, and only THEN does
  *  the original's permission bits get re-applied to the now-renamed target (best-effort keeps them
  *  when the target already existed; not observed by any test). If anything fails after the temp
  *  file is (or may be) written, that temp file is removed, best-effort, before the failure
@@ -1397,7 +1398,7 @@ export function runForkInit(
    *  mode is a tree error naming the file (T55, caught below), never a half-written file. */
   const perform = (rel: string, action: ForkInitAction['action'], touch: () => void) => {
     // `writeAnchorFile` removes a temporary file left over from an interrupted run; A0 has seen that it is one.
-    if (!args.rebrand && action !== 'delete' && existsSync(abs(rel + TMP_SUFFIX))) {
+    if (!args.rebrand && action !== 'delete' && lstatSync(abs(rel + TMP_SUFFIX), { throwIfNoEntry: false }) !== undefined) {
       actions.push({ path: rel + TMP_SUFFIX, action: 'delete' })
     }
     actions.push({ path: rel, action })
@@ -1418,7 +1419,7 @@ export function runForkInit(
     if (next === prev) return
     perform(rel, prev === null ? 'create' : 'change', () => {
       if (!args.rebrand) return writeAnchorFile(abs(rel), next, encoding)
-      mkdirSync(dirname(abs(rel)), { recursive: true })
+      if (prev === null) mkdirSync(dirname(abs(rel)), { recursive: true })
       writeFileSync(abs(rel), next, encoding)
     })
   }
@@ -1752,7 +1753,7 @@ export function runForkInit(
         try {
           legacyHome = lstatSync(abs(LEGACY_HOME_REL), { throwIfNoEntry: false }) !== undefined
         } catch {
-          // `platform/` may not be looked into: the first home page below says so.
+          // `platform/` cannot be looked into any more, though A0 could: the first home page below says so.
         }
         if (legacyHome) {
           return treeError(
@@ -1765,7 +1766,8 @@ export function runForkInit(
           const file = homeRel(locale)
           let raw: string | null = null
           try {
-            // `stat`, not `existsSync`, which calls a page it may not look at "missing" (D9).
+            // `stat`, not `existsSync`, which calls a page it may not look at "missing" (D9). A0 has said so
+            // already, unless the page changed since.
             const exists = statSync(abs(file), { throwIfNoEntry: false }) !== undefined
             if (exists) raw = readFileSync(abs(file)).toString('latin1')
           } catch (err) {

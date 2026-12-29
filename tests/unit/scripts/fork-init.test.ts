@@ -6517,11 +6517,12 @@ it('0012 L14: before every other tree error', () => {
 })
 
 for (const [mode, argv, rel] of [['anchor mode', EVERY_FLAG, REDIRECTS_REL], ['B mode', REBRAND, DEPLOY_WORKFLOW_REL]] as const) {
-  it(`0012 L14: nothing is written before the last fixed path was looked at, ${mode}`, () => {
-    const root = localeFixture({ [rel]: null, [`${rel}/file`]: '' })
+  it.skipIf(NO_LINKS)(`0012 L14: nothing is written before the last fixed path was looked at, ${mode}`, () => {
+    const root = localeFixture()
+    linkAt(root, rel, 'nowhere')
     const twin = localeFixture()
     expect(fork(twin, [...argv]).changedFiles).toContain('package.json') // there is something to write
-    expectRefusal(root, [...argv], a0({ [rel]: NOT_A_FILE }))
+    expectRefusal(root, [...argv], a0({ [rel]: LINK }))
   })
 }
 
@@ -6530,6 +6531,13 @@ it.skipIf(NO_FIFOS)('0012 L14: nor anything read, nor the short links asked for'
   const elsewhere = tempRoot('fork-init-fifo-')
   expect(spawnSync('mkfifo', [join(elsewhere, 'fifo')]).status).toBe(0)
   linkAt(root, REDIRECTS_REL, join(elsewhere, 'fifo'))
+  // First in a process of its own with a time limit: a wrong open of the FIFO would hold this one up.
+  const cli = localeCliFixture({ [RANGE_JSON_REL]: 'no JSON' })
+  linkAt(cli, REDIRECTS_REL, join(elsewhere, 'fifo'))
+  const res = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/fork-init.ts', ...LOCALE_BASE, '--primary-locale', 'en'], {
+    cwd: cli, encoding: 'utf8', env: isolatedEnv(cli), timeout: 10_000,
+  })
+  expect([res.signal, res.status]).toEqual([null, 1])
   const asked = vi.fn(generatedFor)
   const result = fork(root, ['--primary-locale', 'en'], asked)
   expect([result.exitCode, result.message]).toEqual([1, a0({ [REDIRECTS_REL]: LINK })])

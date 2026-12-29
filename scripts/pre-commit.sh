@@ -59,11 +59,11 @@
 #    index.lock (point 7). git stores a stashed
 #    file through the repository's attributes (`eol=lf` turns CRLF into LF), so
 #    each stashed regular file is put back from a raw copy taken before. Until
-#    the git add of step 5 succeeded, every other end puts _redirects back as it
-#    was, bytes and permissions, after the stash was put back and also when that
-#    failed. Two versions are looked after (0012 D11): the one from before the
-#    commit, and one that another program writes while the hook runs. Before
-#    the hook writes, the latter stays where it is; and whichever version is
+#    the git add of step 5 succeeded, every other end looks after two versions of
+#    _redirects (0012 D11): the one from before the commit, and one that another
+#    program writes while the hook runs. Before the hook writes, the latter
+#    stays where it is; otherwise the former is put back, bytes and permissions,
+#    after the stash was put back and also when that failed. Whichever version is
 #    not in the working tree at the end has a copy, whose place is printed. The
 #    hook's temporary folder then stays. An O5 or an O7 during that git add can
 #    leave the expected content in the index, and one after it leaves it in the
@@ -242,7 +242,7 @@ look_at() {
     [ -d "$1" ] || LOOK_STATE='is not a folder'
   elif [ ! -f "$1" ]; then
     LOOK_STATE='is not a regular file'
-  elif ! { : < "$1"; } 2>/dev/null; then
+  elif ! ( : < "$1" ) 2>/dev/null; then # a subshell: in POSIX mode a failed redirection of `:` ends the shell
     LOOK_STATE='could not be read'
   fi
 }
@@ -262,6 +262,7 @@ look_at_target() {
 # with a conflict lists several.
 look_at_index() {
   local entries line
+  LOOK_STATE=''
   for LOOK_PATH in platform platform/public; do
     entries=$(git ls-files -s -- "$LOOK_PATH") || exit
     while IFS= read -r line; do
@@ -269,7 +270,7 @@ look_at_index() {
         "120000 "*$'\t'"$LOOK_PATH") LOOK_STATE='is a symbolic link in what is staged'; return 1 ;;
         100*" "*$'\t'"$LOOK_PATH") LOOK_STATE='is a file in what is staged' ;;
       esac
-    done <<< "$entries"
+    done <<< "$entries" || exit 1 # bash could not hand the list over (a full disk): nothing was looked at
     [ -z "$LOOK_STATE" ] || return 1
   done
 }
@@ -323,7 +324,7 @@ before=""
 WROTE=false
 STAGED=false
 WT_EXISTED=false
-# The copy of _redirects from before the commit is made, or there was none to copy.
+# True once the version of _redirects from before the commit is safe: copied, or there was none to copy.
 SAVED=false
 # Something else than that was there just before the hook wrote, and has a copy of its own; FOUND is what
 # the hook knows of it.
@@ -488,6 +489,8 @@ compare_with_saved() {
 restore_mode() {
   local want have
   want=$(ls -ld -- "$WORK/saved") && have=$(ls -ld -- "$REDIRECTS") || return 1
+  # Not through a link that came since the look.
+  [ "${have:0:1}" = - ] || return 1
   want=${want:1:9}
   [ "$want" != "${have:1:9}" ] || return 0
   want="u=${want:0:3},g=${want:3:3},o=${want:6:3}"
@@ -759,7 +762,7 @@ if rest_dirty; then
     pushed=0
   fi
   if [ "$pushed" -ne 0 ]; then
-    if [ "$EMPTY_PATCH" = true ]; then cat "$WORK/push-err" >&2; fi
+    if [ "$EMPTY_PATCH" = true ]; then ( cat "$WORK/push-err" >&2 ) || :; fi
     exit "$pushed"
   fi
 fi
@@ -815,14 +818,18 @@ STAGED=true
 # ── W3, W4 ──────────────────────────────────────────────────────────────────
 # W3 when the hook replaced a version, in the index or in the working tree,
 # that was neither HEAD's nor the expected one. It says what was done, not who
-# made that version: the hook does not know (0012 D12). A W4 that cannot be
-# printed is no reason to stop a commit.
+# made that version: the hook does not know (0012 D12). Node's words for W4 go
+# through a variable: failing to find them stops the commit, as ever; failing
+# to print them does not.
 EXPECTED_BLOB=$(blob_of ":$REDIRECTS")
 teachers() { [ "$1" != "$HEAD_BLOB" ] && [ "$1" != "$EXPECTED_BLOB" ]; }
 if teachers "$INDEX_BLOB" || teachers "$WT_BLOB"; then
   say "[pre-commit] platform/public/_redirects: replaced with the version generated from the staged challenges. This file is generated: to change it, change the challenges."
   if [ -s "$WORK/untracked-list" ]; then
-    node --experimental-strip-types scripts/generate-redirects.ts --describe-untracked "$WORK/untracked-list" --root "$TOP" >&2 || :
+    described=0
+    W4=$(node --experimental-strip-types scripts/generate-redirects.ts --describe-untracked "$WORK/untracked-list" --root "$TOP" 2>&1) || described=$?
+    [ -z "$W4" ] || say "$W4"
+    [ "$described" -eq 0 ] || exit "$described"
   fi
 fi
 

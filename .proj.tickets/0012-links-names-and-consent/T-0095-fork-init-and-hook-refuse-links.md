@@ -81,4 +81,4 @@ Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit
 
 ## Comments
 
-**2026-12-29，實作先於第十七次決議的經過。** 這張票的 session 在回報 `3d9203c`（test plan 第 3 版）之後、master 傳來第十七次決議之前，收到一則沒有標明來自別的 session 的訊息，全文是「定案，開始實作」。session 沒有記下那則訊息的確切時刻；它落在 `3d9203c` 與第一個實作 commit `2ecb60d` 之間（`git log --format='%h %ci' 3d9203c^..2ecb60d`）。session 把它當成使用者的指示，照第 3 版寫完 A～D 區（到 `8bdd899`）。master 之後說明那句話不是它傳的。第十七次決議到了之後先停手，只改規格與計畫；第 4 版定案後，才把 HK9 與它的判斷方式拿掉，HK3、HK7、HK8 與 Node 不能啟動時的字樣換成定稿。
+**2026-12-29，實作先於第十七次決議的經過。** 這張票的 session 在回報 `3d9203c`（test plan 第 3 版）之後、master 傳來第十七次決議之前，收到一則沒有標明來自別的 session 的訊息，全文是「定案，開始實作」。session 沒有記下確切時刻；依 commit 時間，它在 17:01（`3d9203c`）與 17:12（第一個實作 commit `2ecb60d`）之間（`git log --format='%h %ci' 3d9203c^..2ecb60d`）。session 把它當成使用者的指示，照第 3 版寫完 A～D 區（到 `8bdd899`）。master 之後說明那句話不是它傳的。第十七次決議到了之後先停手，只改規格與計畫；第 4 版定案後，才把 HK9 與它的判斷方式拿掉，HK3、HK7、HK8 與 Node 不能啟動時的字樣換成定稿。

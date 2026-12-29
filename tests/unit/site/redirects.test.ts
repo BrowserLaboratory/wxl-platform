@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { briefFaults, generateRedirects, indexSlugs, indexTrees, writeRedirects, type BriefFault, type IndexTrees } from '../../../scripts/generate-redirects'
 import { SiteLayoutError } from '../../../.vitepress/layout-error'
+import { isolatedEnv } from '../../__helpers__/preCommitRepo'
 import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 import { challengePagePath } from '../../../.vitepress/challenge/shortLink'
 import { LOCALES, type Locale } from '../../../.vitepress/locales'
@@ -1020,7 +1021,7 @@ describe('--plain-form (0012 R10)', () => {
         cwd,
         input,
         encoding: 'utf8',
-        env: { ...process.env, GIT_INDEX_FILE: '/nonexistent/index' },
+        env: { ...isolatedEnv(cwd), GIT_INDEX_FILE: '/nonexistent/index' },
       })
     } finally {
       rmSync(cwd, { recursive: true, force: true })

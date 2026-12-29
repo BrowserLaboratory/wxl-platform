@@ -31,8 +31,8 @@
  * `.gitattributes`, the `en` `range.json`, `test-chall` (#1, an `en` brief) and
  * `platform/public/other.txt`, and no `_redirects`.
  *
- * Child processes get the test's environment with every inherited `GIT_*`
- * variable removed, `HOME` set to a temporary directory and `GIT_CONFIG_GLOBAL`
+ * Child processes get the test's environment without the machine's own settings
+ * (every inherited `GIT_*` variable, the language, what bash and Node read), `HOME` set to a temporary directory and `GIT_CONFIG_GLOBAL`
  * set to a temporary file holding the identity, so an outer hook cannot point
  * them at the real repository.
  */
@@ -293,6 +293,8 @@ export function cloneFixture(fixture: Fixture): Fixture {
 }
 
 export function removeRepo(repo: Repo): void {
+  // A case that failed before it gave a permission back must not hide its failure behind this one's.
+  if (process.platform !== 'win32') spawnSync('chmod', ['-R', 'u+rwX', repo.base])
   rmSync(repo.base, { recursive: true, force: true })
 }
 
