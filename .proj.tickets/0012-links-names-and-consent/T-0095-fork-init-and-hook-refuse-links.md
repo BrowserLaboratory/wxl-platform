@@ -2,7 +2,7 @@
 id: T-0095
 title: "fork:init and the hook look before they write, and the preview says what it would do"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0094]
 ---
 
@@ -25,12 +25,12 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 
 ## Acceptance criteria
 
-- [ ] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
-- [ ] AC-8: L17–L18 as `traceability.md` states (closed here)
-- [ ] AC-9: L19 as `traceability.md` states (closed here)
-- [ ] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
-- [ ] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
-- [ ] AC-12: P9–P10 as `traceability.md` states (closed here)
+- [x] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
+- [x] AC-8: L17–L18 as `traceability.md` states (closed here)
+- [x] AC-9: L19 as `traceability.md` states (closed here)
+- [x] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
+- [x] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
+- [x] AC-12: P9–P10 as `traceability.md` states (closed here)
 - [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
 
 ## Notes
@@ -49,7 +49,27 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Revised as the committee's fifteenth and sixteenth resolutions ask (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`); waits for the master session's check: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before that. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
+Settled on 2026-12-29: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), third version, after the committee's fifteenth and sixteenth resolutions (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`); the go-ahead came in this ticket's session.
+
+## Coverage report (stage 5)
+
+No coverage tool measures bash, and none is installed for the scripts: **not measured**. In its place, the tests were made to fail. "Old hook" is `scripts/pre-commit.sh` of `8e93f13` under this ticket's tests: 119 of the 127 cases picked fail there, and the 8 that pass are the regressions of L24, L25, L28, the order after W8, two of L26 and one older case. Mutations were applied one at a time in throwaway copies.
+
+| Seam | Tests | Measured coverage | Rows, AC | Evidence that the tests can fail | Uncovered, and why |
+|---|---|---|---|---|---|
+| comparison tools | `fork-init`, `pre-commit-sh` | not measured | all | a case each for a link, a mode, an empty folder, a FIFO | — |
+| S4, A0 (A1–A6, A12) | `fork-init` | not measured | L1–L8, L10–L16, E17 (part); AC-7, AC-14 | first case red; 8 mutations | Windows: links to files, FIFOs, modes |
+| S4, actions and tenses (A7, A10, A11) | `fork-init` | not measured | L9, P1–P8, P11, P12; AC-7, AC-11 | first case red; 6 mutations | — |
+| S4, links met, failures (A8, A9) | `fork-init` | not measured | L17–L19; AC-8, AC-9 | red; 4 mutations, one of which survived until a case was added | — |
+| create-wxl (C1, C2) | `engine-apply` | not measured | L20, L30; AC-7 | the text is compared whole; not seen red | the packed package: stage 8 |
+| CI (C3) | `fork-init` | not measured | L-rows; AC-7, AC-10 | runs on CI's Linux only | — |
+| S5, looks (B1–B5) | `pre-commit-sh` | not measured | L21–L26, L28, L29; AC-10 | old hook; 9 mutations | Windows; a link put there between the look and the use (TB1) |
+| S5, both versions (B6–B8) | `pre-commit-sh` | not measured | L31, L33; AC-10 | old hook; 10 mutations, two of which survived until a case was sharpened | a save between the second copy and the end of `git add` |
+| S5, the way out (B9–B11) | `pre-commit-sh` | not measured | L27, L32, L34; AC-10 | old hook; 9 mutations, one of which survived until a case was added | SIGKILL |
+| S5, W3 (B12) | `pre-commit-sh` | not measured | P9, P10; AC-12 | old hook | — |
+| S3, `--plain-form` | `redirects` | not measured | R10; AC-14 | not seen red | the wider set: T-0097 |
+
+Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit-sh.test.ts tests/unit/site/redirects.test.ts`, and `npx vitest run test/engine-apply.test.mjs` in `create-wxl/`.
 
 ## 給使用者（zh-TW）
 
