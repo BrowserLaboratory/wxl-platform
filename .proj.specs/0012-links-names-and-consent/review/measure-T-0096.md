@@ -8,7 +8,7 @@
 
 | 題目 | `vitepress dev` | 建置後的網站（`vitepress build` 加 `preview`） |
 |---|---|---|
-| `new-flask`（原樣） | 面板空白，`/` 回 503，`SystemExit: 1`；Network 面板列出 `GET /` 503 | 面板空白，`SystemExit: 1` |
+| `new-flask`（原樣） | 面板空白，`/` 回 503，`SystemExit: 1`；Network 面板列出 `GET /` 503（**更正**：那一筆是量測腳本自己送的，見 `stage-8-T-0096.md`） | 面板空白，`SystemExit: 1` |
 | `flask-fixed` | 面板看得到題目頁，200 | 面板看得到題目頁 |
 | `new-fastapi` | 面板看得到題目頁，200 | 面板看得到題目頁（見下） |
 | `new-php` | 面板看得到題目頁，200 | 面板看得到題目頁 |

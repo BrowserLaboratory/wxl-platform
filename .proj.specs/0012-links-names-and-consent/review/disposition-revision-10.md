@@ -13,6 +13,13 @@
 | 7 | VA1、VA2 印給人看時用 plain form，JSON 保留原值 | L2 現有的理由逐一看過：`analyze errors: `、`analyze could not discover `、`challenge.yaml not found: `、`keygen `、`runtime.wasm `、`wasm-tools `、`PL-E0…`，沒有一個以 `analyze: ` 開頭。`analyze errors: ` 差一個字，前綴要含冒號與空白。只看 `reason` 不看層會誤中 L4，所以兩個條件都要 | VA3、X9、X10、V9 |
 | 8 | 小寫的 flag 過不了 L4 | 只寫明，不改 L4；列候選 | V7 |
 
+第 8 階段更正了一項事實（**還沒有經過委員會**）：
+
+| # | 改寫 | 依據 |
+|---|---|---|
+| 9 | V23 原本寫「改之前，頁面的 Network 面板列出 `/` 回 503」，不正確 | 建置後的網站實測：頁面 95 秒內沒有送出任何請求，Repeater 的 Send 按不下去。看得到 503 的只有程式直接呼叫 `__wxlDispatch` 的請求；第 1 節量測裡 Network 面板的那一筆 503 就是量測腳本送的。VA1 的文字沒有提到 503，不受影響 |
+| 10 | TB1 補上：分析也會跟著連結讀 `.fsignore` 與 app，附檔是 FIFO 時會一直等 | 安全審查 F2、F3、F13 的查驗結果；只是把 TQ14 已接受的行為寫完整，FIFO 的 `.fsignore` 那一點是新的 |
+
 沒有和既有的列互斥：D7 的「不經過連結讀檔」只管 `challenge:validate`；"Schemas" 的「JSON 讀回原值」和第 7 項一致；T-0097 的 X9、X10 分工不變。
 
 ## 採用前的實測

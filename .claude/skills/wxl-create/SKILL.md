@@ -256,7 +256,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
   - **Why**: The canonical reference is the single style contract; drift breaks consistency and is flagged by `/code-review`.
 - ❌ **Starting a server in the app** (`app.run(`, `uvicorn.run(`), also under the `__main__` guard.
   - ✅ Define the app and its routes, and end there. Leave a host name that belongs to the challenge alone.
-  - **Why**: No server can start inside the browser: every request answers 503. The gate and the hook refuse such a line; they only point at a host name.
+  - **Why**: No server can start inside the browser, so the challenge never runs: its Browser panel stays empty. The gate and the hook refuse such a line; they only point at a host name.
 - ❌ **Running `pnpm challenge:verify --blind` from Create.**
   - ✅ Create hands off to `wxl-verify` (L1–L3) only; the L4 blind solve is `wxl-crosscheck`, run at pipeline stage 8 before the challenge lands.
 

@@ -238,7 +238,7 @@ function packedFiles(srcDir: string, app: string): PackedFiles {
   return { files, appPath: path }
 }
 
-/** The text of a file; empty when it cannot be read, which is keygen's to report: the analysis passes over it. */
+/** The text of a file; empty when it cannot be read: the analysis passes over it, and in the gate keygen reports it. */
 function readText(path: string): string {
   try {
     return readFileSync(path, 'utf-8')

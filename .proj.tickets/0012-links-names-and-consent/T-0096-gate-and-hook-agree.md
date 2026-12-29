@@ -54,7 +54,7 @@ The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fo
 
 ## 給使用者（zh-TW）
 
-**老師現在會遇到什麼**：現在 `create:challenge` 預設建出來的 flask 題目根本跑不起來：學生打開是空白，每個請求都回 503。閘門卻說通過，commit 又因為別的理由被擋。SSRF 題目的黑名單必須寫 `localhost`，也一樣會被擋。
+**老師現在會遇到什麼**：現在 `create:challenge` 預設建出來的 flask 題目根本跑不起來：學生打開是空白，Repeater 也送不出請求。閘門卻說通過，commit 又因為別的理由被擋。SSRF 題目的黑名單必須寫 `localhost`，也一樣會被擋。
 
 **做完之後**：剛建好的題目可以直接在瀏覽器打開，第一次 commit 也會過。閘門放行的，hook 也放行。啟動伺服器的寫法兩邊都擋，並說明要拿掉什麼；提到 `localhost` 只提醒，agent 也不會去刪它。
 

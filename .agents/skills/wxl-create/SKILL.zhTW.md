@@ -235,7 +235,7 @@ Please reply with the option's name or a custom value.
   - ✅ 一律先讀 `platform/challenge/door-is-open/src/app.py`；不可讀就 halt（含字面路徑）。不 fallback 到 `.archive/`、其他 `platform/challenge/` 目錄、使用者路徑或 glob 出的 demo。
 - ❌ **在 app 裡啟動伺服器**（`app.run(`、`uvicorn.run(`），包含放在 `__main__` guard 底下。
   - ✅ 定義 app 與路由，寫到那裡為止。屬於題目的主機名稱不要動。
-  - **Why**：瀏覽器裡沒有伺服器可以啟動，每個請求都會回 503。gate 與 hook 會拒絕這種寫法；對主機名稱則只提醒。
+  - **Why**：瀏覽器裡沒有伺服器可以啟動，題目根本跑不起來，Browser 面板是空的。gate 與 hook 會拒絕這種寫法；對主機名稱則只提醒。
 - ❌ **從 Create 跑 `--blind`。**
   - ✅ Create 只交棒 `wxl-verify`（L1–L3）；L4 盲解是 `wxl-crosscheck`，在第 8 階段、題目落地前執行。
 
