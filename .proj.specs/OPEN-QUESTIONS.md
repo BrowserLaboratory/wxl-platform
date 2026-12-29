@@ -1664,6 +1664,10 @@ the suggestions and the answer are as the master session relayed them; the table
 - **(b) Hard rule 2.** `AGENTS.md` is not changed. The rule by rows is recorded only here and in the master session's memory file, and is
   proposed upstream (`.proj.specs/0011-choosing-the-primary-locale/upstream-proposals/U9-test-plan-approval-by-row.md`, not sent yet).
 
+**Decided on 2026-12-29 for the test plans of epic 0012.** The master session asked 「epic 0012 的 test plan 裡，新規則列與改寫既有測試的列由委員會核准、只給你列號與數量，這樣可以嗎，還是要逐列給你看過才算數？」;
+the user answered 「委員會核准即可」 (question and answer as the master session relayed them). The question names epic 0012 only, so
+for any later epic the answer of 2026-12-28 stands.
+
 **Not decided.** Nothing that waits for the user. Neither answer names an end, unlike the authorization before it ("to the completion of
 epic 0011"). Until upstream answers U9, `AGENTS.md` says that the user approves the whole test plan table and this entry says
 which rows; this entry is the user's later word. It closes when upstream's answer is known and the two texts agree.
