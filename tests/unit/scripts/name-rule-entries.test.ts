@@ -60,12 +60,15 @@ function stage(root: string): void {
   }
 }
 
+/** The entries are asked about the name, not about what git ignores. */
+const CLEAR = () => ({ state: 'clear' as const })
+
 /** What the entry says about the challenge called `name`; '' when it says nothing against it. */
 type Entry = (root: string, name: string) => string
 
 function command(run: typeof createChallenge | typeof createTranslation, argv: string[], root: string): string {
   let err = ''
-  const status = run(argv, { root, runKeygen: () => ({ ok: true, output: '' }), stdout: () => {}, stderr: (s) => { err += s } })
+  const status = run(argv, { root, git: CLEAR, runKeygen: () => ({ ok: true, output: '' }), stdout: () => {}, stderr: (s) => { err += s } })
   return status === 1 ? err.split('\n')[0] : ''
 }
 function generator(...flags: string[]): Entry {
@@ -79,7 +82,7 @@ function generator(...flags: string[]): Entry {
   }
 }
 const nameCheck: Entry = (root, name) => {
-  const check = validateChallenge(root, name).checks.find((c) => c.label === 'name')
+  const check = validateChallenge(root, name, 'zh-TW', CLEAR).checks.find((c) => c.label === 'name')
   return check === undefined ? 'no check `name`' : check.passed ? '' : check.message
 }
 
@@ -96,7 +99,7 @@ const ENTRIES: Array<[entry: string, ask: Entry, dist: string, foo: string]> = [
     `Error: Invalid --name "dist". ${RESERVED}${RENAME}`,
     'Error: Invalid --name "Foo". Must be kebab-case (lowercase alphanumeric and hyphens only).'],
   ['validateChallenge', nameCheck, RESERVED + RENAME, NOT_VALID],
-  ['runLintStaged', (root, name) => runLintStaged(root, [name]).errors.flatMap((e) => e.messages).join('\n'),
+  ['runLintStaged', (root, name) => runLintStaged(root, [name], undefined, CLEAR).errors.flatMap((e) => e.messages).join('\n'),
     `name: ${RESERVED}${RENAME}`, `name: ${NOT_VALID}`],
   ['redirectsFor', (root) => {
     try {

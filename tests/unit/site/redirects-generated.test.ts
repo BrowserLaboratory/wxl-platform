@@ -753,6 +753,15 @@ describe('generateRedirects', () => {
       })
     }
 
+    // 0012 N34: the generator does not ask git
+    it('N34: a challenge that git ignores gets its rules as before', () => {
+      setPrimary(root, primary)
+      challenge(root, 'logs', 5, [primary])
+      writeFileSync(join(root, '.gitignore'), 'logs/\n')
+      execFileSync('git', ['init', '-q'], { cwd: root })
+      expect(generateRedirects(root)).toContain('/challenge/logs/')
+    })
+
     // 0012 N6, N40: NM5
     const NM5 = 'redirects: challenge slug "dist" is refused: "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
     const messageOf = (): string => {

@@ -21,6 +21,7 @@ import {
   analyzeChallenge,
 } from './challenge-analyze.ts'
 import { validateChallenge as fullValidate } from './challenge-validate.ts'
+import { askGit, type AskGit } from './ask-git.ts'
 import { indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
@@ -78,9 +79,15 @@ function isInIndex(slug: string, paths: readonly string[]): boolean {
  * @param root          The repository root (the directory holding `platform/`)
  * @param slugs          Challenge slugs to validate
  * @param paths          The index's paths under `platform/`; read from git unless a test gives them
+ * @param git            Asks git which files it ignores; `askGit` unless a test replaces it
  * @returns              Result with hasErrors flag and per-slug error details
  */
-export function runLintStaged(root: string, slugs: string[], paths: readonly string[] = indexPaths(root)): LintStagedResult {
+export function runLintStaged(
+  root: string,
+  slugs: string[],
+  paths: readonly string[] = indexPaths(root),
+  git: AskGit = askGit,
+): LintStagedResult {
   const challengesDir = join(root, 'platform', 'challenge')
   // D122/D123: P is read once, from the index, before any slug is looked at
   const primary = readIndexPrimaryLocale(root)
@@ -105,7 +112,7 @@ export function runLintStaged(root: string, slugs: string[], paths: readonly str
     }
     // (A brief without a directory goes to validation, which reports it as VM1.)
 
-    const fullResult = fullValidate(root, slug, primary)
+    const fullResult = fullValidate(root, slug, primary, git)
     const failedChecks = fullResult.checks.filter((c) => !c.passed)
     if (failedChecks.length > 0) {
       result.hasErrors = true

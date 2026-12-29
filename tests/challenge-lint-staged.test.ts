@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { deriveSlugs, runLintStaged } from '../scripts/challenge-lint-staged'
+import { deriveSlugs, runLintStaged as lintWith } from '../scripts/challenge-lint-staged'
 import { LOCALES } from '../.vitepress/locales'
 import { SiteLayoutError } from '../.vitepress/layout-error'
 
@@ -25,6 +25,9 @@ function git(root: string, ...args: string[]): string {
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`)
   return r.stdout
 }
+
+/** These cases are not about git's ignore rules: git answers that nothing is ignored. */
+const runLintStaged = (root: string, slugs: string[], paths?: string[]) => lintWith(root, slugs, paths, () => ({ state: 'clear' }))
 
 function brief(title = 'T'): string {
   return ['---', `title: ${title}`, 'layout: challenge', '---', '', `# ${title}`, ''].join('\n')

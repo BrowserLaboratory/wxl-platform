@@ -1019,6 +1019,24 @@ describe('the check `git` (0012 D7), the real git', () => {
   })
 })
 
+// 0012 N35. Only upstream: a teacher's challenges are not known here.
+const N35_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+it.skipIf(N35_SKIP !== undefined)(upstreamOnlyTitle('N35: every check of the command passes for the four challenges, in a fresh clone', N35_SKIP), () => {
+  const lab = makeLab()
+  try {
+    lab.git('.', 'clone', '-q', '--shared', REPO_ROOT, 'clone')
+    symlinkSync(join(REPO_ROOT, 'node_modules'), join(lab.base, 'clone/node_modules'), 'junction')
+    const res = spawnSync(process.execPath, ['--experimental-strip-types', join(lab.base, 'clone/scripts/challenge-validate.ts')], {
+      cwd: join(lab.base, 'clone'), encoding: 'utf8', timeout: 30_000, env: { ...lab.env, NODE_NO_WARNINGS: '1' },
+    })
+    expect(res.stdout.match(/^ {2}\u2713 git: git ignores none of its files$/gm)).toHaveLength(4)
+    expect(res.stdout).not.toContain('\u2717')
+    expect(res.status, res.stderr).toBe(0)
+  } finally {
+    lab.remove()
+  }
+}, 60_000)
+
 describe('the check `git` (0012 D7), what is said', () => {
   let root: string
   let asked: string[][]

@@ -29,7 +29,7 @@
 # 2. Validates the staged paths under the challenge trees that the ACMRD filter
 #    selects, a brief's index.md among them (challenge-lint-staged.ts, which reads the primary
 #    locale from the index's range.json, D122; validation runs before the generator, D121), and only when there is one. A type change (T)
-#    triggers regeneration but is not validated.
+#    under platform/challenge/ is validated too; a brief's triggers regeneration only.
 # 3. Generates _redirects over the staged snapshot (`generate-redirects.ts --staged`, which reads
 #    the index and the index's range.json, never the working tree's). The generator first checks
 #    the briefs the index holds (D64): a brief with no primary-locale brief, a brief with no
@@ -586,6 +586,8 @@ fi
 # validator is skipped when it is empty: bash 3.2 under `set -u` rejects the
 # expansion of an empty array.
 git diff --cached --name-only -z --diff-filter=ACMRD -- "${TREES[@]}" > "$WORK/validate"
+# A source file that became a link (T) is validated too, in the declaration tree only (0012 D7).
+git diff --cached --name-only -z --diff-filter=T -- platform/challenge/ >> "$WORK/validate"
 VALIDATE=()
 while IFS= read -r -d '' path; do
   VALIDATE+=("$path")

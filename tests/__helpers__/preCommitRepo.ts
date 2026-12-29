@@ -73,6 +73,7 @@ const COPIED_FILES = [
   'scripts/challenge-lint-staged.ts',
   'scripts/challenge-analyze.ts',
   'scripts/challenge-validate.ts',
+  'scripts/ask-git.ts',
   'scripts/challenge-utils.ts',
   'scripts/challenge-numbers.ts',
   'scripts/challenge-source-display.ts',

@@ -2751,6 +2751,78 @@ describe('pre-commit.sh: pathspec variables in the environment', () => {
 // ─── The restore stays inside platform/ (B2) ────────────────────────────────
 
 describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () => {
+  // ── 0012 N33: what validation says of links and of files git ignores ───────
+  const LINKED = ' is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there'
+  const SRC = 'platform/challenge/door/src'
+  /** Commit what is staged now without the hook, so that a case stages only its own change. */
+  const settle = (): void => { git(repo, ['commit', '-q', '--no-verify', '-m', 'the state before']) }
+  function refused(message: string): void {
+    const before = snapshot(repo)
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain(`[pre-commit] ✗ door\n  - git: ${message}`)
+    expectNothingChanged(before, snapshot(repo))
+  }
+
+  it('0012: an ignored file that is packed is refused; added with -f, and one that is not packed, go through', () => {
+    write(repo, '.gitignore', '.env\n__pycache__/\n')
+    write(repo, `${SRC}/.env`, 'x')
+    write(repo, `${SRC}/__pycache__/x.pyc`, 'x')
+    write(repo, DOOR_APP, 'from flask import Flask\napp = Flask("staged")\n')
+    git(repo, ['add', DOOR_APP, '.gitignore'])
+    refused(`git ignores ${SRC}/.env (.gitignore:1: .env). Files git ignores are not in a commit`)
+    git(repo, ['add', '-f', `${SRC}/.env`])
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stderr).toContain('[pre-commit] ✓ door')
+  }, TIMEOUT)
+
+  it('0012: an ignored translation is refused', () => {
+    write(repo, '.gitignore', 'platform/zh-TW/challenge/test-chall/\n')
+    write(repo, 'platform/zh-TW/challenge/test-chall/index.md', '---\ntitle: T\nlayout: challenge\n---\n')
+    write(repo, 'platform/challenge/test-chall/src/new.py', 'x = 1\n')
+    git(repo, ['add', 'platform/challenge/test-chall/src/new.py', '.gitignore'])
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain('  - git: git ignores platform/zh-TW/challenge/test-chall/index.md (.gitignore:1: platform/zh-TW/challenge/test-chall/)')
+  }, TIMEOUT)
+
+  it.skipIf(process.platform === 'win32')('0012 TQ10: a tracked source file that becomes a link, and nothing else: refused, naming it', () => {
+    write(repo, `${SRC}/notes.txt`, 'mine\n')
+    git(repo, ['add', SRC])
+    settle()
+    unlinkSync(join(repo.dir, SRC, 'notes.txt'))
+    symlinkSync(join(repo.base, 'elsewhere'), join(repo.dir, SRC, 'notes.txt'))
+    git(repo, ['add', SRC])
+    expect(git(repo, ['diff', '--cached', '--name-status'])).toBe(`T\t${SRC}/notes.txt\n`)
+    refused(`src/notes.txt${LINKED}`)
+    // Together with another change of the same challenge.
+    write(repo, DOOR_APP, 'from flask import Flask\napp = Flask("staged")\n')
+    git(repo, ['add', DOOR_APP])
+    refused(`src/notes.txt${LINKED}`)
+  }, TIMEOUT)
+
+  it.skipIf(process.platform === 'win32')('0012: challenge.yaml, and src itself, as links in the index: refused, naming them', () => {
+    const yaml = 'platform/challenge/door/challenge.yaml'
+    renameSync(join(repo.dir, yaml), join(repo.base, 'door.yaml'))
+    symlinkSync(join(repo.base, 'door.yaml'), join(repo.dir, yaml))
+    git(repo, ['add', yaml])
+    refused(`challenge.yaml${LINKED}`)
+    git(repo, ['reset', '-q', '--hard'])
+    renameSync(join(repo.dir, SRC), join(repo.base, 'door-src'))
+    symlinkSync(join(repo.base, 'door-src'), join(repo.dir, SRC))
+    git(repo, ['add', '-A', 'platform/challenge/door'])
+    refused(`src${LINKED}`)
+  }, TIMEOUT)
+
+  it.skipIf(process.platform === 'win32')('0012: a link that git ignores stays out of the stash, and is refused', () => {
+    write(repo, '.gitignore', 'mine\n')
+    symlinkSync(join(repo.base, 'elsewhere'), join(repo.dir, SRC, 'mine'))
+    write(repo, DOOR_APP, 'from flask import Flask\napp = Flask("staged")\n')
+    git(repo, ['add', DOOR_APP, '.gitignore'])
+    refused(`src/mine${LINKED}`)
+  }, TIMEOUT)
+
   it('S2: newly staged files behind a directory replaced by a link to outside the repository are left alone, and the outside files keep their bytes', () => {
     writeChallenge(repo, 'platform/challenge', 'linked', 4)
     stageChallenge('linked')
@@ -3031,6 +3103,7 @@ describe('pre-commit.sh: a git command that fails where set -e cannot see it (O5
     ['the check for unstaged files under platform/', `diff --quiet -- ${REST}`, 'fail'],
     ['refs/stash read before the push', 'rev-parse -q --verify refs/stash', 'fail'],
     ['the validator’s ACMRD list', `diff --cached --name-only -z --diff-filter=ACMRD -- ${TREES}`, 'fail'],
+    ['the validator’s list of type changes', 'diff --cached --name-only -z --diff-filter=T -- platform/challenge/', 'fail'],
     ['the index path read of --staged (the brief check and the index slugs)', 'ls-files -z -- platform/', 'fail'],
     ['the index’s range.json read (D114)', 'ls-files -s -- range.json', 'fail'],
   ] as const)('%s: O5, exact', (_name, args, mode) => {
