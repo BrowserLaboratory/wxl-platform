@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 2a23b828c7f83f54aa486ed9749f99b97e5e37e8
+synced_from_sha: 2470a6a48ef2e67675e9ec62da4f617c2485aeef
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
 
-狀態：第 7 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6、7 版把委員會的第九次與第十次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md`、`review/disposition-revision-7.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
+狀態：第 8 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 8 版把委員會的第九次到第十二次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-8.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
 
 ## 問題陳述
 
@@ -49,7 +49,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 
 **名稱（D2–D4）。** slug 的文法不變，指令與瀏覽器照用。另外有一個函式也認得保留的名稱，那份名單只有一個常數，版面檢查與頁面清單共用。兩個建立指令、檢查，以及短連結產生器都會問它；經由產生器，建置、hook、`fork:init --primary-locale` 與 `npm create wxl` 也都涵蓋到。有一個測試逐一跑過所有入口。沒有任何工具會自動改題目的名稱。
 
-**問 git（D5–D7）。** 兩個建立指令在第一次寫入之前，用 `git check-ignore` 詢問即將寫入的檔案。被忽略，或 git 出錯，就拒絕；電腦上沒有 git、Mac 沒有 `git` 需要的開發工具，或 git 說這個資料夾不在任何 repository 裡，就印一行說明沒有檢查，照常進行。唯一的例外：git 完全找不到 repository，而靶場根目錄自己有 `.git` 時會拒絕，因為有它的人顯然打算 commit；上層有正常的 repository 時，git 依那一個的規則回答。git 絕不從靶場裡取得，每次呼叫最多等十秒。訊息會指名規則寫在哪個檔案；只有規則屬於上層的 repository 時才建議 `git init`，因為只有這一種有用（實測過）。被後面的規則收回的路徑不算忽略，雖然 git 也會回報那條規則。`create:translation` 只問它要寫的那一頁，放在最後一關。檢查指令對既有題目的每一個來源檔問同樣的問題，包括 keygen 會打包的檔案與 `.fsignore`；被忽略就算失敗，並說明可以怎麼做。keygen 會打包的檔案裡有連結時，也會指名並算失敗，而且不跟著連結走，因為有效的連結打包進去的是它指到的內容，commit 的卻只有連結。保留名稱的題目，只要宣告是讀得到的一般檔案，編號仍然算數，改名之前不會被新題目拿走。產生器與建置不問 git。 檢查在打開題目的任何檔案之前先找連結，宣告檔本身是連結時不讀它。hook 以 index 為準判斷題目還在不在，所以把題目移出版控、資料夾留著時可以 commit；既有的來源檔改成連結時，hook 也會驗證，以前不會。
+**問 git（D5–D7）。** 兩個建立指令在第一次寫入之前，用 `git check-ignore` 詢問即將寫入的檔案。被忽略，或 git 出錯，就拒絕；電腦上沒有 git、Mac 沒有 `git` 需要的開發工具，或 git 說這個資料夾不在任何 repository 裡，就印一行說明沒有檢查，照常進行。唯一的例外：git 完全找不到 repository，而靶場根目錄自己有 `.git` 時會拒絕，因為有它的人顯然打算 commit；上層有正常的 repository 時，git 依那一個的規則回答。git 絕不從靶場裡取得，每次呼叫最多等十秒。訊息會指名規則寫在哪個檔案；只有規則屬於上層的 repository 時才建議 `git init`，因為只有這一種有用（實測過）。被後面的規則收回的路徑不算忽略，雖然 git 也會回報那條規則。`create:translation` 只問它要寫的那一頁，放在最後一關。檢查指令對既有題目的每一個來源檔問同樣的問題，包括 keygen 會打包的檔案與 `.fsignore`；被忽略就算失敗，並說明可以怎麼做。keygen 會打包的檔案裡有連結時，也會指名並算失敗，而且不跟著連結走，因為有效的連結打包進去的是它指到的內容，commit 的卻只有連結。保留名稱的題目，只要宣告是讀得到的一般檔案，編號仍然算數，改名之前不會被新題目拿走。產生器與建置不問 git。 檢查在打開題目的任何檔案之前先找連結，宣告檔、題目資料夾或說明頁資料夾本身是連結時，不讀後面的東西。hook 以 index 為準判斷題目還在不在，所以把題目移出版控、資料夾留著時可以 commit；既有的來源檔改成連結，或題目資料夾本身是連結時，hook 也會驗證，以前不會。
 
 **先看再動（D8–D11）。** `fork:init` 在檢查其他東西之前，先看它會用到的每個路徑、上面的每一層資料夾，以及暫存檔位置，狀態是 ADR-0011 的六種；預覽時也一樣。檔案可以不存在或讀得到，上層資料夾可以不存在或是資料夾；其他的一次列在一則拒絕訊息 A0 裡。讀得到的殘留暫存檔照舊清掉，只在真的要寫入那個檔案時才清，動作清單也會列出來。B 模式走訪整棵樹時遇到的連結照舊略過，現在會列出來。拒絕表示什麼都沒寫；寫到一半才失敗時，承諾仍是 0004 的：已經寫好的留著、指出失敗的是哪一個、同一個指令可以再跑一次。hook 對 `_redirects` 與上面的資料夾用同樣的規則，在用到這個檔案的三個時點各看一次，因為 hook 自己的 stash 可能把連結帶回來。第一次還會看已經 stage 的內容，免得 stash 用 stage 的連結取代資料夾，把裡面的東西刪掉（實測過）。在產生的檔案 stage 之前，hook 接得住的每一個失敗出口，都會把 commit 之前的那一版放回；不能安全放回時，保留備份並指出位置。commit 成功時，留下的是產生的檔案。
 

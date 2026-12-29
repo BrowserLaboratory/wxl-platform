@@ -2,7 +2,7 @@
 id: T-0094
 title: "A challenge whose name cannot work is refused or reported"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -11,7 +11,7 @@ blocked_by: []
 A challenge called `dist` passes every check and its page is a 404. One called `logs`, `coverage`, `temp` or eight other names is ignored by git and never reaches the commit. A challenge whose `src/` holds an ignored file or a link packs something locally that the published site does not have.
 Sources: C-03 of epic 0011's candidate list, `.proj.specs/_discovery/0012-follow-ups-of-0011/reproductions.md` section 1, and `review/measure-git-answers.md`.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 7. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 8. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
 
 ## Deliverable
 
@@ -65,7 +65,7 @@ Status: **settled by the committee's ninth resolution** (`committee/session9/dec
 |---|---|
 | `.vitepress/challenge/challengeName.ts` (new, no `node:` import) | `RESERVED_NAMES`, `challengeNameFault(name)`: `'grammar' \| 'reserved' \| undefined`, `reservedNameText(name)` (NM1), `renameText(name)` (NM3) |
 | `.vitepress/layout-error.ts` | `plainForm(value)`, `relayedText(text)`, today's escape set; T-0097 widens it in one place |
-| `scripts/ask-git.ts` (new) | `findGit(look)`, `askGit(root, paths, { env, platform, limit, run }?)` → `clear`, `ignored`, `not checked`, `failed`; `whoseRule(input, pathFunctions)`; the texts GI1–GI3 and the parts GI4 shares |
+| `scripts/ask-git.ts` (new) | `findGit(look)`, `askGit(root, paths, { env, platform, timeLimit, maxOutput, spawn, lstat }?)` → `clear`, `ignored`, `not checked`, `failed`; `whoseRule(input, pathFunctions)`; the texts GI1–GI3 and the parts GI4 shares |
 | `scripts/challenge-utils.ts` | `scanSourceFiles(srcDir, isExcluded)` → files and links, by `lstat` |
 
 `RunDeps.git` (both creating commands) and a last optional parameter of `validateChallenge` replace what runs git (S1, S2).
@@ -108,6 +108,7 @@ Status: **settled by the committee's ninth resolution** (`committee/session9/dec
 | G9 | S5, S6 | L1, the hook, the generator | `challenge-verify-L1`, `pre-commit-sh`, `redirects` | N33, N34; AC-6 | *the hook with an ignored `src/.env`*; `add -f`; an ignored `__pycache__/x.pyc`: goes through; an ignored translation: refused; an ignored link that is only in the working tree: refused; `src`, and a file below it, a link in the index: refused; a link that is not ignored and only in the working tree: goes through (today's S2); L1: `logs` untracked fails, `add -f` passes, a link fails, and its reason is `git` alone, without GI4's text; `redirects:generate` goes on. `pnpm build` goes on with an ignored challenge: stage 8 | ★ TQ8 | none; `runLintStaged` and the L1 runner take what runs git, and the in-process cases of both files pass one that answers `clear` |
 | G9u | command | Upstream's four challenges | `challenge-validate` | N35; AC-6 | the command on a clone; **regression**, mutation: a rule that ignores one of their files | | — |
 | W2 | S5 | A tracked source file that becomes a link is validated | `pre-commit-sh` | N33; AC-6 | *only that change: refused, naming the link*; with another change; `challenge.yaml` itself; a brief stays as H24 has it; the new listing fails: O5 | ★ TQ10 (a) | one case added to O5's table |
+| W3 | S2, S5, S6 | A challenge's own folder that is a link (TQ11) | `challenge-validate`, `challenge-lint-staged`, `pre-commit-sh`, `challenge-verify-L1` | N33, N38; AC-6, and AC-3 for `dist` | *the declaration folder a link: `name` and `git` only, nothing read*; with a linked brief folder; a linked brief folder alone; `challenge.yaml` with one; `dist`; by real hooks: both folders new, `dist`, one linked translation folder added to a challenge that is there, its target changed, its deletion goes through, a FIFO behind both, `core.symlinks` false, `.gitkeep` | ★ TQ11 | the W1 case with both folders gains the exit status and the text; H20 and S40 commit another challenge (override) |
 | G10 | CI | The Windows job runs the new files | `quality-gates.yml`, `upstream-only-jobs` | N14, N23, N48 | *a step of its own*, after the pinned ones, that runs `ask-git.test.ts` and `upstream-ignored-names.test.ts` and no existing file; the assertion on the step only upstream | | one assertion added, none changed |
 
 **ADR-0011's six states**, for each path the ticket's code opens or writes:
@@ -204,3 +205,9 @@ N45 的後半（內容分析不看 `src/` 之外的 app、flag）交給 T-0096�
 | 11 不一致 | P10、`tickets.md`、AC-6、D7 |
 
 TQ9 的條件：1、2 在 `isInIndex` 與 W1；3 沿用 `indexPaths()`，TB5 已改；4、5 在 W1（fixture 改成 stage，另外可以注入路徑清單）；6 在覆寫表；7 在 README；8 就是 W1 放進名稱那一半。
+
+**2026-12-29，委員會第十一次（Q5）與第十二次會議（TQ11），由 master 轉述。** TB1 補上「測試啟動的 git 不在保護內」。TQ11 選 A，5：0（neon 這次出席）：驗證函式與 hook 都補，說明頁資料夾一併納入。委員讀碼推得的「既有題目只新增一個翻譯資料夾的連結會通過 hook」已實測，**成立**（`efd25c3` 與 `306e3c1` 都是結束碼 0、commit 成立）。原文在 `committee/session12/`，spec 升為第 8 版。
+
+**第 6 階段。** 三份審查（規格兩半、標準）沒有高嚴重度；原文 `review/code-review-T-0094.md`，逐項處置 `review/disposition-T-0094.md`。這一輪的修正先改程式才寫測試；補救方式是把新測試放到 `306e3c1` 的程式上跑：20 個案例變紅，符合預期。
+
+**偏離計畫。** G2 到 G4 的模組先寫好，再以「函式只丟錯誤」的版本逐組看紅；`EPIPE` 在 128 時另外用注入固定，因為真的子行程不保證每次都發生。
