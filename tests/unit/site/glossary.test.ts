@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join, extname } from 'node:path'
+import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 
 // `GLOSSARY.md` is this project's domain glossary: the one place that says what
 // a word means here. It exists because a word can change what it points at
@@ -29,7 +30,8 @@ import { resolve, join, extname } from 'node:path'
 //       a function name)
 //     a path token ending in a source or data file extension in a definition
 //     a Chinese term that occurs nowhere in this project's own Chinese prose
-//       and carries no coinage declaration
+//       and carries no coinage declaration, and one that declares itself coined
+//       while already in use (both only upstream, see WHERE IT RUNS)
 //     a second glossary file appearing at the root: a glossary map, or the
 //       glossary under its old name
 //     an entry with no definition at all, or a term missing its Chinese half
@@ -66,6 +68,13 @@ import { resolve, join, extname } from 'node:path'
 //       the entry: that file is inside the corpus, so such a term vouches for
 //       itself. Excluding it would carve a hole in the surface the corpus is
 //       defined as; the exposure is named here instead.
+//
+// WHERE IT RUNS
+//
+// The two corpus tests, the last describe of this file, run only in upstream's own
+// repository (0012 D1): they hold the glossary to upstream's prose, not to what a
+// teacher writes. In a range or a fork they are skipped, with the reason in their
+// names. Every other test here runs everywhere. `glossary-range.test.ts` checks both.
 //
 // THE CORPUS
 //
@@ -313,8 +322,12 @@ describe('definitions carry no implementation fact', () => {
   })
 })
 
-describe('Chinese terms are backed by the corpus or declared as coined', () => {
-  const corpus = collectCorpus()
+const CORPUS_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(ROOT), isGitWorkTree(ROOT), hasRootRangeJson(ROOT))
+
+describe.skipIf(CORPUS_SKIP !== undefined)(upstreamOnlyTitle('Chinese terms are backed by the corpus or declared as coined', CORPUS_SKIP), () => {
+  // Vitest runs a skipped describe's body too. Reading only on upstream keeps an unreadable page of a
+  // range or a fork from failing the whole file; on upstream it still throws.
+  const corpus = CORPUS_SKIP === undefined ? collectCorpus() : ''
 
   it.each(entries.map(e => [e.term, e]))('%s is in use or declares itself new', (_term, entry) => {
     const e = entry as Entry
