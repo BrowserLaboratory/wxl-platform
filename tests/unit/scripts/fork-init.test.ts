@@ -42,7 +42,8 @@ import { parse as parseYaml } from 'yaml'
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll, onTestFinished } from 'vitest'
 import { isolatedEnv } from '../../__helpers__/preCommitRepo'
 import { NO_FIFOS, NO_LINKS, NO_MODES } from '../../__helpers__/states'
-import { realUpstreamDecision } from '../../__helpers__/upstreamDecision'
+import * as rangeGit from '../../__helpers__/rangeGit'
+import { hasRootRangeJson, isGitWorkTree, readManifest, realUpstreamDecision, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 import {
   parseForkInitArgs,
   runForkInit,
@@ -6747,11 +6748,12 @@ it.skipIf(NO_LINKS)('0012 L17: links are not followed, but listed, sorted, in bo
   linkAt(root, 'docs/a.md', target.file)
   linkAt(root, 'docs/\u001bB.md', 'real.md')
   linkAt(root, 'README.md', target.file)
+  linkAt(root, 'docs.md', 'nowhere') // before `docs/…`, where a walk meets the folder first
   // Left out by their own names, or in a folder that is.
   for (const rel of ['a/node_modules', 'pnpm-lock.yaml', '.claude', '.vitepress/dist', 'scripts/fork-init.ts', '.agents/link']) {
     linkAt(root, rel, target.file)
   }
-  const expected = ['README.md', 'docs/\u001bB.md', 'docs/a.md', 'docs/folder', 'z/dangling']
+  const expected = ['README.md', 'docs.md', 'docs/\u001bB.md', 'docs/a.md', 'docs/folder', 'z/dangling']
   expect(fork(root, [...REBRAND, '--dry-run']).skippedLinks).toEqual(expected)
   const result = fork(root, REBRAND)
   expect([result.exitCode, result.skippedLinks]).toEqual([0, expected])
@@ -6812,3 +6814,17 @@ for (const [name, argv, workflow, message] of [
     expect(treeBytes(root)).toEqual(treeBytes(clean))
   })
 }
+
+// ─── no case of area L may be skipped on CI's Linux (spec 0012, Testing Decisions) ──
+
+const NOT_UPSTREAM = upstreamOnlySkipReason(
+  process.env.GITHUB_REPOSITORY, readManifest(CLI_REPO_ROOT), isGitWorkTree(CLI_REPO_ROOT), hasRootRangeJson(CLI_REPO_ROOT),
+)
+describe.skipIf(NOT_UPSTREAM !== undefined)(upstreamOnlyTitle('area L on CI', NOT_UPSTREAM), () => {
+  it.skipIf(process.platform !== 'linux' || !process.env.CI)("0012: Linux can make every state, for these cases and the hook's", () => {
+    expect({ NO_LINKS, NO_FIFOS, NO_MODES, hookLinks: rangeGit.NO_LINKS, hookModes: rangeGit.NO_MODES }).toEqual({
+      NO_LINKS: false, NO_FIFOS: false, NO_MODES: false, hookLinks: false, hookModes: false,
+    })
+    expect(spawnSync('mkfifo', [join(tempRoot('fork-init-ci-'), 'fifo')]).status).toBe(0)
+  })
+})

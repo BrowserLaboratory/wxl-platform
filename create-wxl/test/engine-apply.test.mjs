@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { readFile, readdir, rm } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
@@ -262,6 +262,55 @@ describe('step 11: CW-E12', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+// Spec 0012, L20 and L30: the engine looks at the paths it uses first. In a fresh range all are fine; where one
+// is not, its message, which has several lines, is one quoted line here.
+describe('step 11: a path the engine cannot use (0012 L20, L30)', () => {
+  const ARGV = ['d', '--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages', '--site-name', 'S8 GH']
+
+  /** One run, in which `spoil` changes the unpacked README.md just before the engine starts. */
+  async function setUp(spoil = () => {}) {
+    const tmpRoot = await makeTmpRoot()
+    try {
+      const ioHelper = makeIo({ interactive: false })
+      const deps = makeDeps({ cwd: tmpRoot, fetchArchive: makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT }) })
+      deps.engine.runForkInit.mockImplementation((args, opts) => {
+        spoil(join(tmpRoot, 'd/README.md'))
+        return engineModule.runForkInit(args, opts)
+      })
+      const exitCode = await run(ARGV, ioHelper.io, deps)
+      return { exitCode, stdout: ioHelper.stdoutText, stderr: ioHelper.stderrText }
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true })
+    }
+  }
+
+  const message = (state) =>
+    'A0: fork:init reads and writes these paths itself, and they are not files or folders it can use:\n' +
+    `  README.md ${state}\n` +
+    'Nothing was changed. Put the file or folder itself there, or fix its permissions, then run the command again.'
+
+  it('a fresh range: no A0', async () => {
+    const { exitCode, stdout, stderr } = await setUp()
+    expect(exitCode).toBe(0)
+    expect(stdout + stderr).not.toContain('A0')
+  })
+
+  const replace = (put) => (path) => {
+    rmSync(path)
+    put(path)
+  }
+  it.for([
+    ['is not a regular file', replace((path) => mkdirSync(path)), false],
+    ['is a symbolic link', replace((path) => symlinkSync('nowhere', path)), process.platform === 'win32'],
+    ['could not be read (EACCES)', (path) => chmodSync(path, 0o000), process.platform === 'win32' || process.getuid?.() === 0],
+  ])('README.md %s: CW-E12 with the whole message on one line', async ([state, spoil, impossible], ctx) => {
+    if (impossible) ctx.skip()
+    const { exitCode, stderr } = await setUp(spoil)
+    expect(exitCode).toBe(1)
+    expect(stderr.split('\n')[0]).toContain(`CW-E12: the engine failed: ${jsonValue(message(state))}.`)
   })
 })
 
