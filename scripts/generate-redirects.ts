@@ -11,6 +11,8 @@
  *                                     # print the hook's W4a/W4b lines for the folders listed in <file>
  *   node --experimental-strip-types scripts/generate-redirects.ts --challenge-trees
  *                                     # print the hook's trigger paths, one per line (internal)
+ *   printf '%s\0' <path>... | node --experimental-strip-types scripts/generate-redirects.ts --plain-form
+ *                                     # print the paths on stdin in plain form, one per line (internal)
  *
  * The file used to be hand-edited. Nothing then kept it in step with the
  * challenge tree, and its contents are a public commitment — the paths in it
@@ -45,7 +47,9 @@
  * generation succeeded.
  *
  * `--describe-untracked <file>` words the hook's W4a and W4b for the untracked folders the hook
- * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches.
+ * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches. `--plain-form`
+ * escapes paths for the hook's messages (0012 R10): each ends with a NUL, a last one without it counts too.
+ * It reads neither `range.json` nor the index, which may be gone when the hook puts things back.
  */
 
 import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'
@@ -65,7 +69,7 @@ import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/
 import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
 import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
-import { jsonStringifyEscaped } from '../.vitepress/layout-error.ts'
+import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
 
 /**
  * A short-link form: the rule source prefix and the locale whose page it opens. `null` is the
@@ -677,6 +681,7 @@ if (isDirectRun) {
       root: { type: 'string' },
       'describe-untracked': { type: 'string' },
       'challenge-trees': { type: 'boolean' },
+      'plain-form': { type: 'boolean' },
     },
   })
   const root = values.root !== undefined ? resolve(values.root) : resolve(dirname(__filename_), '..')
@@ -689,6 +694,10 @@ if (isDirectRun) {
       // The hook's list of untracked folders, NUL separated; P is the index's (D114).
       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
+    } else if (values['plain-form']) {
+      const paths = readFileSync(0, 'utf8').split('\0')
+      if (paths.at(-1) === '') paths.pop()
+      for (const p of paths) console.log(plainForm(p))
     } else if (values.staged) {
       const primary = readIndexPrimaryLocale(root)
       const paths = indexPaths(root)

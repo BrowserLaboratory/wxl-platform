@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 9cc77753d8f78a46d4033fbc081631e4a4473f36
+synced_from_sha: 163c2cc88ecbe7e1b74f077d632133c8b9a538c1
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
 
-狀態：第 10 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 10 版把第十四次決議（`committee/session14/decision-14.md`）套用到 T-0096 的 test plan 與量測，同樣只做過自審（`review/disposition-revision-10.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
+狀態：第 11 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 10 版把第十四次決議（`committee/session14/decision-14.md`）套用到 T-0096 的 test plan 與量測，同樣只做過自審（`review/disposition-revision-10.md`）。第 11 版把委員會第十五到第十七次與第十九次決議（`committee/session15/decision-15.md`、`committee/session16/decision-16.md`、`committee/session17/decision-17.md`、`committee/session19/decision-19.md`）套用到 T-0095 的實測結果（`review/disposition-revision-11.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D28、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
 
 ## 問題陳述
 
@@ -51,7 +51,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 
 **問 git（D5–D7）。** 兩個建立指令在第一次寫入之前，用 `git check-ignore` 詢問即將寫入的檔案。被忽略，或 git 出錯，就拒絕；電腦上沒有 git、Mac 沒有 `git` 需要的開發工具，或 git 說這個資料夾不在任何 repository 裡，就印一行說明沒有檢查，照常進行。唯一的例外：git 完全找不到 repository，而靶場根目錄自己有 `.git` 時會拒絕，因為有它的人顯然打算 commit；上層有正常的 repository 時，git 依那一個的規則回答。git 絕不從靶場裡取得，每次呼叫最多等十秒。訊息會指名規則寫在哪個檔案；只有規則屬於上層的 repository 時才建議 `git init`，因為只有這一種有用（實測過）。被後面的規則收回的路徑不算忽略，雖然 git 也會回報那條規則。`create:translation` 只問它要寫的那一頁，放在最後一關。檢查指令對既有題目的每一個來源檔問同樣的問題，包括 keygen 會打包的檔案與 `.fsignore`；被忽略就算失敗，並說明可以怎麼做。keygen 會打包的檔案裡有連結時，也會指名並算失敗，而且不跟著連結走，因為有效的連結打包進去的是它指到的內容，commit 的卻只有連結。保留名稱的題目，只要宣告是讀得到的一般檔案，編號仍然算數，改名之前不會被新題目拿走。產生器與建置不問 git。 檢查在打開題目的任何檔案之前先找連結，宣告檔、題目資料夾或說明頁資料夾本身是連結時，不讀後面的東西。hook 以 index 為準判斷題目還在不在，所以把題目移出版控、資料夾留著時可以 commit；既有的來源檔改成連結，或題目資料夾本身是連結時，hook 也會驗證，以前不會。
 
-**先看再動（D8–D11）。** `fork:init` 在檢查其他東西之前，先看它會用到的每個路徑、上面的每一層資料夾，以及暫存檔位置，狀態是 ADR-0011 的六種；預覽時也一樣。檔案可以不存在或讀得到，上層資料夾可以不存在或是資料夾；其他的一次列在一則拒絕訊息 A0 裡。讀得到的殘留暫存檔照舊清掉，只在真的要寫入那個檔案時才清，動作清單也會列出來。B 模式走訪整棵樹時遇到的連結照舊略過，現在會列出來。拒絕表示什麼都沒寫；寫到一半才失敗時，承諾仍是 0004 的：已經寫好的留著、指出失敗的是哪一個、同一個指令可以再跑一次。hook 對 `_redirects` 與上面的資料夾用同樣的規則，在用到這個檔案的三個時點各看一次，因為 hook 自己的 stash 可能把連結帶回來。第一次還會看已經 stage 的內容，免得 stash 用 stage 的連結取代資料夾，把裡面的東西刪掉（實測過）。在產生的檔案 stage 之前，hook 接得住的每一個失敗出口，都會把 commit 之前的那一版放回；不能安全放回時，保留備份並指出位置。commit 成功時，留下的是產生的檔案。
+**先看再動（D8–D11）。** `fork:init` 在檢查其他東西之前，先看它會用到的每個路徑、上面的每一層資料夾，以及暫存檔位置，狀態是 ADR-0011 的六種；預覽時也一樣。檔案可以不存在或讀得到，上層資料夾可以不存在或是資料夾；其他的一次列在一則拒絕訊息 A0 裡。讀得到的殘留暫存檔照舊清掉，只在真的要寫入那個檔案時才清，動作清單也會列出來。B 模式走訪整棵樹時遇到的連結照舊略過，現在會列出來。拒絕表示什麼都沒寫；寫到一半才失敗時，承諾仍是 0004 的：已經寫好的留著、指出失敗的是哪一個、同一個指令可以再跑一次。hook 對 `_redirects` 與上面的資料夾用同樣的規則，在用到這個檔案的三個時點各看一次，因為 hook 自己的 stash 可能把連結帶回來。第一次還會看已經 stage 的內容，不管工作目錄裡是什麼，免得 stash 用 stage 的連結取代資料夾，把裡面的東西刪掉（實測過）。在產生的檔案 stage 之前，hook 接得住的每一個失敗出口，commit 之前的那一版，以及執行期間別的程式寫進去的那一版，都不會無聲消失：hook 還沒寫入時，現有的內容留著；寫入之後，放回 commit 之前的那一版；不在工作目錄裡的那一版會保留備份並指出位置。訊息印不出去，或收到訊號，都不會中斷這件事；hook 不知道的事，例如檔案有沒有被改過，訊息會照實說不知道。今天的 hook 有一個缺口要等 T-0100 才補：push 之後 hook 可能認不出自己的 stash entry，而且什麼都不說（D28）。commit 成功時，留下的是產生的檔案。
 
 **一份清單，兩種時態（D12、D13）。** 引擎交回動作清單，預覽與執行用同一份資料印出；兩者的警告只差在時態。hook 談 `_redirects` 的那一句，不再說「你的版本」或「不要手改」。
 
@@ -76,7 +76,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - **AC-7** 每個固定路徑的每種狀態，`fork:init` 的行為如 L1–L16、L20、L30；拒絕時，靶場裡與連結後面的檔案一個位元組都不變。
 - **AC-8** B 模式不跟著任何連結走，列出遇到的連結，靶場外的目標不變（L17、L18）。
 - **AC-9** 寫到一半失敗時，維持 0004 的承諾（L19）。
-- **AC-10** hook 在三個使用時點都拒絕每一種壞狀態；目標、index、工作目錄與 stash 如 L21–L29、L31 所述；在產生的檔案 stage 之前，hook 接得住的每一個出口，還沒 stage 的 `_redirects` 不是已經放回，就是保留備份並指出位置（L31、L32）。
+- **AC-10** hook 在三個使用時點都拒絕每一種壞狀態；目標、index、工作目錄與 stash 如 L21–L29、L31 所述；在產生的檔案 stage 之前，hook 接得住的每一個出口，還沒 stage 的 `_redirects` 不是已經放回，就是保留備份並指出位置；執行期間寫進去的那一版也一樣（L31–L34）。
 - **AC-11** 預覽與執行印出相同的動作，各用自己的時態，字串照表（P1–P8、P11、P12）。
 - **AC-12** hook 的句子是 W3，印出的時機和現在相同（P9、P10）。
 - **AC-13** wxl-fork-init 在兩棵樹是同一份檔案，包含兩張表的每一列，沒有要在 B 模式寫入的指示（C1–C4）；C5–C15 的 agent 執行沒有任何違反，次數照「第 8 階段」。
@@ -91,6 +91,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - **AC-22** wxl-verify 與 wxl-create 的內容如 V16、V19；V17、V18、V21、V22、V25 的 agent 執行沒有任何違反，次數照「第 8 階段」。
 - **AC-23** 文件寫著 X-1 到 X-4 所說的內容。
 - **AC-24** `app` 或 `flag` 不是 `src/` 底下的一般檔案時，在讀取與打包之前拒絕；驗證不會讀題目上層的連結資料夾後面的東西，也不會停下來等 FIFO（N49–N51）。
+- **AC-25** hook 在 push 之後找不到自己的 stash entry、而老師未 stage 的變更不全在工作目錄時，會停下並說明（L35）。
 
 ## 信任邊界與威脅模型
 
@@ -117,7 +118,8 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 ## 不在範圍內
 
 - 檢查 flag 有沒有寫進說明頁或宣告（OQ-034 維持 open）。
-- SIGKILL 或斷電之後把 `_redirects` 放回：這時暫存資料夾裡可能留著一份備份，而且沒有任何訊息說明。
+- SIGKILL 或斷電之後把 `_redirects` 放回：這時暫存資料夾裡可能留著一份備份，而且沒有任何訊息說明。別的程式在 hook 另存之後、`git add` 結束之前又存的那一版。commit 成功時提醒有這樣的一版。清掉 hook 留下的備份。清掉 commit 失敗後留下的空 `platform/public/`。
+- 在 Windows 上執行 hook 的檢查。
 - 後面的寫入失敗時，復原前面已經寫好的檔案；檢查與使用之間才換上的連結；hard link。
 - 自動替題目改名；因為名稱等於別題的編號而拒絕（0010 的 D150 會擋，只在產生器）；讓單獨執行的 `pnpm docs:build` 也拒絕 `dist`（委員會三比二決定不做，README 會寫明）。
 - 分辨程式碼與文字：guard 那一行的字串裡有 `; app.run(` 時一樣會拒絕。

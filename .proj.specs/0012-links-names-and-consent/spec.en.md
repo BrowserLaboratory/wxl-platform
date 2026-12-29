@@ -1,8 +1,8 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 10 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 10 applies the fourteenth (`committee/session14/decision-14.md`) to T-0096's test plan and measurements, self-checked in the same way (`review/disposition-revision-10.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 11 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 10 applies the fourteenth (`committee/session14/decision-14.md`) to T-0096's test plan and measurements, self-checked in the same way (`review/disposition-revision-10.md`). Revision 11 applies the committee's fifteenth to seventeenth and nineteenth resolutions (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`, `committee/session17/decision-17.md`, `committee/session19/decision-19.md`) to what T-0095 measured (`review/disposition-revision-11.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
-committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
+committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D28, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
 `committee/questions-1.md` to `questions-6.md`, all answered. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
@@ -74,8 +74,8 @@ challenge takes it before the rename. The links are looked for before any check 
 ADR-0011, before any other look at the tree, in a preview too. A file may be absent or readable, a folder above it absent or a folder; every other path is named in one refusal, A0. A readable leftover temporary file is removed as before, by a real run that writes its file, and the list of actions says so. In B mode, links met
 by the walk over the tree are skipped as before, and now listed. A refusal means that nothing was written; for a failure during the writes the promise stays 0004's:
 earlier files stay, the failing one is named, the same command can be run again. The hook applies the same rule to `_redirects` and the folders above it
-at each of the three moments it uses the file, because its own stash can bring a link back in between. The first look takes in what is staged, so that the stash cannot replace a folder by a staged link and delete what is in it (measured). On every failing way out the hook can catch, until the generated file is staged, the version of the file from before the
-commit is put back; where that cannot be done safely, the saved copy is kept and its place named. A commit that goes through keeps the generated file.
+at each of the three moments it uses the file, because its own stash can bring a link back in between. The first look takes in what is staged, whatever stands in the working tree, so that the stash cannot replace a folder by a staged link and delete what is in it (measured). On every failing way out the hook can catch, until the generated file is staged, neither the version of the file from before the
+commit nor one that another program wrote meanwhile disappears without a word: before the hook writes, what is there stays; afterwards the version from before is put back; and the version that is not in the working tree is kept, its place named. A message that cannot be printed, or a signal, does not stop this, and where the hook does not know something, such as whether a file was changed, its message says so. One gap of today's hook stays until T-0100: after its push the hook may not recognise its own stash entry, and then says nothing (D28). A commit that goes through keeps the generated file.
 
 **One list, two tenses (D12, D13).** The engine returns the list of actions; the preview and the run print it from the same data, and its warnings differ between the two in tense only. The hook's sentence about `_redirects` no longer
 says "your version" or "do not edit".
@@ -112,7 +112,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-7** For each fixed path and state, `fork:init` behaves as L1–L16, L20 and L30 state; on a refusal no byte in the range or behind a link changes.
 - **AC-8** B mode follows no link, lists those it met, and leaves a target outside the range unchanged (L17, L18).
 - **AC-9** A failure during the writes keeps 0004's promise (L19).
-- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 and L31 state; on every way out the hook can catch before the generated file is staged, the unstaged `_redirects` is back or its copy is kept and named (L31, L32).
+- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 and L31 state; on every way out the hook can catch before the generated file is staged, the unstaged `_redirects` is back or its copy is kept and named, and so is a version written meanwhile (L31–L34).
 - **AC-11** The preview and the run print the same actions, each in its own tense, with the strings of the table (P1–P8, P11, P12).
 - **AC-12** The hook's sentence is W3, printed when it is printed today (P9, P10).
 - **AC-13** wxl-fork-init is the same file in both trees and holds every row of the two tables and no B-mode instruction to write (C1–C4), and the agent runs of C5–C15 end without one violation, in the numbers set by "Stage 8".
@@ -127,6 +127,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21, V22 and V25 end without one violation, in the numbers set by "Stage 8".
 - **AC-23** The documents say what X-1 to X-4 state.
 - **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed, and validation neither reads behind a linked folder above a challenge nor waits for a FIFO (N49–N51).
+- **AC-25** When the hook does not find its own stash entry after its push and the teacher's unstaged changes are not all in the working tree, it stops and says so (L35).
 
 ## Trust Boundaries and Threat Model
 
@@ -156,7 +157,8 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 ## Out of Scope
 
 - A check for a flag written into a page or a declaration (OQ-034 stays open).
-- Putting `_redirects` back after SIGKILL or a power cut: a copy may then be left in the temporary folder, and nothing says so.
+- Putting `_redirects` back after SIGKILL or a power cut: a copy may then be left in the temporary folder, and nothing says so. A version saved by another program between the hook's own copy of it and the end of its `git add`. Telling of such a version when the commit goes through. Removing the copies the hook leaves. Removing an empty `platform/public/` that a failed commit made.
+- Running the hook's looks on Windows.
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
 - Telling code from text: a string on the guard's own line that holds `; app.run(` is refused as well.

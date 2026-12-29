@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { briefFaults, generateRedirects, indexSlugs, indexTrees, writeRedirects, type BriefFault, type IndexTrees } from '../../../scripts/generate-redirects'
 import { SiteLayoutError } from '../../../.vitepress/layout-error'
+import { isolatedEnv } from '../../__helpers__/preCommitRepo'
 import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 import { challengePagePath } from '../../../.vitepress/challenge/shortLink'
 import { LOCALES, type Locale } from '../../../.vitepress/locales'
@@ -1007,5 +1008,34 @@ describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) =
     expect(empty.status).toBe(0)
     expect(empty.stdout).toBe('')
     expect(empty.lines).toEqual([])
+  })
+})
+
+// 0012 R10: how the hook prints the places of what it keeps.
+describe('--plain-form (0012 R10)', () => {
+  /** Where there is neither `range.json` nor a repository, and git could not read an index. */
+  function plainForm(input: string): { status: number | null; stdout: string } {
+    const cwd = mkdtempSync(join(tmpdir(), 'plain-form-'))
+    try {
+      return spawnSync(process.execPath, ['--experimental-strip-types', join(REPO_ROOT, 'scripts/generate-redirects.ts'), '--plain-form'], {
+        cwd,
+        input,
+        encoding: 'utf8',
+        env: { ...isolatedEnv(cwd), GIT_INDEX_FILE: '/nonexistent/index' },
+      })
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  }
+
+  it.each([
+    ['one path', '/tmp/a b/saved\0', '/tmp/a b/saved\n'],
+    ['several, one per line, `"` and `\\` as they are', 'a"b\0c\\d\0暫存\0', 'a"b\nc\\d\n暫存\n'],
+    ['control characters and a line feed', 'a\u001b[2Jb\nc\0', 'a\\u001b[2Jb\\nc\n'],
+    ['the last one without its NUL', 'a\0b', 'a\nb\n'],
+    ['an empty path among them', 'a\0\0b\0', 'a\n\nb\n'],
+    ['nothing', '', ''],
+  ])('%s', (_what, input, stdout) => {
+    expect(plainForm(input)).toMatchObject({ status: 0, stdout })
   })
 })

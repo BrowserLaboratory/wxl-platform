@@ -31,8 +31,8 @@
  * `.gitattributes`, the `en` `range.json`, `test-chall` (#1, an `en` brief) and
  * `platform/public/other.txt`, and no `_redirects`.
  *
- * Child processes get the test's environment with every inherited `GIT_*`
- * variable removed, `HOME` set to a temporary directory and `GIT_CONFIG_GLOBAL`
+ * Child processes get the test's environment without the machine's own settings
+ * (every inherited `GIT_*` variable, the language, what bash and Node read), `HOME` set to a temporary directory and `GIT_CONFIG_GLOBAL`
  * set to a temporary file holding the identity, so an outer hook cannot point
  * them at the real repository.
  */
@@ -111,12 +111,17 @@ export interface Run {
   stderr: string
 }
 
-/** The test's environment without any inherited `GIT_*` variable, and an isolated home. */
+/** What of the machine's environment changes how git, bash or Node behave, or the words they print. */
+const FROM_THE_MACHINE = /^(?:GIT_.*|BASH_ENV|ENV|POSIXLY_CORRECT|CDPATH|NODE_OPTIONS|LANG|LANGUAGE|LC_.*)$/
+
+/** The test's environment without the machine's own settings, and an isolated home. */
 export function isolatedEnv(home: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {}
   for (const [key, value] of Object.entries(process.env)) {
-    if (!key.startsWith('GIT_')) env[key] = value
+    if (!FROM_THE_MACHINE.test(key)) env[key] = value
   }
+  // git's and bash's own words, whatever language the machine speaks.
+  env.LC_MESSAGES = 'C'
   env.HOME = home
   // git reads `$XDG_CONFIG_HOME/git/ignore`, and the hook asks git what it ignores.
   env.XDG_CONFIG_HOME = join(home, 'xdg')
@@ -198,6 +203,16 @@ export function writeBrief(repo: Repo, locale: Locale, slug: string, title = `${
   write(repo, `platform/${locale}/challenge/${slug}/index.md`, ['---', `title: "${title}"`, 'layout: challenge', '---', '', `${title} content`, ''].join('\n'))
 }
 
+/** `isolatedEnv`, with a temporary folder of the repository's own, where the hook makes its folder. */
+function repoEnv(base: string): NodeJS.ProcessEnv {
+  return { ...isolatedEnv(join(base, 'home')), TMPDIR: join(base, 'tmp') }
+}
+
+/** What is left in the repository's temporary folder: the hook's own folder, when it keeps one. */
+export function leftInTemp(repo: Repo): string[] {
+  return readdirSync(join(repo.base, 'tmp')).map((name) => join(repo.base, 'tmp', name))
+}
+
 /** A new repository at `<mkdtemp>/暫存 repo` holding the copied scripts, the `node_modules` link and the attributes. */
 function initRepo(): Repo {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'wxl-pre-commit-')))
@@ -206,7 +221,8 @@ function initRepo(): Repo {
   writeFileSync(join(home, 'gitconfig'), '[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n')
   const dir = join(base, '暫存 repo')
   mkdirSync(dir)
-  const repo: Repo = { base, dir, env: isolatedEnv(home) }
+  mkdirSync(join(base, 'tmp'))
+  const repo: Repo = { base, dir, env: repoEnv(base) }
 
   git(repo, ['init', '-q'])
   for (const file of COPIED_FILES) write(repo, file, readFileSync(join(PROJECT_ROOT, file)))
@@ -273,11 +289,12 @@ export function buildFixture(variant: FixtureVariant = 'en'): Fixture {
 export function cloneFixture(fixture: Fixture): Fixture {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'wxl-pre-commit-')))
   cpSync(fixture.base, base, { recursive: true, verbatimSymlinks: true })
-  const home = join(base, 'home')
-  return { base, dir: join(base, '暫存 repo'), env: isolatedEnv(home), preexisting: fixture.preexisting, primary: fixture.primary }
+  return { base, dir: join(base, '暫存 repo'), env: repoEnv(base), preexisting: fixture.preexisting, primary: fixture.primary }
 }
 
 export function removeRepo(repo: Repo): void {
+  // A case that failed before it gave a permission back must not hide its failure behind this one's.
+  if (process.platform !== 'win32') spawnSync('chmod', ['-R', 'u+rwX', repo.base])
   rmSync(repo.base, { recursive: true, force: true })
 }
 
@@ -286,25 +303,38 @@ export function removeRepo(repo: Repo): void {
 export interface Snapshot {
   /** `git ls-files --stage` of the repository's own index. */
   index: string[]
-  /** Every working-tree path except `.git`: file bytes (with the executable bit) or a link's target. */
+  /** Every working-tree file and link except `.git`: file bytes (with the executable bit) or a link's target. */
   files: Map<string, string>
+  /** Every working-tree path except `.git`, folders included, by `lstat`: its kind and every permission bit. */
+  modes: Map<string, string>
   /** The untracked lines of `git status --porcelain=v1 --untracked-files=all`. */
   untracked: string[]
   /** `git stash list`, with each entry's commit id. */
   stash: string[]
 }
 
-function walk(root: string, rel: string, out: Map<string, string>): void {
+/** By `lstat`: nothing is followed, and what is neither file nor link is not opened. */
+function walk(root: string, rel: string, out: Map<string, string>, modes: Map<string, string>): void {
   for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
     const path = rel === '' ? entry.name : `${rel}/${entry.name}`
     if (path === '.git') continue
     const full = join(root, path)
+    modes.set(path, lstatSync(full).mode.toString(8))
     if (entry.isSymbolicLink()) out.set(path, `link:${readlinkSync(full)}`)
-    else if (entry.isDirectory()) walk(root, path, out)
+    else if (entry.isDirectory()) walk(root, path, out, modes)
+    else if (!entry.isFile()) out.set(path, 'neither file nor folder')
     else {
       const exec = (lstatSync(full).mode & 0o111) !== 0 ? 'x' : '-'
-      out.set(path, `${exec}:${readFileSync(full).toString('base64')}`)
+      out.set(path, `${exec}:${readable(full)?.toString('base64') ?? 'unreadable'}`)
     }
+  }
+}
+
+function readable(path: string): Buffer | null {
+  try {
+    return readFileSync(path)
+  } catch {
+    return null
   }
 }
 
@@ -315,8 +345,10 @@ export function lines(s: string): string[] {
 
 export function snapshot(repo: Repo): Snapshot {
   const files = new Map<string, string>()
-  walk(repo.dir, '', files)
+  const modes = new Map<string, string>()
+  walk(repo.dir, '', files, modes)
   return {
+    modes,
     index: lines(git(repo, ['ls-files', '--stage'])),
     files,
     untracked: lines(git(repo, ['status', '--porcelain=v1', '--untracked-files=all'])).filter((l) => l.startsWith('??')),
@@ -793,4 +825,56 @@ exec ${shQuote(realGit)} "$@"
     blocked: join(marks, 'blocked'),
     matched: () => existsSync(join(marks, 'matched')),
   }
+}
+
+// ─── A tool of the test's own in the middle of a run (spec 0012, S5) ────────
+
+export interface Rule {
+  /** The whole argument list, joined with spaces. With `prefix`, its beginning. */
+  args: string
+  prefix?: boolean
+  /** Shell that runs before the real tool, */
+  before?: string
+  /** and after it, which may set `status`. */
+  after?: string
+  /** Shell that runs in its place. */
+  instead?: string
+}
+
+export interface FakeTool {
+  env: NodeJS.ProcessEnv
+  /** The argument lists the rules matched, in order. A case with a fake tool asserts them. */
+  calls(): string[]
+}
+
+/** git's own argument list for the hook's push, and for its last `git add`. */
+export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
+export const GIT_ADD = `add -- ${REDIRECTS}`
+
+/**
+ * A script called `name` that acts where a rule matches, and is the real tool everywhere else. It stands
+ * first on `PATH`; under a real `git commit`, where git puts its own folder in front of `PATH`, a `git` goes
+ * into a folder that `GIT_EXEC_PATH` names and that holds links to everything else of git's.
+ */
+export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook' | 'commit' = 'hook'): FakeTool {
+  const bin = join(repo.base, `假 ${name}`)
+  const log = join(repo.base, `${name}.calls`)
+  mkdirSync(bin)
+  writeFileSync(log, '')
+  let real = spawnSync('sh', ['-c', `command -v ${name}`], { env: repo.env, encoding: 'utf8' }).stdout.trim()
+  if (name === 'git' && under === 'commit') {
+    const execPath = spawnSync('git', ['--exec-path'], { env: repo.env, encoding: 'utf8' }).stdout.trim()
+    for (const entry of readdirSync(execPath)) if (entry !== 'git') symlinkSync(join(execPath, entry), join(bin, entry))
+    if (existsSync(join(execPath, 'git'))) real = join(execPath, 'git')
+  }
+  const cases = rules.map(({ args, prefix, before = ':', after = ':', instead }) => `
+  ${shQuote(args)}${prefix ? '*' : ''})
+    printf '%s\\n' "$*" >> ${shQuote(log)}
+    ${instead ?? `${before}
+    status=0; ${shQuote(real)} "$@" || status=$?
+    ${after}
+    exit "$status"`} ;;`)
+  writeFileSync(join(bin, name), `#!/bin/bash\ncase "$*" in${cases.join('')}\nesac\nexec ${shQuote(real)} "$@"\n`, { mode: 0o755 })
+  const env = name === 'git' && under === 'commit' ? { GIT_EXEC_PATH: bin } : { PATH: `${bin}:${repo.env.PATH ?? ''}` }
+  return { env, calls: () => lines(readFileSync(log, 'utf8')) }
 }
