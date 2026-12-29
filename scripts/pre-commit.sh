@@ -64,7 +64,9 @@
 #    program writes while the hook runs. Before the hook writes, the latter
 #    stays where it is; otherwise the former is put back, bytes and permissions,
 #    after the stash was put back and also when that failed. Whichever version is
-#    not in the working tree at the end has a copy, whose place is printed. The
+#    not in the working tree at the end has a copy, whose place is printed. Not
+#    covered: what changes between a look and the use after it, and a version
+#    saved after the hook copied the other one and before its git add ends. The
 #    hook's temporary folder then stays. An O5 or an O7 during that git add can
 #    leave the expected content in the index, and one after it leaves it in the
 #    working tree too, also on index.lock, where git discards the staged one. The
@@ -359,7 +361,7 @@ restore_entry() {
     GIT_INDEX_FILE="$WORK/untracked-index" git checkout-index --all --force || return 1
   fi
   local path result=0
-  : > "$WORK/remove"
+  ( : > "$WORK/remove" ) || return 1 # a subshell, for the reason given in look_at
   while IFS= read -r -d '' path; do
     if behind_link "$path"; then
       say "[pre-commit] $path: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/."
@@ -390,7 +392,13 @@ drop_entry() {
   local n=0 id ids
   ids=$(git stash list --format=%H 2>/dev/null) || return 1
   while IFS= read -r id; do
-    if [ "$id" = "$OWN_ENTRY" ]; then git stash drop --quiet "stash@{$n}"; return; fi
+    if [ "$id" = "$OWN_ENTRY" ]; then
+      # A list that left out a broken line would number the rest wrongly, and another program may have
+      # stashed since: ask for this very name again.
+      [ "$(git rev-parse -q --verify "refs/stash@{$n}")" = "$OWN_ENTRY" ] || return 1
+      git stash drop --quiet "stash@{$n}"
+      return
+    fi
     n=$((n + 1))
   done <<< "$ids"
   return 1

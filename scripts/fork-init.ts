@@ -1398,7 +1398,7 @@ export function runForkInit(
    *  mode is a tree error naming the file (T55, caught below), never a half-written file. */
   const perform = (rel: string, action: ForkInitAction['action'], touch: () => void) => {
     // `writeAnchorFile` removes a temporary file left over from an interrupted run; A0 has seen that it is one.
-    if (!args.rebrand && action !== 'delete' && lstatSync(abs(rel + TMP_SUFFIX), { throwIfNoEntry: false }) !== undefined) {
+    if (!args.rebrand && action !== 'delete' && stateOf(abs(rel + TMP_SUFFIX), 'file') === null) {
       actions.push({ path: rel + TMP_SUFFIX, action: 'delete' })
     }
     actions.push({ path: rel, action })

@@ -284,7 +284,7 @@ describe('what "nothing changed" compares', () => {
       stageDoorChange()
       replaceBy(REDIRECTS, (full) => mkdirSync(full))
       const run = spawnSync('bash', [HOOK], { cwd: repo.dir, env, encoding: 'utf8' })
-      expect([run.status, run.stderr.split('\n')]).toEqual([1, [HK1(REDIRECTS, 'is not a regular file'), '']])
+      expect([run.status, lines(run.stderr).filter((l) => l.startsWith('[pre-commit]'))]).toEqual([1, [HK1(REDIRECTS, 'is not a regular file')]])
     } finally {
       for (const key of Object.keys(outside)) {
         if (was[key] === undefined) delete process.env[key]
@@ -4833,25 +4833,47 @@ describe('pre-commit.sh: the stash entry stays (0012 L34, HK8)', () => {
     expect(lines(git(repo, ['stash', 'list', '--format=%H']))).toEqual(listed.map((l) => l.split(' ')[1]).filter((other_) => other_ !== id))
   }, TIMEOUT)
 
+  /** The commit's own outcome, which HK8 changes nothing of. */
+  function expectSound(index: string[]): void {
+    expect(withoutRedirects(snapshot(repo).index)).toEqual(withoutRedirects(index))
+    expect([read(repo, REDIRECTS), read(repo, other)]).toEqual([stagedRedirects(repo), 'other, unstaged\n'])
+  }
+
   it('git’s list cannot be read: said, and nothing dropped', () => {
     stageDoorChange()
     dirty()
-    const before = stashList(repo).length
+    const before = snapshot(repo)
     const run = hookWith([fakeTool(repo, 'git', [{ args: 'stash list --format=%H', instead: 'exit 128' }])])
     expect([run.status, hookLines(run)]).toEqual([0, [HK8(topId())]])
-    expect(stashList(repo)).toHaveLength(before + 1)
+    expect(stashList(repo)).toHaveLength(before.stash.length + 1)
+    expectSound(before.index)
   }, TIMEOUT)
 
   it('git’s list does not hold it, its reflog being gone: said, and nothing dropped', () => {
     stageDoorChange()
     dirty()
+    const before = snapshot(repo)
     const [reflog, aside] = ['.git/logs/refs/stash', '.git/stash-reflog'].map((path) => join(repo.dir, path))
     const run = hookWith([fakeTool(repo, 'git', [{ args: 'stash list --format=%H', before: `mv '${reflog}' '${aside}'` }])])
     // The list is empty now; the ref still names the entry.
     const id = git(repo, ['rev-parse', 'refs/stash']).trim()
     expect([run.status, hookLines(run)]).toEqual([0, [HK8(id)]])
     expect(gitRun(repo, ['stash', 'list']).stdout).toBe('')
+    expectSound(before.index)
     renameSync(aside, reflog) // for the check after each case
+  }, TIMEOUT)
+
+  it('someone stashes between the list and the removal: theirs is not removed', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const theirs = 'git stash store -m theirs "$(git rev-parse \'stash@{1}\')"'
+    const run = hookWith([fakeTool(repo, 'git', [{ args: 'stash list --format=%H', after: theirs }])])
+    const [newest, own] = stashList(repo)
+    expect(newest).toContain('theirs')
+    expect([run.status, hookLines(run)]).toEqual([0, [HK8(own.split(' ')[0])]])
+    expect(stashList(repo)).toHaveLength(before.stash.length + 2)
+    expectSound(before.index)
   }, TIMEOUT)
 
   it('git commit -a, whose index.lock the push changed: HK8, and the commit fails', () => {

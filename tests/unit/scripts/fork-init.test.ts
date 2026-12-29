@@ -6537,7 +6537,7 @@ it.skipIf(NO_FIFOS)('0012 L14: nor anything read, nor the short links asked for'
   const res = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/fork-init.ts', ...LOCALE_BASE, '--primary-locale', 'en'], {
     cwd: cli, encoding: 'utf8', env: isolatedEnv(cli), timeout: 10_000,
   })
-  expect([res.signal, res.status]).toEqual([null, 1])
+  expect([res.signal, res.status, filterExperimentalWarnings(res.stderr)]).toEqual([null, 1, `✗ ${a0({ [REDIRECTS_REL]: LINK })}`])
   const asked = vi.fn(generatedFor)
   const result = fork(root, ['--primary-locale', 'en'], asked)
   expect([result.exitCode, result.message]).toEqual([1, a0({ [REDIRECTS_REL]: LINK })])
