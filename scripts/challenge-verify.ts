@@ -5,7 +5,7 @@
  *
  * Layers:
  *   L1  the name, the declaration (challenge.yaml), the briefs, and git's ignore rules (delegates to validateChallenge())
- *   L2  content analysis + keygen + wasm-tools validate
+ *   L2  content analysis (a problem fails it, a hint is only printed) + keygen + wasm-tools validate
  *   L3  Playwright e2e via tests/challenges/<slug>.spec.ts
  *   L4  blind solve via scripts/challenge-verify-blind.ts (opt-in, --blind)
  *
@@ -13,7 +13,7 @@
  *   pnpm challenge:verify <slug> [--blind] [--agents <list>] [--layers L1,L2,L3,L4] [--json]
  *
  * Exit codes:
- *   0  every requested layer passed
+ *   0  every requested layer passed, whether or not hints were printed
  *   1  at least one layer failed
  *   2  L4 inconclusive (run succeeded but no verdict — no other failure)
  */
@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import type { AskGit } from './ask-git.ts'
 import { isDeclarationLinked, validateChallenge as l1Validate } from './challenge-validate.ts'
@@ -61,6 +61,8 @@ export interface LayerOutcome {
   layer: LayerName
   status: LayerStatus
   reason: string | null
+  /** L2 only, when the content analysis has something to point out; it changes no status. Unescaped. */
+  hints?: string[]
   /** Populated only on multi-runtime L4 outcomes. */
   perAgent?: PerAgentOutcome[]
   aggregate?: L4Aggregate
@@ -87,6 +89,7 @@ export interface VerifyJsonResultEntry {
   layer: LayerName
   status: LayerStatus
   reason: string | null
+  hints?: string[]
   perAgent?: PerAgentOutcome[]
   aggregate?: L4Aggregate
 }
@@ -283,9 +286,38 @@ function readPrimary(projectRoot: string): { primary: Locale } | { fault: string
   }
 }
 
+/** What begins L2's reason when the content analysis found a problem; no other reason of L2 begins so (0012, TQ16). */
+const ANALYZE = 'analyze: '
+
 export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): LayerRunners {
   const projectRoot = deps.projectRoot ?? PROJECT_ROOT
   const spawn = deps.spawn ?? ((cmd, args, opts) => spawnSync(cmd, args, { encoding: 'utf8', ...opts }))
+
+  /** The rest of L2, after the analysis: keygen, then `wasm-tools validate` on what it wrote. */
+  const buildRuntime = (slug: string): LayerOutcome => {
+    const keygen = spawn('pnpm', ['challenge:keygen', slug], { cwd: projectRoot, encoding: 'utf8' })
+    if (keygen.error) {
+      return { layer: 'L2', status: 'fail', reason: `keygen spawn error: ${keygen.error.message}` }
+    }
+    if ((keygen.status ?? 1) !== 0) {
+      return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${String(keygen.stderr).trim()}` }
+    }
+
+    // wasm-tools validate — keygen writes to platform/public/challenge/<slug>/runtime.wasm
+    const wasmPath = resolve(projectRoot, 'platform', 'public', 'challenge', slug, 'runtime.wasm')
+    if (!existsSync(wasmPath)) {
+      return { layer: 'L2', status: 'fail', reason: `runtime.wasm not produced at ${wasmPath}` }
+    }
+    const wasmTools = spawn('wasm-tools', ['validate', wasmPath], { cwd: projectRoot, encoding: 'utf8' })
+    if (wasmTools.error) {
+      return { layer: 'L2', status: 'fail', reason: `wasm-tools spawn error: ${wasmTools.error.message}` }
+    }
+    if ((wasmTools.status ?? 1) !== 0) {
+      return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${String(wasmTools.stderr).trim()}` }
+    }
+
+    return { layer: 'L2', status: 'pass', reason: null }
+  }
 
   return {
     L1: async (slug) => {
@@ -313,38 +345,17 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       if (challenges.length === 0) {
         return { layer: 'L2', status: 'fail', reason: `analyze could not discover slug ${slug}` }
       }
-      // Content checks (flag format, localhost grep, etc.) — fail L2 on any error.
+      // What the analysis cannot do without: a usable declaration, src/, the app and the flag.
       const contentErrors = analyzeValidate(challenges[0])
       if (contentErrors.length > 0) {
         return { layer: 'L2', status: 'fail', reason: `analyze errors: ${contentErrors.join('; ')}` }
       }
-      // analysis result is recorded but warnings alone do not fail L2 — the legacy
-      // pnpm challenge:analyze surfaces them informationally.
-      analyzeChallenge(challenges[0])
-
-      // Keygen
-      const keygen = spawn('pnpm', ['challenge:keygen', slug], { cwd: projectRoot, encoding: 'utf8' })
-      if (keygen.error) {
-        return { layer: 'L2', status: 'fail', reason: `keygen spawn error: ${keygen.error.message}` }
-      }
-      if ((keygen.status ?? 1) !== 0) {
-        return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${String(keygen.stderr).trim()}` }
-      }
-
-      // wasm-tools validate — keygen writes to platform/public/challenge/<slug>/runtime.wasm
-      const wasmPath = resolve(projectRoot, 'platform', 'public', 'challenge', slug, 'runtime.wasm')
-      if (!existsSync(wasmPath)) {
-        return { layer: 'L2', status: 'fail', reason: `runtime.wasm not produced at ${wasmPath}` }
-      }
-      const wasmTools = spawn('wasm-tools', ['validate', wasmPath], { cwd: projectRoot, encoding: 'utf8' })
-      if (wasmTools.error) {
-        return { layer: 'L2', status: 'fail', reason: `wasm-tools spawn error: ${wasmTools.error.message}` }
-      }
-      if ((wasmTools.status ?? 1) !== 0) {
-        return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${String(wasmTools.stderr).trim()}` }
-      }
-
-      return { layer: 'L2', status: 'pass', reason: null }
+      // The hook calls the same function (0012 D22): a problem fails, a hint is carried along.
+      const { problems, hints } = analyzeChallenge(challenges[0])
+      const built = problems.length > 0
+        ? { layer: 'L2' as const, status: 'fail' as const, reason: `${ANALYZE}${problems.join('; ')}` }
+        : buildRuntime(slug)
+      return hints.length > 0 ? { ...built, hints } : built
     },
 
     L3: async (slug) => {
@@ -516,8 +527,11 @@ export function formatHuman(result: VerifyResult): string[] {
     } else if (r.status === 'inconclusive') {
       lines.push(`? ${r.layer} inconclusive: ${r.reason ?? '(no reason)'}`)
     } else {
-      lines.push(`✗ ${r.layer} failed: ${r.reason ?? '(no reason)'}`)
+      // Only the analysis's own reason is escaped here, as the hook does; L4's may begin with the same word.
+      const isAnalysis = r.layer === 'L2' && r.reason?.startsWith(ANALYZE)
+      lines.push(`✗ ${r.layer} failed: ${isAnalysis ? plainForm(r.reason as string) : (r.reason ?? '(no reason)')}`)
     }
+    for (const hint of r.hints ?? []) lines.push(`  hint: ${plainForm(hint)}`)
     // Surface per-agent breakdown when L4 ran multi-runtime.
     if (r.layer === 'L4' && r.perAgent && r.aggregate) {
       lines.push('  === Cross-Agent Report ===')
@@ -545,6 +559,7 @@ export function formatJson(result: VerifyResult): VerifyJsonOutput {
     layers_run: result.layersRun,
     results: result.results.map((r) => {
       const entry: VerifyJsonResultEntry = { layer: r.layer, status: r.status, reason: r.reason }
+      if (r.hints !== undefined && r.hints.length > 0) entry.hints = r.hints
       if (r.perAgent) entry.perAgent = r.perAgent
       if (r.aggregate) entry.aggregate = r.aggregate
       return entry

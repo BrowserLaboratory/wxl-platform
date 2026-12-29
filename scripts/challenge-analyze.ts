@@ -11,7 +11,9 @@
  *   pnpm challenge:analyze              # analyze all challenges
  *   pnpm challenge:analyze door-is-open # analyze one challenge
  *
- * Exit code 0 on success, 1 on validation failure or an unusable range.json.
+ * Exit status 1 for a validation error, an unusable range.json, no challenge found or an uncaught error.
+ * When the analysis ends the status is 0, whatever it found: problems and hints are only printed here.
+ * The gate that refuses a problem is `pnpm challenge:verify`, and the pre-commit hook does too.
  */
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
@@ -20,10 +22,11 @@ import { fileURLToPath } from 'node:url'
 import { parseDocument } from 'yaml'
 import { VALID_TOOLS, validateChallengeDeclaration, type ChallengeDeclaration } from '../.vitepress/challenge/config.ts'
 import { scanSrcDirectory } from './challenge-utils.ts'
-import { parseYamlStrict } from './challenge-validate.ts'
+import { insideSrc, parseYamlStrict } from './challenge-validate.ts'
+import { parseFsIgnore } from './fsignore.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -44,7 +47,10 @@ export interface AnalysisResult {
   totalSizeBytes: number
   estimatedWasmBytes: number
   toolsSummary: string
-  warnings: string[]
+  /** What keeps the challenge from running: the gate and the hook refuse it. */
+  problems: string[]
+  /** What may be on purpose: the gate and the hook print it and refuse nothing. */
+  hints: string[]
 }
 
 export interface ValidationError {
@@ -54,14 +60,15 @@ export interface ValidationError {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const FLAG_PATTERN = /^(FLAG|CTF)\{.+\}$/
+/** A mention of the local host; it may belong to the challenge, as an SSRF block list does. */
+const LOCAL_HOST = /localhost|127\.0\.0\.1|0\.0\.0\.0/i
 
-/** Patterns that suggest hardcoded localhost references in app code */
-const LOCALHOST_PATTERNS = [
-  /127\.0\.0\.1/,
-  /localhost/i,
-  /0\.0\.0\.0/,
-]
+/**
+ * A line that starts a server ("Server start", spec 0012): `app.run(` or `uvicorn.run(` as the line's first
+ * code, or on the line of the `__main__` guard. For one line, never for a whole text: `[^#;]` would cross lines.
+ */
+const SERVER_START =
+  /^[ \t]*(?:if[ \t]+__name__[ \t]*==[ \t]*(["'])__main__\1[ \t]*:(?:[^#;]*;)*[ \t]*)?(app|uvicorn)\.run[ \t]*\(/
 
 // ─── Frontmatter helpers ────────────────────────────────────────────────────
 
@@ -185,6 +192,62 @@ export function validateChallenge(challenge: ChallengeFile): string[] {
   return errors
 }
 
+// ─── What the analysis says (spec 0012, VA1 and VA2) ────────────────────────
+
+/** VA1 for the first line of the app that starts a server, or undefined. */
+function serverStart(app: string, text: string): string | undefined {
+  // Python ends a line at LF, CRLF and CR, and drops a byte-order mark.
+  const lines = text.replace(/^\ufeff/, '').split(/\r\n|\r|\n/)
+  for (const [i, line] of lines.entries()) {
+    const match = SERVER_START.exec(line)
+    if (match === null) continue
+    return (
+      `${app} line ${i + 1} calls ${match[2]}.run(…), which starts a server. A challenge runs inside the browser, ` +
+      'where no server can start: if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.'
+    )
+  }
+  return undefined
+}
+
+/** VA2. `file` is relative to `src/`. */
+function localHostHint(file: string): string {
+  return (
+    `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; ` +
+    'the app itself has no host to call.'
+  )
+}
+
+interface PackedFiles {
+  /** Every file keygen packs, once, by its path relative to `src/`. */
+  files: { name: string; path: string }[]
+  /** The app, when it is a file under `src/`. */
+  appPath: string | undefined
+}
+
+/**
+ * The files keygen packs (0012 D21): what its scan of `src/` leaves, and the app, which it packs whatever
+ * the exclusions say. An app outside `src/` is not looked at (N45). Links are followed, as in keygen's scan.
+ */
+function packedFiles(srcDir: string, app: string): PackedFiles {
+  const files = scanSrcDirectory(srcDir, readFsIgnore(srcDir)).map((f) => ({ name: f.virtualPath.slice(1), path: f.absolutePath }))
+  const name = insideSrc(srcDir, app)
+  const path = name === undefined ? undefined : join(srcDir, name)
+  if (name === undefined || path === undefined || !statSync(path, { throwIfNoEntry: false })?.isFile()) {
+    return { files, appPath: undefined }
+  }
+  if (!files.some((f) => f.name === name)) files.push({ name, path })
+  return { files, appPath: path }
+}
+
+/** The exclusions of `src/.fsignore`. One that is missing or cannot be used excludes nothing here: validation reports it. */
+function readFsIgnore(srcDir: string): ReturnType<typeof parseFsIgnore> | undefined {
+  try {
+    return parseFsIgnore(readFileSync(join(srcDir, '.fsignore'), 'utf-8'))
+  } catch {
+    return undefined
+  }
+}
+
 // ─── Analysis ───────────────────────────────────────────────────────────────
 
 /**
@@ -203,59 +266,31 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
   const tags = Array.isArray(fm.tags) ? (fm.tags as string[]) : []
 
   const baseDir = dirname(challenge.declarationPath)
-  const warnings: string[] = []
 
   // ─── Collect files ─────────────────────────────────────────────────
 
-  let files: FileInfo[] = []
-
+  const appRef = String(fm.app ?? 'app.py')
   const srcDir = resolve(baseDir, 'src')
-  if (existsSync(srcDir)) {
-    const scanned = scanSrcDirectory(srcDir)
-    files = scanned.map((f) => {
-      const st = statSync(f.absolutePath)
-      return {
-        name: f.virtualPath.slice(1), // remove leading /
-        sizeBytes: st.size,
-      }
-    })
-  }
+  const packed = packedFiles(srcDir, appRef)
+  const files: FileInfo[] = packed.files.map(({ name, path }) => ({ name, sizeBytes: statSync(path).size }))
 
   const totalFiles = files.length
   const totalSizeBytes = files.reduce((sum, f) => sum + f.sizeBytes, 0)
   // AES-GCM overhead: 12 bytes IV + 16 bytes auth tag per file, plus ~4x for WASM structure
   const estimatedWasmBytes = Math.ceil(totalSizeBytes * 4)
 
-  // ─── Flag format check ────────────────────────────────────────────
+  // ─── What it says ─────────────────────────────────────────────────
 
-  const flagRef = String(fm.flag ?? 'flag.txt')
-  const flagPath = resolve(baseDir, 'src', flagRef)
-
-  if (existsSync(flagPath)) {
-    const flagContent = readFileSync(flagPath, 'utf-8').trim()
-    if (!FLAG_PATTERN.test(flagContent)) {
-      warnings.push(`Flag does not match FLAG{...} or CTF{...} pattern: "${flagContent}"`)
-    }
+  const problems: string[] = []
+  if (packed.appPath !== undefined && (backend === 'flask' || backend === 'fastapi')) {
+    const problem = serverStart(appRef, readFileSync(packed.appPath, 'utf-8'))
+    if (problem !== undefined) problems.push(problem)
   }
-
-  // ─── Localhost check ──────────────────────────────────────────────
-
-  for (const file of files) {
-    const filePath = resolve(baseDir, 'src', file.name)
-    if (existsSync(filePath)) {
-      try {
-        const content = readFileSync(filePath, 'utf-8')
-        for (const pattern of LOCALHOST_PATTERNS) {
-          if (pattern.test(content)) {
-            warnings.push(`Hardcoded localhost reference in ${file.name}`)
-            break
-          }
-        }
-      } catch {
-        // Binary file or read error — skip
-      }
-    }
-  }
+  const hints = packed.files
+    .filter(({ path }) => LOCAL_HOST.test(readFileSync(path, 'utf-8')))
+    .map(({ name }) => name)
+    .sort((x, y) => (x < y ? -1 : 1))
+    .map(localHostHint)
 
   // ─── Tools summary ────────────────────────────────────────────────
 
@@ -286,7 +321,8 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
     totalSizeBytes,
     estimatedWasmBytes,
     toolsSummary,
-    warnings,
+    problems,
+    hints,
   }
 }
 
@@ -296,6 +332,11 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   const kb = bytes / 1024
   return `${kb.toFixed(2)} KB`
+}
+
+/** One line each, or `(none)`. A file's name is the challenge's, so the text is printed in plain form. */
+function listed(texts: string[]): string[] {
+  return texts.length === 0 ? ['  (none)'] : texts.map((text) => `  - ${plainForm(text)}`)
 }
 
 export function formatAnalysis(result: AnalysisResult): string {
@@ -321,14 +362,7 @@ export function formatAnalysis(result: AnalysisResult): string {
   lines.push(`Tools:    ${result.toolsSummary}`)
   lines.push('')
 
-  lines.push('Warnings:')
-  if (result.warnings.length === 0) {
-    lines.push('  (none)')
-  } else {
-    for (const w of result.warnings) {
-      lines.push(`  - ${w}`)
-    }
-  }
+  lines.push('Problems:', ...listed(result.problems), '', 'Hints:', ...listed(result.hints))
 
   return lines.join('\n')
 }
@@ -346,7 +380,7 @@ export function formatSummaryTable(results: AnalysisResult[]): string {
     'Diff'.padEnd(8),
     'Files'.padEnd(6),
     'Size'.padEnd(10),
-    'Warnings',
+    'Analysis',
   ].join(' ')
   lines.push(header)
   lines.push('\u2500'.repeat(header.length))
@@ -358,7 +392,10 @@ export function formatSummaryTable(results: AnalysisResult[]): string {
       r.difficulty.padEnd(8),
       String(r.totalFiles).padEnd(6),
       formatBytes(r.totalSizeBytes).padEnd(10),
-      r.warnings.length > 0 ? `${r.warnings.length} warning(s)` : 'ok',
+      [
+        ...(r.problems.length > 0 ? [`${r.problems.length} problem(s)`] : []),
+        ...(r.hints.length > 0 ? [`${r.hints.length} hint(s)`] : []),
+      ].join(', ') || 'ok',
     ].join(' ')
     lines.push(row)
   }

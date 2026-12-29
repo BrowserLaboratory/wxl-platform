@@ -58,6 +58,17 @@ describe('L1 layer (task 4.2)', () => {
     writeFileSync(join(srcDir, 'flag.txt'), 'FLAG{test_case}')
   })
 
+  it('V7, V8 (0012): one rule on the flag\'s format, the check flag-shape', async () => {
+    const l1 = async (flag: string) => {
+      writeFileSync(join(challengeDir(), 'src/flag.txt'), flag)
+      return (await makeDefaultRunners({ projectRoot, git: CLEAR }).L1('door-is-open')).reason
+    }
+    const others = await l1('FLAG{test_case}')
+    for (const flag of ['flag{abcdefgh}', 'Ctf{abcdefgh}']) expect(await l1(flag)).toBe(others)
+    for (const flag of ['FLAG{abcd efgh}', 'FLAG{abcd{efgh}}', 'secret-value-1']) expect(await l1(flag)).toContain('flag-shape')
+    expect(others ?? '').not.toContain('flag-shape')
+  })
+
   afterEach(() => {
     try { chmodSync(rangeJson(), 0o600) } catch { /* absent or a folder */ }
     rmSync(projectRoot, { recursive: true, force: true })
