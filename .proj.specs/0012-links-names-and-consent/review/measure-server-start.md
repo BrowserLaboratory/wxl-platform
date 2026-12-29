@@ -14,15 +14,33 @@
 | `php-one` | php 樣板原樣 | 200 | 看得到題目頁 |
 | `v-comment` | flask-after 加 `# app.run(host='0.0.0.0')` | 200 | 看得到題目頁 |
 | `v-bare` | flask-after 加 `app.run()`，沒有 guard | 503 | 空白 |
-| `v-otherguard` | flask-after 加 `if __name__ == 'nope': app.run()` | 200 | 看得到題目頁 |
+| `v-otherguard` | flask-after 加兩行：`if __name__ == 'nope':`，下一行縮排的 `app.run()` | 200 | 看得到題目頁 |
 | `v-localhost` | flask-after 加 `BLOCK = ['127.0.0.1', 'localhost', '0.0.0.0']` | 200 | 看得到題目頁 |
-| `v-uvicorn` | fastapi 樣板加 `if __name__ == '__main__': import uvicorn; uvicorn.run(app, …)` | 503 | 空白 |
+| `v-uvicorn` | fastapi 樣板加三行：`if __name__ == '__main__':`，下兩行縮排的 `import uvicorn` 與 `uvicorn.run(app, …)` | 503 | 空白 |
 
 - **剛建好的 flask 題目現在就是壞的**，而 flask 是 `create:challenge` 的預設後端。werkzeug 開 socket 時得到 `OSError: [Errno 138] Not supported`，整個 app 起不來。樣板的 guard 擋不住（`flask-before` 與 `v-otherguard` 的差別），所以執行時 `__name__` 就是 `__main__`。
-- `uvicorn.run(` 一樣會弄壞 fastapi 題目。console 裡沒有錯誤，只有 503；原因沒有再追。
+- `v-uvicorn` 也是 503。**更正**：第一版寫成「`uvicorn.run(` 會弄壞題目」，證據不夠，原因見下一節。
+- **更正**：第一版的表把 `v-otherguard` 與 `v-uvicorn` 寫得像單行，實際是上表寫的多行。
 - 只含 `localhost`、`127.0.0.1`、`0.0.0.0` 字串，或把那一行註解掉，都不影響。
 - 截圖只看過 `flask-before`：面板停在「Enter a URL and press Go」。其他題的面板內容取自 iframe 的文字。
 - **沒有量**：建置後的網站、其他瀏覽器、`app.run(` 寫在 app 以外的檔案。
+
+## 補量：uvicorn 為什麼壞
+
+委員會第二次會議（Q1）要求的。同一個 clone，同樣的做法；這次把 503 的完整錯誤留下來。
+
+| 題目 | app 的內容 | 首頁的狀態碼 | 錯誤的最後一行 |
+|---|---|---|---|
+| `w-import-only` | fastapi 樣板，結尾加一行 `import uvicorn`，沒有呼叫 `run` | 503 | `ModuleNotFoundError: No module named 'uvicorn'` |
+| `w-import-guard` | fastapi 樣板加 `if __name__ == '__main__':`，下一行只有 `import uvicorn` | 503 | `ModuleNotFoundError: No module named 'uvicorn'` |
+| `w-oneline-flask` | flask-after 加單行 `if __name__ == '__main__': app.run()` | 503 | `SystemExit: 1` |
+| `w-oneline-uvicorn` | fastapi 樣板加單行 `if __name__ == '__main__': import uvicorn; uvicorn.run(app)` | 503 | `ModuleNotFoundError: No module named 'uvicorn'` |
+| `w-uvicorn-pkg` | fastapi 樣板加 `import uvicorn` 與 `uvicorn.run(app)` 兩行，`challenge.yaml` 宣告 `packages: [uvicorn]` | 503 | `RuntimeError: asyncio.run() cannot be called from a running event loop` |
+
+- **只要 `import uvicorn` 就壞了**，和有沒有呼叫 `run` 無關：Pyodide 沒有載入這個套件。
+- 把套件宣告進 `packages` 之後，import 成功，`uvicorn.run(` 仍然會壞，因為瀏覽器裡已經有 event loop 在跑。
+- 所以要修好一個帶 uvicorn 的題目，呼叫與 import 都要拿掉。
+- 單行的 `__main__` guard 一樣會執行，也一樣會壞。
 
 ## 量測腳本
 
@@ -256,6 +274,110 @@ console 只留前 12 行，每行最多 900 字元。
   "log: Loaded micropip",
   "log: Loading Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection",
   "log: Loaded Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection"
+ ]
+}
+```
+
+## 補量的原始輸出
+
+```text
+{
+ "slug": "w-import-only",
+ "ready": true,
+ "ms": 27212,
+ "r": {
+  "status": 503,
+  "body": "{\"error\":\"Traceback (most recent call last):\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 597, in eval_code_async\\n    await CodeRunner(\\n    ...<9 lines>...\\n    .run_async(globals, locals)\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 411, in run_async\\n    coroutine = eval(self.code, globals, locals)\\n  File \\\"<exec>\\\", line 29, in <module>\\nModuleNotFoundError: No module named 'uvicorn'\\n\"}"
+ },
+ "frames": [],
+ "text": "WXL | ← 題目列表 | T easy web wxl.browserlab.online/challenge/w-import-only/ 筆記 ◀ T ​ TODO：在這裡寫說明頁內文。 這一題的攻擊紀錄 送出旗標 下載攻擊紀錄 Browser Network Repeater Code ← → ↻ 🔒 … Enter a URL and press Go",
+ "log": [
+  "log: Loading sqlite3",
+  "log: Loaded sqlite3",
+  "log: Loading micropip",
+  "log: Loaded micropip",
+  "log: Loading Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection",
+  "log: Loaded Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection"
+ ]
+}
+{
+ "slug": "w-import-guard",
+ "ready": true,
+ "ms": 16930,
+ "r": {
+  "status": 503,
+  "body": "{\"error\":\"Traceback (most recent call last):\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 597, in eval_code_async\\n    await CodeRunner(\\n    ...<9 lines>...\\n    .run_async(globals, locals)\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 411, in run_async\\n    coroutine = eval(self.code, globals, locals)\\n  File \\\"<exec>\\\", line 30, in <module>\\nModuleNotFoundError: No module named 'uvicorn'\\n\"}"
+ },
+ "frames": [],
+ "text": "WXL | ← 題目列表 | T easy web wxl.browserlab.online/challenge/w-import-guard/ 筆記 ◀ T ​ TODO：在這裡寫說明頁內文。 這一題的攻擊紀錄 送出旗標 下載攻擊紀錄 Browser Network Repeater Code ← → ↻ 🔒 … Enter a URL and press Go",
+ "log": [
+  "log: Loading sqlite3",
+  "log: Loaded sqlite3",
+  "log: Loading micropip",
+  "log: Loaded micropip",
+  "log: Loading Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection",
+  "log: Loaded Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection"
+ ]
+}
+{
+ "slug": "w-oneline-flask",
+ "ready": true,
+ "ms": 28016,
+ "r": {
+  "status": 503,
+  "body": "{\"error\":\"Traceback (most recent call last):\\n  File \\\"/lib/python3.13/site-packages/werkzeug/serving.py\\\", line 764, in __init__\\n    self.server_activate()\\n    ~~~~~~~~~~~~~~~~~~~~^^\\n  File \\\"/lib/python313.zip/socketserver.py\\\", line 487, in server_activate\\n    self.socket.listen(self.request_queue_size)\\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\\nOSError: [Errno 138] Not supported\\n\\nDuring handling of the above exception, another exception occurred:\\n\\nTraceback (most recent call last):\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 597, in eval_code_async\\n    await CodeRunner(\\n    ...<9 lines>...\\n    .run_async(globals, locals)\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 411, in run_async\\n    coroutine = eval(self.code, globals, locals)\\n  File \\\"<exec>\\\", line 28, in <module>\\n  File \\\"/lib/python3.13/site-packages/flask/app.py\\\", line 662, in run\\n    run_simple(t.cast(str, host), port, self, **options)\\n    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \\\"/lib/python3.13/site-packages/werkzeug/serving.py\\\", line 1097, in run_simple\\n    srv = make_server(\\n        hostname,\\n    ...<7 lines>...\\n        fd=fd,\\n    )\\n  File \\\"/lib/python3.13/site-packages/werkzeug/serving.py\\\", line 934, in make_server\\n    return ThreadedWSGIServer(\\n        host, port, app, request_handler, passthrough_errors, ssl_context, fd=fd\\n    )\\n  File \\\"/lib/python3.13/site-packages/werkzeug/serving.py\\\", line 786, in __init__\\n    sys.exit(1)\\n    ~~~~~~~~^^^\\nSystemExit: 1\\n\"}"
+ },
+ "frames": [],
+ "text": "WXL | ← 題目列表 | T easy web wxl.browserlab.online/challenge/w-oneline-flask/ 筆記 ◀ T ​ TODO：在這裡寫說明頁內文。 這一題的攻擊紀錄 送出旗標 下載攻擊紀錄 Browser Network Repeater Code ← → ↻ 🔒 … Enter a URL and press Go",
+ "log": [
+  "log: Loading sqlite3",
+  "log: Loaded sqlite3",
+  "log: Loading micropip",
+  "log: Loaded micropip",
+  "log: Loading Jinja2, MarkupSafe, click",
+  "log: Loaded Jinja2, MarkupSafe, click",
+  "log:  * Serving Flask app '__main__'",
+  "log:  * Debug mode: off",
+  "warning: Not supported",
+  "pageerror: Traceback (most recent call last):\n  File \"/lib/python3.13/site-packages/werkzeug/serving.py\", line 764, in __init__\n    self.server_activate()\n    ~~~~~~~~~~~~~~~~~~~~^^\n  File \"/lib/python313.zip/socketserver.py\", line 487, in server_activate\n    self.socket.listen(self.request_queue_size)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 138] Not supported\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/lib/python313.zip/pyodide/webloop.py\", line 453, in run_handle\n    h._run()\n    ~~~~~~^^\n  File \"/lib/python313.zip/asyncio/events.py\", line 89, in _run\n    self._context.run(self._callback, *self._args)\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/lib/python313.zip/_pyodide/_base.py\", line 597, in eval_code_async\n    await CodeRunner(\n    ...<9 lines>...\n    .run_async(globals, locals)\n  Fil"
+ ]
+}
+{
+ "slug": "w-oneline-uvicorn",
+ "ready": true,
+ "ms": 16295,
+ "r": {
+  "status": 503,
+  "body": "{\"error\":\"Traceback (most recent call last):\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 597, in eval_code_async\\n    await CodeRunner(\\n    ...<9 lines>...\\n    .run_async(globals, locals)\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 411, in run_async\\n    coroutine = eval(self.code, globals, locals)\\n  File \\\"<exec>\\\", line 29, in <module>\\nModuleNotFoundError: No module named 'uvicorn'\\n\"}"
+ },
+ "frames": [],
+ "text": "WXL | ← 題目列表 | T easy web wxl.browserlab.online/challenge/w-oneline-uvicorn/ 筆記 ◀ T ​ TODO：在這裡寫說明頁內文。 這一題的攻擊紀錄 送出旗標 下載攻擊紀錄 Browser Network Repeater Code ← → ↻ 🔒 … Enter a URL and press Go",
+ "log": [
+  "log: Loading sqlite3",
+  "log: Loaded sqlite3",
+  "log: Loading micropip",
+  "log: Loaded micropip",
+  "log: Loading Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection",
+  "log: Loaded Jinja2, MarkupSafe, annotated-types, anyio, fastapi, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection"
+ ]
+}
+{
+ "slug": "w-uvicorn-pkg",
+ "ready": true,
+ "ms": 17631,
+ "r": {
+  "status": 503,
+  "body": "{\"error\":\"Traceback (most recent call last):\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 597, in eval_code_async\\n    await CodeRunner(\\n    ...<9 lines>...\\n    .run_async(globals, locals)\\n  File \\\"/lib/python313.zip/_pyodide/_base.py\\\", line 411, in run_async\\n    coroutine = eval(self.code, globals, locals)\\n  File \\\"<exec>\\\", line 30, in <module>\\n  File \\\"/lib/python3.13/site-packages/uvicorn/main.py\\\", line 666, in run\\n    server.run()\\n    ~~~~~~~~~~^^\\n  File \\\"/lib/python3.13/site-packages/uvicorn/server.py\\\", line 87, in run\\n    return asyncio_run(self.serve(sockets=sockets), loop_factory=self.config.get_loop_factory())\\n  File \\\"/lib/python313.zip/pyodide/webloop.py\\\", line 962, in _run\\n    return _orig_run(main, debug=debug, loop_factory=loop_factory)\\n  File \\\"/lib/python313.zip/asyncio/runners.py\\\", line 191, in run\\n    raise RuntimeError(\\n        \\\"asyncio.run() cannot be called from a running event loop\\\")\\nRuntimeError: asyncio.run() cannot be called from a running event loop\\n\"}"
+ },
+ "frames": [],
+ "text": "WXL | ← 題目列表 | T easy web wxl.browserlab.online/challenge/w-uvicorn-pkg/ 筆記 ◀ T ​ TODO：在這裡寫說明頁內文。 這一題的攻擊紀錄 送出旗標 下載攻擊紀錄 Browser Network Repeater Code ← → ↻ 🔒 … Enter a URL and press Go",
+ "log": [
+  "log: Loading sqlite3",
+  "log: Loaded sqlite3",
+  "log: Loading micropip",
+  "log: Loaded micropip",
+  "log: Loading Jinja2, MarkupSafe, annotated-types, anyio, click, fastapi, h11, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection",
+  "log: Loaded Jinja2, MarkupSafe, annotated-types, anyio, click, fastapi, h11, httpx, libopenssl, pydantic, pydantic_core, sniffio, ssl, starlette, typing-extensions, typing-inspection"
  ]
 }
 ```
