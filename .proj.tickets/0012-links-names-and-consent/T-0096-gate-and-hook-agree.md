@@ -2,7 +2,7 @@
 id: T-0096
 title: "A new flask challenge runs, and the gate and the hook give one answer"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0093, T-0094]
 ---
 
@@ -102,3 +102,14 @@ Whole root suite on `e5618fb`, before the review's fixes: 166 files, 8434 passed
 - 委員指出的六個 mutation，五個在這裡重現為存活，另一個的替換處不同；各補了測試。新增與補上的 12 個 mutation 都會被抓到。
 - `.fsignore` 是 FIFO、`app` 路徑的同一性，交給 T-0099。
 - test plan 的標記列由委員會定案，使用者沒有逐列核准；這一題由 master 交給使用者。
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #143](https://github.com/BrowserLaboratory/wxl-platform/pull/143) 以 squash 合併到 `main`，commit `68b79e5830e8c7632919e3076bbdcf706573bdff`，時間 2026-12-29T11:01:48Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `a415f90f5692a66a5a2dad0f8d40f9a8a6a1d56a`，它的 tree 與 `68b79e5` 的 tree 都是 `e6d653b8504e9b041770a93c2ea671a8c1708016`（`git rev-parse a415f90^{tree} 68b79e5^{tree}`）。
+- **CI，也是 RP0 (c)**：`a415f90` 的 10 項檢查全部通過（Quality Gates 是 run 52498421436）。`test` 是 166 個檔案、8434 通過、9 略過、0 失敗。Windows job 不含這張票的測試檔。合併後 `main` 的那次 CI（run 52506507540）寫這段時還在跑。
+- **master 的獨立核對**（master session 轉述）：在 `a415f90` 跑十個相關測試檔，289 個通過；十二種自寫的 mutation 全部變紅。瀏覽器與 agent 執行沒有重跑。
+- **test plan 的核准方式，使用者的答覆**（由 master session 轉述）。問題：「epic 0012 的 test plan 裡，新規則列與改寫既有測試的列由委員會核准、只給你列號與數量，這樣可以嗎，還是要逐列給你看過才算數？」使用者 2026-12-29 的原話：「委員會核准即可」。也記在 OQ-041。
+- **AC-1、AC-23 保持未勾**：這張票的部分（X-2、X-3）已完成，同一條的其他列由 T-0097、T-0098 收尾。N45 的後半（AC-6）已完成。
+- **接下去的事**：T-0097 與 T-0099 不再被這張票擋住；T-0099 接手 `.fsignore` 是 FIFO、`app` 路徑的同一性兩項。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- 票改為 `done`。

@@ -26,3 +26,8 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 
 - **L2 的成功測試預寫了產物，也只檢查指令的名稱**。把 keygen 的 slug 換成別題，或讓 `wasm-tools validate` 指向別的 WASM，測試可能照樣通過（sol，推論；既有測試的缺口）。
 - **CI 的 Windows job 加上這張票可攜的測試**：`tests/challenge-analyze.test.ts` 與 L2 的測試。`gate-hook-agree` 與 `create-commit` 在 Windows 本來就整組略過。
+
+## 發布說明要寫的（結案時帶走，不是候選票）
+
+- **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
+- **hook 變寬鬆**（T-0096）：提到 `localhost` 的題目，以及 flag 用小寫或大小寫混合寫成 `flag{…}` 的題目，之後可以 commit。小寫的 flag 還過不了盲解（L4）。
