@@ -15,3 +15,8 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 - **檔名像樣式時誤說「沒有忽略」（V1）**。被忽略的檔案叫 `*.log`，剛好吻合已追蹤的 `app.log` 時，`check-ignore` 會說沒有忽略；目前是已知限制，有測試固定。做法：`check-ignore --no-index` 減去 `git --literal-pathspecs ls-files`。opus 實測這兩個指令各自的答案正確，組合沒有做成程式；要改「最多兩次呼叫」。
 - **hook 與產生器以裸名啟動 git（V3）**。範圍是整個 hook 與產生器，和上面 create-wxl 那一項一起看。可以一併做：說明頁資料夾由一般檔案變成連結時 hook 認不出來，opus 指出只差 `--diff-filter=T` 那一行多一個 `':(glob)platform/*/challenge/*'`，實測不影響 0007 的 H24。
 - **低嚴重度，只留紀錄**：問 git 時設 `GIT_NO_LAZY_FETCH`（推論）；L1 沒有納入「留下痕跡的假 git」案例；Windows 上三個指令的層級與 `realpathSync.native` 的大小寫別名沒有案例。
+
+## 第十四次會議
+
+- **小寫的 flag 過不了 L4**。閘門與 hook 都收 `flag{…}`、`Ctf{…}`，但 `scripts/challenge-verify-blind.ts` 的預設式子只收大寫，解出來也判失敗（實測）；wxl-create 給解題測試的式子也分大小寫，L3 會失敗（推論）。做法：兩處改用 `FLAG_VALUE_SHAPE`。
+- **`src/` 裡有兩個指回自己的連結時，掃描停不下來**。一個連結 32 到 33 個檔案、十幾毫秒內結束；兩個連結超過 8 秒沒有結束（實測）。keygen 用同一個掃描，今天就是如此。可以併入 T-0099 評估，由它的計畫決定。

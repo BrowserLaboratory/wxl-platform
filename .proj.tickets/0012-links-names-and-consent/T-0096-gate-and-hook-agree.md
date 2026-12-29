@@ -11,7 +11,7 @@ blocked_by: [T-0093, T-0094]
 `pnpm create:challenge` makes a flask challenge by default, and it does not run: its last lines start a server, every request answers 503 and the Browser panel is empty (`review/measure-server-start.md`). The gate says its analysis passed; the hook refuses the commit over the text `0.0.0.0`, and would refuse an SSRF challenge's
 block list for the same reason. Sources: C-07, 0010's CT-10, `reproductions.md` section 3.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F6. Rows: V1–V25, X-2, X-3.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 10. This is the stage 1 input's F6. Rows: V1–V25, X-2, X-3.
 
 ## Deliverable
 
@@ -34,7 +34,8 @@ A challenge just created runs in the browser and is accepted by the first commit
 
 ## Notes
 
-- **This loosens the hook**: a challenge that mentions `localhost` can be committed afterwards (the committee's decision).
+- **This loosens the hook**: a challenge that mentions `localhost`, or whose flag is `flag{…}` in lower or mixed case, can be committed afterwards (the committee's decision). L4 still takes upper case only.
+- VA1 and VA2 are printed in plain form here, at every exit, with today's set; the other reasons of `challenge:verify` are T-0097's (the committee's TQ16, D).
 - The half of N45 that says an `app` or `flag` outside `src/` is not looked at by the content analysis (D21) is built and tested here; T-0094 claims the row and closes the rest of it (the committee's ninth resolution).
 - T-0093 blocks this ticket only because both edit `GLOSSARY.md` (the committee's Q12, which amends its D1).
 - The flask skeleton is broken in released versions too. The user was asked whether to fix it before the epic; if so, V13, V14 and V23 leave this ticket.
@@ -49,7 +50,7 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-The plan is `docs/reviews/test-plan-T-0096.md`; it waits for the committee, with TQ13–TQ16 in `review/T-0096-questions.md`. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fourteenth resolution (`committee/session14/decision-14.md`), it waits for the master session's check. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
 
 ## 給使用者（zh-TW）
 
@@ -57,6 +58,6 @@ The plan is `docs/reviews/test-plan-T-0096.md`; it waits for the committee, with
 
 **做完之後**：剛建好的題目可以直接在瀏覽器打開，第一次 commit 也會過。閘門放行的，hook 也放行。啟動伺服器的寫法兩邊都擋，並說明要拿掉什麼；提到 `localhost` 只提醒，agent 也不會去刪它。
 
-**排程**：等 T-0093、T-0094 落地。hook 會因此變寬鬆：提到 `localhost` 的題目以前不能 commit，之後可以。
+**排程**：等 T-0093、T-0094 落地。hook 會因此變寬鬆：提到 `localhost` 的題目，以及 flag 寫成小寫 `flag{…}` 的題目，以前不能 commit，之後可以。小寫的 flag 目前還過不了盲解（L4）。
 
 ## Comments

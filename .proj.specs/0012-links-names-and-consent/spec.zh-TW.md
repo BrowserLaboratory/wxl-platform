@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 5f1d45eb34d33e439ac99d6208a0a4532d11f067
+synced_from_sha: 91c467d145ea26116c7e7f3d0acf0a72cf330c06
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
 
-狀態：第 9 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
+狀態：第 10 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 10 版把第十四次決議（`committee/session14/decision-14.md`）套用到 T-0096 的 test plan 與量測，同樣只做過自審（`review/disposition-revision-10.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
 
 ## 問題陳述
 
@@ -59,7 +59,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 
 **字元（D17–D20）。** 要跳脫的是 Unicode 的控制字元、surrogate、行與段落分隔、格式字元，但不包括一般文字與 emoji 需要的兩個連接字元。超出基本平面的字元寫成兩個單位，因為 `\u` 後面接五位數讀不回來。每個外來的值都在印出的地方跳脫；出口清單凍結在 `traceability.md`，每個出口有一個比對位元組的測試。從套件或子行程轉送來的文字保留換行，每一行前面加上看得見的標記 `  | `：YAML 套件會原樣引用檔案裡的一行，那一行可以寫得像 hook 的成功訊息。不含這類字元的訊息一個位元組都不變，例外是這個標記，以及這份 spec 改過的文字（E9 列出）。YAML 套件不可以自己印東西：解析時會印，把解析結果轉成值時也會。create-wxl 遇到可複製的指令會帶著這類字元時，就不印那個指令，並說明這個值含有控制字元或看不見的格式字元。`fork-init.ts` 以單一檔案出貨，所以它自己留一份用得到的跳脫函式，由逐一比對每個碼位的測試保持相同。
 
-**閘門與 hook（D21–D25）。** 內容分析交回兩種結果：problem（分析問題）會擋，hint（分析提醒）不會；兩邊呼叫同一個函式。分析問題只有一種：flask 或 fastapi 題目的 app 檔裡，有一行會啟動伺服器，寫在同一行的 `__main__` 條件後面也算。實測過這種寫法會讓題目壞掉；套件沒有宣告時，光是 `import uvicorn` 也會。訊息請老師兩個都拿掉。這條規則只看文字，所以訊息說的是「這一行如果執行會怎樣」。提到 `localhost` 變成提醒。flag 的格式只有一條規則，就是檢查與顯示用副本已經在用的那一條。flask 樣板拿掉啟動伺服器的區塊。wxl-verify 與 wxl-create 的說法相同：結束碼 0 就是乾淨，不論有沒有提醒；屬於題目的主機名稱不要動。`challenge:analyze` 會印出問題與提醒，但都不改變結束碼；把關的是 `challenge:verify`。遇到 git 忽略規則造成的拒絕，skill 轉告使用者，不主動改規則；wxl-verify 也不提議改名。
+**閘門與 hook（D21–D25）。** 內容分析交回兩種結果：problem（分析問題）會擋，hint（分析提醒）不會；兩邊呼叫同一個函式。分析的對象就是 keygen 打包的內容：`src/` 底下排除之後留下的檔案，以及 app 本身。分析問題只有一種：flask 或 fastapi 題目的 app 檔裡，有一行會啟動伺服器，寫在同一行的 `__main__` 條件後面也算。實測過這種寫法會讓題目壞掉；套件沒有宣告時，光是 `import uvicorn` 也會。訊息請老師兩個都拿掉。這條規則只看文字，所以訊息說的是「這一行如果執行會怎樣」。提到 `localhost` 變成提醒。flag 的格式只有一條規則，就是檢查與顯示用副本已經在用的那一條。flask 樣板拿掉啟動伺服器的區塊。wxl-verify 與 wxl-create 的說法相同：結束碼 0 就是乾淨，不論有沒有提醒；屬於題目的主機名稱不要動。`challenge:analyze` 會印出問題與提醒，但都不改變結束碼；把關的是 `challenge:verify`。遇到 git 忽略規則造成的拒絕，skill 轉告使用者，不主動改規則；wxl-verify 也不提議改名。
 
 **詞彙表（D1）。** 拿詞彙表和專案文字比對的兩個測試，在上游以外略過，用的是其他測試已經在用的判斷。
 
@@ -120,6 +120,8 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - SIGKILL 或斷電之後把 `_redirects` 放回：這時暫存資料夾裡可能留著一份備份，而且沒有任何訊息說明。
 - 後面的寫入失敗時，復原前面已經寫好的檔案；檢查與使用之間才換上的連結；hard link。
 - 自動替題目改名；因為名稱等於別題的編號而拒絕（0010 的 D150 會擋，只在產生器）；讓單獨執行的 `pnpm docs:build` 也拒絕 `dist`（委員會三比二決定不做，README 會寫明）。
+- 分辨程式碼與文字：guard 那一行的字串裡有 `; app.run(` 時一樣會拒絕。
+- 單獨執行 `challenge:analyze` 與 `--layers L2` 時不跟著連結走；閘門與 hook 會先拒絕這種題目。
 - 發現寫在其他檔案、php，或同一行別的程式碼後面的啟動伺服器寫法，或只有 `import uvicorn` 而沒有呼叫的情況。hook 會放行這種題目；攻擊測試真的送出請求時，`challenge:verify` 會抓到。
 - 不讓連結指到的檔案被打包：`pnpm dev` 與 `pnpm build` 執行 keygen 時不做檢查。讓 keygen 不打包編輯器與系統留下的檔案：GI4 會指出它們並說明做法。
 - B 模式在第一次寫入之前先讀完所有檔案；建立題目時詢問 git 會不會忽略 `platform/public/_redirects`。
@@ -132,6 +134,6 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 
 ## 其他說明
 
-- **hook 有一點變寬鬆**：提到 `localhost` 的題目以前不能 commit，之後可以。這是委員會的決定；題目真的因為寫死位址而壞掉時，由 L3 抓到。
+- **hook 有兩點變寬鬆**：提到 `localhost` 的題目，以及 flag 用小寫或大小寫混合寫成 `flag{…}` 的題目，以前不能 commit，之後可以。這是委員會的決定；題目真的因為寫死位址而壞掉時，由 L3 抓到。盲解（L4）仍然只收大寫。
 - 隨 create-wxl 出貨的部分，老師要等下一次發布才拿得到；發布在 epic 結案之後（委員會，D1）。
 - 票的順序：先做 G3 與 F2；接著是 F3，以及要等 G3、F2 都落地的 F6；再來 F5，最後 F4（委員會的 D1，經第五次會議修訂）。

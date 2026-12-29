@@ -54,6 +54,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | N25 | T-0097 | GI1–GI4 in plain form with today's set in T-0094 |
 | N45 | T-0094 | "not looked at by D21" in T-0096, whose content analysis is what looks |
 | E7, E19 | T-0097 | relayed text for GI2 and GI4 in T-0094 |
+| E8 | T-0097 | VA1 and VA2 in plain form with today's set in T-0096, L2's reason that begins with `analyze: ` included |
 | E16 | T-0097 | HK3 through Node in T-0095 |
 | E17 | T-0097 | the plain form in `fork-init.ts`, and its comparison, in T-0095 |
 

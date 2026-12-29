@@ -1,6 +1,6 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 9 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 10 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 10 applies the fourteenth (`committee/session14/decision-14.md`) to T-0096's test plan and measurements, self-checked in the same way (`review/disposition-revision-10.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
@@ -90,7 +90,7 @@ quotes a line of the file as it is, and that line could read like a success mess
 print by itself: parsing does, and so does turning a parsed document into values. create-wxl does not offer a command for copying when it would carry such a character, and says that the value holds control or invisible formatting characters. `fork-init.ts` ships as one file, so it holds a copy of the
 escaping functions it uses, and a test over every code point keeps it equal.
 
-**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. There is one problem, a line that starts a server
+**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. What is analysed is what keygen packs: the files under `src/` that the exclusions leave, and the app itself. There is one problem, a line that starts a server
 in the app file of a flask or fastapi challenge, also behind the `__main__` guard on the same line. It was measured that such a line breaks the challenge, and that `import uvicorn` does so by itself while the package is not declared; the text says to remove both. The rule reads text, so the
 message says what happens if the line runs. A mention of `localhost` becomes a hint. The flag's format has
 one rule, the one validation and the display copy already use. The flask skeleton loses the block that starts the server. wxl-verify and wxl-create say the same: exit status 0 is clean, hints or not, and
@@ -159,6 +159,8 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 - Putting `_redirects` back after SIGKILL or a power cut: a copy may then be left in the temporary folder, and nothing says so.
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
+- Telling code from text: a string on the guard's own line that holds `; app.run(` is refused as well.
+- Following no link in `challenge:analyze` and `--layers L2` run by themselves; the gate and the hook refuse such a challenge first.
 - Noticing a server start in other files, in php, or behind other code on its line, or an `import uvicorn` without a call. The hook lets such a challenge through; `challenge:verify` catches it when the exploit spec sends a request.
 - Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
 - Reading every file before the first write in B mode; asking git about `platform/public/_redirects` when a challenge is created.
@@ -171,6 +173,6 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 
 ## Further Notes
 
-- **The hook becomes looser in one point**: a challenge that mentions `localhost` could not be committed and now can. The committee chose this; a challenge that breaks because of a fixed address is caught by L3.
+- **The hook becomes looser in two points**: a challenge that mentions `localhost`, or whose flag is written `flag{…}` in lower or mixed case, could not be committed and now can. The committee chose this; a challenge that breaks because of a fixed address is caught by L3. The blind solve (L4) still takes upper case only.
 - Teachers get the parts that travel in create-wxl with the next release, which comes after the epic closes (committee, D1).
 - Tickets: G3 and F2 first; then F3, and F6, which waits for both G3 and F2; then F5, then F4 (the committee's D1, as its fifth meeting amended it).
