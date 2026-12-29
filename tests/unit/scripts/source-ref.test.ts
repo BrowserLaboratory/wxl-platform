@@ -85,7 +85,8 @@ describe('N49: what the string alone says', () => {
 
   it('a value with NUL is not there, and nothing is thrown', () => {
     put('app.py')
-    for (const ref of ['a\0b', 'app.py\0', 'sub\0/a.py']) expect(sourceRef(src, 'app', ref)).toEqual({ state: 'absent' })
+    // Also one whose NUL simplifying takes away, and one that would be absolute.
+    for (const ref of ['a\0b', 'app.py\0', 'sub\0/a.py', 'x\0y/../app.py', '/a\0', 'a\0\\b']) expect(sourceRef(src, 'app', ref)).toEqual({ state: 'absent' })
   })
 })
 
@@ -230,6 +231,15 @@ describe('N49: the spelling of the disk', () => {
   it.skipIf(sameFile.cases)('the other form is taken before another letter case', () => {
     put(NFD, 'Caf\u00e9.py')
     expect(sourceRef(src, 'app', NFC)).toEqual({ state: 'file', name: NFD, path: join(src, NFD) })
+  })
+
+  it.skipIf(!KEEPS_FORMS || NO_LINKS)('a link found under the other form is a link', () => {
+    writeFileSync(join(base, 'outside.py'), 'x')
+    mkdirSync(join(base, 'outside'))
+    link(join(base, 'outside.py'), NFD)
+    expect(sourceRef(src, 'app', NFC)).toEqual({ state: 'refused', reason: AF5(`src/${NFD}`), link: `src/${NFD}` })
+    link(join(base, 'outside'), `${NFD}.d`, 'dir')
+    expect(refusal(`${NFC}.d/a.py`)).toBe(AF5(`src/${NFD}.d`))
   })
 
   it.skipIf(!KEEPS_FORMS)('letter case and form together are letter case', () => {

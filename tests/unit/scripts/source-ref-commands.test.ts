@@ -1,6 +1,8 @@
 // Spec 0012 N49, N51 (AC-24) on the commands themselves, in a copy of the tooling: validation, content analysis,
 // `challenge:verify --layers L2` and keygen refuse in the same words, before anything is read. Every run that could
 // meet a FIFO has a time limit, and one that waits ends with no exit status, which fails its case whatever was printed.
+// Keygen needs the output of `pnpm wasm:build` (.vitepress/wasm/, ignored by git): in a worktree without it `beforeAll`
+// fails and says so, as for challenge-keygen.test.ts (docs/agents/platform-notes.md). CI builds it first.
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
@@ -38,6 +40,7 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
     // The first run of keygen prepares the template; no later one is timed with that.
     challenge('first')
     home()
+    if (!existsSync(join(root, '.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm'))) throw new Error('.vitepress/wasm/ is missing: run `pnpm wasm:build` first')
     expect(keygen(['first'], 120_000).status).toBe(0)
     rmSync(join(root, 'platform'), { recursive: true })
   }, 180_000)
@@ -141,6 +144,18 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
       rmSync(at('x/src/flag.txt'))
       symlinkSync(outside('f'), at('x/src/flag.txt'))
     }, 'flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src/flag.txt. Put the file or folder itself there.'],
+    ['a linked app that leads to a FIFO', 'app', () => {
+      challenge('x')
+      lab.fifo('outside/pipe')
+      rmSync(at('x/src/app.py'))
+      symlinkSync(outside('pipe'), at('x/src/app.py'))
+    }, 'app in challenge.yaml goes through a symbolic link: src/app.py. Put the file or folder itself there.'],
+    ['a linked flag that leads to a FIFO', 'flag', () => {
+      challenge('x', 'app: app.py\nflag: flag.txt\n')
+      lab.fifo('outside/pipe')
+      rmSync(at('x/src/flag.txt'))
+      symlinkSync(outside('pipe'), at('x/src/flag.txt'))
+    }, 'flag in challenge.yaml goes through a symbolic link: src/flag.txt. Put the file or folder itself there.'],
     ['another letter case', 'app', () => challenge('x', 'app: App.py\n'),
       'app in challenge.yaml is "App.py", but the file in src/ is named "app.py": upper and lower case differ, and on some systems those are two names. Write "app.py" in challenge.yaml.'],
     ['an app that is a FIFO', 'app', () => { challenge('x'); fifo(at('x/src/app.py')) },
@@ -208,32 +223,42 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
     expect([status, lines.filter((l) => l.includes('L1 failed'))]).toEqual([1, [`\u2717 L1 failed: validate failed: ${check}`]])
   }, 60_000)
 
-  it('the whole tree: the numbering does not wait for a declaration that is a FIFO', () => {
+  it('the whole tree: the numbering does not wait for a declaration that is a FIFO, and does not say it has no number', () => {
     challenge('w')
     challenge('x', undefined, 2)
     fifo(at('x/challenge.yaml'))
     const { status, lines } = validate([])
     expect([status, lines.filter((l) => l.startsWith('  \u2717'))]).toEqual([1, [
       `  \u2717 declaration: ${IR1('challenge.yaml')}`,
-      '  \u2717 number: x (platform/challenge/x/challenge.yaml) has no `number` in its declaration',
     ]])
   }, 60_000)
 
   // ── What is not there stays today's, and is final ──────────────────────────
-  it('a name that only the file system takes for the file: not found at every entry, and nothing is packed', () => {
-    challenge('x', 'app: STRASSE.py\n')
-    put(at('x/src/stra\u00dfe.py'), 'x = 1\n')
-    built()
-    // The declaration is newer than the module, so that keygen gets as far as the app.
-    utimesSync(at('x/challenge.yaml'), new Date(Date.now() + 120_000), new Date(Date.now() + 120_000))
-    const before = tree()
-    expect(validate().lines).toContain('  \u2717 app: src/STRASSE.py not found')
-    const path = join(realpathSync(root), 'platform/challenge/x/src/STRASSE.py')
-    expect(analyze().lines).toContain(`    - App file not found: ${path}`)
-    const k = keygen()
-    expect([k.status, k.lines]).toEqual([0, expect.arrayContaining([`[skip] x: app file not found: ${path}`])])
-    expect(tree()).toEqual(before)
-  }, 60_000)
+  /** Whether this file system takes `STRASSE` for `stra\u00dfe`, asked of a probe: only then can a second look at the disk go wrong. */
+  function takesForOne(): boolean {
+    put(outside('stra\u00dfe'), '')
+    return existsSync(outside('STRASSE'))
+  }
+  it.each([['app', 'app: STRASSE.py\n', 'py'], ['flag', 'app: app.py\nflag: STRASSE.txt\n', 'txt']])(
+    'an %s that only the file system takes for the file: not found at every entry, and nothing is packed', (key, refs, ending) => {
+      challenge('x', refs)
+      // The file it would be taken for is a link out of the range.
+      put(outside('secret'), 'FLAG{of_the_machine}')
+      symlinkSync(outside('secret'), at(`x/src/stra\u00dfe.${ending}`))
+      expect(existsSync(at(`x/src/STRASSE.${ending}`))).toBe(takesForOne())
+      built()
+      // The declaration is newer than the module, so that keygen gets as far as the file.
+      utimesSync(at('x/challenge.yaml'), new Date(Date.now() + 120_000), new Date(Date.now() + 120_000))
+      const before = tree()
+      const v = validate().lines
+      expect(v).toContain(`  \u2717 ${key}: src/STRASSE.${ending} not found`)
+      if (key === 'flag') expect(v.filter((l) => l.includes('flag-'))).toEqual([])
+      const path = join(realpathSync(root), `platform/challenge/x/src/STRASSE.${ending}`)
+      expect(analyze().lines).toContain(`    - ${key === 'app' ? 'App' : 'Flag'} file not found: ${path}`)
+      const k = keygen()
+      expect([k.status, k.lines]).toEqual([0, expect.arrayContaining([`[skip] x: ${key} file not found: ${path}`])])
+      expect(tree()).toEqual(before)
+    }, 60_000)
 
   // ── K1: keygen alone ───────────────────────────────────────────────────────
   it('an app and a flag, both refused: two lines', () => {
@@ -255,17 +280,25 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
       expect(readFileSync(at('z/challenge.yaml'), 'utf8')).not.toContain('wasmModule')
     }, 90_000)
 
-  for (const [name, refs, disk] of [
-    ['./app.py', 'app: ./app.py\n', 'app.py'],
-    ['the other Unicode form', 'app: "caf\\u00e9.py"\n', 'cafe\u0301.py'],
+  for (const [name, refs, disk, flag] of [
+    ['./app.py', 'app: ./app.py\n', 'app.py', 'flag.txt'],
+    ['the other Unicode form', 'app: "caf\\u00e9.py"\nflag: "cl\\u00e9.txt"\n', 'cafe\u0301.py', 'cle\u0301.txt'],
   ]) {
     it.skipIf(disk !== 'app.py' && !KEEPS_FORMS)(`${name}: built, with the app packed once`, () => {
       challenge('x', refs)
       if (disk !== 'app.py') renameSync(at('x/src/app.py'), at(`x/src/${disk}`))
+      if (flag !== 'flag.txt') renameSync(at('x/src/flag.txt'), at(`x/src/${flag}`))
       const { status, lines } = keygen(['x'], 60_000)
       expect([status, lines.find((l) => l.includes('payload:'))]).toEqual([0, expect.stringMatching(/, 2 entries$/)])
     }, 90_000)
   }
+
+  it('an empty `flag:` is one that was omitted', () => {
+    challenge('x', 'app: app.py\nflag:\n')
+    rmSync(at('x/src/flag.txt'))
+    symlinkSync('nowhere', at('x/src/flag.txt'))
+    keygenRefuses(['flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src/flag.txt. Put the file or folder itself there.'])
+  }, 60_000)
 
   it('a linked .fsignore with rules, and one that leads nowhere, are taken as before', () => {
     challenge('x')

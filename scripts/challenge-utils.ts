@@ -183,6 +183,8 @@ export function sourceRef(srcDir: string, key: 'app' | 'flag', ref: string, isDe
   const place = `inside the challenge's own src/ folder, by its path from there, such as ${key === 'app' ? 'app.py' : 'flag.txt'}.`
   const inside = `Name a file ${place}`
 
+  // No name holds NUL, and simplifying could take the part that does away.
+  if (ref.includes('\0')) return { state: 'absent' }
   // The string first, by no rule of the system this runs on, so that the answer is the same everywhere.
   if (/^(?:\/|\\\\|[A-Za-z]:)/.test(ref)) return refused(`is an absolute path or begins with a drive letter: ${value}. ${inside}`)
   if (ref.includes('\\')) {

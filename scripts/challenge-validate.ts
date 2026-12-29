@@ -619,7 +619,8 @@ async function main(): Promise<void> {
   // a green that says nothing.
   if (!target) {
     console.log('Validating: challenge numbering')
-    const numbering = checkChallengeNumbers(collectChallengeNumbers(root))
+    // Of a declaration that was not read its own check has said why; that it has no number is not known.
+    const numbering = checkChallengeNumbers(collectChallengeNumbers(root).filter((entry) => !entry.isUnread))
     for (const check of numbering) {
       console.log(`  ${check.passed ? '\u2713' : '\u2717'} ${check.label}: ${check.message}`)
     }

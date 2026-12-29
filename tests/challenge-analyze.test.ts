@@ -81,6 +81,8 @@ function createChallenge(
   }
 }
 
+const srcOf = (ch: ChallengeFile): string => join(dirname(ch.declarationPath), 'src')
+
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 describe('discoverChallenges', () => {
@@ -269,7 +271,6 @@ describe('validateChallenge', () => {
   // ── 0012 N49, N51: refused by the rule validation and keygen use, before anything is read ──
   const INSIDE = (example: string) => `Name a file inside the challenge's own src/ folder, by its path from there, such as ${example}.`
   const IR1 = (file: string) => `${file} is not, and does not lead to, a regular file. Put a regular file there.`
-  const srcOf = (ch: ChallengeFile) => join(dirname(ch.declarationPath), 'src')
 
   it('N49: an app and a flag outside src/, files that are there, are refused in the words of the rule', () => {
     const ch = createChallenge(tmpDir, 'out', { declaration: 'backend: flask\napp: ../../../outside.py\nflag: ../../../outside.txt\n' })
@@ -302,6 +303,16 @@ describe('validateChallenge', () => {
     rmSync(srcOf(ch))
     symlinkSync(join(tmpDir, 'nowhere'), srcOf(ch))
     expect(validateChallenge(ch)).toEqual(linked)
+  })
+
+  it('N49: with no src/ at all, what the string alone says is said, and then that src/ is missing', () => {
+    const ch = createChallenge(tmpDir, 'nosrc', { declaration: 'backend: flask\napp: ../x.py\nflag: C:f\n' })
+    rmSync(srcOf(ch), { recursive: true })
+    expect(validateChallenge(ch)).toEqual([
+      `app in challenge.yaml leads out of src/: "../x.py". ${INSIDE('app.py')}`,
+      `flag in challenge.yaml is an absolute path or begins with a drive letter: "C:f". ${INSIDE('flag.txt')}`,
+      `src/ directory not found: ${srcOf(ch)}`,
+    ])
   })
 
   it('N51: a folder in the place of a file that the analysis opens', () => {
@@ -607,13 +618,24 @@ describe('analyzeChallenge', () => {
     expect(result.hints).toEqual([va2('notes.txt')])
   })
 
-  it('N49 (was N45): an app that points outside src/ is not looked at', () => {
+  it('N49 (was N45): called by itself, with an app that points outside src/: nothing is looked at', () => {
     for (const app of ['../../../outside.py', '../src-old/app.py', join(tmpDir, 'platform', 'outside.py')]) {
       const ch = createChallenge(tmpDir, 'out', { declaration: declare('flask', JSON.stringify(app)), appContent: 'x = 1\n' })
       mkdirSync(join(tmpDir, 'platform/challenge/out/src-old'), { recursive: true })
       for (const path of ['platform/outside.py', 'platform/challenge/out/src-old/app.py']) writeFileSync(join(tmpDir, path), "app.run(host='localhost')\n")
       const result = analyzeChallenge(ch)
-      expect([result.problems, result.hints, packed(result)]).toEqual([[], [], ['app.py', 'flag.txt']])
+      expect([result.problems, result.hints, packed(result)]).toEqual([[], [], []])
+    }
+  })
+
+  it.skipIf(NO_LINKS)('N49: called by itself, with an app or a flag that is a link: what it leads to is not read, by the scan either', () => {
+    for (const [key, name] of [['app', 'app.py'], ['flag', 'flag.txt']]) {
+      const ch = createChallenge(tmpDir, `by-itself-${key}`, { declaration: declare('flask'), extraFiles: { 'notes.txt': 'localhost' } })
+      writeFileSync(join(tmpDir, name), "app.run(host='localhost')\n")
+      rmSync(join(srcOf(ch), name))
+      symlinkSync(join(tmpDir, name), join(srcOf(ch), name))
+      const result = analyzeChallenge(ch)
+      expect([result.problems, result.hints, packed(result)]).toEqual([[], [], []])
     }
   })
 
@@ -626,6 +648,11 @@ describe('analyzeChallenge', () => {
     expect(result.problems).toEqual([va1('caf\u00e9.py', 1, 'app.run(')])
   })
 
+  it.skipIf(process.platform === 'win32')('TQ19: of a file whose name holds a backslash and one in a folder, the one that mentions localhost is named', () => {
+    expect(analyzed('x = 1\n', declare('flask'), { 'a\\b.txt': 'localhost', 'a/b.txt': '-' }).hints).toEqual([va2('a\\b.txt')])
+    expect(analyzed('x = 1\n', declare('flask'), { 'a\\b.txt': '-', 'a/b.txt': 'localhost' }).hints).toEqual([va2('a/b.txt')])
+  })
+
   it.skipIf(process.platform === 'win32')('TQ19: a file whose name holds a backslash is listed by its name', () => {
     expect(packed(analyzed('x = 1\n', declare('flask'), { 'a\\b.txt': '1', 'a/b.txt': '2' }))).toEqual(['a/b.txt', 'a\\b.txt', 'app.py', 'flag.txt'])
   })
@@ -634,7 +661,7 @@ describe('analyzeChallenge', () => {
     expect(analyzed('app.run()\n', declare('flask', 'sub/../app.py')).problems).toEqual([va1('sub/../app.py', 1, 'app.run(')])
     const folder = analyzed('x = 1\n', declare('flask', 'd.py'), { 'd.py/x.txt': 'app.run()\n' })
     expect(folder.problems).toEqual([])
-    expect(packed(folder)).toEqual(['app.py', 'd.py/x.txt', 'flag.txt'])
+    expect(packed(folder)).toEqual([])
   })
 
   it.skipIf(NO_MODES)('V5: a file that cannot be read is passed over, the app included', () => {

@@ -43,6 +43,8 @@ export interface ChallengeNumberEntry {
   slug: string
   /** Whatever the declaration carried, unvalidated — `undefined` when the key is absent or the file unreadable. */
   value: unknown
+  /** The declaration was not read, so nothing is known of its number. */
+  isUnread?: true
   /** Repo-relative path of the declaration the value came from, for error messages. */
   path: string
 }
@@ -74,13 +76,24 @@ export function indexLinks(root: string): string[] {
 
 /** The `number` of one challenge declaration (`challenge.yaml`), unvalidated. */
 export function readChallengeNumber(yamlPath: string): unknown {
+  return numberIn(textOf(yamlPath))
+}
+
+/** The text of a declaration; undefined when it is no regular file, which is asked first because reading a FIFO waits (0012 N51), or cannot be read. */
+function textOf(yamlPath: string): string | undefined {
+  try {
+    return statSync(yamlPath).isFile() ? readFileSync(yamlPath, 'utf-8') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The `number` in a declaration's text. A malformed one carries none; the number fault names the file. */
+function numberIn(text: string | undefined): unknown {
   let doc: unknown
   try {
-    // Asked first, because reading a FIFO waits (0012 N51); validation says what is wrong with it.
-    if (!statSync(yamlPath).isFile()) return undefined
-    doc = parseYaml(readFileSync(yamlPath, 'utf-8'))
+    doc = parseYaml(text ?? '')
   } catch {
-    // An unreadable or malformed declaration carries no number; the number fault names the file.
     return undefined
   }
   if (typeof doc !== 'object' || doc === null) return undefined
@@ -169,8 +182,10 @@ export function collectChallengeNumbers(root: string): ChallengeNumberEntry[] {
   const dir = join(root, ...LIVE_TREE)
   return slugsUnder(dir, 'challenge.yaml').flatMap((slug) => {
     const yamlPath = join(dir, slug, 'challenge.yaml')
-    const values = isReserved(slug) ? lentNumber(yamlPath) : [readChallengeNumber(yamlPath)]
-    return values.map((value) => ({ slug, value, path: [...LIVE_TREE, slug, 'challenge.yaml'].join('/') }))
+    const path = [...LIVE_TREE, slug, 'challenge.yaml'].join('/')
+    if (isReserved(slug)) return lentNumber(yamlPath).map((value) => ({ slug, value, path }))
+    const text = textOf(yamlPath)
+    return [{ slug, value: numberIn(text), ...(text === undefined ? { isUnread: true as const } : {}), path }]
   })
 }
 

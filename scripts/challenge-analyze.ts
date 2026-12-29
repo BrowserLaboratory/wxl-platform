@@ -21,7 +21,7 @@ import { resolve, dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseDocument } from 'yaml'
 import { VALID_TOOLS, validateChallengeDeclaration, type ChallengeDeclaration } from '../.vitepress/challenge/config.ts'
-import { declaredFiles, openedFileFault, scanSrcDirectory, type SourceRef } from './challenge-utils.ts'
+import { declaredFiles, openedFileFault, scanSrcDirectory } from './challenge-utils.ts'
 import { byCodeUnit, parseYamlStrict, stateOf } from './challenge-validate.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import type { Locale } from '../.vitepress/locales.ts'
@@ -178,17 +178,18 @@ export function validateChallenge(challenge: ChallengeFile): string[] {
   if (briefFault !== undefined) errors.push(briefFault)
 
   const srcDir = resolve(baseDir, 'src')
-  // By `lstat`: a link that leads nowhere is not a missing src/, and the rule names it.
-  if (stateOf(srcDir) === 'absent') {
+  // By `lstat`: a link that leads nowhere is not a missing src/, and the rule names it. Without src/ only what the
+  // string alone says is said of the two, as at the other entries, and one sentence stands for "not found".
+  const isMissing = stateOf(srcDir) === 'absent'
+  const { app, flag } = declaredFiles(declaration, srcDir)
+  if (app.at.state === 'refused') errors.push(app.at.reason)
+  else if (app.at.state === 'absent' && !isMissing) errors.push(`App file not found: ${resolve(srcDir, app.ref)}`)
+  if (flag.at.state === 'refused') errors.push(flag.at.reason)
+  else if (flag.at.state === 'absent' && !isMissing) errors.push(`Flag file not found: ${resolve(srcDir, flag.ref)}`)
+  if (isMissing) {
     errors.push(`src/ directory not found: ${srcDir}`)
     return errors
   }
-
-  const { app, flag } = declaredFiles(declaration, srcDir)
-  if (app.at.state === 'refused') errors.push(app.at.reason)
-  else if (app.at.state === 'absent') errors.push(`App file not found: ${resolve(srcDir, app.ref)}`)
-  if (flag.at.state === 'refused') errors.push(flag.at.reason)
-  else if (flag.at.state === 'absent') errors.push(`Flag file not found: ${resolve(srcDir, flag.ref)}`)
 
   const ignoreFault = openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore')
   if (ignoreFault !== undefined) errors.push(ignoreFault)
@@ -230,9 +231,13 @@ interface PackedFiles {
 
 /**
  * The files keygen packs (0012 D21): what its scan of `src/` leaves, and the app, which it packs whatever
- * the exclusions say, under the name the disk has. An app that the rule refuses is not looked at (N49). Links are followed, as in keygen's scan.
+ * the exclusions say, under the name the disk has. Links are followed, as in keygen's scan; so where the rule refuses the
+ * app or the flag, or `.fsignore` must not be opened, keygen packs nothing and nothing is scanned (N49, N51).
  */
-function packedFiles(srcDir: string, app: SourceRef): PackedFiles {
+function packedFiles(srcDir: string, { app: { at: app }, flag: { at: flag } }: ReturnType<typeof declaredFiles>): PackedFiles {
+  if (app.state === 'refused' || flag.state === 'refused' || openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore') !== undefined) {
+    return { files: [], appPath: undefined }
+  }
   const files = scanSrcDirectory(srcDir, readFsIgnore(srcDir)).map((f) => ({ name: f.virtualPath.slice(1), path: f.absolutePath }))
   if (app.state !== 'file') return { files, appPath: undefined }
   const { name, path } = app
@@ -251,10 +256,8 @@ function readText(path: string): string {
 
 /** The exclusions of `src/.fsignore`. Without one, or with one that cannot be used, the built-in ones stay; validation reports the latter. */
 function readFsIgnore(srcDir: string): ReturnType<typeof parseFsIgnore> | undefined {
-  const path = join(srcDir, '.fsignore')
-  if (openedFileFault(path, 'src/.fsignore') !== undefined) return undefined
   try {
-    return parseFsIgnore(readFileSync(path, 'utf-8'))
+    return parseFsIgnore(readFileSync(join(srcDir, '.fsignore'), 'utf-8'))
   } catch {
     return undefined
   }
@@ -263,7 +266,8 @@ function readFsIgnore(srcDir: string): ReturnType<typeof parseFsIgnore> | undefi
 // ─── Analysis ───────────────────────────────────────────────────────────────
 
 /**
- * Analyze a single challenge. Assumes validation has already passed.
+ * Analyze a single challenge. Assumes validation has already passed; of one that it would refuse for its app, its flag
+ * or `.fsignore`, no file is read and none is listed.
  */
 export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
   const read = readDeclaration(challenge.declarationPath)
@@ -282,8 +286,8 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
   // ─── Collect files ─────────────────────────────────────────────────
 
   const srcDir = resolve(baseDir, 'src')
-  const { app } = declaredFiles(fm, srcDir)
-  const packed = packedFiles(srcDir, app.at)
+  const declared = declaredFiles(fm, srcDir)
+  const packed = packedFiles(srcDir, declared)
   const files: FileInfo[] = packed.files.map(({ name, path }) => ({ name, sizeBytes: statSync(path).size }))
 
   const totalFiles = files.length
@@ -295,7 +299,7 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
 
   const problems: string[] = []
   if (packed.appPath !== undefined && (backend === 'flask' || backend === 'fastapi')) {
-    const problem = serverStart(app.ref, readText(packed.appPath))
+    const problem = serverStart(declared.app.ref, readText(packed.appPath))
     if (problem !== undefined) problems.push(problem)
   }
   const hints = packed.files
