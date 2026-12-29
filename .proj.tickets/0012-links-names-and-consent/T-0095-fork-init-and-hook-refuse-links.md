@@ -11,7 +11,7 @@ blocked_by: [T-0094]
 Where the home page, `package.json`, `README.md` or the site's configuration is a link, `fork:init` copies what it points to into the range; the hook writes through a linked `_redirects`. A preview says `removed` before anything happened. The hook tells teachers who edited nothing not to edit by hand.
 Sources: C-04, C-08, C-09 and C-10; `reproductions.md` section 2; and, measured during the review, the hook's own stash deletes an unstaged `_redirects` when a folder is replaced by a staged link (`review/disposition.md`, R-2).
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F3. Rows: L1–L32, P1–P12, X-1.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 10. This is the stage 1 input's F3. Rows: L1–L34, P1–P12, X-1.
 
 ## Deliverable
 
@@ -28,28 +28,28 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - [ ] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
 - [ ] AC-8: L17–L18 as `traceability.md` states (closed here)
 - [ ] AC-9: L19 as `traceability.md` states (closed here)
-- [ ] AC-10: L21–L29, L31–L32 as `traceability.md` states (closed here)
+- [ ] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
 - [ ] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
 - [ ] AC-12: P9–P10 as `traceability.md` states (closed here)
 - [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
 
 ## Notes
 
-- **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31, L32, P1–P3, P11.
+- **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31–L34, P1–P3, P11.
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
-- L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own.
+- L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own. L33, L34 and the changes of revision 10 come from the fifteenth meeting and were self-checked only (`review/disposition-revision-10.md`).
 - Putting `_redirects` back comes after the stash is restored, runs even when that failed, looks at all three levels first, leaves a file that already has its bytes alone, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). It applies also to a commit that needed no stash.
 
 ## Stage 8
 
-Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, L31 (validation refuses; SIGINT; a failing `git add` with nothing to stash), L32, P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, L31 (validation refuses; SIGINT; a failing `git add` with nothing to stash), L32, L33 (validation refuses; `git add` fails), L34 (`git commit 2>&1 | head -1`), P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
 
 RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Waits for the committee: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before the answers. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
+Revised as the committee's fifteenth resolution asks (`committee/session15/decision-15.md`); waits for the master session's check and for TQ9 and TQ10 ([`T-0095-questions-2.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions-2.md)): [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before that. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
 
 ## 給使用者（zh-TW）
 

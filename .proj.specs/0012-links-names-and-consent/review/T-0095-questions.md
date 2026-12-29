@@ -1,5 +1,7 @@
 # T-0095 第 5 階段：要委員會決定的問題
 
+**已由第十五次會議回答**（[`decision-15.md`](../committee/session15/decision-15.md)）：TQ1 採新的 E 案，TQ2～TQ8 照建議，附更正與條件。之後的兩題在 [`T-0095-questions-2.md`](T-0095-questions-2.md)。
+
 日期：2026-12-29，基準 `0c064f3`。證據在 [`measure-T-0095.md`](measure-T-0095.md)。計畫（`docs/reviews/test-plan-T-0095.md`）先照「建議」寫，定案前不實作。
 
 ## TQ1 驗證期間 `_redirects` 被別的程式改過時，要不要蓋回舊版
