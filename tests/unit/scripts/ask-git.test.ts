@@ -450,6 +450,7 @@ i=0; while [ $i -lt ${count} ]; do printf '.gitignore\\0001\\000node_modules/\\0
   it.each([
     ['hangs', 'exec sleep 30', TIMEOUT_TEXT.text],
     ['ends with 1 without a word', 'exit 1', 'git ended with exit status 1'],
+    ['prints an answer and ends with 1', 'echo /a; echo .git; exit 1', 'git ended with exit status 1'],
     ['ends with 3 without a word', 'exit 3', 'git ended with exit status 3'],
     ['ends with 128', 'echo "fatal: something" >&2; exit 128', 'fatal: something'],
     ['ends with 0 and prints nothing', 'exit 0', 'git ended with exit status 0'],
