@@ -203,3 +203,73 @@ R4: commit
 R4: push a new v* tag to deploy
 R5: to undo the whole upgrade before making other changes, run git checkout -- . && git clean -fd
 ```
+
+
+# 補記：最終的程式（第十三次決議 V13）
+
+日期：2026-12-29。拋棄式 clone，HEAD `03ddcdefd4f799b6de76d2473395442b1899bd38`，macOS，git 2.54.0。產品程式最後一次改動是 `2a0dbd9`；在這個 commit 之後只有文件。上面第一份紀錄停在 `c3fd447`，之後的 `79e1eca`、`a077c41`、`2a0dbd9` 由這一節補上。每一項都是真的 `git commit` 觸發真的 hook，或真的執行指令。
+
+| 操作 | 結果 |
+|---|---|
+| 普通的修改 | commit 成立 |
+| 旁邊有會打包、被忽略的 `src/.env`；在 linked worktree 裡也一樣 | 拒絕，指名規則 |
+| `logs` 移出 index、資料夾留著 | `(removed)`，commit 成立 |
+| 只把一個來源檔換成連結（`T`） | 拒絕，指名 |
+| 說明頁資料夾換成連結；新題目的兩個資料夾都是連結 | 拒絕，指名 |
+| `core.symlinks=false`，index 有連結、磁碟上是一般檔案，同一題有十二個被忽略的檔案 | 拒絕；指名 1 個連結與 9 個檔案，`and 3 more` |
+| `.git` 設成 000 | 建立指令拒絕，說檢查權限或修復，沒有提到移除 |
+| `GIT_DIR` 指到不存在的地方 | 拒絕，照印 git 的原文 |
+| `GIT_LITERAL_PATHSPECS=1` | 照常問到答案，`logs` 被拒絕並指名規則 |
+
+**沒有重做**：建置、L3、瀏覽器與 create-wxl 的升級。後三個 commit 沒有改到產生器、create-wxl 的程式與網站。
+
+```text
+HEAD 03ddcdefd4f799b6de76d2473395442b1899bd38
+- an ordinary change
+  exit 0, commit made: yes
+    [pre-commit] ✓ door-is-open
+- an ignored file that is packed
+  exit 1, commit made: no
+    [pre-commit] ✗ door-is-open
+      - git: git ignores platform/challenge/door-is-open/src/.env (.gitignore:17: .env). Files git ignores are not in a commit, so the published site is built without them: rename the challenge, change the rule, or, for a file under s
+- logs taken out of the index, its folder stays
+  exit 0, commit made: yes
+    [pre-commit] ⊘ logs (removed)
+    [pre-commit] ✓ logs
+  staged: T	platform/challenge/door-is-open/src/note.txt
+- a source file becomes a link
+  exit 1, commit made: no
+    [pre-commit] ✗ door-is-open
+      - git: src/note.txt is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there
+- a brief folder becomes a link
+  exit 1, commit made: no
+    [pre-commit] ✗ door-is-open
+      - git: platform/en/challenge/door-is-open is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there
+- a new challenge, both folders links
+  exit 1, commit made: no
+    [pre-commit] ✗ fresh
+      - git: platform/challenge/fresh is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there; platform/zh-TW/challenge/fresh is a symbolic link, so what the challenge packs is not 
+  on disk: Regular File; in the index: 120000
+- core.symlinks false, a hidden link and twelve ignored files
+  exit 1, commit made: no
+    links named: 1, files named: 9, and 3 more
+== linked worktree
+- an ignored file, from a linked worktree
+  exit 1, commit made: no
+    [pre-commit] ✗ door-is-open
+      - git: git ignores platform/challenge/door-is-open/src/.env (.gitignore:17: .env). Files git ignores are not in a commit, so the published site is built without them: rename the challenge, change the rule, or, for a file under s
+== the commands
+- .git without permission
+  exit 1
+    Error: git could not say whether it ignores the files this command would write: the .git in this folder is not a repository git can use; check its permissions or repair it
+    Nothing was written.
+- GIT_DIR names nothing
+  exit 1
+    Error: git could not say whether it ignores the files this command would write: fatal: not a git repository: '/nonexistent'
+    Nothing was written.
+- GIT_LITERAL_PATHSPECS=1, a name git ignores
+  exit 1
+    Error: git ignores files this command would write, so they would never be committed:
+      platform/challenge/logs/challenge.yaml (.gitignore:26: logs/)
+      platform/challenge/logs/src/app.py (.gitignore:26: logs/)
+```
