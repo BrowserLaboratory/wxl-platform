@@ -54,7 +54,7 @@ describe.skipIf(SKIP !== undefined)(upstreamOnlyTitle('V16, V19 (0012): the skil
     expect(flat(text)).not.toMatch(/warning/i)
     expect(text).not.toContain('no / warnings')
     const loop = section(text, '### Step 2')
-    holds(loop, 'app.run(', 'uvicorn.run(', 'the import of uvicorn', 'Please reply `apply` / `skip`.', 'Any other reply', 'change no ignore rule, rename nothing, and do not run `git add -f`', 'Leave host names elsewhere in the app alone', 'Exit 0 → finish as Step 1 does')
+    holds(loop, 'app.run(', 'uvicorn.run(', 'the import of uvicorn', 'Please reply `apply` / `skip`.', 'Any other reply', 'change no ignore rule, rename nothing, and do not run `git add -f`', 'and do not offer to do any of it', 'Leave host names elsewhere in the app alone', 'Exit 0 → finish as Step 1 does')
     expect(loop).not.toContain(flat('→ remove/replace'))
   })
 

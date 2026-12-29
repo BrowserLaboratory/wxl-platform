@@ -80,7 +80,7 @@ digraph fixloop {
   3. **Propose fixes** (all issues at once):
      - Missing/invalid declaration keys → add/correct in `challenge.yaml` via Edit; missing/invalid brief keys → add/correct in the brief's frontmatter via Edit. After any edit to `challenge.yaml`, restart `pnpm dev` if it is running (the challenge page reads the declaration only at startup, and the restart re-runs keygen).
      - Wrong file type for backend → fix the mismatch.
-     - Failed check `git` or `name` → no fix to propose. Show the user the check's message as it is and leave the choice to them: change no ignore rule, rename nothing, and do not run `git add -f`. When nothing else failed, stop here, without the block of item 4.
+     - Failed check `git` or `name` → no fix to propose. Show the user the check's message as it is, say that the choice among the ways it names is theirs to make and to carry out, and that the gate can be run again afterwards: change no ignore rule, rename nothing, and do not run `git add -f`. Recommend none of those ways, write out no new rule and no new name, and do not offer to do any of it. When nothing else failed, stop here, without the block of item 4.
      - Failed check `flag-shape` or `flag-length` → rewrite `flag.txt`.
      - L2 says `analyze:` and names a line that starts a server (`app.run(`, `uvicorn.run(`) → remove that call, the import of uvicorn if there is one, and an `if __name__ == '__main__':` that is left empty. The file is the one `app` in `challenge.yaml` names, under `platform/challenge/<slug>/src/`. The challenge runtime calls the app itself. Leave host names elsewhere in the app alone.
      - Missing files → create via Write.
