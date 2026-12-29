@@ -11,7 +11,7 @@ blocked_by: []
 A range named 「委託書挑戰賽」, or a page that uses one of the glossary's coined terms, fails one test of `tests/unit/site/glossary.test.ts` in its first CI run, and the message tells the teacher to edit upstream's
 `GLOSSARY.md`. The rule is about upstream's own prose. Found by T-0092 (its scan, item 4) and measured there: one failed, 336 passed.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's G3. Rows: G1–G7.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's G3. Rows: G1–G7.
 
 ## Deliverable
 

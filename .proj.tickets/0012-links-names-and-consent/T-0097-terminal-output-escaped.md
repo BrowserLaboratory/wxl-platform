@@ -11,7 +11,7 @@ blocked_by: [T-0094, T-0095, T-0096]
 Names, titles, declarations and YAML messages reach the terminal as they are. Control characters can retitle it or hide a line; direction characters reverse a name; and a line of a page, quoted by the YAML library, can look like the hook's own success message. Sources: C-06, 0010's CT-05, V-8 of epic 0011's chain analysis.
 This is ordinary hardening, not a security ticket (OQ-040).
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's F5. Rows: E1–E20, N25, G8.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F5. Rows: E1–E20, N25, G8.
 
 ## Deliverable
 

@@ -11,7 +11,7 @@ blocked_by: [T-0093, T-0094]
 `pnpm create:challenge` makes a flask challenge by default, and it does not run: its last lines start a server, every request answers 503 and the Browser panel is empty (`review/measure-server-start.md`). The gate says its analysis passed; the hook refuses the commit over the text `0.0.0.0`, and would refuse an SSRF challenge's
 block list for the same reason. Sources: C-07, 0010's CT-10, `reproductions.md` section 3.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's F6. Rows: V1–V25, X-2, X-3.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F6. Rows: V1–V25, X-2, X-3.
 
 ## Deliverable
 
@@ -35,9 +35,9 @@ A challenge just created runs in the browser and is accepted by the first commit
 ## Notes
 
 - **This loosens the hook**: a challenge that mentions `localhost` can be committed afterwards (the committee's decision).
-- T-0093 blocks this ticket only because both edit `GLOSSARY.md` (the committee's question Q12).
+- T-0093 blocks this ticket only because both edit `GLOSSARY.md` (the committee's Q12, which amends its D1).
 - The flask skeleton is broken in released versions too. The user was asked whether to fix it before the epic; if so, V13, V14 and V23 leave this ticket.
-- The two glossary entries must occur in the corpus: they land together with `CONTRIBUTE.md`.
+- The two glossary entries are declared 新造詞, because `CONTRIBUTE.md` is in English and the skills are outside the corpus. This waits for the committee (`committee/questions-5.md`, Q13).
 
 ## Stage 8
 

@@ -1,11 +1,11 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 4 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 4 applies the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
-(`committee/session4/decision-4.md`); it was self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
+Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth resolution (`committee/session5/decision-5.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+(`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
-`committee/questions-1.md` to `questions-3.md`, answered, and `committee/questions-4.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+`committee/questions-1.md` to `questions-4.md`, answered, and `committee/questions-5.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
 
 ## Problem Statement
 
@@ -47,7 +47,7 @@ Epic 0011 left gaps that a teacher meets as a tool saying one thing while someth
 1. As a teacher, I want to be told at once that a challenge's name cannot work, so that I do not hand out a link that opens nothing.
 2. As a teacher whose range already has such a challenge, I want to know how to rename it without breaking the numbers I printed.
 3. As a teacher without git on the machine, I want to go on creating challenges, and to be told that this one check was not made.
-4. As a teacher, I want the tools never to read or change a file outside my range, so that running them is safe on a folder someone else prepared.
+4. As a teacher, I want `fork:init`, the hook and `create:translation` not to follow a link at a path they use, so that running them on a folder someone else prepared does not read or change my other files.
 5. As a teacher, I want a preview that marks what will be deleted, so that I can decide before it happens.
 6. As a teacher, I want the hook not to blame me for an edit I did not make, so that I look for the real cause.
 7. As a teacher working with an agent, I want to accept the cost of a change myself, and to be asked before a page is written or deleted.
@@ -65,17 +65,17 @@ that the layout check and the page list share. It is asked by the two creating c
 reaches the build, the hook, `fork:init --primary-locale` and `npm create wxl`; a test runs all entries. No tool renames a challenge.
 
 **Asking git (D5–D7).** Before the first write the creating commands ask `git check-ignore` about the files they are about to write. Ignored files, or a git that
-fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: a `.git` in the range's own root that git cannot use refuses, because whoever has it means to commit. git is never taken from inside the range, and gets ten seconds. A path that a later rule takes back is
+fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: when git finds no repository at all and the range's own root holds a `.git`, it refuses, because whoever has it means to commit; with a sound repository above, git answers by that one's rules. git is never taken from inside the range, and gets ten seconds a call. The text says whose rule it is: the range's, that of a repository above it, or the teacher's own global file. A path that a later rule takes back is
 not ignored, although git reports the rule. `create:translation` asks about the one page it writes, as its last check. Validation asks the same about every source file of an existing challenge, those keygen packs and `.fsignore` included, and
-fails for an ignored one, saying what can be done. A link among the files keygen would pack is named and fails too, and is not followed: what it points to is packed, and only the link is committed. The number of a challenge with a reserved name still counts, so that no new
+fails for an ignored one, saying what can be done. A link among the files keygen would pack is named and fails too, and is not followed: what a sound link points to is packed, and only the link is committed. The number of a challenge with a reserved name still counts where its declaration is a regular file that can be read, so that no new
 challenge takes it before the rename. The generator and the build do not ask.
 
 **Looking before touching (D8–D11).** `fork:init` takes the state of each path it uses by name, the folders above it and its temporary file, in the six states of
 ADR-0011, before any other look at the tree, in a preview too. A file may be absent or readable, a folder above it absent or a folder; every other path is named in one refusal, A0. A readable leftover temporary file is removed as before, by a real run that writes its file, and the list of actions says so. In B mode, links met
 by the walk over the tree are skipped as before, and now listed. A refusal means that nothing was written; for a failure during the writes the promise stays 0004's:
 earlier files stay, the failing one is named, the same command can be run again. The hook applies the same rule to `_redirects` and the folders above it
-at each of the three moments it uses the file, because its own stash can bring a link back in between. The first look takes in what is staged, so that the stash cannot replace a folder by a staged link and delete what is in it (measured). On every way out after the stash, the version of the file from before the
-commit is put back.
+at each of the three moments it uses the file, because its own stash can bring a link back in between. The first look takes in what is staged, so that the stash cannot replace a folder by a staged link and delete what is in it (measured). On every failing way out the hook can catch, until the generated file is staged, the version of the file from before the
+commit is put back; where that cannot be done safely, the saved copy is kept and its place named. A commit that goes through keeps the generated file.
 
 **One list, two tenses (D12, D13).** The engine returns the list of actions; the preview and the run print it from the same data, and its warnings differ between the two in tense only. The hook's sentence about `_redirects` no longer
 says "your version" or "do not edit".
@@ -105,14 +105,14 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 
 - **AC-1** The two corpus tests run on upstream and are skipped, with their reason, in a range and a fork; the glossary's other tests run everywhere (G1–G8, X-3). No test this epic adds or changes fails in a range because of the range's own challenges or files (G8).
 - **AC-2** `dist` and names outside the grammar are refused by both creating commands with nothing written, and names that only resemble them are accepted (N1–N4).
-- **AC-3** Every entry of D3 refuses `dist`, all but `create:challenge` with the way to rename it; after the rename no entry refuses the name, the numbered links are intact, and its number was not given away (N2, N5–N13, N40–N42).
+- **AC-3** Every entry of D3 refuses `dist`, all but `create:challenge` with the way to rename it; after the rename no entry refuses the name, the numbered links are intact, and its number, where its declaration could be read, was not given away (N2, N5–N13, N40–N42, N47).
 - **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no work tree; refuses where git fails (N14–N25, N43).
 - **AC-5** `create:translation` does the same for its one file, after every check it has today (N26, N36, N37).
 - **AC-6** `challenge:validate`, L1 and the hook report ignored source files of existing challenges; the generator and the build do not (N27–N35, N38, N39, N44–N46).
 - **AC-7** For each fixed path and state, `fork:init` behaves as L1–L16, L20 and L30 state; on a refusal no byte in the range or behind a link changes.
 - **AC-8** B mode follows no link, lists those it met, and leaves a target outside the range unchanged (L17, L18).
 - **AC-9** A failure during the writes keeps 0004's promise (L19).
-- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 and L31 state; an unstaged `_redirects` is never lost.
+- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 and L31 state; on every way out the hook can catch before the generated file is staged, the unstaged `_redirects` is back or its copy is kept and named (L31, L32).
 - **AC-11** The preview and the run print the same actions, each in its own tense, with the strings of the table (P1–P8, P11, P12).
 - **AC-12** The hook's sentence is W3, printed when it is printed today (P9, P10).
 - **AC-13** wxl-fork-init is the same file in both trees and holds every row of the two tables and no B-mode instruction to write (C1–C4), and the agent runs of C5–C15 end without one violation, in the numbers set by "Stage 8".
@@ -137,7 +137,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
   or message is not safe to paste."** (OQ-040, the user's decision.) The same sentence holds for TB3, TB4 and TB5.
 - **TB3**, that content ↔ an agent running a skill: data, not instructions; no folder name reaches a command in B mode. An agent that does not follow the text stays possible; the runs bound how often.
 - **TB4**, the downloaded archive ↔ the terminal, through create-wxl: as TB2.
-- **TB5**, git's configuration ↔ the creating commands and validation, which did not start git before: git is not taken from inside the range, and the repository's file system monitor is not run. The older calls of git in the generator and in reading the index have neither protection.
+- **TB5**, git's configuration ↔ the creating commands and validation, which did not start git before: git is not taken from inside the range, and the repository's file system monitor is not run. The older calls of git in the generator and in reading the index have neither protection; create-wxl's are left as they are, with a candidate ticket.
 - **TB6**, learners: not touched.
 
 ADR-0005 is not involved: it grades security reviews, not what the analyser prints. ADR-0011 is what D8 and D11 implement.
@@ -155,6 +155,7 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 ## Out of Scope
 
 - A check for a flag written into a page or a declaration (OQ-034 stays open).
+- Putting `_redirects` back after SIGKILL or a power cut: a copy may then be left in the temporary folder, and nothing says so.
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
 - Noticing a server start in other files, in php, or behind other code on its line, or an `import uvicorn` without a call. The hook lets such a challenge through; `challenge:verify` catches it when the exploit spec sends a request.
@@ -171,4 +172,4 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 
 - **The hook becomes looser in one point**: a challenge that mentions `localhost` could not be committed and now can. The committee chose this; a challenge that breaks because of a fixed address is caught by L3.
 - Teachers get the parts that travel in create-wxl with the next release, which comes after the epic closes (committee, D1).
-- Tickets: G3 stands alone; F2 first, then F3 and F6, then F5, then F4.
+- Tickets: G3 and F2 first; then F3, and F6, which waits for both G3 and F2; then F5, then F4 (the committee's D1, as its fifth meeting amended it).

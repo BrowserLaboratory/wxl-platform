@@ -11,7 +11,7 @@ blocked_by: [T-0094]
 Where the home page, `package.json`, `README.md` or the site's configuration is a link, `fork:init` copies what it points to into the range; the hook writes through a linked `_redirects`. A preview says `removed` before anything happened. The hook tells teachers who edited nothing not to edit by hand.
 Sources: C-04, C-08, C-09 and C-10; `reproductions.md` section 2; and, measured during the review, the hook's own stash deletes an unstaged `_redirects` when a folder is replaced by a staged link (`review/disposition.md`, R-2).
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's F3. Rows: L1–L31, P1–P12, X-1.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F3. Rows: L1–L32, P1–P12, X-1.
 
 ## Deliverable
 
@@ -28,17 +28,18 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - [ ] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
 - [ ] AC-8: L17–L18 as `traceability.md` states (closed here)
 - [ ] AC-9: L19 as `traceability.md` states (closed here)
-- [ ] AC-10: L21–L29, L31 as `traceability.md` states (closed here)
+- [ ] AC-10: L21–L29, L31–L32 as `traceability.md` states (closed here)
 - [ ] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
 - [ ] AC-12: P9–P10 as `traceability.md` states (closed here)
 - [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
 
 ## Notes
 
-- **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31, P1–P3, P11.
+- **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31, L32, P1–P3, P11.
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
-- L26 and L31 are revision 4's and were not reviewed adversarially.
+- L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own.
+- Putting `_redirects` back comes after the stash is restored, runs even when that failed, looks at all three levels first, and does not happen once the generated file is staged (0007 H50–H52 stand).
 
 ## Stage 8
 

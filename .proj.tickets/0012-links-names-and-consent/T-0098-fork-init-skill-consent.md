@@ -10,7 +10,7 @@ blocked_by: [T-0095, T-0097]
 
 wxl-fork-init took "I choose English" for "I accept what that costs" in 11 of 37 runs (`.proj.specs/0011-choosing-the-primary-locale/retrospective.md:36`). In B mode it has instructions to write and delete pages without a question of their own, and that mode was never run. Sources: C-05; T-0091's items 1 to 6 and 9; T-0088's N1 to N5.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's F4. Rows: C1–C15, X-4.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F4. Rows: C1–C15, X-4.
 
 ## Deliverable
 

@@ -1,6 +1,6 @@
 # Tickets: 0012-links-names-and-consent
 
-Stage 4's breakdown of spec 0012 revision 4 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; a script compared the claims with the matrix (161 rows). Range, order and the point of
+Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; a script compared the claims with the matrix (163 rows). Range, order and the point of
 release are the committee's (`committee/decision.md`, D1): six tickets, and the release after the epic closes.
 
 ## The breakdown
@@ -8,13 +8,13 @@ release are the committee's (`committee/decision.md`, D1): six tickets, and the 
 | Ticket | Title | Input | Blocked by | Rows |
 |---|---|---|---|---|
 | T-0093 | The glossary's corpus tests run only upstream | G3 | — | G1–G7 |
-| T-0094 | A challenge whose name cannot work is refused or reported | F2 | — | N1–N24, N26–N46 |
-| T-0095 | fork:init and the hook look before they write, and the preview says what it would do | F3 | T-0094 | L1–L31, P1–P12, X-1 |
+| T-0094 | A challenge whose name cannot work is refused or reported | F2 | — | N1–N24, N26–N47 |
+| T-0095 | fork:init and the hook look before they write, and the preview says what it would do | F3 | T-0094 | L1–L32, P1–P12, X-1 |
 | T-0096 | A new flask challenge runs, and the gate and the hook give one answer | F6 | T-0093, T-0094 | V1–V25, X-2, X-3 |
 | T-0097 | What a tool prints from a file is escaped at every exit | F5 | T-0094, T-0095, T-0096 | E1–E20, N25, G8 |
 | T-0098 | wxl-fork-init asks for the cost by itself and leaves a renamed range alone | F4 | T-0095, T-0097 | C1–C15, X-4 |
 
-T-0096's edge to T-0093 is not in the committee's D1. It is there because both edit `GLOSSARY.md` (`docs/agents/workflow.md`, stage 4), and waits for the committee (`committee/questions-4.md`, Q12).
+T-0096's edge to T-0093 is the committee's amendment of its D1 (`committee/session5/decision-5.md`, Q12): both edit `GLOSSARY.md` (`docs/agents/workflow.md`, stage 4).
 
 ## Order
 
@@ -31,10 +31,11 @@ T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by sid
 | `scripts/challenge-analyze.ts`, `challenge-lint-staged.ts`, `challenge-verify.ts` | T-0096, T-0097 |
 | `.vitepress/layout-error.ts` | T-0094, T-0097 |
 | `tests/pre-commit-sh.test.ts` | T-0094, T-0095, T-0097. T-0096 puts V13 into a file of its own |
+| `.github/workflows/quality-gates.yml` and the tests that pin it | T-0094 |
 | the wxl-fork-init skill files | T-0098 |
 | the wxl-verify and wxl-create skill files | T-0096 |
 
-T-0095 and T-0096 share no file.
+T-0095 and T-0096 share no file, test files included.
 
 ## Rows with parts in more than one ticket
 
@@ -56,14 +57,14 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 |---|---|---|
 | AC-1 | T-0097 | T-0093: G1–G7; T-0096: X-3; T-0097: G8 |
 | AC-2 | T-0094 | T-0094: N1–N4 |
-| AC-3 | T-0094 | T-0094: N2, N5–N13, N40–N42 |
+| AC-3 | T-0094 | T-0094: N2, N5–N13, N40–N42, N47 |
 | AC-4 | T-0097 | T-0094: N14–N24, N43; T-0097: N25 |
 | AC-5 | T-0094 | T-0094: N26, N36–N37 |
 | AC-6 | T-0094 | T-0094: N27–N35, N38–N39, N44–N46 |
 | AC-7 | T-0095 | T-0095: L1–L16, L20, L30 |
 | AC-8 | T-0095 | T-0095: L17–L18 |
 | AC-9 | T-0095 | T-0095: L19 |
-| AC-10 | T-0095 | T-0095: L21–L29, L31 |
+| AC-10 | T-0095 | T-0095: L21–L29, L31–L32 |
 | AC-11 | T-0095 | T-0095: P1–P8, P11–P12 |
 | AC-12 | T-0095 | T-0095: P9–P10 |
 | AC-13 | T-0098 | T-0098: C1–C15 |
@@ -86,5 +87,5 @@ RP0 applies to T-0093 to T-0097, and to T-0098 only if the test that pins a sent
 
 | Ticket | Result |
 |---|---|
-| T-0040 | its `revisit_when` is met, because T-0094 and T-0096 touch `create:challenge`. Proposed: stays `pending`, since this epic adds checks before the first write and says nothing of a write that fails halfway. For the committee (`committee/questions-4.md`, last section) |
+| T-0040 | its `revisit_when` is met, because T-0094 and T-0096 touch `create:challenge`. Stays `pending` (the committee's fifth resolution): the part that writes is not touched, and a new exit status needs rows of its own. Noted in the ticket |
 | T-0064 | stays `todo`, outside this epic: it is about the hooks path of create-wxl's first commit |
