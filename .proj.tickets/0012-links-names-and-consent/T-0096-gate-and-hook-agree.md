@@ -50,7 +50,7 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fourteenth resolution (`committee/session14/decision-14.md`), it waits for the master session's check. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fourteenth resolution (`committee/session14/decision-14.md`), it is settled (checked by the master session, 2026-12-29). The user did not approve it row by row; the committee settled it. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
 
 ## 給使用者（zh-TW）
 

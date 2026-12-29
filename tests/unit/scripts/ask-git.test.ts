@@ -3,12 +3,16 @@
  * Runs on the Windows job too. A made-up git is a shell script, which the rule does not take on Windows, so
  * those cases are skipped there; so are links and modes where the machine cannot make them.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, posix, win32 } from 'node:path'
 import { NO_LINKS, NO_MODES, WINDOWS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 import { askGit, findGit, whoseRule, type AskOptions, type GitAnswer, type RuleSource } from '../../../scripts/ask-git'
+
+// These cases build repositories and start git many times; on GitHub's Windows runner single ones come near
+// vitest's 5 s, and one went past it (T-0094; T-0082 did the same for create-wxl). A case that names a limit keeps it.
+vi.setConfig({ testTimeout: 30_000 })
 
 let lab: Lab
 beforeEach(() => { lab = makeLab() })

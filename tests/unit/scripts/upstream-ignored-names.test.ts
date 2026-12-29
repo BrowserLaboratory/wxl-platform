@@ -3,13 +3,17 @@
  * change the file. The same behaviour runs everywhere on a fixture's rules in `create-challenge-run.test.ts`.
  * Runs on the Windows job as well, with git's own paths, so it holds no other case.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { copyFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 import { makeLab, type Lab } from '../../__helpers__/rangeGit'
 import { run } from '../../../scripts/create-challenge'
 import { askGit } from '../../../scripts/ask-git'
+
+// These cases build repositories and start git many times; on GitHub's Windows runner single ones come near
+// vitest's 5 s, and one went past it (T-0094; T-0082 did the same for create-wxl). A case that names a limit keeps it.
+vi.setConfig({ testTimeout: 30_000 })
 
 const REPO_ROOT = resolve(__dirname, '..', '..', '..')
 const upstreamSkip = upstreamOnlySkipReason(

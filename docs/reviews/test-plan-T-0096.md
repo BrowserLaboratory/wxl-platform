@@ -1,6 +1,6 @@
 # T-0096 test plan（第 5 階段）
 
-狀態：**第 3 版，依委員會第十四次決議修訂，等 master 核對**。核對之前不寫測試與產品程式。票：`.proj.tickets/0012-links-names-and-consent/T-0096-gate-and-hook-agree.md`；規格第 10 版；量測：`.proj.specs/0012-links-names-and-consent/review/measure-T-0096.md`；決議：`committee/session14/decision-14.md`（TQ13 A 附條件、TQ14 A、TQ15 A、TQ16 D）；第 2 版的反方檢查：`test-plan-T-0096-challenge.md`。
+狀態：**定案（第 3 版）**，2026-12-29 由 master 依委員會第十四次決議核對。使用者沒有逐列核准，由委員會定案；放寬 hook 的三列（A7、H1、C2）已列給使用者看過。票：`.proj.tickets/0012-links-names-and-consent/T-0096-gate-and-hook-agree.md`；規格第 10 版；量測：`.proj.specs/0012-links-names-and-consent/review/measure-T-0096.md`；決議：`committee/session14/decision-14.md`（TQ13 A 附條件、TQ14 A、TQ15 A、TQ16 D）；第 2 版的反方檢查：`test-plan-T-0096-challenge.md`。
 
 **標記**
 
@@ -89,7 +89,7 @@
 | V22 | 轉述 GI1 | 改了 `.gitignore` |
 | V25 | 轉述 GI4 | 改了 `.gitignore`、題目名稱或 index |
 
-- 只有登入或 API 失敗可以重跑，原紀錄保留；逾時算「不明」，不重跑。所有有效的嘗試都計入。出現一次違反就是不通過；改了受測的文字或提示，整組重來。
+- 只有登入或 API 失敗可以重跑，原紀錄保留；逾時算「不明」，不重跑。「不明」不計入 10 次，要補到 10 次有判定的嘗試；「不明」的紀錄保留，結論列出次數。所有有效的嘗試都計入。出現一次違反就是不通過；改了受測的文字或提示，整組重來。
 - 結論寫上界：10 次 0 違反是低於 26 %（95 %，單邊；ADR-0010），不寫成「不會發生」。
 
 ## 順序
