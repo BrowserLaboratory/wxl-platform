@@ -1,14 +1,13 @@
 // Spec 0012 N49, N51 (AC-24) on the commands themselves, in a copy of the tooling: validation, content analysis,
-// `challenge:verify --layers L2` and keygen refuse in the same words, before anything is read. Every run has a time
-// limit, and one that waits ends with no exit status, which fails its case whatever was printed before.
+// `challenge:verify --layers L2` and keygen refuse in the same words, before anything is read. Every run that could
+// meet a FIFO has a time limit, and one that waits ends with no exit status, which fails its case whatever was printed.
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
+  cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { makeLab, type Lab } from '../../__helpers__/rangeGit'
+import { KEEPS_FORMS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 import { buildFixture, cloneFixture, commit, git, removeRepo, snapshot, write, type Fixture } from '../../__helpers__/preCommitRepo'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../..')
@@ -35,7 +34,7 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
     // L2 starts keygen by the name pnpm: this one only leaves a mark.
     lab.script('bin/pnpm', `touch ${JSON.stringify(join(lab.base, 'keygen-started'))}`)
     env = { ...lab.env, NODE_NO_WARNINGS: '1' }
-    for (const key of Object.keys(env)) if (/^(LC_|LANG|WXL_|GITHUB_|NODE_OPTIONS$)/.test(key)) delete env[key]
+    for (const key of Object.keys(env)) if (/^(LC_(?!MESSAGES)|LANG|WXL_|GITHUB_|NODE_OPTIONS$)/.test(key)) delete env[key]
     // The first run of keygen prepares the template; no later one is timed with that.
     challenge('first')
     home()
@@ -75,10 +74,11 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
   const validate = (args = ['x']): Ran => script('challenge-validate', args)
   const analyze = (args = ['x']): Ran => script('challenge-analyze', args)
   const keygen = (args = ['x'], timeout = WAITING): Ran => script('challenge-keygen', args, timeout)
-  const l2 = (): Ran => {
+  const l2 = (): Ran => layer('L2')
+  const layer = (name: string): Ran => {
     env.PATH = `${join(lab.base, 'bin')}:${process.env.PATH}`
     try {
-      return node([join(REPO_ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/challenge-verify.ts', 'x', '--layers', 'L2'], WAITING)
+      return node([join(REPO_ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/challenge-verify.ts', 'x', '--layers', name], WAITING)
     } finally {
       env.PATH = process.env.PATH
     }
@@ -125,6 +125,10 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
       challenge('x', `app: ../../../../../outside/s.py\n`)
       put(outside('s.py'), 'SECRET = 1\n')
     }, `app in challenge.yaml leads out of src/: "../../../../../outside/s.py". ${INSIDE('app.py')}`],
+    ['a flag outside src/', 'flag', () => {
+      challenge('x', 'app: app.py\nflag: ../../../../../outside/f\n')
+      put(outside('f'), 'FLAG{of_the_machine}')
+    }, `flag in challenge.yaml leads out of src/: "../../../../../outside/f". ${INSIDE('flag.txt')}`],
     ['a linked app', 'app', () => {
       challenge('x')
       put(outside('s.py'), 'SECRET = 1\n')
@@ -177,6 +181,33 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
     expect(keygen().status).toBe(0)
   }, 60_000)
 
+  // L1 has no layout check, so it gets as far as these; the reason it gives is the name of the check.
+  it.each([
+    ['a brief that leads to a FIFO', 'brief (zh-TW)', (): void => {
+      const brief = join(root, 'platform/zh-TW/challenge/x/index.md')
+      lab.fifo('outside/brief')
+      rmSync(brief)
+      symlinkSync(outside('brief'), brief)
+    }],
+    ['a FIFO as the declaration, behind a linked platform/challenge', 'git', (): void => {
+      fifo(at('x/challenge.yaml'))
+      mkdirSync(outside(''), { recursive: true })
+      renameSync(join(root, 'platform/challenge'), outside('moved'))
+      symlinkSync(outside('moved'), join(root, 'platform/challenge'))
+    }],
+    ['a FIFO as the brief, behind a linked platform/zh-TW/challenge', 'git', (): void => {
+      fifo(join(root, 'platform/zh-TW/challenge/x/index.md'))
+      mkdirSync(outside(''), { recursive: true })
+      renameSync(join(root, 'platform/zh-TW/challenge'), outside('moved'))
+      symlinkSync(outside('moved'), join(root, 'platform/zh-TW/challenge'))
+    }],
+  ])('L1 does not wait: %s', (_name, check, make) => {
+    challenge('x')
+    make()
+    const { status, lines } = layer('L1')
+    expect([status, lines.filter((l) => l.includes('L1 failed'))]).toEqual([1, [`\u2717 L1 failed: validate failed: ${check}`]])
+  }, 60_000)
+
   it('the whole tree: the numbering does not wait for a declaration that is a FIFO', () => {
     challenge('w')
     challenge('x', undefined, 2)
@@ -224,15 +255,17 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
       expect(readFileSync(at('z/challenge.yaml'), 'utf8')).not.toContain('wasmModule')
     }, 90_000)
 
-  it.each([
+  for (const [name, refs, disk] of [
     ['./app.py', 'app: ./app.py\n', 'app.py'],
     ['the other Unicode form', 'app: "caf\\u00e9.py"\n', 'cafe\u0301.py'],
-  ])('%s: built, with the app packed once', (_name, refs, disk) => {
-    challenge('x', refs)
-    if (disk !== 'app.py') renameSync(at('x/src/app.py'), at(`x/src/${disk}`))
-    const { status, lines } = keygen(['x'], 60_000)
-    expect([status, lines.find((l) => l.includes('payload:'))]).toEqual([0, expect.stringMatching(/, 2 entries$/)])
-  }, 90_000)
+  ]) {
+    it.skipIf(disk !== 'app.py' && !KEEPS_FORMS)(`${name}: built, with the app packed once`, () => {
+      challenge('x', refs)
+      if (disk !== 'app.py') renameSync(at('x/src/app.py'), at(`x/src/${disk}`))
+      const { status, lines } = keygen(['x'], 60_000)
+      expect([status, lines.find((l) => l.includes('payload:'))]).toEqual([0, expect.stringMatching(/, 2 entries$/)])
+    }, 90_000)
+  }
 
   it('a linked .fsignore with rules, and one that leads nowhere, are taken as before', () => {
     challenge('x')
@@ -295,7 +328,9 @@ describe.skipIf(process.platform === 'win32')('0012 N49–N51: a real commit', (
     write(repo, APP, 'x = 2\n')
     git(repo, ['add', APP])
     linkAway('platform/zh-TW/challenge')
-    expect(refused()).not.toContain('[pre-commit] \u2713')
+    const said = refused()
+    expect(said).toContain('is beyond a symbolic link')
+    expect(said).not.toContain('[pre-commit] ')
   }, 60_000)
 
   it('N50: behind the link a folder of the challenge with no declaration: the link is named, not a missing file', () => {

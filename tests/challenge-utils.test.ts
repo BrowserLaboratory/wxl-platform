@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { scanSourceFiles, scanSrcDirectory, matchesGlob, DEFAULT_EXCLUDES } from '../scripts/challenge-utils'
+import { parseFsIgnore } from '../scripts/fsignore'
 import { NO_LINKS } from './__helpers__/rangeGit'
 
 describe('matchesGlob', () => {
@@ -217,7 +218,7 @@ describe('scanSourceFiles', () => {
     for (const name of ['data\\in.txt', 'data/in.txt']) writeFileSync(join(src, name), '')
     expect(scanSrcDirectory(src).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data/in.txt', '/data\\in.txt'])
     expect(scanSourceFiles(src).files.sort()).toEqual(['app.py', 'data/in.txt', 'data\\in.txt'])
-    const isExcluded = (path: string): boolean => path === 'data/in.txt'
+    const isExcluded = parseFsIgnore('data/in.txt\n')
     expect(scanSrcDirectory(src, isExcluded).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data\\in.txt'])
     expect(scanSourceFiles(src, isExcluded).files.sort()).toEqual(['app.py', 'data\\in.txt'])
   })

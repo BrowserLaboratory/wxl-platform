@@ -1,12 +1,11 @@
-// The one rule on a declaration's `app` and `flag` (spec 0012, N49; AC-24). CI's Windows job runs this file too:
+// The one rule on a declaration's `app` and `flag` (spec 0012, N49; AC-24). A FIFO is source-ref-commands.test.ts's. CI's Windows job runs this file too:
 // a state that a machine cannot make is skipped by name, and what a file system tells apart is asked of it.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sourceRef } from '../../../scripts/challenge-utils'
-import { NO_LINKS, NO_MODES, WINDOWS } from '../../__helpers__/rangeGit'
+import { KEEPS_FORMS, NO_LINKS, NO_MODES, WINDOWS } from '../../__helpers__/rangeGit'
 
 let base: string
 let src: string
@@ -46,6 +45,7 @@ describe('N49: what the string alone says', () => {
     ['C:/x.py', AF1, '"C:/x.py"'],
     ['C:\\x.py', AF1, '"C:\\\\x.py"'],
     ['C:foo', AF1, '"C:foo"'],
+    ['D:foo', AF1, '"D:foo"'],
     ['d:foo', AF1, '"d:foo"'],
     ['//h/s/x.py', AF1, '"//h/s/x.py"'],
     ['\\\\h\\s\\x.py', AF1, '"\\\\\\\\h\\\\s\\\\x.py"'],
@@ -57,12 +57,13 @@ describe('N49: what the string alone says', () => {
     ['.', AF3, '"."'],
     ['sub/..', AF3, '"sub/.."'],
     ['app.py/', AF3, '"app.py/"'],
+    ['flag.txt/', AF3, '"flag.txt/"'],
     ['sub/', AF3, '"sub/"'],
     ['../', AF3, '"../"'],
   ]
   it.each(cases)('%j', (ref, text, quoted) => {
     // The files are there, so that nothing but the string can be the reason.
-    put('app.py', 'sub/app.py')
+    put('app.py', 'flag.txt', 'sub/app.py')
     mkdirSync(join(base, 'x/src-old'))
     for (const path of ['x.py', 'x/x.py', 'x/src-old/app.py']) writeFileSync(join(base, path), 'x')
     expect(refusal(ref)).toBe(text(quoted, 'app', 'app.py'))
@@ -139,12 +140,6 @@ describe('N49: what stands on the disk', () => {
     expect(refusal('sub', 'flag')).toBe(AF6('src/sub', 'flag in challenge.yaml', 'flag.txt'))
   })
 
-  // Nothing here opens the file, so this case may run in this process.
-  it.skipIf(WINDOWS)('a FIFO is no regular file', () => {
-    execFileSync('mkfifo', [join(src, 'app.py')])
-    expect(refusal('app.py')).toBe(AF6('src/app.py'))
-  })
-
   it('what is not there: no such name, a step through a file, no src, src a file', () => {
     put('app.py')
     for (const ref of ['none.py', 'none/app.py', 'app.py/x']) expect(sourceRef(src, 'app', ref)).toEqual({ state: 'absent' })
@@ -154,7 +149,7 @@ describe('N49: what stands on the disk', () => {
   })
 
   it.skipIf(NO_MODES).each([0o000, 0o311, 0o644])('a folder of mode %o: what cannot be checked is not "not there"', (mode) => {
-    put('closed/flag.txt', 'closed/app.py')
+    put('flag.txt', 'closed/app.py')
     chmodSync(join(src, 'closed'), mode)
     try {
       expect(refusal('closed/app.py')).toBe(AF8(mode === 0o644 ? 'src/closed/app.py' : 'src/closed', 'EACCES'))
@@ -163,7 +158,7 @@ describe('N49: what stands on the disk', () => {
     }
     chmodSync(src, mode)
     try {
-      expect(refusal('flag.txt', 'flag', true)).toBe(mode === 0o644 ? '(absent)' : AF8('src', 'EACCES', DEFAULT))
+      expect(refusal('flag.txt', 'flag', true)).toBe(AF8(mode === 0o644 ? 'src/flag.txt' : 'src', 'EACCES', DEFAULT))
     } finally {
       chmodSync(src, 0o755)
     }
@@ -180,11 +175,11 @@ describe('N49: what stands on the disk', () => {
 const NFC = 'caf\u00e9.py'
 const NFD = 'cafe\u0301.py'
 /** What this file system takes for one name, asked of a probe and not of the system's name. */
-const sameFile = ((): { cases: boolean; forms: boolean; sharpS: boolean } => {
+const sameFile = ((): { cases: boolean; forms: boolean } => {
   const dir = mkdtempSync(join(realpathSync.native(tmpdir()), 'wxl-probe-'))
   try {
-    for (const name of ['app.py', NFD, 'stra\u00dfe.py']) writeFileSync(join(dir, name), '')
-    return { cases: existsSync(join(dir, 'APP.py')), forms: existsSync(join(dir, NFC)), sharpS: existsSync(join(dir, 'STRASSE.py')) }
+    for (const name of ['app.py', NFD]) writeFileSync(join(dir, name), '')
+    return { cases: existsSync(join(dir, 'APP.py')), forms: existsSync(join(dir, NFC)) }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -226,7 +221,7 @@ describe('N49: the spelling of the disk', () => {
     expect(refusal('APP.py')).toBe('(absent)')
   })
 
-  it.each([['NFC', 'NFD', NFC, NFD], ['NFD', 'NFC', NFD, NFC]])('declared in %s, on the disk in %s: accepted, under the name of the disk', (_a, _b, declared, disk) => {
+  it.skipIf(!KEEPS_FORMS).each([['NFC', 'NFD', NFC, NFD], ['NFD', 'NFC', NFD, NFC]])('declared in %s, on the disk in %s: accepted, under the name of the disk', (_a, _b, declared, disk) => {
     put(disk, `${disk}.d/a.py`)
     expect(sourceRef(src, 'app', declared)).toEqual({ state: 'file', name: disk, path: join(src, disk) })
     expect(sourceRef(src, 'app', `${declared}.d/a.py`)).toEqual({ state: 'file', name: `${disk}.d/a.py`, path: join(src, `${disk}.d/a.py`) })
@@ -237,7 +232,7 @@ describe('N49: the spelling of the disk', () => {
     expect(sourceRef(src, 'app', NFC)).toEqual({ state: 'file', name: NFD, path: join(src, NFD) })
   })
 
-  it('letter case and form together are letter case', () => {
+  it.skipIf(!KEEPS_FORMS)('letter case and form together are letter case', () => {
     put(NFD)
     expect(refusal('Caf\u00e9.py')).toBe(AF7('Caf\u00e9.py', NFD))
   })
@@ -248,6 +243,7 @@ describe('N49: the spelling of the disk', () => {
     expect(refusal('Caf\u00e9.py')).toBe('(absent)')
   })
 
+  // Expected the same everywhere; a file system that takes them for one name is what a rule by `lstat` would fail on.
   it('what only the file system takes for the same name is not there', () => {
     put('stra\u00dfe.py', 'app.py')
     for (const ref of ['STRASSE.py', 'app.py::$DATA', 'app.py.', 'app.py ']) expect(sourceRef(src, 'app', ref), ref).toEqual({ state: 'absent' })

@@ -1,6 +1,6 @@
 import {
   mkdtempSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync, realpathSync, symlinkSync,
-  chmodSync, readdirSync, readFileSync,
+  chmodSync, readdirSync, readFileSync, renameSync,
 } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +18,8 @@ import {
   type AnalysisResult,
 } from '../scripts/challenge-analyze'
 import type { Locale } from '../.vitepress/locales'
-import { NO_LINKS, NO_MODES } from './__helpers__/rangeGit'
+import { KEEPS_FORMS, NO_LINKS, NO_MODES } from './__helpers__/rangeGit'
+import { isolatedEnv } from './__helpers__/preCommitRepo'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -290,6 +291,17 @@ describe('validateChallenge', () => {
       'app in challenge.yaml goes through a symbolic link: src/app.py. Put the file or folder itself there.',
       'flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src/flag.txt. Put the file or folder itself there.',
     ])
+  })
+
+  it.skipIf(NO_LINKS)('N49: src itself a link, to a folder and to nothing: the link is said, as at the other entries', () => {
+    const ch = createChallenge(tmpDir, 'srclink', { declaration: 'backend: flask\napp: app.py\nflag: flag.txt\n' })
+    const linked = ['app', 'flag'].map((key) => `${key} in challenge.yaml goes through a symbolic link: src. Put the file or folder itself there.`)
+    renameSync(srcOf(ch), join(tmpDir, 'moved'))
+    symlinkSync(join(tmpDir, 'moved'), srcOf(ch))
+    expect(validateChallenge(ch)).toEqual(linked)
+    rmSync(srcOf(ch))
+    symlinkSync(join(tmpDir, 'nowhere'), srcOf(ch))
+    expect(validateChallenge(ch)).toEqual(linked)
   })
 
   it('N51: a folder in the place of a file that the analysis opens', () => {
@@ -605,7 +617,7 @@ describe('analyzeChallenge', () => {
     }
   })
 
-  it('N49: an app in the other Unicode form than on the disk is one file, under the name of the disk', () => {
+  it.skipIf(!KEEPS_FORMS)('N49: an app in the other Unicode form than on the disk is one file, under the name of the disk', () => {
     const disk = 'cafe\u0301.py'
     const ch = createChallenge(tmpDir, 'forms', { declaration: declare('flask', '"caf\\u00e9.py"'), extraFiles: { [disk]: 'app.run()\n' } })
     expect(validateChallenge(ch)).toEqual([])
@@ -926,7 +938,7 @@ describe('challenge-analyze CLI on a fixture tree (temp copy)', () => {
   it.skipIf(platform() === 'win32')('N49 (was N45): an app outside src/ is refused before it is opened: one that is a FIFO keeps nothing waiting', () => {
     createChallenge(root, 'door', { declaration: 'backend: flask\napp: ../../../pipe.py\ndifficulty: easy\n' })
     expect(spawnSync('mkfifo', [resolve(root, 'platform/pipe.py')]).status).toBe(0)
-    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 10_000 })
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 10_000, env: { ...isolatedEnv(root), NODE_OPTIONS: '', NODE_NO_WARNINGS: '1' } })
     expect([r.signal, r.status, r.stdout]).toEqual([null, 1, ''])
     expect(r.stderr).toContain('    - app in challenge.yaml leads out of src/: "../../../pipe.py". Name a file ')
   }, 60_000)

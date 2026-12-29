@@ -171,7 +171,7 @@ export type SourceRef =
 
 /**
  * The one rule on `app` and `flag` (0012, N49; the texts and the order are "Canonical strings"): a regular file
- * under `src/`, spelled as on the disk. It opens no file. `absent` is final: a caller must not ask the disk about
+ * under `src/`, spelled as on the disk. No file is opened, only folders are listed. `absent` is final: a caller must not ask the disk about
  * the declared spelling again, which a file system may take for another name.
  *
  * @param isDefault  The declaration does not hold the value: it is the tool's default
@@ -238,6 +238,21 @@ export function sourceRef(srcDir: string, key: 'app' | 'flag', ref: string, isDe
     return refused(`is ${value}, but the file in src/ is named ${disk}: upper and lower case differ, and on some systems those are two names. ${change}`)
   }
   return { state: 'file', name, path }
+}
+
+/** An `app` or `flag` as a tool uses it: `ref` as declared, or the default, for a text; `at`, what the rule says of it. */
+export interface DeclaredFile {
+  ref: string
+  at: SourceRef
+}
+
+/** The app and the flag of a declaration, each judged by the rule; one that is not declared is the default. */
+export function declaredFiles(declaration: { app?: unknown; flag?: unknown }, srcDir: string): { app: DeclaredFile; flag: DeclaredFile } {
+  const judged = (key: 'app' | 'flag', byDefault: string): DeclaredFile => {
+    const ref = String(declaration[key] ?? byDefault)
+    return { ref, at: sourceRef(srcDir, key, ref, (declaration[key] ?? undefined) === undefined) }
+  }
+  return { app: judged('app', 'app.py'), flag: judged('flag', 'flag.txt') }
 }
 
 const nfc = (name: string): string => name.normalize('NFC')

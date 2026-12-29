@@ -2874,7 +2874,7 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     renameSync(join(repo.dir, SRC), join(repo.base, 'door-src'))
     symlinkSync(join(repo.base, 'door-src'), join(repo.dir, SRC))
     git(repo, ['add', '-A', 'platform/challenge/door'])
-    // N49: the app and the flag, which this declaration does not name, say it before git does.
+    // N49: the app, and the flag, which this declaration does not name, say it before git does.
     refused(`src${LINKED}`, [
       'app: app in challenge.yaml goes through a symbolic link: src. Put the file or folder itself there.',
       'flag: flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src. Put the file or folder itself there.',

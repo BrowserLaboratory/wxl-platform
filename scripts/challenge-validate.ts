@@ -38,7 +38,7 @@ import { LOCALES, type Locale } from '../.vitepress/locales.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 import { SiteLayoutError, jsonStringifyEscaped, plainForm, relayedText } from '../.vitepress/layout-error.ts'
 import { NOT_THIS_RANGES, askGit, ignoredText, type AskGit, type GitAnswer } from './ask-git.ts'
-import { openedFileFault, scanSourceFiles, sourceRef, type SourceRef } from './challenge-utils.ts'
+import { declaredFiles, openedFileFault, scanSourceFiles, type DeclaredFile, type SourceRef } from './challenge-utils.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import {
   isChallengeNumber,
@@ -163,7 +163,7 @@ export function checkBrief(briefPath: string, locale: string, slug: string): Che
 // ─── The source files and git's answer (0012 D7) ──────────────────────────────────────────────
 
 /** What stands at `path`. `unknown`: it cannot be looked at, which is not "nothing there". */
-function stateOf(path: string): 'absent' | 'link' | 'there' | 'unknown' {
+export function stateOf(path: string): 'absent' | 'link' | 'there' | 'unknown' {
   try {
     const stats = lstatSync(path, { throwIfNoEntry: false })
     return stats === undefined ? 'absent' : stats.isSymbolicLink() ? 'link' : 'there'
@@ -179,6 +179,8 @@ interface SourceLook {
   files: string[]
   /** Whether `src/.fsignore` is a link or stands behind one: then it is not read. */
   isIgnoreLinked: boolean
+  /** Why `src/.fsignore` must not be opened, where it is no link. */
+  ignoreFault?: string
 }
 
 export const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
@@ -202,8 +204,9 @@ function lookAtSource(baseDir: string, app: SourceRef, flag: SourceRef): SourceL
   if (ignoreState === 'link') links.add('src/.fsignore')
   else if (ignoreState !== 'absent') named.push('.fsignore')
 
+  const ignoreFault = ignoreState === 'link' ? undefined : openedFileFault(ignorePath, 'src/.fsignore')
   let isExcluded: ReturnType<typeof parseFsIgnore> | undefined
-  if (named.includes('.fsignore') && openedFileFault(ignorePath, 'src/.fsignore') === undefined) {
+  if (named.includes('.fsignore') && ignoreFault === undefined) {
     try {
       isExcluded = parseFsIgnore(readFileSync(ignorePath, 'utf-8'))
     } catch {
@@ -216,6 +219,7 @@ function lookAtSource(baseDir: string, app: SourceRef, flag: SourceRef): SourceL
     links: [...links].sort(byCodeUnit),
     files: [...new Set([...named, ...scan.files.sort(byCodeUnit)])],
     isIgnoreLinked: ignoreState === 'link',
+    ignoreFault,
   }
 }
 
@@ -380,11 +384,9 @@ export function validateChallenge(
 
   const backend = fm.backend as BackendType
   const app = fm.app as string
-  const flagRef = (fm.flag as string) ?? 'flag.txt'
   const srcDir = join(baseDir, 'src')
-  const appAt = sourceRef(srcDir, 'app', app)
-  const flagAt = sourceRef(srcDir, 'flag', flagRef, fm.flag === undefined)
-  const source = lookAtSource(baseDir, appAt, flagAt)
+  const files = declaredFiles(fm, srcDir)
+  const source = lookAtSource(baseDir, files.app.at, files.flag.at)
 
   // ── Check 3: Backend matches app file type ──────────────────────────────
   const expected = BACKEND_EXT_MAP[backend]
@@ -403,11 +405,11 @@ export function validateChallenge(
   }
 
   // ── Checks 4 and 5: the app and the flag are files of src/ (0012 N49) ───
-  const refCheck = (label: string, ref: string, at: SourceRef): CheckResult => {
+  const refCheck = (label: string, { ref, at }: DeclaredFile): CheckResult => {
     if (at.state === 'refused') return { label, passed: false, message: at.reason }
     return at.state === 'file' ? { label, passed: true, message: `src/${ref} exists` } : { label, passed: false, message: `src/${ref} not found` }
   }
-  checks.push(refCheck('app', app, appAt), refCheck('flag', flagRef, flagAt))
+  checks.push(refCheck('app', files.app), refCheck('flag', files.flag))
 
   // ── Check 5b: Flag content is long enough to redact by value ────────────
   // The white-box build replaces every occurrence of the flag's trimmed content in the
@@ -415,8 +417,8 @@ export function validateChallenge(
   // identifiers as the flag, and the build refuses; this check says so before the build.
   // Applied to every challenge, white-box or not, so a flag stays usable if the
   // challenge is later switched to white-box.
-  if (flagAt.state === 'file') {
-    const flagValue = readFileSync(flagAt.path, 'utf-8').trim()
+  if (files.flag.at.state === 'file') {
+    const flagValue = readFileSync(files.flag.at.path, 'utf-8').trim()
     const flagLength = flagValue.length
     if (flagLength >= MIN_FLAG_LENGTH) {
       checks.push({ label: 'flag-length', passed: true, message: `flag is ${flagLength} characters` })
@@ -472,11 +474,10 @@ export function validateChallenge(
   // ── Check 7: .fsignore parseable ────────────────────────────────────────
   // One that is a link, or behind one, is not read, and nothing is said of it here.
   const fsIgnorePath = join(srcDir, '.fsignore')
-  const fsIgnoreFault = source.isIgnoreLinked ? undefined : openedFileFault(fsIgnorePath, 'src/.fsignore')
   if (source.isIgnoreLinked) {
     // the check `git` names the link
-  } else if (fsIgnoreFault !== undefined) {
-    checks.push({ label: '.fsignore', passed: false, message: fsIgnoreFault })
+  } else if (source.ignoreFault !== undefined) {
+    checks.push({ label: '.fsignore', passed: false, message: source.ignoreFault })
   } else if (existsSync(fsIgnorePath)) {
     try {
       const content = readFileSync(fsIgnorePath, 'utf-8')
@@ -513,15 +514,16 @@ export function validateChallenge(
   const briefs = LOCALES.filter((locale) => !isLinkedFolder(locale))
     .map((locale) => `platform/${locale}/challenge/${slug}/index.md`)
     .filter((rel) => existsSync(join(root, rel)))
-  const files = [`platform/challenge/${slug}/challenge.yaml`, ...briefs, ...source.files.map((rel) => `platform/challenge/${slug}/src/${rel}`)]
-  checks.push(gitCheck([...folderLinks, ...source.links], git(root, files)))
+  const asked = [`platform/challenge/${slug}/challenge.yaml`, ...briefs, ...source.files.map((rel) => `platform/challenge/${slug}/src/${rel}`)]
+  checks.push(gitCheck([...folderLinks, ...source.links], git(root, asked)))
 
   // ── Check 9: the briefs, primary locale first ───────────────────────────
   const primary = primaryLocale ?? readPrimaryLocale(join(root, 'range.json'))
   for (const locale of [primary, ...LOCALES.filter((l) => l !== primary)]) {
     if (isLinkedFolder(locale)) continue // the check `git` names it
     const briefPath = join(root, 'platform', locale, 'challenge', slug, 'index.md')
-    if (existsSync(briefPath) || openedFileFault(briefPath, '') !== undefined) {
+    // One that cannot be checked is not "not found"; `existsSync` would say so of a link to itself.
+    if (existsSync(briefPath) || openedFileFault(briefPath, briefPath) !== undefined) {
       checks.push(checkBrief(briefPath, locale, slug))
     } else if (locale === primary) {
       checks.push({

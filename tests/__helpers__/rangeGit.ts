@@ -3,7 +3,7 @@
  * Nothing of the machine's git configuration reaches them, and no repository above the temporary folder.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isolatedEnv } from './preCommitRepo'
@@ -20,6 +20,18 @@ export const NO_LINKS = ((): boolean => {
     return false
   } catch {
     return true
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
+/** Whether the temporary folder keeps a name in the Unicode form it was written in; some file systems rewrite it. */
+export const KEEPS_FORMS = ((): boolean => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxl-forms-'))
+  try {
+    const names = ['a\u00e9', 'be\u0301']
+    for (const name of names) writeFileSync(join(dir, name), '')
+    return names.every((name) => readdirSync(dir).includes(name))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

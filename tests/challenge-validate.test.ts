@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import { validateChallenge as validateWith, discoverChallenges } from '../scripts/challenge-validate'
 import { askGit, type AskGit, type GitAnswer, type IgnoredPath } from '../scripts/ask-git'
-import { NO_LINKS, NO_MODES, WINDOWS, makeLab, type Lab } from './__helpers__/rangeGit'
+import { KEEPS_FORMS, NO_LINKS, NO_MODES, WINDOWS, makeLab, type Lab } from './__helpers__/rangeGit'
 import {
   upstreamOnlySkipReason,
   upstreamOnlyTitle,
@@ -1201,7 +1201,7 @@ describe('the check `git` (0012 D7), what is said', () => {
     ])
   })
 
-  it('N49: an app and a flag in the other Unicode form than on the disk: read, and git is asked about the name on the disk alone', () => {
+  it.skipIf(!KEEPS_FORMS)('N49: an app and a flag in the other Unicode form than on the disk: read, and git is asked about the name on the disk alone', () => {
     const [app, flag] = ['cafe\u0301.py', 'cafe\u0301.txt']
     writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: "caf\\u00e9.py"\nflag: "caf\\u00e9.txt"\n', src: { [app]: '', [flag]: 'FLAG{long_enough}' } })
     const result = validated()
@@ -1333,6 +1333,12 @@ describe('the check `git` (0012 D7), what is said', () => {
     expect(gitCheck({ checks })).toEqual({ label: 'git', passed: false, message: `${folder}${LINK}` })
     expect(checks.map((c) => c.label).filter((l) => l.startsWith('brief'))).toEqual([`brief (${other})`])
     expect(asked[0]).not.toContain(`platform/${locale}/challenge/x/index.md`)
+  })
+
+  it.skipIf(NO_LINKS)('N50: behind a linked platform/challenge a reserved name has its own text alone', () => {
+    writeTree(root, { slug: 'dist' })
+    linkAway('platform/challenge')
+    expect(validateWith(root, 'dist', 'zh-TW', () => { throw new Error('asked') }).checks).toEqual([{ label: 'name', passed: false, message: NM4_DIST }])
   })
 
   it.skipIf(NO_LINKS)('N50: a link behind a link: the outer one alone is named; the challenge need not be there', () => {
