@@ -81,6 +81,8 @@ import {
   chmodSync,
   renameSync,
   unlinkSync,
+  openSync,
+  closeSync,
 } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -107,6 +109,22 @@ type RedirectsFor = (root: string, primary: Locale) => string
 
 function isListed(value: unknown): value is Locale {
   return (LOCALES as readonly unknown[]).includes(value)
+}
+
+// ─── printing (spec 0012, D17, D18) ─────────────────────────────────────────
+
+/** Plain form: a value from outside, printed without quotes. A line feed is `\\n`, any other control
+ *  character or lone surrogate `\\uXXXX`. Copied from `.vitepress/layout-error.ts` for the reason `LOCALES`
+ *  is; a test compares the two over every code point. */
+export function plainForm(value: string): string {
+  let out = ''
+  for (const ch of value) {
+    const code = ch.codePointAt(0)!
+    const escaped = code < 0x20 || (code >= 0x7f && code <= 0x9f) || (code >= 0xd800 && code <= 0xdfff)
+    if (ch === '\n') out += '\\n'
+    else out += escaped ? `\\u${code.toString(16).padStart(4, '0')}` : ch
+  }
+  return out
 }
 
 // ─── args ────────────────────────────────────────────────────────────────────
@@ -519,16 +537,29 @@ export interface ResidualHit {
   text: string
 }
 
+/** Something a run does to a file, or that a preview says it would (spec 0012, D13). */
+export interface ForkInitAction {
+  path: string
+  action: 'create' | 'change' | 'delete'
+}
+
 export interface ForkInitResult {
   exitCode: number
   message: string
+  /** In the order they are done. A temporary file left over that goes is a deletion of its own, just before
+   *  its file's action. No path has two. */
+  actions: ForkInitAction[]
+  /** The paths of `actions`, without the temporary ones. */
   changedFiles: string[]
+  /** The links B mode's walk met and did not follow, sorted by UTF-16 code unit; empty in anchor mode. */
+  skippedLinks: string[]
   /** runtime-sensitive keys ACTUALLY renamed, verified against the bytes written. */
   sensitiveKeys: SensitiveKeyEdit[]
   /** active files that still contain a case-insensitive `wxl` after all deterministic edits. */
   residualFiles: string[]
   /** honest, per-occurrence inventory of the remaining `wxl` (from the final content). */
   residualHits: ResidualHit[]
+  /** A preview's and a run's differ in tense only. */
   warnings: string[]
 }
 
@@ -543,10 +574,11 @@ export const UPSTREAM_SLUG = 'BrowserLaboratory/wxl-platform'
  * A tree error (traceability.md: `exitCode` 1, nothing written) as a returned result, not a
  * throw. `parseForkInitArgs` throws (`ForkInitArgError`), for argument errors; `runForkInit` throws
  * when its caller gives a primary locale and no `redirectsFor`, a defect in the caller and never a
- * state of the tree (spec 0011 L12), and for a failed read it does not check itself (T2). Every
+ * state of the tree (spec 0011 L12), and for a file that B mode's walk finds and cannot read. A fixed
+ * path that cannot be used is a tree error, A0 (spec 0012, D8). Every
  * check of an anchor below and, in anchor mode, a write failure partway through (T55) return one of
  * these. Every exitCode 1 `ForkInitResult` — every value this function returns — carries empty
- * changedFiles/sensitiveKeys/residualFiles/residualHits/warnings arrays: nothing is collected
+ * actions/changedFiles/skippedLinks/sensitiveKeys/residualFiles/residualHits/warnings arrays: nothing is collected
  * before the error surfaces.
  *
  * Every CHECKED tree error — a condition this function itself tests for and deliberately returns
@@ -561,7 +593,9 @@ function treeError(message: string): ForkInitResult {
   return {
     exitCode: 1,
     message,
+    actions: [],
     changedFiles: [],
+    skippedLinks: [],
     sensitiveKeys: [],
     residualFiles: [],
     residualHits: [],
@@ -664,6 +698,9 @@ export const DOC_ANCHORS: readonly DocAnchor[] = [
   },
 ]
 
+/** What anchor mode puts behind a file's name while it writes the file. */
+const TMP_SUFFIX = '.fork-init-tmp'
+
 /** Write `content` to `rel` through `<file>.fork-init-tmp` + rename (traceability.md, T55; the
  *  root `.gitignore` ignores the temporary name). A temp file left over from an earlier,
  *  interrupted run is removed first — `lstatSync`, not `statSync`, so a symbolic link at that name
@@ -672,14 +709,14 @@ export const DOC_ANCHORS: readonly DocAnchor[] = [
  *  is swallowed, but if the leftover DOES exist and its `unlinkSync` fails, that failure is NOT
  *  swallowed — it propagates (becoming an `AnchorWriteError` at the call site) rather than falling
  *  through to write the fresh content through whatever that leftover name still points at (e.g. a
- *  symlink). The fresh temp file is then written and renamed over the original, and only THEN does
+ *  symlink). A0 refuses a link there before the run (spec 0012, D8); this is for one put there since. The fresh temp file is then written and renamed over the original, and only THEN does
  *  the original's permission bits get re-applied to the now-renamed target (best-effort keeps them
  *  when the target already existed; not observed by any test). If anything fails after the temp
  *  file is (or may be) written, that temp file is removed, best-effort, before the failure
  *  propagates to the caller, which turns it into a tree error naming the file. */
 function writeAnchorFile(absPath: string, content: string, encoding: BufferEncoding = 'utf8'): void {
   mkdirSync(dirname(absPath), { recursive: true })
-  const tmpPath = `${absPath}.fork-init-tmp`
+  const tmpPath = absPath + TMP_SUFFIX
   let leftoverTmpExists = false
   try {
     lstatSync(tmpPath)
@@ -755,6 +792,7 @@ const RANGE_JSON_REL = 'range.json'
 /** The short links, generated from the challenges for the primary locale (A11; spec 0011, D10). */
 const REDIRECTS_REL = 'platform/public/_redirects'
 const DEPLOY_TEMPLATE_REL = 'scripts/templates/deploy.yml.template'
+const DEPLOY_REL = '.github/workflows/deploy.yml'
 const UPSTREAM_URL = `https://github.com/${UPSTREAM_SLUG}`
 
 // ─── A9 (base definition) and the deploy workflow (--host, spec.en.md "Host, base and
@@ -1247,6 +1285,85 @@ function withPrimaryLocale(raw: string, locale: Locale): string {
   return `${raw.slice(0, valueEnd)},${ownLine === null ? ' ' : ownLine[0]}"primaryLocale": ${literal}${raw.slice(valueEnd)}`
 }
 
+// ─── A0: every fixed path is looked at first (spec 0012, D8) ────────────────
+
+interface FixedPath {
+  rel: string
+  /** Whether this run may put a temporary file beside it. */
+  temporary: boolean
+}
+
+/** The files this run reads, writes or deletes by name, whether or not their bytes would change. */
+function fixedPaths(args: ForkInitArgs): FixedPath[] {
+  const anchorMode = args.rebrand === undefined
+  const always: FixedPath[] = [
+    { rel: PKG_REL, temporary: anchorMode },
+    { rel: CONFIG_REL, temporary: anchorMode },
+    { rel: DEPLOY_TEMPLATE_REL, temporary: false },
+    { rel: DEPLOY_REL, temporary: anchorMode },
+  ]
+  if (!anchorMode) return always
+  const written = [...new Set(DOC_ANCHORS.map(({ file }) => file))]
+  if (args.origin !== undefined || args.host === 'github-pages') written.push(SHORT_LINK_REL)
+  if (args.siteName !== undefined) written.push(...LOCALES.map(homeRel))
+  if (args.primaryLocale !== undefined) written.push(RANGE_JSON_REL, REDIRECTS_REL)
+  const paths = [...always, ...written.map((rel) => ({ rel, temporary: true }))]
+  if (args.siteName !== undefined && args.primaryLocale === undefined) paths.push({ rel: RANGE_JSON_REL, temporary: false })
+  return paths
+}
+
+/** The state of a path (ADR-0011): `null` when it is one the run can use, `absent` when nothing is there,
+ *  else FA0's words for what is wrong. Nothing is followed, and only a regular file is opened. */
+function stateOf(path: string, kind: 'file' | 'folder'): string | null {
+  const code = (err: unknown) => (err as NodeJS.ErrnoException).code ?? 'unknown'
+  let stat
+  try {
+    stat = lstatSync(path)
+  } catch (err) {
+    return code(err) === 'ENOENT' ? 'absent' : `could not be checked (${code(err)})`
+  }
+  if (stat.isSymbolicLink()) return 'is a symbolic link'
+  if (kind === 'folder') return stat.isDirectory() ? null : 'is not a folder'
+  if (!stat.isFile()) return 'is not a regular file'
+  try {
+    closeSync(openSync(path, 'r'))
+  } catch (err) {
+    return `could not be read (${code(err)})`
+  }
+  return null
+}
+
+/** A0's message, naming every fixed path, folder above one and temporary path this run cannot use, or
+ *  `null`. Below a folder that is absent or not usable nothing is looked at. */
+function unusablePaths(root: string, args: ForkInitArgs): string | null {
+  const bad = new Map<string, string>()
+  const folders = new Map<string, string | null>()
+  const folderIsThere = (rel: string): boolean => {
+    const above = rel.lastIndexOf('/')
+    if (above === -1) return true
+    const folder = rel.slice(0, above)
+    if (!folderIsThere(folder)) return false
+    if (!folders.has(folder)) folders.set(folder, stateOf(join(root, folder), 'folder'))
+    const state = folders.get(folder)!
+    if (state !== null && state !== 'absent') bad.set(folder, state)
+    return state === null
+  }
+  for (const { rel, temporary } of fixedPaths(args)) {
+    if (!folderIsThere(rel)) continue
+    const state = stateOf(join(root, rel), 'file')
+    if (state !== null && state !== 'absent') bad.set(rel, state)
+    if (!temporary) continue
+    const beside = stateOf(join(root, rel + TMP_SUFFIX), 'file')
+    if (beside !== null && beside !== 'absent') bad.set(rel + TMP_SUFFIX, `${beside}; fork:init puts a temporary file there`)
+  }
+  if (bad.size === 0) return null
+  return [
+    'A0: fork:init reads and writes these paths itself, and they are not files or folders it can use:',
+    ...[...bad.keys()].sort().map((rel) => `  ${plainForm(rel)} ${bad.get(rel)}`),
+    'Nothing was changed. Put the file or folder itself there, or fix its permissions, then run the command again.',
+  ].join('\n')
+}
+
 // ─── core ────────────────────────────────────────────────────────────────────
 
 export function runForkInit(
@@ -1258,8 +1375,16 @@ export function runForkInit(
   if (args.primaryLocale !== undefined && redirectsFor === undefined) {
     throw new Error('runForkInit needs opts.redirectsFor when args.primaryLocale is given')
   }
+  // Before any other look at the tree, in a preview too (spec 0012, D8).
+  const unusable = unusablePaths(root, args)
+  if (unusable !== null) return treeError(unusable)
+
+  const actions: ForkInitAction[] = []
   const changedFiles: string[] = []
+  const skippedLinks: string[] = []
   const warnings: string[] = []
+  /** What was done, or in a preview what would be. */
+  const inTense = (preview: string, run: string) => (args.dryRun ? preview : run)
   const sensitiveMap = new Map<string, Set<string>>()
   const residualHits: ResidualHit[] = []
 
@@ -1267,24 +1392,35 @@ export function runForkInit(
   const readIf = (rel: string): string | null =>
     existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null
 
-  // Rebrand mode writes in place and fails as today; anchor mode writes through
-  // `<file>.fork-init-tmp` + rename (T55), so a write failure partway through is a tree error
-  // (caught by the caller below), never a half-written file. `prev` is `null` for a file that
-  // does not exist yet. `encoding` defaults to `utf8` (the manifest, serialised as a whole); every other
-  // anchor passes `latin1`, so an invalid UTF-8 byte outside the anchor round-trips unchanged (T1).
-  const applyEdit = (rel: string, next: string, prev: string | null, encoding: BufferEncoding = 'utf8') => {
-    if (next === prev) return
+  /** The one place a file is touched. It lists the action first, so that a preview, which stops there, and a
+   *  run list the same (spec 0012, D13). Rebrand mode writes in place and fails as today; a failure in anchor
+   *  mode is a tree error naming the file (T55, caught below), never a half-written file. */
+  const perform = (rel: string, action: ForkInitAction['action'], touch: () => void) => {
+    // `writeAnchorFile` removes a temporary file left over from an interrupted run; A0 has seen that it is one.
+    if (!args.rebrand && action !== 'delete' && existsSync(abs(rel + TMP_SUFFIX))) {
+      actions.push({ path: rel + TMP_SUFFIX, action: 'delete' })
+    }
+    actions.push({ path: rel, action })
     changedFiles.push(rel)
     if (args.dryRun) return
-    if (args.rebrand) {
-      writeFileSync(abs(rel), next, encoding)
-      return
-    }
+    if (args.rebrand) return touch()
     try {
-      writeAnchorFile(abs(rel), next, encoding)
+      touch()
     } catch (err) {
-      throw new AnchorWriteError(rel, err as Error)
+      throw new AnchorWriteError(rel, err as Error, action === 'delete' ? 'remove' : 'write')
     }
+  }
+
+  // `prev` is `null` for a file that does not exist yet. `encoding` defaults to `utf8` (the manifest and the
+  // workflow, written as a whole); every other anchor passes `latin1`, so an invalid UTF-8 byte outside the
+  // anchor round-trips unchanged (T1).
+  const applyEdit = (rel: string, next: string, prev: string | null, encoding: BufferEncoding = 'utf8') => {
+    if (next === prev) return
+    perform(rel, prev === null ? 'create' : 'change', () => {
+      if (!args.rebrand) return writeAnchorFile(abs(rel), next, encoding)
+      mkdirSync(dirname(abs(rel)), { recursive: true })
+      writeFileSync(abs(rel), next, encoding)
+    })
   }
 
   // The env-var / JS-identifier seed for the WXL_VERIFY_RUNTIME rename: uppercased, with any
@@ -1330,7 +1466,6 @@ export function runForkInit(
     return { next, keysHit }
   }
 
-  const DEPLOY_REL = '.github/workflows/deploy.yml'
   // A10 and A11 are written after every other file, the deploy workflow included (spec 0011, "Order of
   // the checks"); the anchor branch below fills this in once both are computed.
   let writePrimaryLocale = () => {}
@@ -1454,7 +1589,7 @@ export function runForkInit(
           // T82/AC-H2: resetting a literal A9 under --host warns with the old line and the
           // upstream form it is about to become.
           warnings.push(
-            `A9: ${CONFIG_REL} line \`${originalA9Line}\` reset to the upstream form \`${A9_UPSTREAM_LINE}\` — ` +
+            `A9: ${CONFIG_REL} line \`${originalA9Line}\` ${inTense('would be reset', 'reset')} to the upstream form \`${A9_UPSTREAM_LINE}\` — ` +
               `--host decides the base from deployment, not from source.`,
           )
         }
@@ -1497,7 +1632,7 @@ export function runForkInit(
       //   whose A9 line is never a text-pattern edit (handled explicitly, below, with the same A9
       //   logic anchor mode uses), and the tree root's own range.json (0005-create-wxl override of
       //   0004 T51, C61), which is only scanned, never rewritten, below. ──
-      for (const rel of walkTextFiles(root)) {
+      for (const rel of walkTextFiles(root, skippedLinks)) {
         if (rel === PKG_REL) continue // structured above
         if (rel === CONFIG_REL) continue // handled explicitly, below
         if (rel === DEPLOY_REL && tmplRaw !== null) continue // handled with the deploy copy below
@@ -1534,11 +1669,8 @@ export function runForkInit(
       //   Every CHECKED read/content computation below happens before anything is written —
       //   including the manifest, whose own write was deferred above, and the deploy workflow's
       //   own existing-file read, moved up above this branch — so the write phase that follows is
-      //   the only place a write failure (T55) can still occur. A read failure that is not one of
-      //   this function's own checks (e.g. a doc-anchor path that is a directory) is not caught
-      //   here: it propagates as an uncaught exception, same as it did before this restructuring
-      //   — T2 governs only "the file does not exist", never any other read failure. A home page is the
-      //   exception: A7 names one that is there and cannot be read (spec 0011, D9). ──
+      //   the only place a write failure (T55) can still occur. A path that is there and cannot
+      //   be read was A0 already (spec 0012, D8). ──
       const anchorsByFile = new Map<string, DocAnchor[]>()
       for (const anchor of DOC_ANCHORS) {
         if (!anchorsByFile.has(anchor.file)) anchorsByFile.set(anchor.file, [])
@@ -1550,10 +1682,7 @@ export function runForkInit(
       for (const [file, anchors] of anchorsByFile) {
         // Read as a Buffer, decoded latin1 (not utf8): a byte-for-byte reversible mapping, so any
         // invalid UTF-8 outside the anchor forms round-trips unchanged — the forms themselves are
-        // ASCII, which latin1 decodes identically to utf8, so the matching below is unaffected. A
-        // read failure other than "the file does not exist" (e.g. the path is a directory) is NOT
-        // caught here (T2): it throws, uncaught, before any write in this run — same as every
-        // other anchor file's read failure but a home page's (A7, spec 0011 D9).
+        // ASCII, which latin1 decodes identically to utf8, so the matching below is unaffected.
         const raw: string | null = existsSync(abs(file)) ? readFileSync(abs(file)).toString('latin1') : null
         if (raw === null) {
           for (const anchor of anchors) warnings.push(`${anchor.id}: ${file} is missing`)
@@ -1604,7 +1733,7 @@ export function runForkInit(
         } else if (record === null) {
           rangeWrite = { next: `{\n  "primaryLocale": ${JSON.stringify(args.primaryLocale)}\n}\n`, raw: null }
           warnings.push(
-            `${RANGE_JSON_REL} is new: commit it, or the pre-commit hook and the published site keep the ` +
+            `${RANGE_JSON_REL} ${inTense('would be new: commit it after the run', 'is new: commit it')}, or the pre-commit hook and the published site keep the ` +
               `primary locale ${DEFAULT_PRIMARY_LOCALE}.`,
           )
         } else {
@@ -1783,11 +1912,7 @@ export function runForkInit(
       if (tmplRaw) {
         const { next: deployContent, keysHit: deployKeysHit } = transformText(DEPLOY_REL, tmplRaw)
         if (existingDeploy === null) {
-          changedFiles.push(DEPLOY_REL)
-          if (!args.dryRun) {
-            mkdirSync(dirname(abs(DEPLOY_REL)), { recursive: true })
-            writeFileSync(abs(DEPLOY_REL), deployContent)
-          }
+          applyEdit(DEPLOY_REL, deployContent, null)
           pushTagRuleWarning()
           for (const k of deployKeysHit) recordSensitive(k, DEPLOY_REL)
           scanResidual(DEPLOY_REL, deployContent)
@@ -1805,26 +1930,14 @@ export function runForkInit(
       // ── T22/AC-H3: templateLf is non-null and already validated (T24, above). ──
       const state = classifyDeployWorkflow(existingDeploy, templateLf!)
       if (state === 'absent') {
-        changedFiles.push(DEPLOY_REL)
-        if (!args.dryRun) {
-          try {
-            writeAnchorFile(abs(DEPLOY_REL), templateLf!)
-          } catch (err) {
-            throw new AnchorWriteError(DEPLOY_REL, err as Error)
-          }
-        }
+        applyEdit(DEPLOY_REL, templateLf!, existingDeploy)
         pushTagRuleWarning()
         finalDeployRaw = templateLf!
       } else if (state === 'old') {
-        changedFiles.push(DEPLOY_REL)
-        if (!args.dryRun) {
-          try {
-            writeAnchorFile(abs(DEPLOY_REL), templateLf!)
-          } catch (err) {
-            throw new AnchorWriteError(DEPLOY_REL, err as Error)
-          }
-        }
-        warnings.push(`${DEPLOY_REL} was an old template output — replaced with the current template.`)
+        applyEdit(DEPLOY_REL, templateLf!, existingDeploy)
+        warnings.push(
+          `${DEPLOY_REL} ${inTense('is an old template output — it would be replaced', 'was an old template output — replaced')} with the current template.`,
+        )
         finalDeployRaw = templateLf!
       } else if (state === 'other') {
         if (derivesSiteBase(normalizeLf(existingDeploy!))) {
@@ -1840,15 +1953,8 @@ export function runForkInit(
       // ── T23/AC-H4: no workflow is ever installed; current/old is removed, other is left. ──
       const state = classifyDeployWorkflow(existingDeploy, templateLf!)
       if (state === 'current' || state === 'old') {
-        changedFiles.push(DEPLOY_REL)
-        if (!args.dryRun) {
-          try {
-            unlinkSync(abs(DEPLOY_REL))
-          } catch (err) {
-            throw new AnchorWriteError(DEPLOY_REL, err as Error, 'remove')
-          }
-        }
-        warnings.push(`${DEPLOY_REL} removed — Cloudflare Pages ranges get no GitHub Pages workflow.`)
+        perform(DEPLOY_REL, 'delete', () => unlinkSync(abs(DEPLOY_REL)))
+        warnings.push(`${DEPLOY_REL} ${inTense('would be removed', 'removed')} — Cloudflare Pages ranges get no GitHub Pages workflow.`)
         finalDeployRaw = null
       } else if (state === 'other') {
         warnings.push(`${DEPLOY_REL} left untouched — it does not match the current or a known old template output.`)
@@ -1861,14 +1967,7 @@ export function runForkInit(
         const templateLfNoHost = normalizeLf(tmplRaw)
         const state = classifyDeployWorkflow(existingDeploy, templateLfNoHost)
         if (state === 'absent') {
-          changedFiles.push(DEPLOY_REL)
-          if (!args.dryRun) {
-            try {
-              writeAnchorFile(abs(DEPLOY_REL), templateLfNoHost)
-            } catch (err) {
-              throw new AnchorWriteError(DEPLOY_REL, err as Error)
-            }
-          }
+          applyEdit(DEPLOY_REL, templateLfNoHost, existingDeploy)
           pushTagRuleWarning()
           finalDeployRaw = templateLfNoHost
         } else if (state === 'old' || state === 'other') {
@@ -1908,11 +2007,12 @@ export function runForkInit(
   if (args.rebrand) {
     for (const h of residualHits) if (!residualFiles.includes(h.file)) residualFiles.push(h.file)
     warnings.push(
-      'Rebrand renamed only the upstream slug and the 4 runtime-sensitive keys — the tokens it can prove are self-contained. Every other `wxl` is left as a deliberate, namespace-aware decision: the brand short-name vs the `wxlsh` subsystem / `X-Wxlsh-*` wire headers vs path-referenced skill/spec directory names cannot be told apart automatically. Directory names (e.g. scripts/wxl-solver) are NOT auto-renamed. `pnpm build` does not touch them, so it keeps working; what breaks is the path references into them — scripts/challenge-verify.ts statically imports ./wxl-solver/spawn-runtime.ts, and the skill docs and .mcp.json name those paths as text. Rename a dir and you must update every reference by hand.',
+      inTense('Rebrand would rename only', 'Rebrand renamed only') +
+        ' the upstream slug and the 4 runtime-sensitive keys — the tokens it can prove are self-contained. Every other `wxl` is left as a deliberate, namespace-aware decision: the brand short-name vs the `wxlsh` subsystem / `X-Wxlsh-*` wire headers vs path-referenced skill/spec directory names cannot be told apart automatically. Directory names (e.g. scripts/wxl-solver) are NOT auto-renamed. `pnpm build` does not touch them, so it keeps working; what breaks is the path references into them — scripts/challenge-verify.ts statically imports ./wxl-solver/spawn-runtime.ts, and the skill docs and .mcp.json name those paths as text. Rename a dir and you must update every reference by hand.',
     )
     if (residualFiles.length) {
       warnings.push(
-        `${residualFiles.length} file(s) still contain a case-insensitive "wxl" — the rebrand is NOT complete; run \`git grep -in wxl\` and finish it manually (occurrences of your own --repo/--author are intentional).`,
+        `${residualFiles.length} file(s) ${inTense('would still contain', 'still contain')} a case-insensitive "wxl" — the rebrand ${inTense('would NOT be', 'is NOT')} complete; run \`git grep -in wxl\` and finish it manually (occurrences of your own --repo/--author are intentional).`,
       )
     }
   }
@@ -1922,18 +2022,18 @@ export function runForkInit(
     files: [...files].sort(),
   }))
 
-  const uniqueChanged = [...new Set(changedFiles)]
-
   const message = args.dryRun
-    ? `dry-run: ${uniqueChanged.length} file(s) would change`
+    ? `dry-run: ${changedFiles.length} file(s) would change`
     : args.rebrand && residualFiles.length
-      ? `fork:init done (rebrand) — ${uniqueChanged.length} file(s) changed; ${residualFiles.length} file(s) still contain "wxl" and need manual, namespace-aware handling (rebrand NOT complete)`
-      : `fork:init done — ${uniqueChanged.length} file(s) changed`
+      ? `fork:init done (rebrand) — ${changedFiles.length} file(s) changed; ${residualFiles.length} file(s) still contain "wxl" and need manual, namespace-aware handling (rebrand NOT complete)`
+      : `fork:init done — ${changedFiles.length} file(s) changed`
 
   return {
     exitCode: 0,
     message,
-    changedFiles: uniqueChanged,
+    actions,
+    changedFiles,
+    skippedLinks: skippedLinks.sort(),
     sensitiveKeys,
     residualFiles,
     residualHits,
@@ -1950,17 +2050,24 @@ function isExcludedPath(childRel: string): boolean {
   )
 }
 
+/** Whether the walk leaves this path out by its own name, whatever stands there. */
+function isLeftOut(name: string, childRel: string): boolean {
+  return EXCLUDED_DIRS.has(name) || EXCLUDED_FILE.has(name) || SELF_EXCLUDE.has(childRel) || isExcludedPath(childRel)
+}
+
 /** Recursively list repo-relative text files eligible for the text passes. `rel` is always
  *  `/`-joined (T57); `join(root, rel)` below still resolves correctly on Windows, which accepts
- *  `/` in a path. */
-function walkTextFiles(root: string, rel = ''): string[] {
+ *  `/` in a path. A link is not followed but put into `links` (spec 0012, D9). */
+function walkTextFiles(root: string, links: string[], rel = ''): string[] {
   const out: string[] = []
   for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
     const childRel = rel ? `${rel}/${entry.name}` : entry.name
-    if (entry.isDirectory()) {
+    if (entry.isSymbolicLink()) {
+      if (!isLeftOut(entry.name, childRel)) links.push(childRel)
+    } else if (entry.isDirectory()) {
       if (EXCLUDED_DIRS.has(entry.name)) continue
       if (isExcludedPath(childRel)) continue
-      out.push(...walkTextFiles(root, childRel))
+      out.push(...walkTextFiles(root, links, childRel))
     } else if (entry.isFile()) {
       if (EXCLUDED_FILE.has(entry.name)) continue
       if (SELF_EXCLUDE.has(childRel)) continue
@@ -2008,18 +2115,25 @@ async function main() {
     process.exit(result.exitCode)
   }
   console.log(result.message)
-  if (result.changedFiles.length) {
-    console.log('\nChanged files:')
-    for (const f of result.changedFiles) console.log(`  ${f}`)
+  // The engine's list and warnings, in the tense of this run (spec 0012, D13).
+  const preview = args.dryRun
+  if (result.actions.length) {
+    console.log(preview ? '\nFiles this run would create, change or delete:' : '\nChanged files:')
+    for (const { path, action } of result.actions) console.log(`  ${action}${preview ? '' : 'd'}  ${plainForm(path)}`)
   }
   if (result.sensitiveKeys.length) {
-    console.log('\n[!] Runtime-sensitive keys renamed (verify storage/env/release impact):')
+    console.log(`\n[!] Runtime-sensitive keys ${preview ? 'that would be renamed' : 'renamed'} (verify storage/env/release impact):`)
     for (const k of result.sensitiveKeys) console.log(`  ${k.key} -> in ${k.files.join(', ')}`)
   }
   if (result.residualFiles.length) {
-    console.log(`\n[!] ${result.residualFiles.length} file(s) still contain a case-insensitive "wxl" (NOT auto-renamed — finish manually):`)
+    console.log(`\n[!] ${result.residualFiles.length} file(s) ${preview ? 'would still' : 'still'} contain a case-insensitive "wxl" (NOT auto-renamed — finish manually):`)
     for (const f of result.residualFiles) console.log(`  ${f}`)
     console.log('    Run `git grep -in wxl` to review each; decide brand vs wxlsh-subsystem vs skill/spec dir per occurrence.')
+  }
+  if (result.skippedLinks.length) {
+    // The same words in a preview, whose walk followed none either.
+    console.log(`\n${result.skippedLinks.length} symbolic link(s) were not followed:`)
+    for (const link of result.skippedLinks) console.log(`  ${plainForm(link)}`)
   }
   for (const w of result.warnings) console.log(`\n[i] ${w}`)
   process.exit(result.exitCode)

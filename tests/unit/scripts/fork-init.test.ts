@@ -41,6 +41,7 @@ import { runInNewContext } from 'node:vm'
 import { parse as parseYaml } from 'yaml'
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll, onTestFinished } from 'vitest'
 import { isolatedEnv } from '../../__helpers__/preCommitRepo'
+import { NO_FIFOS, NO_LINKS, NO_MODES } from '../../__helpers__/states'
 import { realUpstreamDecision } from '../../__helpers__/upstreamDecision'
 import {
   parseForkInitArgs,
@@ -52,16 +53,31 @@ import {
   type ForkInitResult,
   LOCALES,
   DEFAULT_PRIMARY_LOCALE,
+  plainForm,
   type Locale,
 } from '../../../scripts/fork-init'
 import { generateRedirects, redirectsFor as generatedFor } from '../../../scripts/generate-redirects'
 import * as siteLocales from '../../../.vitepress/locales'
+import * as siteForms from '../../../.vitepress/layout-error'
 
 // ─── fixture builder ─────────────────────────────────────────────────────────
 
 /** A fixed past time: real writes land after it, so a snapshot taken before and after an
  * operation that is supposed to write nothing matches only when mtimes truly did not change. */
 const FIXED_PAST = new Date('2020-01-01T00:00:00Z')
+
+/** The sentences a preview says in its own tense, each with a run's (0012, D13, "fork:init (F3)"). */
+const TENSES: ReadonlyArray<readonly [run: string, preview: string]> = [
+  ['deploy.yml removed — Cloudflare', 'deploy.yml would be removed — Cloudflare'],
+  ['deploy.yml was an old template output — replaced with', 'deploy.yml is an old template output — it would be replaced with'],
+  ['` reset to the upstream form `', '` would be reset to the upstream form `'],
+  ['range.json is new: commit it, or', 'range.json would be new: commit it after the run, or'],
+  ['Rebrand renamed only', 'Rebrand would rename only'],
+  ['file(s) still contain a case-insensitive "wxl" — the rebrand is NOT complete', 'file(s) would still contain a case-insensitive "wxl" — the rebrand would NOT be complete'],
+]
+
+/** A run's warnings as its preview words them. */
+const inPreview = (warnings: string[]) => warnings.map((w) => TENSES.reduce((text, [run, preview]) => text.replace(run, preview), w))
 
 /** Recursively list every file under `root`, relative path posix-joined. `node_modules` is
  *  skipped: the CLI fixture symlinks the repository's own (huge, and never touched by the
@@ -3456,18 +3472,15 @@ describe('runForkInit — anchor mode: doc anchors', () => {
     expect(after.toString('latin1')).toContain('git clone https://github.com/me/myfork.git\n')
   })
 
-  // T2 governs only a missing doc-anchor file, not any other read failure: a path that is a
-  // directory (EISDIR) is NOT a checked tree error — it throws, uncaught, before any write in
-  // this run, the same as it did before this ticket's compute-before-write restructuring. Still
-  // proves compute-before-write: the manifest (whose own write is deferred to the write phase)
-  // stays unwritten, byte- and mtime-identical, because the throw happens before any write.
-  it('a doc-anchor path that is a directory makes runForkInit throw before any write (the manifest stays unwritten)', () => {
+  // A path this run uses by name is looked at first (spec 0012, D8), so this is a tree error, before any write.
+  it('a doc-anchor path that is a directory is A0, before any write (the manifest stays unwritten)', () => {
     rmSync(join(root, 'README.md'))
     mkdirSync(join(root, 'README.md'))
     pinMtimes(root)
     const pkgBefore = readFileSync(join(root, 'package.json'))
     const pkgMtimeBefore = statSync(join(root, 'package.json')).mtimeMs
-    expect(() => runForkInit(parseForkInitArgs(ANCHOR_ARGS), { projectRoot: root })).toThrow()
+    const result = runForkInit(parseForkInitArgs(ANCHOR_ARGS), { projectRoot: root })
+    expect([result.exitCode, result.message]).toEqual([1, a0({ 'README.md': NOT_A_FILE })])
     expect(readFileSync(join(root, 'package.json'))).toEqual(pkgBefore)
     expect(statSync(join(root, 'package.json')).mtimeMs).toBe(pkgMtimeBefore)
     expect(existsSync(join(root, '.github/workflows/deploy.yml'))).toBe(false)
@@ -4460,7 +4473,8 @@ describe('runForkInit — anchor mode: dry-run (T56)', () => {
     expect(dry.exitCode).toBe(real.exitCode)
     expect(dry.message).toBe(dry.exitCode === 0 ? `dry-run: ${real.changedFiles.length} file(s) would change` : real.message)
     expect(new Set(dry.changedFiles)).toEqual(new Set(real.changedFiles))
-    expect(new Set(dry.warnings)).toEqual(new Set(real.warnings))
+    expect(dry.warnings).toEqual(inPreview(real.warnings))
+    expect(dry.actions).toEqual(real.actions)
     expect(after).toEqual(before)
   }
 
@@ -4842,22 +4856,26 @@ function writeCliFixture(): string {
 /** Reconstruct exactly the stdout bytes `main()` prints for a successful `ForkInitResult`: one
  *  string per `console.log` call, in the same order, each terminated by exactly one `\n` —
  *  matching `console.log`'s own behaviour and `main()`'s current exact format. */
-function composeExpectedStdout(result: ForkInitResult): string {
+function composeExpectedStdout(result: ForkInitResult, preview = false): string {
   const calls: string[] = [result.message]
-  if (result.changedFiles.length) {
-    calls.push('\nChanged files:')
-    for (const f of result.changedFiles) calls.push(`  ${f}`)
+  if (result.actions.length) {
+    calls.push(preview ? '\nFiles this run would create, change or delete:' : '\nChanged files:')
+    for (const { path, action } of result.actions) calls.push(`  ${action}${preview ? '' : 'd'}  ${path}`)
   }
   if (result.sensitiveKeys.length) {
-    calls.push('\n[!] Runtime-sensitive keys renamed (verify storage/env/release impact):')
+    calls.push(`\n[!] Runtime-sensitive keys ${preview ? 'that would be renamed' : 'renamed'} (verify storage/env/release impact):`)
     for (const k of result.sensitiveKeys) calls.push(`  ${k.key} -> in ${k.files.join(', ')}`)
   }
   if (result.residualFiles.length) {
     calls.push(
-      `\n[!] ${result.residualFiles.length} file(s) still contain a case-insensitive "wxl" (NOT auto-renamed — finish manually):`,
+      `\n[!] ${result.residualFiles.length} file(s) ${preview ? 'would still' : 'still'} contain a case-insensitive "wxl" (NOT auto-renamed — finish manually):`,
     )
     for (const f of result.residualFiles) calls.push(`  ${f}`)
     calls.push('    Run `git grep -in wxl` to review each; decide brand vs wxlsh-subsystem vs skill/spec dir per occurrence.')
+  }
+  if (result.skippedLinks.length) {
+    calls.push(`\n${result.skippedLinks.length} symbolic link(s) were not followed:`)
+    for (const link of result.skippedLinks) calls.push(`  ${link}`)
   }
   for (const w of result.warnings) calls.push(`\n[i] ${w}`)
   return calls.map((c) => `${c}\n`).join('')
@@ -4939,7 +4957,7 @@ describe(
 
       // Order, not just presence: every changed-file line comes after 'Changed files:', and every
       // warning line comes after the LAST changed-file line.
-      const pathIndices = expected.changedFiles.map((f) => stdoutLines.indexOf(`  ${f}`))
+      const pathIndices = expected.actions.map(({ path, action }) => stdoutLines.indexOf(`  ${action}d  ${path}`))
       for (const idx of pathIndices) expect(idx).toBeGreaterThan(changedIdx)
       const lastPathIdx = Math.max(...pathIndices)
       const warningIndices = expected.warnings.map((w) => stdoutLines.indexOf(`[i] ${w}`))
@@ -5074,9 +5092,6 @@ it("F14: the engine's copy of the default primary locale equals the site's", () 
   expect(DEFAULT_PRIMARY_LOCALE).toBe(siteLocales.DEFAULT_PRIMARY_LOCALE)
 })
 
-const NO_LINKS = process.platform === 'win32'
-/** Mode bits stop neither root nor Windows. */
-const NO_MODES = NO_LINKS || process.getuid?.() === 0
 const RANGE_JSON_REL = 'range.json'
 const REDIRECTS_REL = 'platform/public/_redirects'
 const DEPLOY_WORKFLOW_REL = '.github/workflows/deploy.yml'
@@ -5166,6 +5181,18 @@ function fork(root: string, argv: string[], redirectsFor: typeof generatedFor = 
 const text = (root: string, rel: string) => readFileSync(join(root, rel), 'utf8')
 const rangeJsonWarnings = (result: ForkInitResult) => result.warnings.filter((w) => w.includes(RANGE_JSON_REL))
 
+/** The whole of FA0, as the spec has it. `bad`: a path and what is wrong with it, in any order. */
+const a0 = (bad: Record<string, string>) =>
+  [
+    'A0: fork:init reads and writes these paths itself, and they are not files or folders it can use:',
+    ...Object.keys(bad).sort().map((path) => `  ${path} ${bad[path]}`),
+    'Nothing was changed. Put the file or folder itself there, or fix its permissions, then run the command again.',
+  ].join('\n')
+const LINK = 'is a symbolic link'
+const NOT_A_FILE = 'is not a regular file'
+/** What FA0 adds for a temporary path. */
+const TEMPORARY = '; fork:init puts a temporary file there'
+
 /** The whole result of a tree error, with nothing written; a dry run says the same (F12). */
 function expectRefusal(root: string, argv: string[], message: string) {
   const before = treeState(root)
@@ -5173,6 +5200,8 @@ function expectRefusal(root: string, argv: string[], message: string) {
     expect(fork(root, [...argv, ...dryRun])).toEqual({
       exitCode: 1,
       message,
+      actions: [],
+      skippedLinks: [],
       changedFiles: [],
       sensitiveKeys: [],
       residualFiles: [],
@@ -5389,20 +5418,20 @@ leaves('repeated, the last one', '{"primaryLocale":"zh-TW","primaryLocale":"en"}
 it('F10: a folder', () => {
   const root = localeFixture()
   mkdirSync(join(root, RANGE_JSON_REL))
-  expectRefusal(root, ['--primary-locale', 'en'], 'A10: range.json is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ 'range.json': NOT_A_FILE }))
 })
 
 it.skipIf(NO_LINKS)('F10: a link to a valid file', () => {
   const root = localeFixture()
   put(root, { 'real.json': '{}' })
   symlinkSync('real.json', join(root, RANGE_JSON_REL))
-  expectRefusal(root, ['--primary-locale', 'en'], 'A10: range.json is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ 'range.json': LINK }))
 })
 
 it.skipIf(NO_LINKS)('F10: a dangling link', () => {
   const root = localeFixture()
   symlinkSync('nowhere.json', join(root, RANGE_JSON_REL))
-  expectRefusal(root, ['--primary-locale', 'en'], 'A10: range.json is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ 'range.json': LINK }))
 })
 
 // In a process of its own with a time limit: a wrong read of a FIFO never returns.
@@ -5422,7 +5451,7 @@ it.skipIf(process.platform === 'win32')('F10: a FIFO is not read', () => {
     timeout: 10_000,
     env,
   })
-  expect(child.stdout, child.stderr).toBe('A10: range.json is not a regular file\n')
+  expect(child.stdout, child.stderr).toBe(`${a0({ 'range.json': NOT_A_FILE })}\n`)
 }, 20_000)
 
 it('F10: not JSON', () => {
@@ -5600,34 +5629,34 @@ it.skipIf(NO_LINKS)('L13: _redirects is a link to a file', () => {
   const root = localeFixture()
   put(root, { [REDIRECTS_REL]: null, 'elsewhere.txt': SENTINEL })
   symlinkSync('../../elsewhere.txt', join(root, REDIRECTS_REL))
-  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: platform/public/_redirects is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ [REDIRECTS_REL]: LINK }))
 })
 
 it.skipIf(NO_LINKS)('L13: _redirects is a dangling link', () => {
   const root = localeFixture()
   put(root, { [REDIRECTS_REL]: null })
   symlinkSync('nowhere', join(root, REDIRECTS_REL))
-  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: platform/public/_redirects is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ [REDIRECTS_REL]: LINK }))
 })
 
 it('L13: _redirects is a folder', () => {
   const root = localeFixture()
   put(root, { [REDIRECTS_REL]: null, [`${REDIRECTS_REL}/file`]: SENTINEL })
-  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: platform/public/_redirects is not a regular file')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ [REDIRECTS_REL]: NOT_A_FILE }))
 })
 
 it('L13: platform/public is a link to a folder', () => {
   const root = localeFixture()
   put(root, { 'platform/public': null, 'elsewhere/_redirects': SENTINEL })
   symlinkSync(join(root, 'elsewhere'), join(root, 'platform/public'), 'junction')
-  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: platform/public is not a directory')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ 'platform/public': LINK }))
 })
 
 it('L13: platform/public is a dangling link', () => {
   const root = localeFixture()
   put(root, { 'platform/public': null })
   symlinkSync(join(root, 'nowhere'), join(root, 'platform/public'), 'junction')
-  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: platform/public is not a directory')
+  expectRefusal(root, ['--primary-locale', 'en'], a0({ 'platform/public': LINK }))
 })
 
 it('L12: a primary locale without redirectsFor', () => {
@@ -5691,7 +5720,7 @@ function dryRunAgrees(name: string, files: Files) {
     const before = treeState(root)
     const dry = fork(root, [...argv, '--dry-run'])
     expect(treeState(root)).toEqual(before)
-    expect(dry).toEqual({ ...real, message: `dry-run: ${real.changedFiles.length} file(s) would change` })
+    expect(dry).toEqual({ ...real, message: `dry-run: ${real.changedFiles.length} file(s) would change`, warnings: inPreview(real.warnings) })
     expect(dry.changedFiles).toContain(REDIRECTS_REL)
   })
 }
@@ -5728,13 +5757,20 @@ for (const locale of ['en', 'zh-TW'] as const) {
   })
 }
 
-/** A write that fails: a folder at `<rel>.fork-init-tmp`, which the engine cannot unlink on any system. */
+/** A write that fails: a folder at `<rel>.fork-init-tmp`, which the engine cannot unlink on any system. It
+ *  appears when the engine asks for the short links, after its first look (0012, D8) and before its first write. */
 function failsAt(rel: string, host: string, argv: string[], check: (root: string) => void) {
   it(`F15: writing ${rel} fails, ${host}`, () => {
     const blocker = `${rel}.fork-init-tmp`
     const workflow = host === 'cloudflare-pages' ? { [DEPLOY_WORKFLOW_REL]: CURRENT_TEMPLATE_LF } : {}
-    const root = localeFixture({ ...workflow, [`${blocker}/file`]: '' })
-    const result = fork(root, ['--primary-locale', 'en', ...argv])
+    const root = localeFixture(workflow)
+    let asked = 0
+    const result = fork(root, ['--primary-locale', 'en', ...argv], (...of) => {
+      asked++
+      put(root, { [`${blocker}/file`]: '' })
+      return generatedFor(...of)
+    })
+    expect(asked).toBe(1)
     expect(result.exitCode).toBe(1)
     expect(result.message.startsWith(`failed to write ${rel} (`), result.message).toBe(true)
     expect(result.message.endsWith('); run the same command again'), result.message).toBe(true)
@@ -5878,15 +5914,15 @@ it('F16: an unlisted value where it cannot be loaded', () => {
 
 // `main` is async since the generator is imported, so a failure it does not catch is a rejection.
 it('an uncaught failure ends the command with exit 1, whatever Node does with rejections', () => {
-  const root = localeCliFixture({ 'README.md': null, 'README.md/file': '' })
-  const env = { ...process.env, NODE_OPTIONS: '--unhandled-rejections=warn' }
-  const res = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/fork-init.ts', ...LOCALE_BASE], {
+  const root = localeCliFixture({ 'scripts/generate-redirects.ts': 'export {}\n' })
+  const env = { ...isolatedEnv(root), NODE_OPTIONS: '--unhandled-rejections=warn' }
+  const res = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/fork-init.ts', ...LOCALE_BASE, '--primary-locale', 'en'], {
     cwd: root,
     encoding: 'utf8',
     env,
     timeout: 20_000,
   })
-  expect(res.stderr).toContain('EISDIR')
+  expect(res.stderr).toContain('runForkInit needs opts.redirectsFor')
   expect(res.status).toBe(1)
 }, 60_000)
 
@@ -5943,7 +5979,7 @@ function skips(row: string, name: string, primary: Locale, files: Files, argv: s
     expect(result.changedFiles).not.toContain(homeOf(other))
     const before = treeState(twin)
     const dry = fork(twin, [...SITE_NAME, ...argv, '--dry-run'])
-    expect(dry).toEqual({ ...result, message: `dry-run: ${result.changedFiles.length} file(s) would change` })
+    expect(dry).toEqual({ ...result, message: `dry-run: ${result.changedFiles.length} file(s) would change`, warnings: inPreview(result.warnings) })
     expect(treeState(twin)).toEqual(before)
   })
 }
@@ -5954,14 +5990,12 @@ skips('H2', 'by flag', 'en', {}, ['--primary-locale', 'en'])
 
 skips('H2', 'by flag, the whole folder gone', 'en', { 'platform/zh-TW': null }, ['--primary-locale', 'en'])
 
-it.skipIf(NO_LINKS)('H2, H4: a dangling link is a page that does not exist', () => {
+it.skipIf(NO_LINKS)('H2, H4: a dangling link is no missing page (0012 L5)', () => {
   const root = localeFixture({ [homeOf('en')]: null })
   symlinkSync('nowhere', join(root, homeOf('en')))
-  expect(fork(root, SITE_NAME).exitCode).toBe(0)
-  expect(homeName(root, 'zh-TW')).toBe('"X"')
-  expect(lstatSync(join(root, homeOf('en'))).isSymbolicLink()).toBe(true)
+  expectRefusal(root, SITE_NAME, a0({ [homeOf('en')]: LINK }))
   put(root, { [RANGE_JSON_REL]: recordOf('en') })
-  expectRefusal(root, SITE_NAME, 'A7: platform/en/index.md is missing')
+  expectRefusal(root, SITE_NAME, a0({ [homeOf('en')]: LINK }))
 })
 
 skips('H3', 'by record', 'zh-TW', { [RANGE_JSON_REL]: recordOf('zh-TW') })
@@ -6062,20 +6096,20 @@ refusesRecord('not an object', '["SECRET"]', 'must be a JSON object')
 it('H7: a folder', () => {
   const root = localeFixture()
   mkdirSync(join(root, RANGE_JSON_REL))
-  expectRefusal(root, SITE_NAME, 'A10: range.json is not a regular file')
+  expectRefusal(root, SITE_NAME, a0({ 'range.json': NOT_A_FILE }))
 })
 
 it.skipIf(NO_LINKS)('H7: a dangling link', () => {
   const root = localeFixture()
   symlinkSync('nowhere', join(root, RANGE_JSON_REL))
-  expectRefusal(root, SITE_NAME, 'A10: range.json is not a regular file')
+  expectRefusal(root, SITE_NAME, a0({ 'range.json': LINK }))
 })
 
 it.skipIf(NO_LINKS)('H7: a link to a valid file', () => {
   const root = localeFixture()
   put(root, { 'real.json': '{}' })
   symlinkSync('real.json', join(root, RANGE_JSON_REL))
-  expectRefusal(root, SITE_NAME, 'A10: range.json is not a regular file')
+  expectRefusal(root, SITE_NAME, a0({ 'range.json': LINK }))
 })
 
 refusesRecord('a recorded number', '{"primaryLocale":5}', UNLISTED)
@@ -6196,22 +6230,9 @@ doesBoth('an unlisted record is repaired: 5', { [RANGE_JSON_REL]: '{"primaryLoca
 
 doesBoth('an unlisted record is repaired: null', { [RANGE_JSON_REL]: '{"primaryLocale":null}' }, ['en', 'zh-TW'])
 
-/** A home page that is there and cannot be read (D9): neither skipped nor called missing. */
-function expectUnreadable(root: string, locale: Locale) {
-  const before = treeState(root)
-  for (const dryRun of [[], ['--dry-run']]) {
-    const result = fork(root, [...SITE_NAME, ...dryRun])
-    expect(result.exitCode).toBe(1)
-    // Which code the system gives is its own business.
-    expect(result.message).toMatch(new RegExp(`^A7: platform/${locale}/index\\.md could not be read \\(\\w+\\)$`))
-    expect([result.changedFiles, result.warnings]).toEqual([[], []])
-    expect(treeState(root)).toEqual(before)
-  }
-}
-
 for (const [locale, whose] of [['zh-TW', "the primary locale's"], ['en', "a translation's"]] as const) {
   it(`H5: a folder at the path of a home page: ${locale}, ${whose}`, () => {
-    expectUnreadable(localeFixture({ [homeOf(locale)]: null, [`${homeOf(locale)}/file`]: '' }), locale)
+    expectRefusal(localeFixture({ [homeOf(locale)]: null, [`${homeOf(locale)}/file`]: '' }), SITE_NAME, a0({ [homeOf(locale)]: NOT_A_FILE }))
   })
 }
 
@@ -6230,7 +6251,9 @@ for (const [locale, whose] of [['zh-TW', "the primary locale's"], ['en', "a tran
       chmodSync(folder, mode)
     }
     for (const { exitCode, message } of results) {
-      expect([exitCode, message]).toEqual([1, `A7: platform/${locale}/index.md could not be read (EACCES)`])
+      const unknown = 'could not be checked (EACCES)'
+      const home = homeOf(locale)
+      expect([exitCode, message]).toEqual([1, a0({ [home]: unknown, [`${home}.fork-init-tmp`]: unknown + TEMPORARY })])
     }
     expect(treeState(root)).toEqual(before)
   })
@@ -6247,18 +6270,13 @@ it.skipIf(NO_MODES)('H5: platform/ itself may not be searched', () => {
   } finally {
     chmodSync(folder, mode)
   }
-  expect([result.exitCode, result.message]).toEqual([1, 'A7: platform/en/index.md could not be read (EACCES)'])
+  expect([result.exitCode, result.message]).toEqual([1, a0({ 'platform/en': 'could not be checked (EACCES)', 'platform/zh-TW': 'could not be checked (EACCES)' })])
 })
 
 it.skipIf(NO_LINKS)("H2: a translation's page is a dangling link", () => {
   const root = localeFixture({ [homeOf('zh-TW')]: null, [RANGE_JSON_REL]: recordOf('en') })
   symlinkSync('nowhere', join(root, homeOf('zh-TW')))
-  const dry = fork(root, [...SITE_NAME, '--dry-run'])
-  const result = fork(root, SITE_NAME)
-  expect(result.exitCode, result.message).toBe(0)
-  expect(homeName(root, 'en')).toBe('"X"')
-  expect(dry.changedFiles).toEqual(result.changedFiles)
-  expect(lstatSync(join(root, homeOf('zh-TW'))).isSymbolicLink()).toBe(true)
+  expectRefusal(root, SITE_NAME, a0({ [homeOf('zh-TW')]: LINK }))
 })
 
 needsHome('zh-TW by record, both missing', 'zh-TW', { [RANGE_JSON_REL]: recordOf('zh-TW'), [homeOf('en')]: null })
@@ -6278,5 +6296,519 @@ it.skipIf(NO_LINKS)('H8: neither flag: a link at range.json is left alone', () =
 it.skipIf(NO_MODES)('H5: a home page without permission', () => {
   const root = localeFixture()
   chmodSync(join(root, homeOf('en')), 0o000)
-  expectRefusal(root, SITE_NAME, 'A7: platform/en/index.md could not be read (EACCES)')
+  expectRefusal(root, SITE_NAME, a0({ [homeOf('en')]: 'could not be read (EACCES)' }))
 })
+
+// ─── A0: every fixed path is looked at first (spec 0012, area L) ────────────
+
+/** A folder outside the range with one file in it, which must keep its bytes. */
+function outside(content = 'OUTSIDE\n'): { dir: string; file: string; unchanged(): void } {
+  const dir = tempRoot('fork-init-outside-')
+  const file = join(dir, 'file')
+  writeFileSync(file, content)
+  const before = treeState(dir)
+  return { dir, file, unchanged: () => expect(treeState(dir)).toEqual(before) }
+}
+
+/** Replace what stands at `rel` by a link. */
+function linkAt(root: string, rel: string, target: string) {
+  put(root, { [rel]: null })
+  mkdirSync(dirname(join(root, rel)), { recursive: true })
+  symlinkSync(target, join(root, rel))
+}
+
+/** The spec's "Fixed paths", written out: what a run with these arguments uses by name, and whether it may
+ *  put a temporary file beside it. */
+const EVERY_FLAG = ['--host', 'github-pages', '--site-name', 'X', '--primary-locale', 'en']
+const ANCHOR_PATHS: Record<string, boolean> = {
+  'package.json': true,
+  '.vitepress/config.mts': true,
+  'scripts/templates/deploy.yml.template': false,
+  '.github/workflows/deploy.yml': true,
+  'README.md': true,
+  'README.en.md': true,
+  'CONTRIBUTE.md': true,
+  '.vitepress/challenge/shortLink.ts': true,
+  'platform/en/index.md': true,
+  'platform/zh-TW/index.md': true,
+  'range.json': true,
+  'platform/public/_redirects': true,
+}
+const REBRAND = ['--rebrand', 'acme']
+const REBRAND_PATHS = ['package.json', '.vitepress/config.mts', 'scripts/templates/deploy.yml.template', '.github/workflows/deploy.yml']
+const FOLDERS_ABOVE = [
+  '.vitepress', '.vitepress/challenge', 'scripts', 'scripts/templates', '.github', '.github/workflows',
+  'platform', 'platform/en', 'platform/zh-TW', 'platform/public',
+]
+/** Each fixed path with the arguments that make it one, in both modes. */
+const FIXED: Array<[string, string, string[]]> = [
+  ...Object.keys(ANCHOR_PATHS).map((rel): [string, string, string[]] => [rel, 'anchor mode', EVERY_FLAG]),
+  ...REBRAND_PATHS.map((rel): [string, string, string[]] => [rel, 'B mode', REBRAND]),
+]
+/** Every fixed path is there, `range.json` and the workflow too. */
+const fullFixture = () => localeFixture({ [RANGE_JSON_REL]: '{"primaryLocale":"zh-TW"}\n', [DEPLOY_WORKFLOW_REL]: CURRENT_TEMPLATE_LF })
+
+for (const [rel, mode, argv] of FIXED) {
+  it(`0012 L4: a folder at ${rel}, ${mode}`, () => {
+    const root = fullFixture()
+    put(root, { [rel]: null, [`${rel}/file`]: '' })
+    expectRefusal(root, argv, a0({ [rel]: NOT_A_FILE }))
+  })
+
+  it.skipIf(NO_LINKS)(`0012 L5, L16: a link at ${rel}: outside, inside, dangling, ${mode}`, () => {
+    const target = outside(rel === 'package.json' ? '{}\n' : undefined)
+    for (const to of [target.file, 'inside', 'nowhere']) {
+      const root = fullFixture()
+      put(root, { [join(dirname(rel), 'inside')]: 'INSIDE\n' })
+      linkAt(root, rel, to)
+      expectRefusal(root, argv, a0({ [rel]: LINK }))
+    }
+    target.unchanged()
+  })
+
+  it.skipIf(NO_MODES)(`0012 L3: ${rel} may not be read, ${mode}`, () => {
+    const root = fullFixture()
+    chmodSync(join(root, rel), 0o000)
+    expectRefusal(root, argv, a0({ [rel]: 'could not be read (EACCES)' }))
+  })
+}
+
+// In one process with a time limit: a wrong open of a FIFO never returns.
+it.skipIf(NO_FIFOS)('0012 L4: a FIFO at each fixed path is not waited for', () => {
+  const url = (rel: string) => JSON.stringify(pathToFileURL(join(CLI_REPO_ROOT, rel)).href)
+  const cases = FIXED.map(([rel, , argv]) => {
+    const root = fullFixture()
+    put(root, { [rel]: null })
+    expect(spawnSync('mkfifo', [join(root, rel)]).status).toBe(0)
+    return { root, argv: [...LOCALE_BASE, ...argv] }
+  })
+  const script = `
+    import { parseForkInitArgs, runForkInit } from ${url('scripts/fork-init.ts')}
+    import { redirectsFor } from ${url('scripts/generate-redirects.ts')}
+    const cases = ${JSON.stringify(cases)}
+    console.log(JSON.stringify(cases.map(({ root, argv }) => runForkInit(parseForkInitArgs(argv), { projectRoot: root, redirectsFor }).message)))`
+  const child = spawnSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: isolatedEnv(tempRoot('fork-init-home-')),
+  })
+  expect(child.signal).toBe(null)
+  expect(JSON.parse(child.stdout)).toEqual(FIXED.map(([rel]) => a0({ [rel]: NOT_A_FILE })))
+}, 20_000)
+
+for (const folder of FOLDERS_ABOVE) {
+  it(`0012 L8: ${folder} is a link to a folder, or a file`, () => {
+    const elsewhere = tempRoot('fork-init-elsewhere-')
+    const root = fullFixture()
+    cpSync(join(root, folder), join(elsewhere, 'folder'), { recursive: true })
+    const before = treeState(elsewhere)
+    put(root, { [folder]: null })
+    symlinkSync(join(elsewhere, 'folder'), join(root, folder), 'junction')
+    expectRefusal(root, EVERY_FLAG, a0({ [folder]: LINK }))
+    expect(treeState(elsewhere)).toEqual(before)
+    rmSync(join(root, folder))
+    writeFileSync(join(root, folder), '')
+    expectRefusal(root, EVERY_FLAG, a0({ [folder]: 'is not a folder' }))
+  })
+}
+
+it('0012 L8, L16: B mode, .github is a file', () => {
+  const root = fullFixture()
+  put(root, { '.github': null })
+  put(root, { '.github': '' })
+  expectRefusal(root, REBRAND, a0({ '.github': 'is not a folder' }))
+})
+
+/** A refusal while `folder` may not be searched; the tree is compared once it may be again. */
+function expectRefusalWhileLocked(root: string, folder: string, argv: string[], message: string) {
+  const before = treeState(root)
+  const path = join(root, folder)
+  const { mode } = statSync(path)
+  chmodSync(path, 0o600)
+  let results: ForkInitResult[]
+  try {
+    results = [fork(root, argv), fork(root, [...argv, '--dry-run'])]
+  } finally {
+    chmodSync(path, mode)
+  }
+  expect(results.map((result) => [result.exitCode, result.message])).toEqual([[1, message], [1, message]])
+  expect(treeState(root)).toEqual(before)
+}
+
+const UNKNOWN = 'could not be checked (EACCES)'
+it.skipIf(NO_MODES)('0012 L6: a folder above may not be searched', () => {
+  expectRefusalWhileLocked(fullFixture(), 'platform/public', EVERY_FLAG, a0({
+    'platform/public/_redirects': UNKNOWN,
+    'platform/public/_redirects.fork-init-tmp': UNKNOWN + TEMPORARY,
+  }))
+  expectRefusalWhileLocked(fullFixture(), 'scripts/templates', EVERY_FLAG, a0({ 'scripts/templates/deploy.yml.template': UNKNOWN }))
+})
+
+it.skipIf(NO_MODES)('0012 L6: the root may not be searched: its files by name, the others by the topmost folder', () => {
+  const files = ['CONTRIBUTE.md', 'README.en.md', 'README.md', 'package.json', 'range.json']
+  expectRefusalWhileLocked(fullFixture(), '.', EVERY_FLAG, a0({
+    ...Object.fromEntries(files.flatMap((rel) => [[rel, UNKNOWN], [`${rel}.fork-init-tmp`, UNKNOWN + TEMPORARY]])),
+    ...Object.fromEntries(['.github', '.vitepress', 'platform', 'scripts'].map((rel) => [rel, UNKNOWN])),
+  }))
+})
+
+it('0012 L7: folders that are not there are no fault', () => {
+  const root = localeFixture({ '.github': null, 'platform/public': null })
+  const result = fork(root, EVERY_FLAG)
+  expect(result.exitCode, result.message).toBe(0)
+  expect(existsSync(join(root, DEPLOY_WORKFLOW_REL))).toBe(true)
+})
+
+for (const rel of Object.keys(ANCHOR_PATHS).filter((path) => ANCHOR_PATHS[path])) {
+  const temporary = `${rel}.fork-init-tmp`
+  it(`0012 L10: a folder at ${temporary}`, () => {
+    const root = fullFixture()
+    put(root, { [`${temporary}/file`]: '' })
+    expectRefusal(root, EVERY_FLAG, a0({ [temporary]: NOT_A_FILE + TEMPORARY }))
+  })
+
+  it.skipIf(NO_LINKS)(`0012 L10: a link at ${temporary}`, () => {
+    const root = fullFixture()
+    const target = outside()
+    linkAt(root, temporary, target.file)
+    expectRefusal(root, EVERY_FLAG, a0({ [temporary]: LINK + TEMPORARY }))
+    target.unchanged()
+  })
+
+  it.skipIf(NO_MODES)(`0012 L10: ${temporary} may not be read`, () => {
+    const root = fullFixture()
+    put(root, { [temporary]: '' })
+    chmodSync(join(root, temporary), 0o000)
+    expectRefusal(root, EVERY_FLAG, a0({ [temporary]: 'could not be read (EACCES)' + TEMPORARY }))
+  })
+}
+
+it('0012 L10: also where the file itself would not change, or is not there', () => {
+  const settled = fullFixture()
+  expect(fork(settled, EVERY_FLAG).exitCode).toBe(0)
+  put(settled, { 'README.md.fork-init-tmp/file': '' })
+  expectRefusal(settled, EVERY_FLAG, a0({ 'README.md.fork-init-tmp': NOT_A_FILE + TEMPORARY }))
+  const translation = localeFixture({ [homeOf('en')]: null, [`${homeOf('en')}.fork-init-tmp/file`]: '' })
+  expectRefusal(translation, SITE_NAME, a0({ [`${homeOf('en')}.fork-init-tmp`]: NOT_A_FILE + TEMPORARY }))
+})
+
+it('0012 L11: all of them in one message, sorted by UTF-16 code unit', () => {
+  const root = fullFixture()
+  put(root, { 'README.md': null, 'README.md/file': '', 'CONTRIBUTE.md': null, 'CONTRIBUTE.md/file': '', platform: null })
+  put(root, { platform: '', '.vitepress/config.mts.fork-init-tmp/file': '' })
+  const message = a0({
+    platform: 'is not a folder',
+    'README.md': NOT_A_FILE,
+    'CONTRIBUTE.md': NOT_A_FILE,
+    '.vitepress/config.mts.fork-init-tmp': NOT_A_FILE + TEMPORARY,
+  })
+  expect(message.split('\n').slice(1, -1).map((line) => line.trim().split(' ')[0])).toEqual([
+    '.vitepress/config.mts.fork-init-tmp', 'CONTRIBUTE.md', 'README.md', 'platform',
+  ])
+  expectRefusal(root, EVERY_FLAG, message)
+})
+
+it('0012 L14: before every other tree error', () => {
+  const root = fullFixture()
+  put(root, { 'package.json': 'no JSON', 'README.md': null, 'README.md/file': '' })
+  expectRefusal(root, [], a0({ 'README.md': NOT_A_FILE }))
+  expectRefusal(root, REBRAND, 'A1: package.json does not parse as JSON') // no fixed path of B mode
+})
+
+for (const [mode, argv, rel] of [['anchor mode', EVERY_FLAG, REDIRECTS_REL], ['B mode', REBRAND, DEPLOY_WORKFLOW_REL]] as const) {
+  it(`0012 L14: nothing is written before the last fixed path was looked at, ${mode}`, () => {
+    const root = localeFixture({ [rel]: null, [`${rel}/file`]: '' })
+    const twin = localeFixture()
+    expect(fork(twin, [...argv]).changedFiles).toContain('package.json') // there is something to write
+    expectRefusal(root, [...argv], a0({ [rel]: NOT_A_FILE }))
+  })
+}
+
+it.skipIf(NO_FIFOS)('0012 L14: nor anything read, nor the short links asked for', () => {
+  const root = localeFixture({ [RANGE_JSON_REL]: 'no JSON' })
+  const elsewhere = tempRoot('fork-init-fifo-')
+  expect(spawnSync('mkfifo', [join(elsewhere, 'fifo')]).status).toBe(0)
+  linkAt(root, REDIRECTS_REL, join(elsewhere, 'fifo'))
+  const asked = vi.fn(generatedFor)
+  const result = fork(root, ['--primary-locale', 'en'], asked)
+  expect([result.exitCode, result.message]).toEqual([1, a0({ [REDIRECTS_REL]: LINK })])
+  expect(asked).not.toHaveBeenCalled()
+})
+
+it('0012 L13: the command line: one message on stderr, exit 1, a preview too', () => {
+  const root = localeCliFixture({ 'README.md': null, 'README.md/file': '' })
+  const before = treeState(root)
+  for (const dryRun of [[], ['--dry-run']]) {
+    const res = runCli(root, [...LOCALE_BASE, ...dryRun])
+    expect([res.status, res.stdout, filterExperimentalWarnings(res.stderr)]).toEqual([1, '', `✗ ${a0({ 'README.md': NOT_A_FILE })}`])
+  }
+  expect(treeState(root)).toEqual(before)
+}, 60_000)
+
+/** A path that is no fixed path of this run stops nothing, and is left as it is. */
+function leavesAlone(name: string, rel: string, argv: string[], files: Files = {}) {
+  it(`0012 L12: ${name}`, () => {
+    const root = localeFixture(files)
+    const target = outside('{"primaryLocale":"zh-TW"}\n')
+    // A junction to a folder, which every system can make, is a link as well.
+    put(root, { [rel]: null })
+    mkdirSync(dirname(join(root, rel)), { recursive: true })
+    symlinkSync(NO_LINKS ? target.dir : target.file, join(root, rel), 'junction')
+    const result = fork(root, argv)
+    expect(result.exitCode, result.message).toBe(0)
+    expect(lstatSync(join(root, rel)).isSymbolicLink()).toBe(true)
+    target.unchanged()
+  })
+}
+leavesAlone('a home page, without --site-name', homeOf('en'), [])
+leavesAlone('the short-link module, without an origin', '.vitepress/challenge/shortLink.ts', [])
+leavesAlone('range.json, with neither flag', RANGE_JSON_REL, [])
+leavesAlone('_redirects, without --primary-locale', REDIRECTS_REL, [])
+leavesAlone("range.json's temporary path, where it is only read", 'range.json.fork-init-tmp', SITE_NAME, { [RANGE_JSON_REL]: recordOf('zh-TW') })
+leavesAlone("the template's temporary path", 'scripts/templates/deploy.yml.template.fork-init-tmp', EVERY_FLAG)
+leavesAlone('a README, in B mode', 'README.md', REBRAND)
+for (const rel of REBRAND_PATHS) leavesAlone(`${rel}'s temporary path, in B mode`, `${rel}.fork-init-tmp`, REBRAND)
+
+it('0012 L15: the root is reached through a link', () => {
+  const root = localeFixture()
+  const link = join(tempRoot('fork-init-link-'), 'range')
+  symlinkSync(root, link, 'junction')
+  const result = fork(link, EVERY_FLAG)
+  expect(result.exitCode, result.message).toBe(0)
+})
+
+it('0012 E17: the copy of the plain form equals the site module, over every code point', () => {
+  expect(plainForm('a\nb\u001b["\\')).toBe('a\\nb\\u001b["\\')
+  const different: string[] = []
+  for (let code = 0; code <= 0x10ffff; code++) {
+    const ch = String.fromCodePoint(code)
+    if (plainForm(ch) !== siteForms.plainForm(ch)) different.push(code.toString(16))
+  }
+  expect(different).toEqual([])
+  for (const mixed of ['\ud800x', 'x\udc00', 'a\r\n\tb', '\u{1f468}\u200d\u{1f469}']) expect(plainForm(mixed)).toBe(siteForms.plainForm(mixed))
+})
+
+it('0012 E17: the engine imports only node:* and yaml', () => {
+  const source = readFileSync(join(CLI_REPO_ROOT, 'scripts/fork-init.ts'), 'utf8')
+  const from = [...source.matchAll(/^(?:import|\} from|export .* from)\b[^'\n]*'([^']+)'/gm)].map((m) => m[1])
+  expect(from.length).toBeGreaterThan(5)
+  expect(from.filter((name) => name !== 'yaml' && !name.startsWith('node:'))).toEqual([])
+})
+
+// ─── the list of actions, in two tenses (spec 0012, area P) ─────────────────
+
+const CLOUDFLARE = ['--host', 'cloudflare-pages', '--origin', 'https://e.example']
+
+it('0012 P1, P2: a workflow that goes: listed as a deletion, first previewed, then done', () => {
+  const root = localeFixture({ [DEPLOY_WORKFLOW_REL]: CURRENT_TEMPLATE_LF })
+  const removal = { path: DEPLOY_WORKFLOW_REL, action: 'delete' }
+  expect(fork(root, [...CLOUDFLARE, '--dry-run']).actions).toContainEqual(removal)
+  expect(existsSync(join(root, DEPLOY_WORKFLOW_REL))).toBe(true)
+  expect(fork(root, CLOUDFLARE).actions).toContainEqual(removal)
+  expect(existsSync(join(root, DEPLOY_WORKFLOW_REL))).toBe(false)
+})
+
+/** What a run did, read from the tree: every file or link that is new, has other bytes, or is gone. */
+function actionsSeen(before: Record<string, string>, after: Record<string, string>): string[] {
+  const files = (tree: Record<string, string>) => Object.keys(tree).filter((path) => tree[path] !== 'folder')
+  return [
+    ...files(after).filter((path) => !(path in before)).map((path) => `create ${path}`),
+    ...files(after).filter((path) => path in before && before[path] !== after[path]).map((path) => `change ${path}`),
+    ...files(before).filter((path) => !(path in after)).map((path) => `delete ${path}`),
+  ].sort()
+}
+
+const LEFTOVERS: Files = Object.fromEntries(
+  Object.keys(ANCHOR_PATHS).filter((rel) => ANCHOR_PATHS[rel]).map((rel) => [`${rel}.fork-init-tmp`, 'left over\n']),
+)
+for (const [flags, argv] of [
+  ['no --host', []],
+  ['github-pages', ['--host', 'github-pages']],
+  ['cloudflare-pages', CLOUDFLARE],
+  ['--primary-locale', ['--primary-locale', 'en']],
+  ['--site-name', SITE_NAME],
+  ['B mode', REBRAND],
+] as Array<[string, string[]]>) {
+  for (const [state, workflow] of [['absent', null], ['current', CURRENT_TEMPLATE_LF], ['old', OLD_TEMPLATE_LF], ['other', 'name: Mine\n']] as const) {
+    for (const [beside, leftovers] of [['', {}], [', temporary files left over', LEFTOVERS]] as Array<[string, Files]>) {
+      it(`0012 P3–P8, P11, P12: the list is what the tree shows: ${flags}, workflow ${state}${beside}`, () => {
+        const root = localeFixture({ [DEPLOY_WORKFLOW_REL]: workflow, ...leftovers })
+        const before = treeState(root)
+        const bytes = treeBytes(root)
+        const dry = fork(root, [...argv, '--dry-run'])
+        expect(treeState(root)).toEqual(before)
+        const real = fork(root, argv)
+        expect(real.exitCode, real.message).toBe(0)
+        expect(dry.actions).toEqual(real.actions)
+        expect(real.actions.map(({ path, action }) => `${action} ${path}`).sort()).toEqual(actionsSeen(bytes, treeBytes(root)))
+        expect(real.changedFiles).toEqual(real.actions.map(({ path }) => path).filter((path) => !path.endsWith('.fork-init-tmp')))
+        expect(new Set(real.actions.map(({ path }) => path)).size).toBe(real.actions.length)
+        real.actions.forEach(({ path }, i) => {
+          if (path.endsWith('.fork-init-tmp')) expect(`${real.actions[i + 1]?.path}.fork-init-tmp`).toBe(path)
+        })
+      })
+    }
+  }
+}
+
+it('0012 L9, P11: a temporary file left over goes with the file that is written, and with no other', () => {
+  const left = { 'range.json.fork-init-tmp': '', [`${DEPLOY_WORKFLOW_REL}.fork-init-tmp`]: '', 'README.md.fork-init-tmp': '' }
+  const root = localeFixture({ [DEPLOY_WORKFLOW_REL]: CURRENT_TEMPLATE_LF, ...left, 'README.md': 'no anchor here\n' })
+  const { actions } = fork(root, [...CLOUDFLARE, '--primary-locale', 'en'])
+  // range.json is new; the workflow is deleted and README.md stays as it is, so theirs stay too.
+  expect(actions.filter(({ path }) => path.includes('range.json') || path.includes('README.md') || path.includes('deploy'))).toEqual([
+    { path: DEPLOY_WORKFLOW_REL, action: 'delete' },
+    { path: 'range.json.fork-init-tmp', action: 'delete' },
+    { path: RANGE_JSON_REL, action: 'create' },
+  ])
+  expect(Object.keys(left).filter((rel) => existsSync(join(root, rel)))).toEqual([`${DEPLOY_WORKFLOW_REL}.fork-init-tmp`, 'README.md.fork-init-tmp'])
+})
+
+it('0012 P7: nothing to do: no heading and no list, in both tenses', () => {
+  const root = localeCliFixture()
+  expect(runCli(root, LOCALE_BASE).status).toBe(0)
+  expect(runCli(root, LOCALE_BASE).stdout).toBe('fork:init done — 0 file(s) changed\n')
+  expect(runCli(root, [...LOCALE_BASE, '--dry-run']).stdout).toBe('dry-run: 0 file(s) would change\n')
+}, 60_000)
+
+for (const [mode, argv] of [['anchor mode', CLOUDFLARE], ['B mode', REBRAND]] as const) {
+  it(`0012 P1, P2, P12: the command line, both tenses, ${mode}`, () => {
+    const files: Files = { [DEPLOY_WORKFLOW_REL]: mode === 'B mode' ? null : CURRENT_TEMPLATE_LF, 'README.md.fork-init-tmp': '' }
+    const root = localeCliFixture(files)
+    const twin = localeCliFixture(files)
+    const dry = runCli(root, [...LOCALE_BASE, ...argv, '--dry-run'])
+    expect(dry.stdout).toBe(composeExpectedStdout(fork(twin, [...argv, '--dry-run']), true))
+    const run = runCli(root, [...LOCALE_BASE, ...argv])
+    expect(run.stdout).toBe(composeExpectedStdout(fork(twin, [...argv])))
+    expect([dry.status, run.status]).toEqual([0, 0])
+    const [verb, path] = mode === 'B mode' ? ['create', DEPLOY_WORKFLOW_REL] : ['delete', DEPLOY_WORKFLOW_REL]
+    expect(dry.stdout.split('\n')).toContain(`  ${verb}  ${path}`)
+    expect(run.stdout.split('\n')).toContain(`  ${verb}d  ${path}`)
+  }, 60_000)
+}
+
+/** One sentence of the table: what a preview says, and what a run says. */
+function says(name: string, argv: string[], files: Files, preview: string, run: string) {
+  it(`0012 P5: ${name}`, () => {
+    const root = localeFixture(files)
+    const dry = fork(root, [...argv, '--dry-run'])
+    const real = fork(root, argv)
+    expect(dry.warnings.filter((w) => w.startsWith(preview))).toHaveLength(1)
+    expect(real.warnings.filter((w) => w.startsWith(run))).toHaveLength(1)
+    expect(dry.warnings).toEqual(inPreview(real.warnings))
+  })
+}
+says('the workflow removed', CLOUDFLARE, { [DEPLOY_WORKFLOW_REL]: CURRENT_TEMPLATE_LF },
+  '.github/workflows/deploy.yml would be removed — Cloudflare Pages ranges get no GitHub Pages workflow.',
+  '.github/workflows/deploy.yml removed — Cloudflare Pages ranges get no GitHub Pages workflow.')
+says('the workflow replaced', ['--host', 'github-pages'], { [DEPLOY_WORKFLOW_REL]: OLD_TEMPLATE_LF },
+  '.github/workflows/deploy.yml is an old template output — it would be replaced with the current template.',
+  '.github/workflows/deploy.yml was an old template output — replaced with the current template.')
+says('A9 reset', ['--host', 'github-pages'],
+  { '.vitepress/config.mts': "const siteBase = '/old/'\n\nexport default {\n  title: 'T',\n  base: siteBase,\n}\n" },
+  "A9: .vitepress/config.mts line `const siteBase = '/old/'` would be reset to the upstream form `const siteBase = process.env.SITE_BASE || '/'` — ",
+  "A9: .vitepress/config.mts line `const siteBase = '/old/'` reset to the upstream form `const siteBase = process.env.SITE_BASE || '/'` — ")
+says('range.json new', ['--primary-locale', 'en'], {},
+  'range.json would be new: commit it after the run, or the pre-commit hook and the published site keep the primary locale zh-TW.',
+  'range.json is new: commit it, or the pre-commit hook and the published site keep the primary locale zh-TW.')
+says('B mode: what it renames', REBRAND, {}, 'Rebrand would rename only the upstream slug', 'Rebrand renamed only the upstream slug')
+
+it('0012 P5: B mode: what is left', () => {
+  const root = localeFixture()
+  const dry = fork(root, [...REBRAND, '--dry-run'])
+  const real = fork(root, REBRAND)
+  const n = real.residualFiles.length
+  expect(dry.warnings.at(-1)).toMatch(new RegExp(`^${n} file\\(s\\) would still contain a case-insensitive "wxl" — the rebrand would NOT be complete; run `))
+  expect(real.warnings.at(-1)).toMatch(new RegExp(`^${n} file\\(s\\) still contain a case-insensitive "wxl" — the rebrand is NOT complete; run `))
+})
+
+it('0012 P5: every other sentence is the same in both', () => {
+  const root = localeFixture({
+    [DEPLOY_WORKFLOW_REL]: 'name: Mine\n',
+    '.vitepress/challenge/shortLink.ts': "export const SITE_ORIGIN = 'https://custom.example'\n",
+    'README.md': null,
+  })
+  const argv = ['--origin', 'https://e.example']
+  const dry = fork(root, [...argv, '--dry-run'])
+  expect(dry.warnings.length).toBeGreaterThan(3) // A2, A3, A8, the workflow left untouched, SITE_BASE
+  expect(dry.warnings).toEqual(fork(root, argv).warnings)
+})
+
+// ─── links B mode's walk meets (spec 0012, L17, L18) ────────────────────────
+
+const WITH_SLUG = `see https://github.com/${UPSTREAM_SLUG}\n`
+
+it.skipIf(NO_LINKS)('0012 L17: links are not followed, but listed, sorted, in both tenses', () => {
+  const root = localeFixture({ 'docs/real.md': WITH_SLUG, 'z/keep': '', 'a/keep': '' })
+  const target = outside(WITH_SLUG)
+  // Made in the reverse of their order.
+  linkAt(root, 'z/dangling', 'nowhere')
+  linkAt(root, 'docs/folder', target.dir)
+  linkAt(root, 'docs/a.md', target.file)
+  linkAt(root, 'docs/\u001bB.md', 'real.md')
+  linkAt(root, 'README.md', target.file)
+  // Left out by their own names, or in a folder that is.
+  for (const rel of ['a/node_modules', 'pnpm-lock.yaml', '.claude', '.vitepress/dist', 'scripts/fork-init.ts', '.agents/link']) {
+    linkAt(root, rel, target.file)
+  }
+  const expected = ['README.md', 'docs/\u001bB.md', 'docs/a.md', 'docs/folder', 'z/dangling']
+  expect(fork(root, [...REBRAND, '--dry-run']).skippedLinks).toEqual(expected)
+  const result = fork(root, REBRAND)
+  expect([result.exitCode, result.skippedLinks]).toEqual([0, expected])
+  expect(text(root, 'docs/real.md')).toBe('see https://github.com/me/myfork\n') // under its own name
+  expect(result.actions.map(({ path }) => path)).not.toContain('README.md')
+  target.unchanged()
+})
+
+it.skipIf(NO_LINKS)('0012 L17: the command line: after the files that still hold wxl, before the notes, in plain form', () => {
+  const root = localeCliFixture()
+  linkAt(root, 'docs/\u001bB.md', 'nowhere')
+  linkAt(root, 'docs/a.md', 'nowhere')
+  const block = '\n\n2 symbolic link(s) were not followed:\n  docs/\\u001bB.md\n  docs/a.md\n\n[i] '
+  for (const dryRun of [['--dry-run'], []]) {
+    const { stdout } = runCli(root, [...LOCALE_BASE, ...REBRAND, ...dryRun])
+    expect(stdout.split(block)).toHaveLength(2)
+    expect(stdout.split(block)[0]).toContain('Run `git grep -in wxl`')
+    expect(stdout.split(block)[0]).not.toContain('\n[i] ')
+  }
+}, 60_000)
+
+it('0012 L18: no links, no list; and none in anchor mode', () => {
+  const root = localeCliFixture()
+  unlinkSync(join(root, 'node_modules')) // left out by name; gone, so that nothing is a link
+  expect(fork(root, [...REBRAND, '--dry-run']).skippedLinks).toEqual([])
+  symlinkSync(join(CLI_REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'junction')
+  expect(runCli(root, [...LOCALE_BASE, ...REBRAND]).stdout).not.toContain('symbolic link')
+  if (!NO_LINKS) linkAt(root, 'docs/a.md', 'nowhere')
+  expect(fork(root, []).skippedLinks).toEqual([])
+}, 60_000)
+
+it.skipIf(NO_MODES)('0004 T2: a file B mode\'s walk finds and cannot read still throws', () => {
+  const root = localeFixture({ 'docs/a.md': '' })
+  chmodSync(join(root, 'docs/a.md'), 0o000)
+  expect(() => fork(root, REBRAND)).toThrow(/EACCES/)
+})
+
+// ─── a write that fails partway (spec 0012, L19; 0004 T55) ──────────────────
+
+for (const [name, argv, workflow, message] of [
+  ['a new workflow', ['--host', 'github-pages'], null, 'failed to write .github/workflows/deploy.yml (EACCES); run the same command again'],
+  ['the workflow that goes', CLOUDFLARE, CURRENT_TEMPLATE_LF, 'failed to remove .github/workflows/deploy.yml (EACCES); run the same command again'],
+] as const) {
+  it.skipIf(NO_MODES)(`0012 L19: ${name}: what was written stays, and the same command finishes`, () => {
+    const files: Files = { [DEPLOY_WORKFLOW_REL]: workflow }
+    const root = localeFixture(files)
+    const folder = join(root, '.github/workflows')
+    chmodSync(folder, 0o555)
+    const result = fork(root, [...argv])
+    chmodSync(folder, 0o755)
+    expect([result.exitCode, result.message, result.actions]).toEqual([1, message, []])
+    expect(JSON.parse(text(root, 'package.json')).author).toBe('me') // written before it
+    expect(existsSync(join(root, DEPLOY_WORKFLOW_REL))).toBe(workflow !== null)
+    expect(listFiles(root).filter((rel) => rel.endsWith('.fork-init-tmp'))).toEqual([])
+    expect(fork(root, [...argv]).exitCode).toBe(0)
+    const clean = localeFixture(files)
+    expect(fork(clean, [...argv]).exitCode).toBe(0)
+    expect(treeBytes(root)).toEqual(treeBytes(clean))
+  })
+}
