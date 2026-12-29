@@ -14,13 +14,13 @@
  */
 
 import { join } from 'node:path'
-import { existsSync, lstatSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import {
   discoverChallenges,
   validateChallenge as analyzeValidate,
   analyzeChallenge,
 } from './challenge-analyze.ts'
-import { isDeclarationLinked, linkText, validateChallenge as fullValidate } from './challenge-validate.ts'
+import { isDeclarationLinked, validateChallenge as fullValidate } from './challenge-validate.ts'
 import { askGit, type AskGit } from './ask-git.ts'
 import { indexLinks, indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
@@ -75,14 +75,6 @@ export function stagedLinkFolders(root: string, staged: readonly string[], links
   return candidates.filter((path) => inIndex.has(path))
 }
 
-function isLinkOnDisk(path: string): boolean {
-  try {
-    return lstatSync(path).isSymbolicLink()
-  } catch {
-    return false
-  }
-}
-
 // ─── Core validation logic ──────────────────────────────────────────────────
 
 export interface LintStagedResult {
@@ -133,16 +125,9 @@ export function runLintStaged(
     }
     // A reserved name goes to validation whatever its folder holds, a missing challenge.yaml included (0012 D4).
     const reserved = challengeNameFault(slug) === 'reserved'
-    // Links that the index holds and the disk does not show, as where `core.symlinks` is false: validation would
-    // take them for files, so they are named here.
-    const hiddenLinks = reserved ? [] : linkFolders.filter((path) => folderSlug(path) === slug && !isLinkOnDisk(join(root, path)))
-    if (hiddenLinks.includes(`platform/challenge/${slug}`)) {
-      result.hasErrors = true
-      result.errors.push({ slug, messages: [`git: ${hiddenLinks.map(linkText).join('; ')}`] })
-      continue
-    }
     // Asked before `existsSync`, which looks through a link: one behind a link is validation's to name.
-    if (!reserved && !isDeclarationLinked(root, slug) && existsSync(slugDir)) {
+    const isLinked = linkFolders.includes(`platform/challenge/${slug}`) || isDeclarationLinked(root, slug)
+    if (!reserved && !isLinked && existsSync(slugDir)) {
       // LS1: the directory exists but holds no challenge.yaml
       if (!existsSync(join(slugDir, 'challenge.yaml'))) {
         result.hasErrors = true
@@ -152,15 +137,8 @@ export function runLintStaged(
     }
     // (A brief without a directory goes to validation, which reports it as VM1.)
 
-    const fullResult = fullValidate(root, slug, primary, git)
-    const messages = fullResult.checks
-      .map((c) => {
-        if (c.label !== 'git' || hiddenLinks.length === 0) return c
-        const links = hiddenLinks.map(linkText)
-        return { ...c, passed: false, message: [...links, ...(c.passed ? [] : [c.message])].join('; ') }
-      })
-      .filter((c) => !c.passed)
-      .map((c) => `${c.label}: ${c.message}`)
+    const fullResult = fullValidate(root, slug, primary, git, linkFolders)
+    const messages = fullResult.checks.filter((c) => !c.passed).map((c) => `${c.label}: ${c.message}`)
     if (messages.length > 0) {
       result.hasErrors = true
       result.errors.push({ slug, messages })

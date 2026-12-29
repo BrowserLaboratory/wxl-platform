@@ -22,6 +22,7 @@ const told = (answer: GitAnswer): string[] | GitAnswer =>
   answer.state === 'ignored' ? answer.ignored.map((x) => `${x.path} <- ${x.source}:${x.line} ${x.owner}`) : answer
 const CLEAR = { state: 'clear' }
 const NO_REPOSITORY = { state: 'not checked', reason: 'git says this folder is in no repository' }
+const NOT_FILE = { state: 'failed', text: 'the .git in this folder is not a repository git can use; check its permissions or repair it' }
 const DM = { state: 'failed', text: 'the .git in this folder is not a repository git can use; repair or remove it' }
 
 // ─── G2: which git (N23) ─────────────────────────────────────────────────────
@@ -331,10 +332,21 @@ describe('askGit, the real git', () => {
 
   it('row c: an empty .git folder and a damaged HEAD in the root, nothing above', () => {
     mkdirSync(join(lab.base, 'range/.git'), { recursive: true })
-    expect(ask('range', ['x'])).toEqual(DM)
+    expect(ask('range', ['x'])).toEqual(NOT_FILE)
     lab.repository('range2')
     lab.put({ 'range2/.git/HEAD': 'garbage\n' })
-    expect(ask('range2', ['x'])).toEqual(DM)
+    expect(ask('range2', ['x'])).toEqual(NOT_FILE)
+  })
+
+  // 13th resolution, V7: it may be sound, so nobody is told to remove it.
+  it.skipIf(NO_MODES)('row c: a sound .git folder that may not be read', () => {
+    lab.repository('range')
+    chmodSync(join(lab.base, 'range/.git'), 0o000)
+    try {
+      expect(ask('range', ['x'])).toEqual(NOT_FILE)
+    } finally {
+      chmodSync(join(lab.base, 'range/.git'), 0o755)
+    }
   })
 
   it('row f: a broken .git file in the root, nothing above', () => {
@@ -344,13 +356,50 @@ describe('askGit, the real git', () => {
 
   it.skipIf(NO_LINKS)('row c: .git a dangling link', () => {
     lab.link(join(lab.base, 'nowhere'), 'range/.git')
-    expect(ask('range', ['x'])).toEqual(DM)
+    expect(ask('range', ['x'])).toEqual(NOT_FILE)
   })
 
   it('row c: lstat of .git fails in another way than "not there"', () => {
     lab.put({ 'range/x': '' })
     const lstat = (): never => { throw Object.assign(new Error('EIO'), { code: 'EIO' }) }
-    expect(ask('range', ['x'], { lstat })).toEqual(DM)
+    expect(ask('range', ['x'], { lstat })).toEqual({
+      state: 'failed',
+      text: 'the .git in this folder could not be looked at (EIO): fatal: not a git repository (or any of the parent directories): .git',
+      foreign: false,
+    })
+  })
+
+  // 13th resolution, V8: with GIT_DIR git does not look at this folder's .git.
+  it('GIT_DIR names a repository that is not there: git’s own words, whatever .git is', () => {
+    lab.repository('main')
+    lab.git('main', 'commit', '-q', '--allow-empty', '-m', 'x')
+    lab.git('main', 'worktree', 'add', '-q', join(lab.base, 'range'))
+    for (const folder of ['range', 'main']) {
+      const answer = ask(folder, ['x'], { env: { ...lab.env, GIT_DIR: join(lab.base, 'nowhere') } })
+      expect(answer).toMatchObject({ state: 'failed', foreign: false, text: expect.stringMatching(/^fatal: not a git repository: .*nowhere/) })
+    }
+  })
+
+  // V9: check-ignore refuses every one of them, and the hook drops them too.
+  it.each(['LITERAL', 'GLOB', 'NOGLOB', 'ICASE'])('GIT_%s_PATHSPECS in the environment changes nothing', (kind) => {
+    lab.repository('range')
+    lab.put({ 'range/.gitignore': 'logs/\n' })
+    const env = { ...lab.env, [`GIT_${kind}_PATHSPECS`]: '1' }
+    expect(told(ask('range', ['logs/x'], { env }))).toEqual(['logs/x <- .gitignore:1 own'])
+    expect(ask('range', ['ok'], { env })).toEqual(CLEAR)
+  })
+
+  // V10: what a command gets that names no limit.
+  it('without options both calls get ten seconds, 64 MiB and SIGKILL', () => {
+    lab.repository('range')
+    const limits: unknown[] = []
+    const spawn = ((_git: string, args: string[], options: Record<string, unknown>) => {
+      limits.push([args.includes('rev-parse'), options.timeout, options.maxBuffer, options.killSignal])
+      const stdout = args.includes('rev-parse') ? `${lab.base}/range\n.git\n` : ['.gitignore', '1', 'logs/', 'logs/x', ''].join('\0')
+      return { status: 0, signal: null, stdout: Buffer.from(stdout), stderr: Buffer.alloc(0) }
+    }) as unknown as AskOptions['spawn']
+    expect(ask('range', ['logs/x'], { spawn }).state).toBe('ignored')
+    expect(limits).toEqual([[false, 10_000, 67_108_864, 'SIGKILL'], [true, 10_000, 67_108_864, 'SIGKILL']])
   })
 
   it("row f: a broken .git file above the range is not the range's to repair", () => {

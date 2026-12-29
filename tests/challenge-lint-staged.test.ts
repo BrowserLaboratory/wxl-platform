@@ -1,4 +1,5 @@
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, symlinkSync } from 'node:fs'
+import { NO_LINKS } from './__helpers__/rangeGit'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -290,6 +291,46 @@ describe('runLintStaged', () => {
         writeFileSync(join(tmpDir, 'platform/challenge/t'), '/outside')
         expect(runLintStaged(tmpDir, [], ['platform/challenge/t'], ['platform/challenge/t']).errors).toEqual([
           { slug: 't', messages: [`git: platform/challenge/t${LINK}`] },
+        ])
+      })
+
+      it('there, a link counts among the ten that are named', () => {
+        makeRepo(tmpDir)
+        const link = 'platform/en/challenge/s'
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        writeFileSync(join(tmpDir, link), '/outside')
+        const ignored = Array.from({ length: 12 }, (_, i) => ({ path: `f${i}`, source: '.gitignore', line: '1', pattern: 'p', owner: 'own' as const }))
+        const { errors } = lintWith(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], () => ({ state: 'ignored', ignored }), [link])
+        const [message] = errors[0].messages
+        expect(errors[0].messages).toHaveLength(1)
+        expect(message.startsWith(`git: ${link}${LINK}; git ignores f0 (`)).toBe(true)
+        expect(message.match(/ is a symbolic link| \(\.gitignore:1: p\)/g)).toHaveLength(10)
+        expect(message).toContain('f8 (.gitignore:1: p); and 3 more. Files git ignores')
+      })
+
+      it.skipIf(NO_LINKS)('there, for the declaration folder, together with a brief folder that the disk shows as a link', () => {
+        mkdirSync(join(tmpDir, 'platform/challenge'), { recursive: true })
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        git(tmpDir, 'init', '-q')
+        writeFileSync(join(tmpDir, 'platform/challenge/s'), '/outside')
+        symlinkSync('/outside', join(tmpDir, 'platform/en/challenge/s'))
+        const both = ['platform/en/challenge/s', 'platform/challenge/s']
+        expect(runLintStaged(tmpDir, [], both, both).errors).toEqual([
+          { slug: 's', messages: [`git: platform/challenge/s${LINK}; platform/en/challenge/s${LINK}`] },
+        ])
+        // Also when only the hidden one is staged.
+        expect(runLintStaged(tmpDir, [], both, ['platform/challenge/s']).errors[0].messages).toEqual([
+          `git: platform/challenge/s${LINK}; platform/en/challenge/s${LINK}`,
+        ])
+      })
+
+      it('there, for the primary locale: the brief is not called missing', () => {
+        makeRepo(tmpDir)
+        const link = 'platform/zh-TW/challenge/s'
+        rmSync(join(tmpDir, link), { recursive: true })
+        writeFileSync(join(tmpDir, link), '/outside')
+        expect(runLintStaged(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], [link]).errors).toEqual([
+          { slug: 's', messages: [`git: ${link}${LINK}`] },
         ])
       })
 

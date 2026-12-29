@@ -231,14 +231,17 @@ function insideSrc(srcDir: string, ref: string): string | undefined {
 }
 
 /** One link as GI4 names it. `path` is relative to the challenge's folder, or `platform/…` for a folder of its. */
-export const linkText = (path: string): string =>
+const linkText = (path: string): string =>
   `${plainForm(path)} is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there`
 
-/** The challenge's own folders that are links (0012, TQ11): the declaration folder, and a listed locale's brief folder. */
-function linkedFolders(root: string, slug: string): string[] {
+/**
+ * The challenge's own folders that are links (0012, TQ11): the declaration folder, and a listed locale's brief folder.
+ * `known` are paths the caller knows to be links although the disk may show a file there.
+ */
+function linkedFolders(root: string, slug: string, known: readonly string[]): string[] {
   return ['platform/challenge', ...LOCALES.map((locale) => `platform/${locale}/challenge`)]
     .map((tree) => `${tree}/${slug}`)
-    .filter((folder) => stateOf(join(root, folder)) === 'link')
+    .filter((folder) => known.includes(folder) || stateOf(join(root, folder)) === 'link')
     .sort(byCodeUnit)
 }
 
@@ -297,9 +300,17 @@ function gitCheck(links: readonly string[], answer: GitAnswer): CheckResult {
  * @param primaryLocale  The primary locale P, when the caller has already read it (the hook reads it
  *                      from the index, D122); omitted, it is read from `range.json` in `root`
  * @param git   Asks git which files it ignores; `askGit` unless a test replaces it
+ * @param indexLinks  Paths under `platform/` that git's index holds as links, from the hook: where `core.symlinks` is
+ *                    false the disk has a regular file there
  * @returns     Validation result with individual check outcomes
  */
-export function validateChallenge(root: string, slug: string, primaryLocale?: Locale, git: AskGit = askGit): ValidationResult {
+export function validateChallenge(
+  root: string,
+  slug: string,
+  primaryLocale?: Locale,
+  git: AskGit = askGit,
+  indexLinks: readonly string[] = [],
+): ValidationResult {
   const baseDir = join(root, 'platform', 'challenge', slug)
   const checks: CheckResult[] = []
 
@@ -321,9 +332,10 @@ export function validateChallenge(root: string, slug: string, primaryLocale?: Lo
   )
 
   // A declaration behind a link is not read, so the links are all that can be said (0012 D7, TQ11).
-  const folderLinks = linkedFolders(root, slug)
-  if (isDeclarationLinked(root, slug)) {
-    const links = folderLinks.includes(`platform/challenge/${slug}`) ? folderLinks : ['challenge.yaml', ...folderLinks]
+  const folderLinks = linkedFolders(root, slug, indexLinks)
+  const isFolderLinked = folderLinks.includes(`platform/challenge/${slug}`)
+  if (isFolderLinked || isDeclarationLinked(root, slug)) {
+    const links = isFolderLinked ? folderLinks : ['challenge.yaml', ...folderLinks]
     checks.push(gitCheck(links, { state: 'clear' }))
     return { slug, checks, allPassed: false }
   }

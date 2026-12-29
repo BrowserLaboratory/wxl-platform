@@ -52,6 +52,10 @@ const UNREADABLE = "git's answer could not be read"
 /** What git says of a `.git` file it cannot use; the last is git 2.56's wording of the first. */
 const DAMAGED_FILE = ['fatal: not a git repository: ', 'fatal: invalid gitfile format: ', 'fatal: gitfile does not point to a valid repository: ']
 const DAMAGED = 'the .git in this folder is not a repository git can use; repair or remove it'
+/** For one that is no file: it may be sound and only closed to this user, so it is not to be removed. */
+const UNUSABLE = 'the .git in this folder is not a repository git can use; check its permissions or repair it'
+/** They make `check-ignore` refuse every path; `scripts/pre-commit.sh` drops the same four. */
+const PATHSPEC_VARIABLES = ['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS']
 
 type PathFunctions = Pick<typeof nodePath, 'delimiter' | 'isAbsolute' | 'join' | 'relative' | 'sep'>
 
@@ -162,10 +166,11 @@ export function askGit(root: string, paths: readonly string[], options: AskOptio
   const git = findGit({ env, root, platform })
   if (git === undefined) return { state: 'not checked', reason: NOT_FOUND }
 
+  const gitEnv = Object.fromEntries(Object.entries({ ...env, LC_ALL: 'C' }).filter(([name]) => !PATHSPEC_VARIABLES.includes(name)))
   const call = (args: string[], input?: string): Ended => {
     const r = spawn(git, ['-c', 'core.fsmonitor=false', ...args], {
       cwd: root,
-      env: { ...env, LC_ALL: 'C' },
+      env: gitEnv,
       input,
       timeout: timeLimit,
       // SIGTERM can be ignored, and Node would go on waiting.
@@ -181,13 +186,16 @@ export function askGit(root: string, paths: readonly string[], options: AskOptio
       stderr: r.stderr?.toString('utf8') ?? '',
     }
   }
-  const dotGit = (): 'absent' | 'file' | 'other' => {
+  const dotGit = (): DotGit => {
     try {
       return lstat(nodePath.join(root, '.git')).isFile() ? 'file' : 'other'
     } catch (e) {
-      return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'other'
+      const { code } = e as NodeJS.ErrnoException
+      return code === 'ENOENT' ? 'absent' : { unseen: code ?? 'unknown' }
     }
   }
+  // With GIT_DIR git does not look at this folder's `.git`, so nothing is said of it.
+  const failed = (ended: Ended): GitAnswer => failure(ended, dotGit(), env.GIT_DIR !== undefined)
 
   const asked = call(['check-ignore', '-v', '-z', '--stdin'], paths.map((path) => `${path}\0`).join(''))
   const broken = brokenOff(asked)
@@ -203,17 +211,20 @@ export function askGit(root: string, paths: readonly string[], options: AskOptio
     const records = all.filter((record) => !record.pattern.startsWith('!'))
     if (records.length === 0) return { state: 'clear' }
     const told = call(['rev-parse', '--show-toplevel', '--git-common-dir'])
-    const failed = brokenOff(told)
-    if (failed !== undefined) return { state: 'failed', text: failed }
+    const cut = brokenOff(told)
+    if (cut !== undefined) return { state: 'failed', text: cut }
     const [top, common] = told.stdout.split(/\r?\n/)
-    if (told.status !== 0 || !top || !common) return failure(told, dotGit())
+    if (told.status !== 0 || !top || !common) return failed(told)
     return { state: 'ignored', ignored: records.map((record) => ignoredPath(record, root, top, common)) }
   }
   if (saysNoRepository(asked) && dotGit() === 'absent') {
     return { state: 'not checked', reason: NO_REPOSITORY }
   }
-  return failure(asked, dotGit())
+  return failed(asked)
 }
+
+/** What `lstat` says of the `.git` in the range's root; `unseen` holds the code of an error that is not "not there". */
+type DotGit = 'absent' | 'file' | 'other' | { unseen: string }
 
 interface Ended { status: number | null; signal: string | null; code: string | undefined; stdout: string; stderr: string }
 
@@ -229,13 +240,16 @@ function brokenOff({ status, signal, code }: Ended): string | undefined {
 
 const saysNoRepository = ({ status, stderr }: Ended): boolean => status === 128 && hasLine(stderr, ['fatal: not a git repository (or any'])
 
-function failure(ended: Ended, dotGit: 'absent' | 'file' | 'other'): GitAnswer {
+function failure(ended: Ended, dotGit: DotGit, elsewhere: boolean): GitAnswer {
   const { status, stderr } = ended
-  const damaged =
-    dotGit !== 'absent' && saysNoRepository(ended) ||
-    dotGit === 'file' && status === 128 && hasLine(stderr, DAMAGED_FILE)
-  if (damaged) return { state: 'failed', text: DAMAGED }
   const text = stderr.replace(/\r?\n$/, '')
+  if (!elsewhere) {
+    if (dotGit === 'file' && (saysNoRepository(ended) || status === 128 && hasLine(stderr, DAMAGED_FILE))) return { state: 'failed', text: DAMAGED }
+    if (dotGit === 'other' && saysNoRepository(ended)) return { state: 'failed', text: UNUSABLE }
+    if (typeof dotGit === 'object' && saysNoRepository(ended)) {
+      return { state: 'failed', text: `the .git in this folder could not be looked at (${dotGit.unseen}): ${text}`, foreign: false }
+    }
+  }
   if (text.trim() === '') return { state: 'failed', text: `git ended with exit status ${status}` }
   return { state: 'failed', text, foreign: dotGit === 'absent' && text.includes('safe.directory') }
 }
