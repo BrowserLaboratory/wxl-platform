@@ -48,7 +48,7 @@ Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:v
 
 ## Coverage report (stage 5)
 
-Statement coverage was not measured. "Mutation" names what was broken on purpose and turned a case red; 33 were tried on the code of `998580e` or before its refactoring, and none survived. Two of them need a file system that tells letter case apart, and were run on a case-sensitive APFS image.
+Statement coverage was not measured. "Mutation" names what was broken on purpose and turned a case red; 31 were tried on the code of `998580e` or before its refactoring, and none survived. Two of them need a file system that tells letter case apart, and were run on a case-sensitive APFS image.
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
