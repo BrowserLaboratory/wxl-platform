@@ -1,0 +1,159 @@
+diff --git a/scripts/generate-redirects.ts b/scripts/generate-redirects.ts
+index a35df99..177d94b 100644
+--- a/scripts/generate-redirects.ts
++++ b/scripts/generate-redirects.ts
+@@ -65,7 +65,7 @@ import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/
+ import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
+ import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
+ import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
+-import { jsonStringifyEscaped } from '../.vitepress/layout-error.ts'
++import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
+ 
+ /**
+  * A short-link form: the rule source prefix and the locale whose page it opens. `null` is the
+@@ -677,6 +677,7 @@ if (isDirectRun) {
+       root: { type: 'string' },
+       'describe-untracked': { type: 'string' },
+       'challenge-trees': { type: 'boolean' },
++      'plain-form': { type: 'string' },
+     },
+   })
+   const root = values.root !== undefined ? resolve(values.root) : resolve(dirname(__filename_), '..')
+@@ -689,6 +690,8 @@ if (isDirectRun) {
+       // The hook's list of untracked folders, NUL separated; P is the index's (D114).
+       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
+       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
++    } else if (values['plain-form'] !== undefined) {
++      for (const p of readFileSync(values['plain-form'], 'utf8').split('\0').slice(0, -1)) console.log(plainForm(p))
+     } else if (values.staged) {
+       const primary = readIndexPrimaryLocale(root)
+       const paths = indexPaths(root)
+diff --git a/scripts/pre-commit.sh b/scripts/pre-commit.sh
+index 3c110d4..fb3d258 100755
+--- a/scripts/pre-commit.sh
++++ b/scripts/pre-commit.sh
+@@ -207,6 +207,40 @@ EOF
+   exit 1
+ fi
+ 
++FROM_FOLDER() { ( CDPATH= cd -- "$1" ) 2>/dev/null; }
++look_at() { # path kind
++  local parent=${1%/*}
++  [ "$parent" != "$1" ] || parent=.
++  LOOK_STATE='' LOOK_ABSENT=false
++  if [ -L "$1" ]; then LOOK_STATE='is a symbolic link'
++  elif [ ! -e "$1" ]; then
++    if FROM_FOLDER "$parent"; then LOOK_ABSENT=true; else LOOK_STATE='could not be checked'; fi
++  elif [ "$2" = folder ]; then [ -d "$1" ] || LOOK_STATE='is not a folder'
++  elif [ ! -f "$1" ]; then LOOK_STATE='is not a regular file'
++  elif ! { : < "$1"; } 2>/dev/null; then LOOK_STATE='could not be read'
++  fi
++}
++look_at_target() {
++  for LOOK_PATH in platform platform/public "$REDIRECTS"; do
++    if [ "$LOOK_PATH" = "$REDIRECTS" ]; then look_at "$LOOK_PATH" file; else look_at "$LOOK_PATH" folder; fi
++    [ -z "$LOOK_STATE" ] || return 1
++    [ "$LOOK_ABSENT" = false ] || return 0
++  done
++}
++look_at_index() {
++  local entry
++  for LOOK_PATH in platform platform/public; do
++    entry=$(git ls-files -s -- "$LOOK_PATH") || exit
++    case $entry in
++      "120000 "*"	$LOOK_PATH") LOOK_STATE='is a symbolic link in what is staged'; return 1 ;;
++      100*" "*"	$LOOK_PATH") LOOK_STATE='is a file in what is staged'; return 1 ;;
++    esac
++  done
++}
++refuse_target() { echo "[pre-commit] ✗ $LOOK_PATH $LOOK_STATE, so the hook will not read or write through it. Put the file or folder itself there and commit again.$1" >&2; exit 1; }
++look_at_target || refuse_target ' Nothing was changed.'
++look_at_index || refuse_target ' Nothing was changed.'
++
+ # True when something under platform/ other than _redirects is unstaged or
+ # untracked: what the hook stashes. A git failure ends the run (O5).
+ rest_dirty() {
+@@ -366,6 +400,33 @@ keep_entry_for_index() {
+   echo "[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway and changed the index. Your unstaged changes and untracked files are back in the working tree, so git stash apply $OWN_ENTRY is not needed; stash entry $OWN_ENTRY keeps what was staged. The command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST" >&2
+ }
+ 
++keep_saved() { # path state
++  KEEP_WORK=true
++  local shown
++  printf '%s\0' "$WORK/saved" > "$WORK/shown"
++  if shown=$(node --experimental-strip-types scripts/generate-redirects.ts --plain-form "$WORK/shown" 2>/dev/null) && [ -n "$shown" ]; then
++    echo "[pre-commit] ✗ $1 $2, so the version of _redirects from before this commit was not put back; it is kept at $shown." >&2
++  else
++    echo "[pre-commit] ✗ The version of _redirects from before this commit was not put back; it is kept as \"saved\" in the folder ${WORK##*/} of your temporary folder (TMPDIR, or /tmp)." >&2
++  fi
++}
++put_back() {
++  if [ "$WT_EXISTED" = true ]; then
++    if ! look_at_target; then keep_saved "$LOOK_PATH" "$LOOK_STATE"; return 1; fi
++    if [ "$LOOK_ABSENT" = false ] && { [ "$WROTE" = false ] || cmp -s "$WORK/saved" "$REDIRECTS"; }; then return 0; fi
++    if mkdir -p platform/public 2>/dev/null && cp -p "$WORK/saved" "$REDIRECTS" 2>/dev/null; then return 0; fi
++    keep_saved "$REDIRECTS" 'could not be written'
++    return 1
++  fi
++  [ "$WROTE" = true ] || return 0
++  if ! look_at_target; then :
++  elif [ "$LOOK_ABSENT" = true ] || rm -f "$REDIRECTS" 2>/dev/null; then return 0
++  else LOOK_STATE='could not be removed'
++  fi
++  echo "[pre-commit] ✗ $LOOK_PATH $LOOK_STATE, so the generated _redirects was not removed." >&2
++  return 1
++}
++KEEP_WORK=false
+ finish() {
+   local status=$?
+   # Nothing interrupts the restore: INT, TERM and HUP are ignored from here
+@@ -380,9 +441,6 @@ finish() {
+     top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
+     if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
+   fi
+-  if [ "$WROTE" = true ] && [ "$STAGED" = false ]; then
+-    if [ "$WT_EXISTED" = true ]; then cp "$WORK/saved" "$REDIRECTS"; else rm -f "$REDIRECTS"; fi
+-  fi
+   if [ -n "$OWN_ENTRY" ]; then
+     # The hook never drops its entry when the index is missing: git removes its
+     # index.lock when an interrupted `git commit -a` ends, and the commit the
+@@ -420,7 +478,10 @@ finish() {
+       drop_entry
+     fi
+   fi
+-  rm -rf "$WORK"
++  if [ "$STAGED" = false ] && { [ "$PUSH_STARTED" = true ] || [ "$WROTE" = true ]; }; then
++    put_back || [ "$status" -ne 0 ] || status=1
++  fi
++  [ "$KEEP_WORK" = true ] || rm -rf "$WORK"
+   exit "$status"
+ }
+ # A signal ends the run through finish with 128 + its number, the same under
+@@ -455,8 +516,8 @@ blob_of() { git rev-parse -q --verify "$1" 2>/dev/null || echo none; }
+ HEAD_BLOB=$(blob_of "HEAD:$REDIRECTS")
+ INDEX_BLOB=$(blob_of ":$REDIRECTS")
+ WT_BLOB=none
+-if [ -e "$REDIRECTS" ] || [ -L "$REDIRECTS" ]; then
+-  cp "$REDIRECTS" "$WORK/saved"
++if [ -e "$REDIRECTS" ]; then
++  cp -p "$REDIRECTS" "$WORK/saved"
+   WT_EXISTED=true
+   WT_BLOB=$(git hash-object -- "$REDIRECTS")
+ fi
+@@ -606,6 +667,7 @@ fi
+ 
+ # ── Generate, then write and stage ──────────────────────────────────────────
+ node --experimental-strip-types scripts/generate-redirects.ts --staged --root "$TOP" > "$WORK/expected" || exit 1
++look_at_target || refuse_target ''
+ mkdir -p platform/public
+ WROTE=true
+ cp "$WORK/expected" "$REDIRECTS"
+@@ -618,7 +680,7 @@ STAGED=true
+ EXPECTED_BLOB=$(blob_of ":$REDIRECTS")
+ teachers() { [ "$1" != "$HEAD_BLOB" ] && [ "$1" != "$EXPECTED_BLOB" ]; }
+ if teachers "$INDEX_BLOB" || teachers "$WT_BLOB"; then
+-  echo "[pre-commit] platform/public/_redirects: replaced your version with the one generated from the staged challenges. It is generated; do not edit it by hand." >&2
++  echo "[pre-commit] platform/public/_redirects: replaced with the version generated from the staged challenges. This file is generated: to change it, change the challenges." >&2
+   if [ -s "$WORK/untracked-list" ]; then
+     node --experimental-strip-types scripts/generate-redirects.ts --describe-untracked "$WORK/untracked-list" --root "$TOP" >&2
+   fi

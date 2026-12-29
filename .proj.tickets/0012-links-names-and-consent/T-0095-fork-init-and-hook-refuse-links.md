@@ -2,7 +2,7 @@
 id: T-0095
 title: "fork:init and the hook look before they write, and the preview says what it would do"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: [T-0094]
 ---
 
@@ -49,7 +49,7 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-To be written. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+Waits for the committee: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before the answers. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
 
 ## 給使用者（zh-TW）
 
