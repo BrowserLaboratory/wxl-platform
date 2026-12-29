@@ -2,7 +2,7 @@
 id: T-0099
 title: "An app or a flag stays inside the challenge"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0094, T-0096]
 ---
 
@@ -84,3 +84,16 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 **2026-12-29，第二十一次會議之後**：照決議條件 1～8 修正（`2febd1a` 與其後的文件）；沿著連結寫出去的問題另開 T-0101。修正之後把第 8 階段的 96 次指令全部重跑，輸出相同；`pnpm build` 與頁面沒有重跑，見 `review/stage-8-T-0099.md`。
 
 **2026-12-29**：由委員會第十三次會議決定在 epic 0012 內另開（V4 為 5：0，V11、V12 併入為 4：1），master 轉述。
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #147](https://github.com/BrowserLaboratory/wxl-platform/pull/147) 以 squash 合併到 `main`，commit `04129862fac3dfb73791445e4c3ad188f7b56047`，時間 2026-12-29T13:52:23Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `e7389c3`，它的 tree 與 `0412986` 的 tree 都是 `e9a3ebb911bab46b66613531a2aaad8981ab12de`（`git rev-parse e7389c3^{tree} 0412986^{tree}`）。
+- **CI**：`e7389c3` 的 10 項檢查全部通過（Quality Gates 是 run 52532365444）。`test` 是 8904 通過、10 略過、0 失敗；其中 `source-ref.test.ts` 55 例略過 1 例（Windows 短檔名），依檔案系統決定跑不跑的大小寫與 NFC／NFD 案例共 10 例，全部在 Linux 執行。Windows job 的 `source-ref.test.ts` 跑 49 例、略過 6 例，沒有跑驗證、分析、keygen 與 hook 的測試。
+- **master 的獨立核對**（master session 轉述）：在 `e7389c3`（macOS、APFS）跑八個相關測試檔，530 過、4 略過；`sourceRef` 對 `x\0y/../flag.txt` 回 absent；`2febd1a` 的程式 diff 逐行讀過，沒有要退回的，`2febd1a` 因此不再是沒有人看過。五種自寫的 mutation 四種變紅；第五種「keygen 用宣告的寫法開 `flag`」在 macOS 沒有變紅，和 `review/mutations-T-0099.md` 第 41 項的說明一致，沒有人在真的 Linux 上跑過這個 mutation。第 8 階段與 Windows 沒有由 master 驗證。
+- **接下去的事**：T-0101（寫出去的檔案不經連結寫到靶場外）不再被擋住，和 T-0097 不同時進行。只暫存一個新的上層連結的 commit 由 T-0100 處理。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- **回顧時要帶的事**（結案用；由 master 指定）：
+  - 第一次回報的「31 種 mutation 都被抓到」有五項證據不成立：變紅的是 N35，而它在做 mutation 的複本裡，不改程式也會失敗。重跑後四項有別的案例抓到，一項在 macOS 上其實會存活。之後的規則是：先確認沒有改壞時全綠，再套 mutation，並記下是哪一個案例變紅。
+  - 訊息字樣先由作者擬好、送委員會定稿，十句改了七句；原因是說了工具不知道的事，或指示會誤導。
+  - 安全審查與委員會各找到一批以前就有的寫入問題：安全審查找到 keygen 的模組與宣告，委員會找到範本與 `challenge:retype`。兩批合起來成為 T-0101。
+- 票改為 `done`。
