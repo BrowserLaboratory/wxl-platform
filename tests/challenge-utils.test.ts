@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { scanSourceFiles, scanSrcDirectory, matchesGlob, DEFAULT_EXCLUDES } from '../scripts/challenge-utils'
+import { NO_LINKS } from './__helpers__/rangeGit'
 
 describe('matchesGlob', () => {
   it('matches exact basename', () => {
@@ -141,7 +142,7 @@ describe('scanSrcDirectory', () => {
 
 // ─── 0012 D7, G7: the source files, by lstat ─────────────────────────────────
 
-describe('scanSourceFiles', () => {
+describe.skipIf(NO_LINKS)('scanSourceFiles', () => {
   let src: string
   let outside: string
   beforeEach(() => {
@@ -208,6 +209,14 @@ describe('scanSourceFiles', () => {
     } finally {
       chmodSync(join(src, 'closed'), 0o755)
     }
+  })
+
+  it.skipIf(process.platform === 'win32')('a backslash in a name is matched as keygen matches it, and the name is kept', () => {
+    writeFileSync(join(src, 'data\\out.txt'), '')
+    writeFileSync(join(src, 'data\\in.txt'), '')
+    const isExcluded = (path: string): boolean => path === 'data/out.txt'
+    expect(scanSrcDirectory(src, isExcluded).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data/in.txt'])
+    expect(scanSourceFiles(src, isExcluded).files.sort()).toEqual(['app.py', 'data\\in.txt'])
   })
 
   it('without a link it finds what keygen packs', () => {

@@ -2,9 +2,9 @@
  * challenge-lint-staged.ts
  *
  * Called by scripts/pre-commit.sh with the staged paths under the challenge trees that its ACMRD
- * filter selects. Those under platform/challenge/
+ * filter selects, and the type changes under platform/challenge/ (0012 D7). Those under platform/challenge/
  * (the declaration tree) and platform/<L>/challenge/<slug>/index.md for each listed locale L
- * (the briefs) name a challenge. Derives the affected slugs, runs the full validator
+ * (the briefs) name a challenge; so does a folder of either tree that is itself a link in the index. Derives the affected slugs, runs the full validator
  * (challenge-validate.ts) and analyzer (challenge-analyze.ts) on each, and exits with code 1
  * if any issues are found (blocking the commit). The primary locale is read from the index's
  * range.json, not the working tree (D122); an unusable one ends the run with its PL line.
@@ -20,9 +20,9 @@ import {
   validateChallenge as analyzeValidate,
   analyzeChallenge,
 } from './challenge-analyze.ts'
-import { validateChallenge as fullValidate } from './challenge-validate.ts'
+import { isDeclarationLinked, linkText, validateChallenge as fullValidate } from './challenge-validate.ts'
 import { askGit, type AskGit } from './ask-git.ts'
-import { indexPaths } from './challenge-numbers.ts'
+import { indexLinks, indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
@@ -55,6 +55,26 @@ export function deriveSlugs(filePaths: string[], locales: readonly string[]): st
   return [...slugs]
 }
 
+/** The challenge whose own folder `path` is, in the declaration tree or a listed locale's; undefined for any other path. */
+function folderSlug(path: string): string | undefined {
+  const parts = path.split('/')
+  if (parts[0] !== 'platform') return undefined
+  if (parts.length === 3 && parts[1] === 'challenge') return parts[2]
+  return parts.length === 4 && parts[2] === 'challenge' && (LOCALES as readonly string[]).includes(parts[1]) ? parts[3] : undefined
+}
+
+/**
+ * The staged paths that are a challenge's own folder and a link in the index (0012, TQ11). `deriveSlugs` cannot
+ * tell them from a file such as `platform/challenge/s.md`; the index's mode can. git is asked only when a staged
+ * path has that place. A deleted link is not in the index, so it is none of them.
+ */
+export function stagedLinkFolders(root: string, staged: readonly string[], links: (root: string) => string[] = indexLinks): string[] {
+  const candidates = staged.filter((path) => folderSlug(path) !== undefined)
+  if (candidates.length === 0) return []
+  const inIndex = new Set(links(root))
+  return candidates.filter((path) => inIndex.has(path))
+}
+
 // ─── Core validation logic ──────────────────────────────────────────────────
 
 export interface LintStagedResult {
@@ -80,6 +100,7 @@ function isInIndex(slug: string, paths: readonly string[]): boolean {
  * @param slugs          Challenge slugs to validate
  * @param paths          The index's paths under `platform/`; read from git unless a test gives them
  * @param git            Asks git which files it ignores; `askGit` unless a test replaces it
+ * @param linkFolders    What `stagedLinkFolders` found; their challenges are validated beside `slugs`
  * @returns              Result with hasErrors flag and per-slug error details
  */
 export function runLintStaged(
@@ -87,14 +108,15 @@ export function runLintStaged(
   slugs: string[],
   paths: readonly string[] = indexPaths(root),
   git: AskGit = askGit,
+  linkFolders: readonly string[] = [],
 ): LintStagedResult {
   const challengesDir = join(root, 'platform', 'challenge')
   // D122/D123: P is read once, from the index, before any slug is looked at
   const primary = readIndexPrimaryLocale(root)
   const result: LintStagedResult = { hasErrors: false, errors: [] }
 
-  for (const slug of slugs) {
-    // ── Step 1: Full validation (challenge-validate.ts — 8 checks) ────
+  for (const slug of new Set([...slugs, ...linkFolders.map((path) => folderSlug(path) as string)])) {
+    // ── Step 1: Full validation (challenge-validate.ts) ────
     const slugDir = join(challengesDir, slug)
     if (!isInIndex(slug, paths)) {
       // The index holds nothing of it any more: the whole challenge is removed, skip validation
@@ -103,8 +125,8 @@ export function runLintStaged(
     }
     // A reserved name goes to validation whatever its folder holds, a missing challenge.yaml included (0012 D4).
     if (existsSync(slugDir) && challengeNameFault(slug) !== 'reserved') {
-      // LS1: the directory exists but holds no challenge.yaml
-      if (!existsSync(join(slugDir, 'challenge.yaml'))) {
+      // LS1: the directory exists but holds no challenge.yaml. One behind a link is validation's to name.
+      if (!isDeclarationLinked(root, slug) && !existsSync(join(slugDir, 'challenge.yaml'))) {
         result.hasErrors = true
         result.errors.push({ slug, messages: ['incomplete challenge (missing challenge.yaml)'] })
         continue
@@ -113,13 +135,16 @@ export function runLintStaged(
     // (A brief without a directory goes to validation, which reports it as VM1.)
 
     const fullResult = fullValidate(root, slug, primary, git)
-    const failedChecks = fullResult.checks.filter((c) => !c.passed)
-    if (failedChecks.length > 0) {
+    const messages = fullResult.checks.filter((c) => !c.passed).map((c) => `${c.label}: ${c.message}`)
+    // Where the disk cannot show a link (`core.symlinks` false), validation cannot name it; the index does.
+    if (challengeNameFault(slug) !== 'reserved') {
+      for (const link of linkFolders.filter((path) => folderSlug(path) === slug)) {
+        if (!messages.some((message) => message.includes(linkText(link)))) messages.push(`git: ${linkText(link)}`)
+      }
+    }
+    if (messages.length > 0) {
       result.hasErrors = true
-      result.errors.push({
-        slug,
-        messages: failedChecks.map((c) => `${c.label}: ${c.message}`),
-      })
+      result.errors.push({ slug, messages })
       continue
     }
 
@@ -142,16 +167,18 @@ export function runLintStaged(
 
 async function main(): Promise<void> {
   const stagedFiles = process.argv.slice(2)
-  const slugs = deriveSlugs(stagedFiles, LOCALES)
+  // Use cwd — pre-commit hooks always run from the repo root
+  const root = process.cwd()
+  const linkFolders = stagedLinkFolders(root, stagedFiles)
+  const slugs = [...new Set([...deriveSlugs(stagedFiles, LOCALES), ...linkFolders.map((path) => folderSlug(path) as string)])]
 
   if (slugs.length === 0) {
     process.exit(0)
   }
 
-  // Use cwd — pre-commit hooks always run from the repo root
   let result: LintStagedResult
   try {
-    result = runLintStaged(process.cwd(), slugs)
+    result = runLintStaged(root, slugs, undefined, undefined, linkFolders)
   } catch (err) {
     // An unusable range.json ends the run with its PL line alone (D114, D123)
     if (err instanceof SiteLayoutError) {

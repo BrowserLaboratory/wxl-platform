@@ -19,6 +19,9 @@ const RESERVED = '"dist" is reserved: the site never builds a page from a folder
 const RENAME =
   ' Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
 
+// `runLintStaged` reads the index with the environment of this process: nothing of a hook that runs the tests.
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key]
+
 const temps: string[] = []
 afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })

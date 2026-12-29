@@ -731,6 +731,19 @@ describe('U133: the locale list literal equals the site module', () => {
   })
 })
 
+describe("0012 N11: the names no page is built from are the site's", () => {
+  it('each name of RESERVED_NAMES is excluded here, and nothing else that is not dot-prefixed', () => {
+    const text = readFileSync(new URL('../../.vitepress/challenge/challengeName.ts', import.meta.url), 'utf8')
+    const names = [...(/RESERVED_NAMES: readonly string\[\] = \[([^\]]*)\]/.exec(text)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
+    expect(names.length).toBeGreaterThan(0)
+    for (const name of names) expect(isLegacyPage(`platform/guide/${name}/x.md`), name).toBe(false)
+    // The copy spells its names out, so the source is compared as well.
+    const copy = readFileSync(new URL('../src/layout-move.mjs', import.meta.url), 'utf8')
+    const spelled = [...copy.matchAll(/segment === '([^']+)'/g)].map((m) => m[1])
+    expect(spelled.sort()).toEqual([...names].sort())
+  })
+})
+
 describe('U136: isLegacyPage over the shared page-predicate table', () => {
   const table = JSON.parse(
     readFileSync(new URL('./fixtures/page-predicate.json', import.meta.url), 'utf8'),

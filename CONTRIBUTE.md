@@ -191,7 +191,7 @@ pnpm challenge:retype <slug> --backend flask
 
 | Layer | Gate | Default? |
 |-------|------|----------|
-| L1 | Declaration, brief and structure validation (delegates to `challenge:validate`) | yes |
+| L1 | Name, declaration, brief and structure validation, and git's ignore rules (delegates to `challenge:validate`) | yes |
 | L2 | Content analysis + keygen + `wasm-tools validate runtime.wasm` (delegates to `challenge:analyze`) | yes |
 | L3 | Playwright e2e exploit spec at `tests/challenges/<slug>.spec.ts` | yes |
 | L4 | Spawn a fresh agent CLI session and require it to solve the challenge blind | only with `--blind` |

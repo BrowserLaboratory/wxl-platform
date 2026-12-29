@@ -10,7 +10,8 @@ import { SLUG_GRAMMAR } from './shortLink.ts'
 
 /**
  * Folder names VitePress never builds pages from, at any depth. The one source of the layout
- * check, the page list and the name rule; create-wxl's `src/layout-move.mjs` holds a literal copy.
+ * check, the page list and the name rule; create-wxl's `src/layout-move.mjs` holds a literal copy, which its
+ * tests compare with this.
  */
 export const RESERVED_NAMES: readonly string[] = ['dist', 'node_modules']
 

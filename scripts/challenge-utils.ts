@@ -113,8 +113,8 @@ export interface SourceScan {
 }
 
 /**
- * What `scanSrcDirectory` would find, looked at with `lstat` (spec 0012, D7): a link is named and not
- * followed, so nothing outside `src/` is listed or read. Where there is no link the files are the same. The
+ * The files `scanSrcDirectory` would find, looked at with `lstat` (spec 0012, D7): a link is named, a dangling
+ * one too, and not followed, so nothing outside `src/` is listed or read. Where there is no link the files are the same. The
  * exclusions are the same too; a pattern for folders only takes a link by what it points to.
  */
 export function scanSourceFiles(
@@ -133,6 +133,8 @@ export function scanSourceFiles(
     for (const name of names) {
       const path = join(dir, name)
       const rel = prefix + name
+      // keygen matches with every `\` as `/`, also in a name on POSIX.
+      const matched = rel.replaceAll('\\', '/')
       let isLink: boolean
       let isDir: boolean
       try {
@@ -142,7 +144,7 @@ export function scanSourceFiles(
       } catch {
         continue
       }
-      if (DEFAULT_EXCLUDES.some((pattern) => matchesGlob(pattern, rel, isDir)) || isExcluded?.(rel, isDir)) continue
+      if (DEFAULT_EXCLUDES.some((pattern) => matchesGlob(pattern, matched, isDir)) || isExcluded?.(matched, isDir)) continue
       if (isLink) found.links.push(rel)
       else if (isDir) walk(path, `${rel}/`)
       else found.files.push(rel)

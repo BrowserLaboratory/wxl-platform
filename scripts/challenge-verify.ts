@@ -4,7 +4,7 @@
  * Layered release-blocking gate for a wxl challenge.
  *
  * Layers:
- *   L1  declaration (challenge.yaml) + the primary locale's brief (delegates to validateChallenge())
+ *   L1  the name, the declaration (challenge.yaml), the briefs, and git's ignore rules (delegates to validateChallenge())
  *   L2  content analysis + keygen + wasm-tools validate
  *   L3  Playwright e2e via tests/challenges/<slug>.spec.ts
  *   L4  blind solve via scripts/challenge-verify-blind.ts (opt-in, --blind)
@@ -27,7 +27,7 @@ import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import type { AskGit } from './ask-git.ts'
-import { validateChallenge as l1Validate } from './challenge-validate.ts'
+import { isDeclarationLinked, validateChallenge as l1Validate } from './challenge-validate.ts'
 import {
   analyzeChallenge,
   validateChallenge as analyzeValidate,
@@ -292,7 +292,8 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       const read = readPrimary(projectRoot)
       if ('fault' in read) return { layer: 'L1', status: 'fail', reason: read.fault }
       const declarationPath = resolve(projectRoot, 'platform', 'challenge', slug, 'challenge.yaml')
-      if (!existsSync(declarationPath)) {
+      // A dangling link is not "not found": validation names it, and does not look behind one.
+      if (!isDeclarationLinked(projectRoot, slug) && !existsSync(declarationPath)) {
         return { layer: 'L1', status: 'fail', reason: `challenge.yaml not found: ${declarationPath}` }
       }
       const result = l1Validate(projectRoot, slug, read.primary, deps.git)

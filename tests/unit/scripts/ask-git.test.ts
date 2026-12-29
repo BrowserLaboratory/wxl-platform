@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, posix, win32 } from 'node:path'
-import { NO_MODES, WINDOWS, makeLab, type Lab } from '../../__helpers__/rangeGit'
+import { NO_LINKS, NO_MODES, WINDOWS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 import { askGit, findGit, whoseRule, type AskOptions, type GitAnswer, type RuleSource } from '../../../scripts/ask-git'
 
 let lab: Lab
@@ -201,13 +201,13 @@ describe('askGit, the real git', () => {
     expect(ask('range', ['logs/x', 'ok'])).toEqual(CLEAR)
   })
 
-  it.skipIf(WINDOWS)("row d: exit status 1 with a warning of git's own on stderr", () => {
+  it.skipIf(NO_LINKS)("row d: exit status 1 with a warning of git's own on stderr", (ctx) => {
     lab.repository('range')
     lab.put({ 'elsewhere.ignore': 'logs/\n' })
     lab.link(join(lab.base, 'elsewhere.ignore'), 'range/.gitignore')
     // The state itself: git warns, and ends with 1.
     const r = spawnSync(SOUND_GIT, ['check-ignore', 'logs/x'], { cwd: join(lab.base, 'range'), env: lab.env, encoding: 'utf8' })
-    expect([r.status, r.stderr !== '']).toEqual([1, true])
+    if (r.status !== 1 || r.stderr === '') return ctx.skip('this git reads a linked .gitignore')
     expect(ask('range', ['logs/x'])).toEqual(CLEAR)
   })
 
@@ -328,7 +328,12 @@ describe('askGit, the real git', () => {
     expect(ask('range2', ['x'])).toEqual(DM)
   })
 
-  it.skipIf(WINDOWS)('row c: .git a dangling link', () => {
+  it('row f: a broken .git file in the root, nothing above', () => {
+    lab.put({ 'range/.git': 'gitdir: /nonexistent/x\n' })
+    expect(ask('range', ['x'])).toEqual(DM)
+  })
+
+  it.skipIf(NO_LINKS)('row c: .git a dangling link', () => {
     lab.link(join(lab.base, 'nowhere'), 'range/.git')
     expect(ask('range', ['x'])).toEqual(DM)
   })
@@ -370,12 +375,19 @@ describe('askGit, the real git', () => {
   it("the machine's own ignore files do not reach a test, whichever way they are named", () => {
     lab.repository('range')
     lab.put({ 'mine/git/ignore': 'logs/\n', 'mine/.config/git/ignore': 'logs/\n' })
+    // Controls: with git's own default for `core.excludesFile`, each of the two places does reach the answer.
+    const bare = { ...lab.env, GIT_CONFIG_GLOBAL: join(lab.base, 'no-such-file') }
+    expect(told(ask('range', ['logs/x'], { env: { ...bare, XDG_CONFIG_HOME: join(lab.base, 'mine') } }))).toHaveLength(1)
+    const { XDG_CONFIG_HOME: _xdg, ...homeOnly } = bare
+    expect(told(ask('range', ['logs/x'], { env: { ...homeOnly, HOME: join(lab.base, 'mine') } }))).toHaveLength(1)
     const saved = { XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, HOME: process.env.HOME }
     Object.assign(process.env, { XDG_CONFIG_HOME: join(lab.base, 'mine'), HOME: join(lab.base, 'mine') })
     const inner = makeLab()
     try {
       inner.repository('range')
       expect(askGit(join(inner.base, 'range'), ['logs/x'], { env: inner.env })).toEqual(CLEAR)
+      // Without the file that names an empty `core.excludesFile`, the home folder of its own is enough.
+      expect(askGit(join(inner.base, 'range'), ['logs/x'], { env: { ...inner.env, GIT_CONFIG_GLOBAL: join(inner.base, 'no-such-file') } })).toEqual(CLEAR)
     } finally {
       inner.remove()
       for (const [key, value] of Object.entries(saved)) {
@@ -424,6 +436,17 @@ describe.skipIf(WINDOWS)('askGit, a made-up git', () => {
     expect(made("trap '' TERM; sleep 8; sleep 8", { timeLimit: 300 })).toEqual(TIMEOUT_TEXT)
     expect(performance.now() - start).toBeLessThan(5_000)
   }, 20_000)
+
+  it('the words of row b with another exit status are a failure like any other', () => {
+    rmSync(join(lab.base, 'range/.git'), { recursive: true })
+    const words = 'fatal: not a git repository (or any of the parent directories): .git'
+    expect(made(`cat >/dev/null; echo "${words}" >&2; exit 2`)).toEqual({ state: 'failed', text: words, foreign: false })
+  })
+
+  it.each([['nothing', ''], ['a record that is not whole', "printf '.gitignore\\0001\\000logs/\\000'"], ['text without NULs', 'echo .gitignore:1:logs/']])(
+    'exit status 0 with %s: the answer could not be read, which is not `clear`', (_name, print) => {
+      expect(made(`cat >/dev/null; ${print}; exit 0`.replace('; ;', ';'))).toEqual({ state: 'failed', text: "git's answer could not be read" })
+    })
 
   it('ended by a signal', () => {
     expect(made('kill -TERM $$')).toEqual({ state: 'failed', text: 'git was ended by SIGTERM' })

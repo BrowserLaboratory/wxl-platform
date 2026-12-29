@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { LOCALES } from '../../../.vitepress/locales'
+import { isolatedEnv } from '../../__helpers__/preCommitRepo'
+import { NO_LINKS } from '../../__helpers__/rangeGit'
 import {
   generateRedirects,
   writeRedirects,
@@ -758,7 +760,9 @@ describe('generateRedirects', () => {
       setPrimary(root, primary)
       challenge(root, 'logs', 5, [primary])
       writeFileSync(join(root, '.gitignore'), 'logs/\n')
-      execFileSync('git', ['init', '-q'], { cwd: root })
+      const home = join(root, 'home')
+      mkdirSync(home)
+      execFileSync('git', ['init', '-q'], { cwd: root, env: isolatedEnv(home) })
       expect(generateRedirects(root)).toContain('/challenge/logs/')
     })
 
@@ -796,7 +800,7 @@ describe('generateRedirects', () => {
       ])
     })
 
-    it.each([
+    it.skipIf(NO_LINKS).each([
       ['the declaration folder', 'platform/challenge/dist'],
       ["a locale's folder", 'platform/en/challenge/dist'],
     ])('N40: %s called dist, a link to anything, is refused', (_name, rel) => {
@@ -807,10 +811,12 @@ describe('generateRedirects', () => {
       expect(messageOf()).toBe(NM5)
     })
 
-    it.each(['a link to a file outside', 'a dangling link'])('N40: a dist whose challenge.yaml is %s is refused, and not for its number', (kind) => {
+    it.skipIf(NO_LINKS).each(['a link to a file outside', 'a dangling link'])('N40: a dist whose challenge.yaml is %s is refused, and not for its number', (kind) => {
       setPrimary(root, primary)
       const outside = join(root, 'elsewhere.yaml')
-      if (kind === 'a link to a file outside') writeFileSync(outside, 'number: none\n')
+      // Read through the link, the number would add a line about the challenge called 070.
+      challenge(root, '070', 9, [primary])
+      if (kind === 'a link to a file outside') writeFileSync(outside, 'number: 70\n')
       mkdirSync(join(root, 'platform/challenge/dist'), { recursive: true })
       symlinkSync(outside, join(root, 'platform/challenge/dist/challenge.yaml'))
       expect(messageOf()).toBe(NM5)

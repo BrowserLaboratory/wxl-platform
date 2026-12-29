@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { deriveSlugs, runLintStaged as lintWith } from '../scripts/challenge-lint-staged'
+import { deriveSlugs, runLintStaged as lintWith, stagedLinkFolders } from '../scripts/challenge-lint-staged'
 import { LOCALES } from '../.vitepress/locales'
 import { SiteLayoutError } from '../.vitepress/layout-error'
 
@@ -26,8 +26,12 @@ function git(root: string, ...args: string[]): string {
   return r.stdout
 }
 
+// `runLintStaged` reads the index with the environment of this process: nothing of a hook that runs the tests.
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key]
+
 /** These cases are not about git's ignore rules: git answers that nothing is ignored. */
-const runLintStaged = (root: string, slugs: string[], paths?: string[]) => lintWith(root, slugs, paths, () => ({ state: 'clear' }))
+const runLintStaged = (root: string, slugs: string[], paths?: string[], linkFolders?: string[]) =>
+  lintWith(root, slugs, paths, () => ({ state: 'clear' }), linkFolders)
 
 function brief(title = 'T'): string {
   return ['---', `title: ${title}`, 'layout: challenge', '---', '', `# ${title}`, ''].join('\n')
@@ -259,6 +263,31 @@ describe('runLintStaged', () => {
           'declaration: platform/challenge/s/challenge.yaml not found',
         ] }])
         expect(said).toEqual([])
+      })
+    })
+
+    // 0012 TQ11: a challenge's own folder that is a link.
+    describe('a folder that is a link in the index', () => {
+      const LINK = ' is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there'
+
+      it('is found by its place and its mode, and git is asked only for such a place', () => {
+        const staged = ['platform/challenge/a', 'platform/en/challenge/b', 'platform/challenge/s.md', 'platform/ja/challenge/c', 'platform/challenge/gone', 'platform/challenge/a/src/x', '.archive/challenge/d']
+        const links = ['platform/challenge/a', 'platform/en/challenge/b', 'platform/ja/challenge/c', 'platform/challenge/a/src/x']
+        expect(stagedLinkFolders(tmpDir, staged, () => links)).toEqual(['platform/challenge/a', 'platform/en/challenge/b'])
+        const never = (): string[] => { throw new Error('asked') }
+        expect(stagedLinkFolders(tmpDir, ['platform/challenge/a/src/x', 'platform/zh-TW/challenge/a/index.md', 'README.md'], never)).toEqual([])
+      })
+
+      it('where the disk has a regular file in its place (core.symlinks false), it is refused all the same', () => {
+        makeRepo(tmpDir)
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        writeFileSync(join(tmpDir, 'platform/en/challenge/s'), '/outside')
+        const link = 'platform/en/challenge/s'
+        expect(runLintStaged(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], [link])).toEqual({
+          hasErrors: true, errors: [{ slug: 's', messages: [`git: ${link}${LINK}`] }],
+        })
+        writeFileSync(join(tmpDir, 'platform/challenge/t'), '/outside')
+        expect(runLintStaged(tmpDir, [], ['platform/challenge/t'], ['platform/challenge/t']).hasErrors).toBe(true)
       })
     })
 

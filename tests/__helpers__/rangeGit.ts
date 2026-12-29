@@ -12,6 +12,19 @@ export const WINDOWS = process.platform === 'win32'
 /** Modes stop nobody who is root, and Windows has none. */
 export const NO_MODES = WINDOWS || process.getuid?.() === 0
 
+/** Whether this machine cannot make a symbolic link, as Windows without the right for it. */
+export const NO_LINKS = ((): boolean => {
+  const dir = mkdtempSync(join(tmpdir(), 'wxl-links-'))
+  try {
+    symlinkSync('nowhere', join(dir, 'link'))
+    return false
+  } catch {
+    return true
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
 export interface Lab {
   /** An empty folder, as a real path; every path below is under it. */
   base: string
@@ -34,12 +47,11 @@ export function makeLab(prefix = 'wxl-git-'): Lab {
   const home = join(base, 'home')
   mkdirSync(home)
   const env = isolatedEnv(home)
-  env.XDG_CONFIG_HOME = join(home, 'xdg')
   env.GIT_CEILING_DIRECTORIES = dirname(base)
   writeFileSync(join(base, 'global.ignore'), '')
   writeFileSync(
     env.GIT_CONFIG_GLOBAL!,
-    `[user]\n\tname = t\n\temail = t@example.invalid\n[core]\n\texcludesFile = ${JSON.stringify(join(base, 'global.ignore').replaceAll('\\', '/'))}\n[protocol "file"]\n\tallow = always\n`,
+    `[user]\n\tname = t\n\temail = t@example.invalid\n[core]\n\texcludesFile = ${JSON.stringify(join(base, 'global.ignore').replaceAll('\\', '/'))}\n[protocol "file"]\n\tallow = always\n[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n`,
   )
   const at = (path: string): string => {
     const full = join(base, path)

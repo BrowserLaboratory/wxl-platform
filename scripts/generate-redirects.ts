@@ -490,8 +490,6 @@ export function writeRedirects(root: string, options: GenerateOptions = {}): str
   return target
 }
 
-export { indexPaths }
-
 export type Slug = string
 
 /** What the index holds, sorted into the trees the brief check reads (S-§4.7). */

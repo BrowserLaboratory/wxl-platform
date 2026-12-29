@@ -13,7 +13,7 @@
  *
  * Exit status:
  *   0  created, _redirects regenerated
- *   1  refused; nothing was written, unless another process put index.md into the folder this run
+ *   1  refused, also when git ignores the brief to write or cannot answer for it; nothing was written, unless another process put index.md into the folder this run
  *      had just made (D17): that empty folder was this run's
  *   2  created, but _redirects was not regenerated
  *   3  writing the skeleton failed; the message names the folder this run may have left

@@ -1,12 +1,14 @@
 /**
  * challenge-validate.ts
  *
- * CLI tool that validates each challenge's declaration, briefs and directory.
+ * CLI tool that validates each challenge's name, declaration, briefs and directory, and asks git whether it
+ * ignores any of its source files (0012 D3, D7).
  *
  * A challenge is `platform/challenge/<slug>/{challenge.yaml,src/}` plus one brief per locale at
  * `platform/<locale>/challenge/<slug>/index.md`. The command reads range.json, then checks the
  * source layout (PL-E07..PL-E10), then validates the declaration once and every brief that exists
- * in a listed locale; the primary locale's brief is required (VM10).
+ * in a listed locale; the primary locale's brief is required (VM10). Of a challenge with a reserved name only the
+ * name is checked. No check reads through a symbolic link; the check `git` names it.
  *
  * Usage:
  *   pnpm challenge:validate              # validate all challenges
@@ -222,8 +224,29 @@ function lookAtSource(baseDir: string, app: string, flag: string): SourceLook {
 /** `ref` relative to `src/`, with `/`, or `undefined` when it points outside. */
 function insideSrc(srcDir: string, ref: string): string | undefined {
   const rel = relative(srcDir, resolve(srcDir, ref))
-  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined
+  // A NUL cannot be in a file's name, and would end the path early where git is asked.
+  if (rel === '' || rel.includes('\0') || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined
   return rel.split(sep).join('/')
+}
+
+/** One link as GI4 names it. `path` is relative to the challenge's folder, or `platform/…` for a folder of its. */
+export const linkText = (path: string): string =>
+  `${plainForm(path)} is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there`
+
+/** The challenge's own folders that are links (0012, TQ11): the declaration folder, and a listed locale's brief folder. */
+function linkedFolders(root: string, slug: string): string[] {
+  return ['platform/challenge', ...LOCALES.map((locale) => `platform/${locale}/challenge`)]
+    .map((tree) => `${tree}/${slug}`)
+    .filter((folder) => stateOf(join(root, folder)) === 'link')
+}
+
+/**
+ * Whether the declaration stands behind a link: the challenge's folder or `challenge.yaml` itself. Asked before
+ * whether the file is there, because `existsSync` looks through the link.
+ */
+export function isDeclarationLinked(root: string, slug: string): boolean {
+  const folder = join(root, 'platform', 'challenge', slug)
+  return stateOf(folder) === 'link' || stateOf(join(folder, 'challenge.yaml')) === 'link'
 }
 
 /** GI4 names at most this many paths, links and ignored files together. */
@@ -238,9 +261,7 @@ function gitCheck(links: readonly string[], answer: GitAnswer): CheckResult {
   const ignored = answer.state === 'ignored' ? answer.ignored : []
   const namedLinks = links.slice(0, NAMED_PATHS)
   const namedFiles = ignored.slice(0, NAMED_PATHS - namedLinks.length)
-  const parts = namedLinks.map(
-    (link) => `${plainForm(link)} is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there`,
-  )
+  const parts = namedLinks.map(linkText)
   if (namedFiles.length > 0) parts.push(`git ignores ${namedFiles.map(ignoredText).join('; ')}`)
   const more = links.length + ignored.length - namedLinks.length - namedFiles.length
   if (more > 0) parts.push(`and ${more} more`)
@@ -297,9 +318,11 @@ export function validateChallenge(root: string, slug: string, primaryLocale?: Lo
         },
   )
 
-  // A declaration that is a link is not read, so the check `git` is all that can be said (0012 D7).
-  if (stateOf(join(baseDir, 'challenge.yaml')) === 'link') {
-    checks.push(gitCheck(['challenge.yaml'], { state: 'clear' }))
+  // A declaration behind a link is not read, so the links are all that can be said (0012 D7, TQ11).
+  const folderLinks = linkedFolders(root, slug)
+  if (isDeclarationLinked(root, slug)) {
+    const links = folderLinks.includes(`platform/challenge/${slug}`) ? folderLinks : ['challenge.yaml', ...folderLinks]
+    checks.push(gitCheck(links, { state: 'clear' }))
     return { slug, checks, allPassed: false }
   }
 
@@ -477,13 +500,18 @@ export function validateChallenge(root: string, slug: string, primaryLocale?: Lo
   }
 
   // ── Check 8b: git (0012 D7) ─────────────────────────────────────────────
-  const briefs = LOCALES.map((locale) => `platform/${locale}/challenge/${slug}/index.md`).filter((rel) => existsSync(join(root, rel)))
+  // A brief behind a linked folder is not looked at: git cannot answer for it, and the folder is named.
+  const isLinkedFolder = (locale: Locale): boolean => folderLinks.includes(`platform/${locale}/challenge/${slug}`)
+  const briefs = LOCALES.filter((locale) => !isLinkedFolder(locale))
+    .map((locale) => `platform/${locale}/challenge/${slug}/index.md`)
+    .filter((rel) => existsSync(join(root, rel)))
   const files = [`platform/challenge/${slug}/challenge.yaml`, ...briefs, ...source.files.map((rel) => `platform/challenge/${slug}/src/${rel}`)]
-  checks.push(gitCheck(source.links, git(root, files)))
+  checks.push(gitCheck([...folderLinks, ...source.links], git(root, files)))
 
   // ── Check 9: the briefs, primary locale first ───────────────────────────
   const primary = primaryLocale ?? readPrimaryLocale(join(root, 'range.json'))
   for (const locale of [primary, ...LOCALES.filter((l) => l !== primary)]) {
+    if (isLinkedFolder(locale)) continue // the check `git` names it
     const briefPath = join(root, 'platform', locale, 'challenge', slug, 'index.md')
     if (existsSync(briefPath)) {
       checks.push(checkBrief(briefPath, locale, slug))

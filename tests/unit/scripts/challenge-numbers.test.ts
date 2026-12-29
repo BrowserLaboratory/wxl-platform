@@ -1,7 +1,9 @@
 import { chmodSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { NO_LINKS } from '../../__helpers__/rangeGit'
 import {
   collectChallengeNumbers,
   checkChallengeNumbers,
@@ -141,15 +143,15 @@ describe('challenge number validation', () => {
     })
 
     const leftOut: Array<[string, boolean, () => void]> = [
-      ['challenge.yaml is a link to a file', true, () => {
+      ['challenge.yaml is a link to a file', !NO_LINKS, () => {
         mkdirSync(join(root, DIST), { recursive: true })
         symlinkSync(declarationOutside(), join(root, DIST, 'challenge.yaml'))
       }],
-      ['challenge.yaml is a dangling link', true, () => {
+      ['challenge.yaml is a dangling link', !NO_LINKS, () => {
         mkdirSync(join(root, DIST), { recursive: true })
         symlinkSync(join(outside, 'nowhere'), join(root, DIST, 'challenge.yaml'))
       }],
-      ['the folder is a link', true, () => {
+      ['the folder is a link', !NO_LINKS, () => {
         declarationOutside()
         symlinkSync(outside, join(root, DIST))
       }],
@@ -170,7 +172,7 @@ describe('challenge number validation', () => {
       })
     }
 
-    it('N47: the same states under another name are read and reported as today', () => {
+    it.skipIf(NO_LINKS)('N47: the same states under another name are read and reported as today', () => {
       const other = join(root, 'platform/challenge/other')
       mkdirSync(other, { recursive: true })
       symlinkSync(declarationOutside(), join(other, 'challenge.yaml'))
@@ -178,6 +180,43 @@ describe('challenge number validation', () => {
       writeDeclaration(root, 'broken', '5\nx: [')
       expect(failures(root)).toEqual(['broken (platform/challenge/broken/challenge.yaml) has no `number` in its declaration'])
     })
+
+    it('the YAML library prints nothing of its own about it', () => {
+      writeDeclaration(root, 'dist', '7\nx: !foo 1')
+      const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
+      try {
+        expect(nextChallengeNumber(root)).toBe(8)
+        expect(warn).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    // In a process of its own with a limit of 10 s: one that opened the FIFO would wait, and end with status null.
+    it.skipIf(process.platform === 'win32')('N47, N40: a FIFO as challenge.yaml, and behind a linked folder, is not opened', () => {
+      writeDeclaration(root, 'first', 3)
+      const generator = resolve(__dirname, '../../../scripts/generate-redirects.ts')
+      const numbers = resolve(__dirname, '../../../scripts/challenge-numbers.ts')
+      const node = (...args: string[]) => spawnSync(process.execPath, ['--experimental-strip-types', ...args], {
+        encoding: 'utf8', timeout: 10_000, env: { ...process.env, NODE_NO_WARNINGS: '1' },
+      })
+      const check = (): void => {
+        const next = node('--input-type=module', '-e', `import { nextChallengeNumber } from ${JSON.stringify(numbers)}; console.log(nextChallengeNumber(${JSON.stringify(root)}))`)
+        expect([next.status, next.stdout]).toEqual([0, '4\n'])
+        const generated = node(generator, '--root', root)
+        expect([generated.status, generated.stderr.split(':').slice(0, 2).join(':')]).toEqual([1, 'redirects: challenge slug "dist" is refused'])
+      }
+      mkdirSync(join(root, 'platform/public'), { recursive: true })
+      mkdirSync(join(root, 'platform/zh-TW'), { recursive: true })
+      writeFileSync(join(root, 'platform/zh-TW/index.md'), '# Home\n')
+      mkdirSync(join(root, DIST), { recursive: true })
+      execFileSync('mkfifo', [join(root, DIST, 'challenge.yaml')])
+      check()
+      rmSync(join(root, DIST), { recursive: true })
+      execFileSync('mkfifo', [join(outside, 'challenge.yaml')])
+      symlinkSync(outside, join(root, DIST))
+      check()
+    }, 60_000)
 
     it('a retired dist is read as today', () => {
       writeRetired(root, 'dist', 9)

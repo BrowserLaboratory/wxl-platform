@@ -22,7 +22,7 @@
  * committed bytes instead, which do not come from the oracle.
  */
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
+import { lstatSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { generateRedirects } from '../scripts/generate-redirects'
@@ -76,6 +76,7 @@ import {
   type Shim,
   type Snapshot,
 } from './__helpers__/preCommitRepo'
+import { NO_LINKS } from './__helpers__/rangeGit'
 
 const TIMEOUT = 60_000
 
@@ -731,6 +732,9 @@ describe('pre-commit.sh: the expected _redirects (AC-12)', () => {
     writeBrief(repo, P, 'tmp')
     writeBrief(repo, T, 'tmp')
     git(repo, ['add', '-f', 'platform/challenge/tmp', `platform/${P}/challenge/tmp`])
+    // In a commit of its own the hook would name the ignored brief (0012 N33); here another challenge changes.
+    commitFault()
+    stageSrcChange('door')
     const expected = expectedRedirects(repo)
     const before = snapshot(repo)
 
@@ -758,6 +762,9 @@ describe('pre-commit.sh: the expected _redirects (AC-12)', () => {
     writeBrief(repo, P, 'tmp')
     writeBrief(repo, T, 'tmp')
     git(repo, ['add', '-f', 'platform/challenge/tmp', `platform/${P}/challenge/tmp`])
+    // In a commit of its own the hook would name the ignored brief (0012 N33); here another challenge changes.
+    commitFault()
+    stageSrcChange('door')
     // An unstaged hand edit of _redirects makes the hook say W3, so W4 is asked to name untracked folders.
     write(repo, REDIRECTS, `${read(repo, REDIRECTS)}# a hand edit\n`)
     const expected = expectedRedirects(repo)
@@ -2128,7 +2135,7 @@ describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: slug names the generator
     expect(run.stderr).toContain('[pre-commit] ⊘ gone (removed)')
   }, TIMEOUT)
 
-  it.skipIf(process.platform === 'win32')('0012 TQ9: a challenge whose two folders became links is not taken for a removed one', () => {
+  it.skipIf(NO_LINKS)('0012 TQ9: a challenge whose two folders became links is not taken for a removed one', () => {
     useFixture(P)
     writeChallenge(repo, 'platform/challenge', 'linked', 4)
     git(repo, ['add', '--', 'platform/'])
@@ -2139,7 +2146,10 @@ describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: slug names the generator
       symlinkSync(outside, join(repo.dir, dir))
       git(repo, ['add', '--', dir])
     }
-    expect(runHook(repo).stderr).not.toContain('(removed)')
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain(`[pre-commit] ✗ linked\n  - git: platform/challenge/linked is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there; platform/${P}/challenge/linked is a symbolic link`)
+    expect(run.stderr).not.toContain('(removed)')
   }, TIMEOUT)
 
   it('0012 N8: dist, ignored and in the working tree only: O2, without it', () => {
@@ -2750,7 +2760,7 @@ describe('pre-commit.sh: pathspec variables in the environment', () => {
 
 // ─── The restore stays inside platform/ (B2) ────────────────────────────────
 
-describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () => {
+describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
   // ── 0012 N33: what validation says of links and of files git ignores ───────
   const LINKED = ' is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there'
   const SRC = 'platform/challenge/door/src'
@@ -2787,7 +2797,7 @@ describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () 
     expect(run.stderr).toContain('  - git: git ignores platform/zh-TW/challenge/test-chall/index.md (.gitignore:1: platform/zh-TW/challenge/test-chall/)')
   }, TIMEOUT)
 
-  it.skipIf(process.platform === 'win32')('0012 TQ10: a tracked source file that becomes a link, and nothing else: refused, naming it', () => {
+  it.skipIf(NO_LINKS)('0012 TQ10: a tracked source file that becomes a link, and nothing else: refused, naming it', () => {
     write(repo, `${SRC}/notes.txt`, 'mine\n')
     git(repo, ['add', SRC])
     settle()
@@ -2802,7 +2812,7 @@ describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () 
     refused(`src/notes.txt${LINKED}`)
   }, TIMEOUT)
 
-  it.skipIf(process.platform === 'win32')('0012: challenge.yaml, and src itself, as links in the index: refused, naming them', () => {
+  it.skipIf(NO_LINKS)('0012: challenge.yaml, and src itself, as links in the index: refused, naming them', () => {
     const yaml = 'platform/challenge/door/challenge.yaml'
     renameSync(join(repo.dir, yaml), join(repo.base, 'door.yaml'))
     symlinkSync(join(repo.base, 'door.yaml'), join(repo.dir, yaml))
@@ -2815,7 +2825,7 @@ describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () 
     refused(`src${LINKED}`)
   }, TIMEOUT)
 
-  it.skipIf(process.platform === 'win32')('0012: a link that git ignores stays out of the stash, and is refused', () => {
+  it.skipIf(NO_LINKS)('0012: a link that git ignores stays out of the stash, and is refused', () => {
     write(repo, '.gitignore', 'mine\n')
     symlinkSync(join(repo.base, 'elsewhere'), join(repo.dir, SRC, 'mine'))
     write(repo, DOOR_APP, 'from flask import Flask\napp = Flask("staged")\n')
@@ -2823,6 +2833,98 @@ describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () 
     refused(`src/mine${LINKED}`)
   }, TIMEOUT)
 
+  // ── TQ11: a challenge's own folder that is a link ──────────────────────────
+  /** Put a link in the place of `rel`, whose content moves out of the repository, and stage it. */
+  function linkAway(rel: string): void {
+    const away = join(repo.base, `away-${rel.replaceAll('/', '-')}`)
+    renameSync(join(repo.dir, rel), away)
+    symlinkSync(away, join(repo.dir, rel))
+  }
+  const said = (slug: string, text: string): void => {
+    const before = snapshot(repo)
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain(`[pre-commit] ✗ ${slug}\n  - ${text}`)
+    expectNothingChanged(before, snapshot(repo))
+  }
+  const LINKS = !NO_LINKS
+
+  it.skipIf(!LINKS)('0012 TQ11: a new challenge, its declaration folder a link, then both folders', () => {
+    writeChallenge(repo, 'platform/challenge', 'fresh', 9)
+    linkAway('platform/challenge/fresh')
+    git(repo, ['add', 'platform/'])
+    said('fresh', `git: platform/challenge/fresh${LINKED}`)
+    linkAway('platform/en/challenge/fresh')
+    git(repo, ['add', '-A', 'platform/'])
+    said('fresh', `git: platform/challenge/fresh${LINKED}; platform/en/challenge/fresh${LINKED}`)
+  }, TIMEOUT)
+
+  it.skipIf(!LINKS)('0012 TQ11: dist, both folders links', () => {
+    writeChallenge(repo, 'platform/challenge', 'dist', 9)
+    linkAway('platform/challenge/dist')
+    linkAway('platform/en/challenge/dist')
+    git(repo, ['add', '-f', 'platform/challenge/dist', 'platform/en/challenge/dist'])
+    said('dist', 'name: "dist" is reserved: the site never builds')
+  }, TIMEOUT)
+
+  it.skipIf(!LINKS)('0012 TQ11: a challenge there is gets one linked translation folder; its target changes; its deletion goes through', () => {
+    const folder = 'platform/zh-TW/challenge/test-chall'
+    mkdirSync(join(repo.base, 'one'))
+    write(repo, `${folder}/index.md`, '---\ntitle: T\nlayout: challenge\n---\n')
+    linkAway(folder)
+    git(repo, ['add', folder])
+    expect(git(repo, ['diff', '--cached', '--name-status'])).toBe(`A\t${folder}\n`)
+    said('test-chall', `git: ${folder}${LINKED}`)
+    settle()
+    unlinkSync(join(repo.dir, folder))
+    symlinkSync(join(repo.base, 'one'), join(repo.dir, folder))
+    git(repo, ['add', folder])
+    expect(git(repo, ['diff', '--cached', '--name-status'])).toBe(`M\t${folder}\n`)
+    said('test-chall', `git: ${folder}${LINKED}`)
+    git(repo, ['reset', '-q', '--hard'])
+    git(repo, ['rm', '-q', folder])
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(0)
+  }, TIMEOUT)
+
+  it.skipIf(!LINKS || process.platform === 'win32')('0012 TQ11: a FIFO behind the linked folders does not hold the hook up', () => {
+    for (const [name, file] of [['decl', 'challenge.yaml'], ['brief', 'index.md']]) {
+      mkdirSync(join(repo.base, name))
+      expect(spawnSync('mkfifo', [join(repo.base, name, file)]).status).toBe(0)
+    }
+    symlinkSync(join(repo.base, 'decl'), join(repo.dir, 'platform/challenge/fifo'))
+    mkdirSync(join(repo.dir, 'platform/en/challenge'), { recursive: true })
+    symlinkSync(join(repo.base, 'brief'), join(repo.dir, 'platform/en/challenge/fifo'))
+    git(repo, ['add', 'platform/'])
+    const res = spawnSync('bash', ['scripts/pre-commit.sh'], { cwd: repo.dir, env: repo.env, encoding: 'utf8', timeout: 10_000 })
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain(`git: platform/challenge/fifo${LINKED}; platform/en/challenge/fifo${LINKED}`)
+  }, TIMEOUT)
+
+  it.skipIf(!LINKS)('0012 TQ11: with core.symlinks false the disk has a regular file; the index still says link', () => {
+    writeChallenge(repo, 'platform/challenge', 'plain', 9)
+    git(repo, ['add', 'platform/'])
+    settle()
+    write(repo, 'platform/zh-TW/challenge/plain/index.md', '---\ntitle: T\nlayout: challenge\n---\n')
+    linkAway('platform/zh-TW/challenge/plain')
+    git(repo, ['add', 'platform/zh-TW/challenge/plain'])
+    git(repo, ['config', 'core.symlinks', 'false'])
+    unlinkSync(join(repo.dir, 'platform/zh-TW/challenge/plain'))
+    git(repo, ['checkout', '--', 'platform/zh-TW/challenge/plain'])
+    expect(lstatSync(join(repo.dir, 'platform/zh-TW/challenge/plain')).isFile()).toBe(true)
+    said('plain', `git: platform/zh-TW/challenge/plain${LINKED}`)
+  }, TIMEOUT)
+
+  it('0012 TQ11, Y88: a file directly under the tree is no challenge', () => {
+    write(repo, 'platform/challenge/.gitkeep', '')
+    git(repo, ['add', 'platform/challenge/.gitkeep'])
+    const run = runHook(repo)
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stderr).not.toContain('gitkeep')
+  }, TIMEOUT)
+})
+
+describe('pre-commit.sh: the restore writes nothing outside platform/ (B2)', () => {
   it('S2: newly staged files behind a directory replaced by a link to outside the repository are left alone, and the outside files keep their bytes', () => {
     writeChallenge(repo, 'platform/challenge', 'linked', 4)
     stageChallenge('linked')

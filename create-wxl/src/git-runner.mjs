@@ -8,9 +8,9 @@
 //
 // `scripts/ask-git.ts` finds git by a rule of its own, because a range has no `create-wxl/`. That rule
 // is stricter in three points: on Windows it wants a drive letter or a UNC start, so that `\tools` is not
-// taken; it also looks at the real path of the program it chose; and where there is no variable called
-// exactly `PATH` it looks for one in any letter case, here only on Windows. It also turns
-// `core.fsmonitor` off. A change to one of the two should look at the other.
+// taken; it also looks at the real path of the program it chose; and it prefers a variable called exactly
+// `PATH` to one in another letter case, which it takes on every system. Here the first name that matches is
+// taken on Windows, and only the exact one elsewhere. It also turns `core.fsmonitor` off. A change to one of the two should look at the other.
 
 import { spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, realpathSync, statSync } from 'node:fs'

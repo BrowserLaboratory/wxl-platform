@@ -13,7 +13,8 @@
  *     [--flag <flag>]
  *
  * Exit status:
- *   0  created, keygen ran, _redirects regenerated
+ *   0  created, keygen ran, _redirects regenerated; one line on stderr when git's ignore rules
+ *      could not be asked
  *   1  refused: invalid argument (a name the site cannot build included), unusable range.json,
  *      legacy-layout tree, name collision, or files that git ignores or cannot answer for;
  *      nothing was written. A failure during the writes ends

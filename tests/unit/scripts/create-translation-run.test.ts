@@ -334,14 +334,14 @@ lays('T5 (6k): two blank lines before the body',
 it('T7 (7): P = zh-TW: the new brief passes challenge:validate', () => {
   const root = makeRoot('zh-TW')
   expect(attempt(root, argvFor('en')).status).toBe(0)
-  const check = validateChallenge(root, 'sample').checks.find((c) => c.label === 'brief (en)')
+  const check = validateChallenge(root, 'sample', undefined, () => ({ state: 'clear' })).checks.find((c) => c.label === 'brief (en)')
   expect(check).toEqual({ label: 'brief (en)', passed: true, message: briefOf('en') })
 })
 
 it('T7 (7): P = en: the new brief passes challenge:validate', () => {
   const root = makeRoot('en')
   expect(attempt(root, argvFor('zh-TW')).status).toBe(0)
-  const check = validateChallenge(root, 'sample').checks.find((c) => c.label === 'brief (zh-TW)')
+  const check = validateChallenge(root, 'sample', undefined, () => ({ state: 'clear' })).checks.find((c) => c.label === 'brief (zh-TW)')
   expect(check).toEqual({ label: 'brief (zh-TW)', passed: true, message: briefOf('zh-TW') })
 })
 
@@ -1391,7 +1391,7 @@ const DIST: Tree = {
   [briefOf('zh-TW', 'dist')]: HEAD + BODY,
 }
 
-refuses('T15 (1): an existing translation in a folder that can be listed and not entered', {
+refuses('N2: dist, with an existing translation in a folder that can be listed and not entered', {
   tree: { ...DIST, [briefOf('en', 'dist')]: 'mine\n' },
   argv: argvFor('en', 'dist'),
   mode: ['platform/en/challenge', 0o444],
@@ -1417,7 +1417,7 @@ refuses('T15 (3): nothing at the target, which cannot be told either', {
   err: unclear('en'),
 })
 
-refuses('T15 (4): a link at the target', {
+refuses('N2: dist, with a link at the target', {
   tree: DIST,
   argv: argvFor('en', 'dist'),
   link: [folderOf('en', 'dist'), 'folder'],
@@ -1425,7 +1425,7 @@ refuses('T15 (4): a link at the target', {
   err: RESERVED,
 })
 
-refuses('T15 (4): a dangling link at the target', {
+refuses('N2: dist, with a dangling link at the target', {
   skip: NO_LINKS,
   tree: DIST,
   argv: argvFor('en', 'dist'),

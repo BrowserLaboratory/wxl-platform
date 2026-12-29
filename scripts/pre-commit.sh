@@ -586,7 +586,7 @@ fi
 # validator is skipped when it is empty: bash 3.2 under `set -u` rejects the
 # expansion of an empty array.
 git diff --cached --name-only -z --diff-filter=ACMRD -- "${TREES[@]}" > "$WORK/validate"
-# A source file that became a link (T) is validated too, in the declaration tree only (0012 D7).
+# A type change (T) is validated too, in the declaration tree only: a source file may have become a link (0012 D7).
 git diff --cached --name-only -z --diff-filter=T -- platform/challenge/ >> "$WORK/validate"
 VALIDATE=()
 while IFS= read -r -d '' path; do

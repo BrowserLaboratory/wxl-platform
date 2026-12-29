@@ -601,7 +601,7 @@ describe('run: what the scaffold is (Y83, Y75, Y85)', () => {
 
     expect(run(ARGV, h.deps)).toBe(0)
 
-    const result = validateChallenge(root, 'new-chall')
+    const result = validateChallenge(root, 'new-chall', undefined, () => ({ state: 'clear' }))
     const failed = result.checks.filter((c) => !c.passed).map((c) => `${c.label}: ${c.message}`)
     expect(failed).toEqual([])
     expect(result.allPassed).toBe(true)
@@ -834,6 +834,8 @@ describe('run: what is said of git\'s answer (0012 GI1-GI3)', () => {
   const GI2 = 'Error: git could not say whether it ignores the files this command would write: '
   it.each([
     ['one line', { state: 'failed', text: 'git was ended by SIGTERM' }, `${GI2}git was ended by SIGTERM\nNothing was written.\n`],
+    ['the git folder', { state: 'failed', text: 'the .git in this folder is not a repository git can use; repair or remove it' }, `${GI2}the .git in this folder is not a repository git can use; repair or remove it\nNothing was written.\n`],
+    ['no answer', { state: 'failed', text: 'git did not answer within 10 seconds; run the command again' }, `${GI2}git did not answer within 10 seconds; run the command again\nNothing was written.\n`],
     ['several lines', { state: 'failed', text: 'fatal: a\n\n\tb', foreign: false }, `${GI2}fatal: a\n  | \n  | \\u0009b\nNothing was written.\n`],
     ["another owner's repository above", { state: 'failed', text: 'fatal: dubious\n\tsafe.directory /up', foreign: true },
       `${GI2}fatal: dubious\n  | \\u0009safe.directory /up\nThat repository is not this range's: do not mark it as safe for this. Make this folder a repository of its own (git init). Nothing was written.\n`],
@@ -868,6 +870,25 @@ describe('run: what is said of git\'s answer (0012 GI1-GI3)', () => {
 const USAGE_LINE =
   'Usage: pnpm create:challenge --name <slug> [--title <title>] ' +
   '[--backend flask|fastapi|php] [--difficulty easy|medium|hard] [--flag <flag>]\n'
+
+describe('run: the number of a challenge called dist (0012 N41, N47)', () => {
+  const numberOf = (put: (root: string) => void): unknown => {
+    const root = makeRoot({ seed: null })
+    put(root)
+    run(['--name', 'foo'], harness(root).deps)
+    return parseYaml(readFileSync(join(root, 'platform/challenge/foo/challenge.yaml'), 'utf-8')).number
+  }
+  it('N41: 7, the highest: foo gets 8', () => {
+    expect(numberOf((root) => put(root, 'platform/challenge/dist/challenge.yaml', declaration(7)))).toBe(8)
+  })
+  it.skipIf(process.platform === 'win32')('N47: behind a link it does not count: foo gets one more than the highest that was read', () => {
+    expect(numberOf((root) => {
+      put(root, 'elsewhere.yaml', declaration(7))
+      mkdirSync(join(root, 'platform/challenge/dist'), { recursive: true })
+      symlinkSync(join(root, 'elsewhere.yaml'), join(root, 'platform/challenge/dist/challenge.yaml'))
+    })).toBe(3)
+  })
+})
 
 describe('run: a name the challenge cannot have (0012 D2)', () => {
   it('N1: dist is refused with NM2, nothing is written and keygen does not run', () => {

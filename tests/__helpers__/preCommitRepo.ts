@@ -118,6 +118,8 @@ export function isolatedEnv(home: string): NodeJS.ProcessEnv {
     if (!key.startsWith('GIT_')) env[key] = value
   }
   env.HOME = home
+  // git reads `$XDG_CONFIG_HOME/git/ignore`, and the hook asks git what it ignores.
+  env.XDG_CONFIG_HOME = join(home, 'xdg')
   env.GIT_CONFIG_GLOBAL = join(home, 'gitconfig')
   env.GIT_CONFIG_NOSYSTEM = '1'
   return env

@@ -7,8 +7,8 @@
  * git is started by an absolute name found on `PATH` outside the range, and never runs the
  * repository's file system monitor (TB5). `create-wxl/src/git-runner.mjs` finds git by a rule of its
  * own, because a range has no `create-wxl/`. That rule is looser in three points: it takes a Windows
- * entry without a drive letter or a UNC start, it does not look at the real path of the program it
- * chose, and it takes `PATH` in another letter case on Windows only. It does not turn the file system
+ * entry without a drive letter or a UNC start; it does not look at the real path of the program it
+ * chose; and it takes `PATH` in another letter case on Windows only, where it does not prefer the exact name. It does not turn the file system
  * monitor off either. A change to one of the two should look at the other.
  *
  * git's messages are compared in English (`LC_ALL=C`), as git 2.54 words them.
@@ -41,13 +41,14 @@ export type GitAnswer =
 /** Asks about repository-relative paths, `/` between their parts, in the range `root`. */
 export type AskGit = (root: string, paths: readonly string[]) => GitAnswer
 
-export const GIT_TIME_LIMIT_MS = 10_000
+const GIT_TIME_LIMIT_MS = 10_000
 /** Node's default, about 1 MiB, is too little for a `src/` that holds a `node_modules`. */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 
 const NOT_FOUND = 'git was not found'
 const NO_REPOSITORY = 'git says this folder is in no repository'
 const NO_DEVELOPER_TOOLS = 'git did not run, because macOS cannot use its developer tools'
+const UNREADABLE = "git's answer could not be read"
 const DAMAGED = 'the .git in this folder is not a repository git can use; repair or remove it'
 
 type PathFunctions = Pick<typeof nodePath, 'delimiter' | 'isAbsolute' | 'join' | 'relative' | 'sep'>
@@ -193,7 +194,11 @@ export function askGit(root: string, paths: readonly string[], options: AskOptio
   if (asked.status === 0 || asked.status === 1) {
     // git did not read every path, so the answer is not whole.
     if (asked.code === 'EPIPE') return { state: 'failed', text: 'EPIPE' }
-    const records = asked.status === 0 ? recordsOf(asked.stdout) : []
+    if (asked.status === 1) return { state: 'clear' }
+    const all = recordsOf(asked.stdout)
+    if (all === undefined) return { state: 'failed', text: UNREADABLE }
+    // With `-v`, git also reports a path that a `!` pattern takes back.
+    const records = all.filter((record) => !record.pattern.startsWith('!'))
     if (records.length === 0) return { state: 'clear' }
     const told = call(['rev-parse', '--show-toplevel', '--git-common-dir'])
     const failed = brokenOff(told)
@@ -202,7 +207,7 @@ export function askGit(root: string, paths: readonly string[], options: AskOptio
     if (told.status !== 0 || !top || !common) return failure(told, dotGit())
     return { state: 'ignored', ignored: records.map((record) => ignoredPath(record, root, top, common)) }
   }
-  if (hasLine(asked.stderr, ['fatal: not a git repository (or any']) && dotGit() === 'absent') {
+  if (saysNoRepository(asked) && dotGit() === 'absent') {
     return { state: 'not checked', reason: NO_REPOSITORY }
   }
   return failure(asked, dotGit())
@@ -220,10 +225,13 @@ function brokenOff({ status, signal, code }: Ended): string | undefined {
   return undefined
 }
 
-function failure({ status, stderr }: Ended, dotGit: 'absent' | 'file' | 'other'): GitAnswer {
+const saysNoRepository = ({ status, stderr }: Ended): boolean => status === 128 && hasLine(stderr, ['fatal: not a git repository (or any'])
+
+function failure(ended: Ended, dotGit: 'absent' | 'file' | 'other'): GitAnswer {
+  const { status, stderr } = ended
   const damaged =
-    dotGit !== 'absent' && hasLine(stderr, ['fatal: not a git repository (or any']) ||
-    dotGit === 'file' && hasLine(stderr, ['fatal: not a git repository: ', 'fatal: invalid gitfile format: '])
+    dotGit !== 'absent' && saysNoRepository(ended) ||
+    dotGit === 'file' && status === 128 && hasLine(stderr, ['fatal: not a git repository: ', 'fatal: invalid gitfile format: '])
   if (damaged) return { state: 'failed', text: DAMAGED }
   const text = stderr.replace(/\r?\n$/, '')
   if (text.trim() === '') return { state: 'failed', text: `git ended with exit status ${status}` }
@@ -239,13 +247,15 @@ const isAppleStandIn = ({ status, stdout, stderr }: Ended): boolean =>
 
 interface GitRecord { source: string; line: string; pattern: string; path: string }
 
-/** The records of `check-ignore -v -z`, without the paths a `!` pattern takes back. */
-function recordsOf(stdout: string): GitRecord[] {
+/** The records of `check-ignore -v -z`, or `undefined` when there is none or the last one is not whole. */
+function recordsOf(stdout: string): GitRecord[] | undefined {
   const fields = stdout.split('\0')
+  // Every field ends with a NUL, so the last piece is empty.
+  if (fields.pop() !== '' || fields.length === 0 || fields.length % 4 !== 0) return undefined
   const records: GitRecord[] = []
-  for (let i = 0; i + 3 < fields.length; i += 4) {
+  for (let i = 0; i < fields.length; i += 4) {
     const [source, line, pattern, path] = fields.slice(i, i + 4)
-    if (!pattern.startsWith('!')) records.push({ source, line, pattern, path })
+    records.push({ source, line, pattern, path })
   }
   return records
 }
@@ -273,7 +283,7 @@ export const NOT_THIS_RANGES =
 /** GI3. */
 export const notCheckedText = (reason: string): string => `Did not check git's ignore rules: ${reason}.\n`
 
-export type CreatingCommand = 'create:challenge' | 'create:translation'
+type CreatingCommand = 'create:challenge' | 'create:translation'
 
 /** GI1 and GI2: what a creating command prints when it stops. */
 export function refusalText(answer: Extract<GitAnswer, { state: 'ignored' | 'failed' }>, command: CreatingCommand): string {

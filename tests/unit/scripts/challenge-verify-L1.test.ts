@@ -1,10 +1,10 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { makeDefaultRunners, formatHuman, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
 import { askGit } from '../../../scripts/ask-git'
-import { makeLab, type Lab } from '../../__helpers__/rangeGit'
+import { NO_LINKS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 
 const DECLARATION = [
   'number: 1',
@@ -152,7 +152,17 @@ describe('L1 and what git ignores (0012 N33)', () => {
     expect(await l1()).toEqual({ status: 'pass', reason: null })
   })
 
-  it('a link fails it', async () => {
+  it.skipIf(NO_LINKS)('the declaration a dangling link, or behind a linked folder, is not "not found"', async () => {
+    const folder = join(projectRoot, 'platform/challenge/logs')
+    rmSync(join(folder, 'challenge.yaml'))
+    symlinkSync('nowhere', join(folder, 'challenge.yaml'))
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+    rmSync(folder, { recursive: true })
+    symlinkSync(join(lab.base, 'empty'), folder)
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+  })
+
+  it.skipIf(NO_LINKS)('a link fails it', async () => {
     lab.git('range', 'add', '-f', '.')
     lab.link('app.py', 'range/platform/challenge/logs/src/copy.py')
     expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })

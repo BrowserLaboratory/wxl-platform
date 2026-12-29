@@ -8,6 +8,9 @@
  * challenge is *called* and follows a rename; the number is what it *is* and
  * does not. Everything here exists to keep that promise: the number is written
  * down in the challenge's declaration, `challenge.yaml` (D62), never derived from an ordering, and never reused.
+ *
+ * Beside it stand the two ways of asking which challenges there are, which the generator, validation and the
+ * hook share: by the folders on disk (`challengeFolderNames`) and by git's index (`indexPaths`).
  */
 
 import { readFileSync, readdirSync, existsSync, lstatSync } from 'node:fs'
@@ -55,8 +58,17 @@ export interface NumberCheckResult {
  * Here, not in the generator, because the hook's validation asks it too (0012, TQ9).
  */
 export function indexPaths(root: string): string[] {
-  const out = execFileSync('git', ['ls-files', '-z', '--', 'platform/'], { cwd: root, encoding: 'utf8' })
+  const out = execFileSync('git', ['ls-files', '-z', '--', 'platform/'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   return out.split('\0').filter((p) => p !== '')
+}
+
+/**
+ * The paths under `platform/` that git's index holds as symbolic links (mode 120000). The index is asked, not the
+ * disk: where `core.symlinks` is false, as is common on Windows, the disk has a regular file there.
+ */
+export function indexLinks(root: string): string[] {
+  const out = execFileSync('git', ['ls-files', '-s', '-z', '--', 'platform/'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  return out.split('\0').filter((record) => record.startsWith('120000 ')).map((record) => record.slice(record.indexOf('\t') + 1))
 }
 
 /** The `number` of one challenge declaration (`challenge.yaml`), unvalidated. */
@@ -132,16 +144,16 @@ function slugsUnder(dir: string, file: string): string[] {
 }
 
 /**
- * Whether the declaration of a challenge with a reserved name can lend its number (0012 D4): a regular
+ * The `number` of a challenge with a reserved name (0012 D4), or no entry: its declaration must be a regular
  * file, not a link, that can be read and parsed. Its folder is a real one: `slugsUnder` takes no link.
  */
-function lendsNumber(yamlPath: string): boolean {
+function lentNumber(yamlPath: string): [value: unknown] | [] {
   try {
-    if (!lstatSync(yamlPath).isFile()) return false
-    parseYaml(readFileSync(yamlPath, 'utf-8'))
-    return true
+    if (!lstatSync(yamlPath).isFile()) return []
+    const doc: unknown = parseYaml(readFileSync(yamlPath, 'utf-8'), { logLevel: 'error' })
+    return [typeof doc === 'object' && doc !== null ? (doc as Record<string, unknown>).number : undefined]
   } catch {
-    return false
+    return []
   }
 }
 
@@ -152,13 +164,11 @@ function lendsNumber(yamlPath: string): boolean {
  */
 export function collectChallengeNumbers(root: string): ChallengeNumberEntry[] {
   const dir = join(root, ...LIVE_TREE)
-  return slugsUnder(dir, 'challenge.yaml')
-    .filter((slug) => !isReserved(slug) || lendsNumber(join(dir, slug, 'challenge.yaml')))
-    .map((slug) => ({
-      slug,
-      value: readChallengeNumber(join(dir, slug, 'challenge.yaml')),
-      path: [...LIVE_TREE, slug, 'challenge.yaml'].join('/'),
-    }))
+  return slugsUnder(dir, 'challenge.yaml').flatMap((slug) => {
+    const yamlPath = join(dir, slug, 'challenge.yaml')
+    const values = isReserved(slug) ? lentNumber(yamlPath) : [readChallengeNumber(yamlPath)]
+    return values.map((value) => ({ slug, value, path: [...LIVE_TREE, slug, 'challenge.yaml'].join('/') }))
+  })
 }
 
 /**
