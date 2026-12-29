@@ -2084,6 +2084,33 @@ describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: slug names the generator
     expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
+  it('0012 N7: dist, forced into the index, is refused by validation, and nothing changes', () => {
+    useFixture(P)
+    writeChallenge(repo, 'platform/challenge', 'dist', 4)
+    git(repo, ['add', '-f', '--', 'platform/challenge/dist', `platform/${P}/challenge/dist`])
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.stderr).toContain('[pre-commit] ✗ dist\n  - name: "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/')
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('0012 N8: dist, ignored and in the working tree only: O2, without it', () => {
+    useFixture(P)
+    write(repo, '.gitignore', 'dist/\n')
+    writeChallenge(repo, 'platform/challenge', 'dist', 4)
+    stageSrcChange('door')
+    const before = snapshot(repo)
+
+    const run = runHook(repo)
+
+    expectO2(run, before, snapshot(repo), stagedRedirects(repo))
+    expect(stagedRedirects(repo)).not.toContain('/challenge/dist/')
+    expect(run.stderr).not.toContain('dist')
+  }, TIMEOUT)
+
   it('the name 005 holding number 5 itself is accepted: O2', () => {
     useFixture(P)
     commitChallenge('005', 5)

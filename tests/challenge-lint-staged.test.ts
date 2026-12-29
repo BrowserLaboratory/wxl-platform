@@ -219,6 +219,26 @@ describe('runLintStaged', () => {
       })
     })
 
+    // 0012 N7: the name comes before "incomplete challenge", for a reserved name only.
+    it.each([['src/ only', { briefs: {} }], ['only a brief', { directory: false }]] as Array<[string, Chall]>)(
+      'dist is refused by its name (%s)', (_name, extra) => {
+        makeRepo(tmpDir, { slug: 'dist', declaration: null, ...extra })
+        const { errors } = runLintStaged(tmpDir, ['dist'])
+        expect(errors.map((e) => e.messages.length)).toEqual([1])
+        expect(errors[0].messages[0]).toMatch(/^name: "dist" is reserved: the site never builds a page/)
+      })
+
+    it('Foo without challenge.yaml keeps LS1, and a removed dist is skipped', () => {
+      makeRepo(tmpDir, { slug: 'Foo', declaration: null, briefs: {} })
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        expect(runLintStaged(tmpDir, ['Foo', 'dist'])).toEqual({ hasErrors: true, errors: [{ slug: 'Foo', messages: [LS1] }] })
+        expect(spy.mock.calls).toEqual([['[pre-commit] ⊘ dist (removed)']])
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
     it.each([
       ['nothing at all', {}],
       ['a ja brief, which does not count', { briefs: { ja: brief() } }],

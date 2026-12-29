@@ -24,6 +24,7 @@ import {
   validateChallenge as fullValidate,
   discoverChallenges as fullDiscover,
 } from './challenge-validate.ts'
+import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readIndexPrimaryLocale } from '../.vitepress/primary-locale.ts'
@@ -78,7 +79,8 @@ export function runLintStaged(root: string, slugs: string[]): LintStagedResult {
   for (const slug of slugs) {
     // ── Step 1: Full validation (challenge-validate.ts — 8 checks) ────
     const slugDir = join(challengesDir, slug)
-    if (existsSync(slugDir)) {
+    // A reserved name goes to validation whatever its folder holds, a missing challenge.yaml included (0012 D4).
+    if (existsSync(slugDir) && challengeNameFault(slug) !== 'reserved') {
       // LS1: the directory exists but holds no challenge.yaml
       if (!existsSync(join(slugDir, 'challenge.yaml'))) {
         result.hasErrors = true

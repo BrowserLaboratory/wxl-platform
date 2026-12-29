@@ -80,6 +80,7 @@ const COPIED_FILES = [
   'scripts/generate-redirects.ts',
   '.vitepress/challenge/config.ts',
   '.vitepress/challenge/shortLink.ts',
+  '.vitepress/challenge/challengeName.ts',
   '.vitepress/challenge/reserved-keys.ts',
   '.vitepress/challenge/declaration.ts',
   '.vitepress/locales.ts',
