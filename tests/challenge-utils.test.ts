@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { scanSrcDirectory, matchesGlob, DEFAULT_EXCLUDES } from '../scripts/challenge-utils'
+import { scanSourceFiles, scanSrcDirectory, matchesGlob, DEFAULT_EXCLUDES } from '../scripts/challenge-utils'
 
 describe('matchesGlob', () => {
   it('matches exact basename', () => {
@@ -136,5 +136,89 @@ describe('scanSrcDirectory', () => {
   it('returns empty array for empty directory', () => {
     const results = scanSrcDirectory(tmpDir)
     expect(results).toEqual([])
+  })
+})
+
+// ─── 0012 D7, G7: the source files, by lstat ─────────────────────────────────
+
+describe('scanSourceFiles', () => {
+  let src: string
+  let outside: string
+  beforeEach(() => {
+    src = mkdtempSync(join(tmpdir(), 'scan-source-'))
+    outside = mkdtempSync(join(tmpdir(), 'scan-source-out-'))
+    writeFileSync(join(src, 'app.py'), '')
+    writeFileSync(join(outside, 'secret.txt'), '')
+  })
+  afterEach(() => {
+    rmSync(src, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+  const folder = (...names: string[]): void => { for (const n of names) mkdirSync(join(src, n), { recursive: true }) }
+
+  it('names a link to a file and does not list it as one', () => {
+    symlinkSync(join(outside, 'secret.txt'), join(src, 'notes.txt'))
+    expect(scanSourceFiles(src)).toEqual({ files: ['app.py'], links: ['notes.txt'] })
+  })
+
+  it('a link to a folder, to nothing, inside and outside, and one below a folder; none is entered', () => {
+    folder('real/deep')
+    writeFileSync(join(src, 'real/x.txt'), '')
+    symlinkSync(outside, join(src, 'out'))
+    symlinkSync('real', join(src, 'in'))
+    symlinkSync('nowhere', join(src, 'dangling'))
+    symlinkSync('../app.py', join(src, 'real/deep/up'))
+    const { files, links } = scanSourceFiles(src)
+    expect(files.sort()).toEqual(['app.py', 'real/x.txt'])
+    expect(links.sort()).toEqual(['dangling', 'in', 'out', 'real/deep/up'])
+  })
+
+  // N44: a pattern for folders only looks at what the link points to.
+  it('N44: links that the exclusions leave out', () => {
+    folder('.venv/bin')
+    symlinkSync(outside, join(src, 'venv'))
+    symlinkSync(join(outside, 'secret.txt'), join(src, '.venv/bin/python'))
+    symlinkSync(outside, join(src, 'mine'))
+    symlinkSync(join(outside, 'secret.txt'), join(src, 'named.txt'))
+    const isExcluded = (path: string, isDir: boolean): boolean => (path === 'mine' && isDir) || path === 'named.txt'
+    expect(scanSourceFiles(src, isExcluded)).toEqual({ files: ['app.py'], links: [] })
+  })
+
+  it('a link called venv that points to a file, or to nothing, is not a folder', () => {
+    symlinkSync(join(outside, 'secret.txt'), join(src, 'venv'))
+    symlinkSync('nowhere', join(src, '__pycache__'))
+    expect(scanSourceFiles(src).links.sort()).toEqual(['__pycache__', 'venv'])
+  })
+
+  it('N38: two links to the folder itself: named, at once', () => {
+    symlinkSync('.', join(src, 'a'))
+    symlinkSync('.', join(src, 'b'))
+    const start = performance.now()
+    expect(scanSourceFiles(src).links.sort()).toEqual(['a', 'b'])
+    expect(performance.now() - start).toBeLessThan(10_000)
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a folder that cannot be listed gives nothing, as for keygen', () => {
+    folder('closed')
+    writeFileSync(join(src, 'closed/x'), '')
+    chmodSync(join(src, 'closed'), 0o000)
+    try {
+      expect(scanSourceFiles(src)).toEqual({ files: ['app.py'], links: [] })
+      expect(scanSrcDirectory(src).map((f) => f.virtualPath)).toEqual(['/app.py'])
+    } finally {
+      chmodSync(join(src, 'closed'), 0o755)
+    }
+  })
+
+  it('without a link it finds what keygen packs', () => {
+    folder('templates/__pycache__', 'venv', 'data')
+    for (const name of ['flag.txt', 'templates/a.html', 'templates/__pycache__/a.pyc', 'venv/x', 'data/.env', 'x.pyc', '.fsignore', '.DS_Store', 'data/skip.md']) {
+      writeFileSync(join(src, name), '')
+    }
+    const isExcluded = (path: string): boolean => path.endsWith('.md')
+    const packed = scanSrcDirectory(src, isExcluded).map((f) => f.virtualPath.slice(1)).sort()
+    expect(packed).toEqual(['app.py', 'data/.env', 'flag.txt', 'templates/a.html'])
+    const { files, links } = scanSourceFiles(src, isExcluded)
+    expect([files.sort(), links]).toEqual([packed, []])
   })
 })
