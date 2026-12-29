@@ -1,0 +1,7 @@
+> 委員會第五次會議的紀錄，逐字收錄。唯一的改動：委員工作副本的暫存路徑前綴換成 repository 的相對路徑，這一份共 9 處。提問見 [`questions-4.md`](../../questions-4.md)。
+
+- **票**：A，維持 `pending`，補記 epic 0012 已觸發重新檢視條件。
+- **理由**：目前四個檔案依序寫入，寫入段落沒有捕捉失敗；磁碟滿等情況仍可能留下部分題目，卻以結束碼 1 讓老師以為什麼都沒寫。維持 `pending` 的代價是這項誤導暫時存在。修正時須先定義結束碼、訊息與殘留檔案的說明，再完成失敗測試及四份 wxl-create skill 的處理。
+- **證據**：[T-0040:10](../../../../../.proj.tickets/0007-gh-pages-range-fixes/T-0040-scaffold-write-failure-status.md:10)、[T-0040:18](../../../../../.proj.tickets/0007-gh-pages-range-fixes/T-0040-scaffold-write-failure-status.md:18)、[T-0040:33](../../../../../.proj.tickets/0007-gh-pages-range-fixes/T-0040-scaffold-write-failure-status.md:33)；[create-challenge.ts:393](../../../../../scripts/create-challenge.ts:393)；[ADR-0011:12](../../../../../docs/adr/0011-cannot-tell-means-refuse.md:12)。
+- **反對 B 的最強理由**：B 會在 0012 未定義寫入中失敗契約、兩輪對抗式審查已用完時改動 CLI 語意。`create:translation` 的結束碼 3 明定為該指令專用；`create:challenge` 的 3 仍表示 keygen 失敗（[0011 traceability.md:79](../../../../../.proj.specs/0011-choosing-the-primary-locale/traceability.md:79)）。
+- **epic 0012 的影響**：缺口本身不變；F2 的名稱與 git 檢查排在寫入前，F6 只更動 Flask 樣板，原有連續寫入仍可能中途失敗（[0012 traceability.md:52](../../../../../.proj.specs/0012-links-names-and-consent/traceability.md:52)、[同檔:420](../../../../../.proj.specs/0012-links-names-and-consent/traceability.md:420)、[同檔:564](../../../../../.proj.specs/0012-links-names-and-consent/traceability.md:564)）。
