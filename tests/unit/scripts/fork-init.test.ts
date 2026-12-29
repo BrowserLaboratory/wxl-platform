@@ -31,6 +31,7 @@ import {
   chmodSync,
   lstatSync,
   readlinkSync,
+  linkSync,
   cpSync,
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -105,7 +106,7 @@ interface Entry {
   bytes: string
   /** The kind and every permission bit. */
   mode: number
-  /** 0 for a folder, whose own time moves with what is written in it. */
+  /** 0 for a folder, whose own time moves with what is written in it, and for what was not read. */
   mtimeMs: number
 }
 
@@ -120,8 +121,12 @@ function snapshotTree(root: string, rel = ''): Entry[] {
     const { mode, mtimeMs } = kind
     if (kind.isDirectory()) out.push({ path, bytes: 'folder', mode, mtimeMs: 0 }, ...snapshotTree(root, path))
     else if (kind.isSymbolicLink()) out.push({ path, bytes: `link ${readlinkSync(abs)}`, mode, mtimeMs })
-    else if (!kind.isFile()) out.push({ path, bytes: 'neither file nor folder', mode, mtimeMs })
-    else out.push({ path, bytes: bytesOf(abs), mode, mtimeMs })
+    // Of what is not opened, or cannot be, the kind and the mode are all that counts.
+    else if (!kind.isFile()) out.push({ path, bytes: 'neither file nor folder', mode, mtimeMs: 0 })
+    else {
+      const bytes = bytesOf(abs)
+      out.push({ path, bytes, mode, mtimeMs: bytes === 'unreadable' ? 0 : mtimeMs })
+    }
   }
   return rel ? out : out.sort((a, b) => (a.path < b.path ? -1 : 1))
 }
@@ -5162,9 +5167,9 @@ function treeState(root: string, rel = ''): Record<string, string> {
       } catch {
         bytes = 'unreadable'
       }
-      out[child] = `${head} file ${bytes}`
+      out[child] = bytes === 'unreadable' ? `${stat.mode.toString(8)} - file unreadable` : `${head} file ${bytes}`
     } else {
-      out[child] = `${head} ${stat.isDirectory() ? 'folder' : 'other'}`
+      out[child] = stat.isDirectory() ? `${head} folder` : `${stat.mode.toString(8)} - other`
       if (stat.isDirectory()) Object.assign(out, treeState(root, child))
     }
   }
@@ -6835,4 +6840,27 @@ describe.skipIf(NOT_UPSTREAM !== undefined)(upstreamOnlyTitle('area L on CI', NO
     })
     expect(spawnSync('mkfifo', [join(tempRoot('fork-init-ci-'), 'fifo')]).status).toBe(0)
   })
+})
+
+// ─── how anchor mode replaces a file (0004 T55) ─────────────────────────────
+
+const WRITTEN = ['package.json', '.vitepress/config.mts', 'README.md', homeOf('en'), RANGE_JSON_REL, REDIRECTS_REL, DEPLOY_WORKFLOW_REL]
+/** Every kind of file that `EVERY_FLAG` changes, none of them new. */
+const changedFixture = () => localeFixture({ [RANGE_JSON_REL]: '{"primaryLocale":"zh-TW"}\n', [DEPLOY_WORKFLOW_REL]: OLD_TEMPLATE_LF })
+const changedPaths = (result: ForkInitResult) => result.actions.filter(({ action }) => action === 'change').map(({ path }) => path)
+
+it('0004 T55: a file is replaced whole, never written into: another name of the same file keeps its bytes', () => {
+  const root = changedFixture()
+  const elsewhere = tempRoot('fork-init-names-')
+  const before = WRITTEN.map((rel, i) => (linkSync(join(root, rel), join(elsewhere, String(i))), text(root, rel)))
+  expect(changedPaths(fork(root, EVERY_FLAG))).toEqual(expect.arrayContaining(WRITTEN))
+  expect(WRITTEN.map((_, i) => text(elsewhere, String(i)))).toEqual(before)
+})
+
+it.skipIf(NO_MODES)('0004 T55: a file that is replaced keeps its permissions', () => {
+  const root = changedFixture()
+  // Permissions no new file gets, whatever the umask is.
+  for (const rel of WRITTEN) chmodSync(join(root, rel), 0o606)
+  expect(changedPaths(fork(root, EVERY_FLAG))).toEqual(expect.arrayContaining(WRITTEN))
+  expect(WRITTEN.map((rel) => statSync(join(root, rel)).mode & 0o777)).toEqual(WRITTEN.map(() => 0o606))
 })

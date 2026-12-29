@@ -4457,6 +4457,34 @@ describe('pre-commit.sh: the old version is back (0012 L31)', () => {
     outside.unchanged()
   }, TIMEOUT)
 
+  it.skipIf(NO_MODES)('the list of files to remove again cannot be made: the stash counts as not put back', () => {
+    stageDoorChange()
+    dirty()
+    const before = stashList(repo)
+    const readOnly = 'for d in "$TMPDIR"/*; do : > "$d/remove"; chmod 444 "$d/remove"; done'
+    const run = hookWith([fakeTool(repo, 'git', [{ args: 'restore --source=', prefix: true, before: readOnly }])])
+    expect(linesBesidesW9(run, before, true)).toEqual([])
+    expect([run.status, read(repo, REDIRECTS)]).toEqual([1, stagedRedirects(repo)])
+  }, TIMEOUT)
+
+  it.skipIf(NO_MODES)('a file cannot be put on that list: the stash counts as not put back', () => {
+    // A copy of the hook, in which the list may not be written once it is made.
+    const text = readFileSync(HOOK, 'utf8')
+    const made = '  ( : > "$WORK/remove" ) || return 1'
+    expect(text.split(made)).toHaveLength(2)
+    const copy = join(repo.base, 'hook.sh')
+    writeFileSync(copy, text.replace(made, () => `  : > "$WORK/remove"; chmod 444 "$WORK/remove"; : > '${copy}.reached'`))
+    stageDoorChange()
+    write(repo, 'platform/notes/new.txt', 'x\n')
+    git(repo, ['add', 'platform/notes/new.txt'])
+    unlinkSync(join(repo.dir, 'platform/notes/new.txt')) // the stash brings it back, and the hook removes it again
+    const before = stashList(repo)
+    const run = spawnSync('bash', [copy], { cwd: repo.dir, env: repo.env, encoding: 'utf8' })
+    expect(existsSync(`${copy}.reached`)).toBe(true)
+    expect(linesBesidesW9(run, before, true)).toEqual([])
+    expect(run.status).toBe(1)
+  }, TIMEOUT)
+
   it('the index is gone: the entry stays and is named, and the old version is back', () => {
     stageDoorChange()
     prepare()
@@ -4537,7 +4565,7 @@ describe('pre-commit.sh: the old version is back (0012 L31)', () => {
     const expected = read(repo, REDIRECTS)
     const chmod = fakeTool(repo, 'chmod', [{ args: '', prefix: true, instead: 'exit 1' }])
     const run = runHook(repo, { PATH: [chmod.env.PATH!.split(':')[0], git_.env.PATH].join(':') })
-    expect(chmod.calls()).toHaveLength(1)
+    expect([chmod.calls().length, git_.calls()]).toEqual([1, [STASH_PUSH, GIT_ADD]])
     const saved = keptFile('saved')
     expect([run.status, hookLines(run)]).toEqual([1, [HK3_PERMISSIONS(saved)]])
     expect([read(repo, REDIRECTS), readFileSync(saved, 'utf8'), lstatSync(saved).mode & 0o777]).toEqual([expected, expected, 0o600])
@@ -4621,10 +4649,12 @@ describe('pre-commit.sh: another program writes _redirects meanwhile (0012 L33)'
     stageDoorChange()
     write(repo, REDIRECTS, MINE)
     const before = snapshot(repo)
-    const run = hookWith([newerDuring(LINT), fakeTool(repo, 'git', [addFails])])
+    const newer = fakeTool(repo, 'node', [{ ...LINT, before: `${WRITE_NEWER}; chmod 666 ${REDIRECTS}` }])
+    const run = hookWith([newer, fakeTool(repo, 'git', [addFails])])
     const replaced = keptFile('replaced')
     expect([run.status, hookLines(run)]).toEqual([1, [HK6(CHANGED, replaced)]])
-    expect(readFileSync(replaced, 'utf8')).toBe(NEWER)
+    // With permissions a plain copy would lose to the umask.
+    expect([readFileSync(replaced, 'utf8'), lstatSync(replaced).mode & 0o777]).toEqual([NEWER, 0o666])
     expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
@@ -4909,7 +4939,11 @@ describe('pre-commit.sh: the way out goes on (0012 L34)', () => {
         if (fake) expect(fake.calls().length).toBeGreaterThan(0)
         after?.()
         const { files, modes, index, stash } = snapshot(repo)
-        return { status, files, modes, index, stashes: stash.length, kept: leftInTemp(repo).length }
+        // The versions the hook keeps are the point of all this: byte for byte, and with their permissions.
+        const kept_ = leftInTemp(repo).map((dir) =>
+          ['saved', 'replaced'].map((name) => join(dir, name)).map((path) => existsSync(path) && [readFileSync(path, 'utf8'), lstatSync(path).mode]),
+        )
+        return { status, files, modes, index, stashes: stash.length, kept: kept_ }
       } finally {
         removeRepo(repo)
         repo = twin
@@ -4939,6 +4973,18 @@ describe('pre-commit.sh: the way out goes on (0012 L34)', () => {
       dirty()
       return fakeTool(repo, 'git', [{ args: STASH_PUSH, after: `${LOSE}; status=1` }, { args: 'restore --source=', prefix: true, instead: 'exit 1' }])
     }, () => expect(read(repo, REDIRECTS)).toBe(MINE))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('HK3 and HK6: both versions are kept, though nobody is told where', () => {
+    sameUnread(() => {
+      stageDoorChange()
+      write(repo, REDIRECTS, MINE)
+      dirty()
+      return fakeTool(repo, 'git', [{ args: STASH_PUSH, after: WRITE_NEWER }, { args: GIT_ADD, instead: `${linkTo('nowhere')}; exit 1` }])
+    }, () => {
+      const [dir] = leftInTemp(repo)
+      expect(['saved', 'replaced'].map((name) => readFileSync(join(dir, name), 'utf8'))).toEqual([MINE, NEWER])
+    })
   }, TIMEOUT)
 
   it('a cached-only removal whose push fails with no entry: its exit status', () => {

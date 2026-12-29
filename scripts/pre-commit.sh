@@ -366,7 +366,7 @@ restore_entry() {
     if behind_link "$path"; then
       say "[pre-commit] $path: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/."
     else
-      printf '%s\0' "$path" >> "$WORK/remove"
+      printf '%s\0' "$path" >> "$WORK/remove" || return 1
     fi
   done < "$WORK/deleted"
   # Restoring the listed paths from the empty tree removes them from the
@@ -386,8 +386,9 @@ restore_entry() {
   return "$result"
 }
 
-# Drop the hook's own entry, found by its commit id; never any other entry. Fails when git's list cannot be
-# read or does not hold it.
+# Drop the hook's own entry, found by its commit id. Fails when git's list cannot be read or does not hold it.
+# git drops by name, not by id, so the name is asked for its id once more just before. Should another program
+# stash in the instant between that and the drop, its entry goes and the hook's stays, with no word (TB1).
 drop_entry() {
   local n=0 id ids
   ids=$(git stash list --format=%H 2>/dev/null) || return 1
