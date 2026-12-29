@@ -35,6 +35,7 @@ Every exit of the frozen list shows such characters spelled out, and marks lines
 ## Notes
 
 - A wide change with one mechanism. If it does not fit one context, split it by exit, not by function, and ask first.
+- T-0096 already prints VA1 and VA2 in plain form, with today's set. A reason of L2 that begins with `analyze: ` stays plain (X9) and is never relayed text (X10). The wider set reaches them through `plainForm`; E8 tests that with U+202E and U+2028.
 - Closes N25 and G8: the whole root suite in a range with its own challenges.
 - create-wxl's own suite holds E6 and E13; the root suite holds E17, because a range has no `create-wxl/`.
 

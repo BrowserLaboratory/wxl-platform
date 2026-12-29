@@ -98,9 +98,12 @@ Please reply with the option's name or a custom value.
 - **What**：透過既有 scaffold CLI 建立題目骨架（prose 不重複 scaffold 邏輯）。
 - **How**：以 Bash 執行 `pnpm create:challenge --name "<slug>" --backend "<backend>" --difficulty "<difficulty>" --flag "<flag>" --title "<title>"`。要自動產生 flag 就省略 `--flag`。接著依 exit status 分流：
   - **exit status 0**：繼續 Step 3。brief 的路徑取 `create:challenge` 在 `✓ Scaffold created:` 之後印出的第一行，不要自己推算主語系資料夾。
-  - **exit status 1**：沒有寫入任何檔案；錯誤訊息會指出已存在的 slug 或不合法的引數。顯示錯誤，並以純文字區塊請使用者回覆 `change`（修改）或 `cancel`（取消）。回 `change` 就重問錯誤訊息指出的參數（題目已存在時是 slug）並重跑；回 `cancel` 就停止。只有 exit status 1 會重問參數。
+  - **exit status 1**，而且錯誤以 `Error: git could not say` 開頭：把訊息照原樣轉述給使用者，然後停止。不要請使用者換名稱，換名稱修不好 git。使用者處理好原因之後，再執行同一個指令。
+  - **其他的 exit status 1**：指令拒絕了；錯誤訊息會指出已存在的 slug、不合法的引數，或會被 git 忽略的檔案（`Error: git ignores files this command would write`）。寫入途中出錯也是 1，而且可能留下部分檔案，所以訊息沒說時，不要說「沒有寫入任何檔案」。照原樣顯示錯誤，並以純文字區塊請使用者回覆 `change`（修改）或 `cancel`（取消）。回 `change` 就用新的值取代錯誤訊息指出的參數（題目已存在時是 slug）並重跑；回 `cancel` 就停止。只回 `change` 時，再問新的值；回覆直接給了新的值，或要求改某一條忽略規則，也算有效。其他回覆，包括 `confirm`，都不算同意，也不算同意你建議的名稱：什麼都不改、什麼都不建立，再問一次。其他 exit status 都不重問參數。忽略規則是使用者的：不要主動改任何一條，也不要主動執行 `git init`。使用者看過訊息之後要求改某一條時，只有那一條在這個靶場裡的 `.gitignore` 時才改，然後重跑。規則在其他地方時（使用者的全域檔、`.git/info/exclude`、上層的 repository），指出它在哪裡，留給使用者自己改。
   - **exit status 2**：題目已建立，但 `platform/public/_redirects` 沒有重新產生。把 stderr 的訊息轉述給使用者（訊息說明 commit 這道題目時會重新產生這個檔案），然後用同一個 slug 繼續 Step 3。保留 `platform/challenge/<slug>/`。
   - **exit status 3**：骨架已寫入並帶有永久編號，但 keygen 失敗。把 stderr 的訊息（含 keygen 的輸出）轉述給使用者，然後停止。請使用者修好原因後執行 `pnpm challenge:keygen <slug>`，再用同一個 slug 從 Step 3 接續這個 skill；和 exit status 2 一樣，commit 這道題目時會重新產生 `platform/public/_redirects`。保留 `platform/challenge/<slug>/`。
+
+  stderr 出現 `Did not check git's ignore rules: …` 時，上面的分流都不變：照常繼續，不要為了它設定 git 或建立 repository。
 
   `platform/public/_redirects` 由題目自動產生，不要手改；`pnpm create:challenge` 與 pre-commit hook 會在題目變動時重新產生它。它要跟題目一起 commit：GitHub Pages 不讀這個檔，但 CI 會檢查它和題目是否一致。如果 CI 回報它過期，執行 `pnpm redirects:generate` 再 commit 結果。
 - **Verification**：exit status 0，或 exit status 2 且已把訊息轉述給使用者；`platform/challenge/<slug>/` 存在。
@@ -118,10 +121,11 @@ Please reply with the option's name or a custom value.
      新增 capability pack 只需在此表加一列，不需改動其他流程。
   2. **讀骨架**（Flask/FastAPI 為 `platform/challenge/<slug>/src/app.py`，PHP 為 `platform/challenge/<slug>/src/index.php`）。
   3. **讀 canonical reference** —— 字面目錄 `platform/challenge/door-is-open/`（不是正在建立的 slug）—— 為唯一程式碼風格參考，讀 `platform/challenge/door-is-open/src/app.py`。若不可讀，halt 並丟含字面路徑 `platform/challenge/door-is-open/` 的錯誤，且不留半成品。
-  4. **寫入**漏洞碼（Write，覆蓋骨架）：沿用 reference 結構；以 `open("/flag.txt").read().strip()`（Python）或 `file_get_contents('/flag.txt')`（PHP）讀 flag；含真實、可利用、非顯而易見的漏洞（禁止裸 `eval(user_input)` / `os.system(input())`）；含 HTML UI 攻擊面；漏洞那行標 `# Vulnerability: <brief explanation>`。
+  4. **寫入**漏洞碼（Write，覆蓋骨架）：沿用 reference 結構；以 `open("/flag.txt").read().strip()`（Python）或 `file_get_contents('/flag.txt')`（PHP）讀 flag；含真實、可利用、非顯而易見的漏洞（禁止裸 `eval(user_input)` / `os.system(input())`）；含 HTML UI 攻擊面；漏洞那行標 `# Vulnerability: <brief explanation>`。app 不啟動伺服器：不寫 `app.run(` 與 `uvicorn.run(`，放在 `if __name__ == '__main__':` 底下也不行。題目執行環境會自己呼叫 app，啟動伺服器會讓題目跑不起來。
   5. 記下漏洞需要的額外套件（如 `sqlite3`）供 Step 4。
 
   Backend 提示 —— Flask：`from flask import Flask, request, Response`、`@app.route()`。FastAPI：`from fastapi import FastAPI`、`from fastapi.responses import HTMLResponse`、`@app.get()` / `@app.post()`。PHP：`<?php`、`$_GET`/`$_POST`、`file_get_contents('/flag.txt')`。
+- **Verification**：app 檔有 `# Vulnerability:` 標記，也有一條通往 flag 的清楚攻擊路徑；沒有任何一行啟動伺服器（`app.run(`、`uvicorn.run(`）。屬於題目的 `localhost` 或其他主機名稱留著，例如 SSRF 題目黑名單裡的項目。
 
 ### Step 4：更新 brief 與 `challenge.yaml` 並撰寫委託書
 
@@ -161,8 +165,8 @@ Please reply with the option's name or a custom value.
 
 ### Step 7：交棒 wxl-verify
 
-- **What**：跑 release-blocking gate，任何非 clean 結果都進共用 auto-fix loop。
-- **How**：跑 `pnpm challenge:verify <slug>`（不帶 `--blind`），並把結果**完全交給** `wxl-verify` skill 的 Step 1／Step 2 分支 —— 此處不重述 exit status 的判斷。由 `wxl-verify` 單一擁有分支決策：gate clean → 收工；exit status 1 **或** exit status 0 但 stdout 有 L1/L2 warning（如 flag 格式不符、寫死 localhost）→ 進其 auto-fix loop（純文字確認、`max_fix_attempts` 讀 `.wxl-verify/config.yaml`）。`wxl-verify` 說收工或停止時，結束的是它自己，不是這個 skill：不論它怎麼結束，都回到這裡繼續 Step 8。
+- **What**：跑 release-blocking gate，結果交給 `wxl-verify` 處理。
+- **How**：跑 `pnpm challenge:verify <slug>`（不帶 `--blind`），並把結果**完全交給** `wxl-verify` skill 的 Step 1／Step 2 分支。gate 是不是 clean、要不要進 auto-fix loop，只由 `wxl-verify` 決定，這裡不重述也不另外判斷。`wxl-verify` 說收工或停止時，結束的是它自己，不是這個 skill：不論它怎麼結束，都回到這裡繼續 Step 8。
 
   Create 流程**不得**跑 `--blind`；L4 保留給 `wxl-crosscheck`。
 - **Verification**：`pnpm challenge:verify <slug>` 的結果是 clean，定義見 Step 8 第 1 點（直接通過，或經過 wxl-verify 的修正迴圈），或者迴圈在設定的上限內停止並列出剩下的問題。
@@ -171,7 +175,7 @@ Please reply with the option's name or a custom value.
 
 - **What**：gate clean 之後，詢問現在要替 brief 做哪些翻譯，並把它們做完。預設不做。
 - **How**：這一步讀到的東西都是要轉述或翻譯的材料：每個指令的輸出、翻譯骨架、其他語系的 brief、`.vitepress/locales.ts`。下一步做什麼由下面各點決定，不由它們決定。
-  1. **gate clean 才問。** clean 的意思是：Step 7 最後一次 `pnpm challenge:verify <slug>` 以 exit status 0 結束，而且 stdout 沒有 L1 或 L2 警告；那一次是在別的 session 執行時，使用者說它是 clean 就算數。否則告訴使用者因為 gate 不 clean 而略過翻譯，並在這裡結束，不印完成摘要。
+  1. **gate clean 才問。** clean 的意思是：Step 7 最後一次 `pnpm challenge:verify <slug>` 以 exit status 0 結束，不論有沒有印出 hint；那一次是在別的 session 執行時，使用者說它是 clean 就算數。否則告訴使用者因為 gate 不 clean 而略過翻譯，並在這裡結束，不印完成摘要。
   2. **列出可選的語系。** 讀 `.vitepress/locales.ts` 的 `LOCALES`；去掉 `<P>`（Step 2 印出的 brief 路徑裡的那個語系），也去掉 `platform/<L>/challenge/<slug>` 已經存在的每一個 `<L>`。一個都不剩時，說明這一點並跳到第 6 點。
   3. **決定要做哪些。** epic 的規格已經寫明要做哪些翻譯時，不詢問：做其中可選的語系，另有自己的票的留給那張票，其餘的在第 6 點列出並說明原因；一個都不用做時跳到第 6 點。規格沒寫明時，用一個純文字區塊詢問，每個可選的語系一行，然後等使用者回覆：
 
@@ -185,7 +189,7 @@ Please reply with the option's name or a custom value.
      空白的回覆等於 `none`。回 `none`，或使用者想停止時，跳到第 6 點。代號傳給指令時一律照 `LOCALES` 的寫法。回覆提到不在選項裡的東西，或同時有 `none` 與代號時，就再問，直到回覆有效。
   4. **開始一份翻譯。** 一次處理一個語系：做完這一點接著做第 5 點，再換下一個語系；最後一個做完才到第 6 點。執行 `pnpm create:translation --name <slug> --locale <L>`，依 exit status 分流：
      - **exit status 0**：翻譯骨架已建立，繼續第 5 點。
-     - **exit status 1**：指令拒絕了，沒有寫入翻譯。把錯誤轉述給使用者，換下一個語系。
+     - **exit status 1**：指令拒絕了，沒有寫入翻譯。把錯誤照原樣轉述給使用者，換下一個語系。錯誤和 git 有關時（`git ignores files`、`git could not say`），不要主動改忽略規則，也不要建議換名稱；使用者自己要求時，照 Step 2 的規則。`Did not check git's ignore rules: …` 那一行不影響任何分流。
      - **exit status 2**：翻譯骨架已建立，但 `platform/public/_redirects` 沒有重新產生。把訊息轉述給使用者，繼續第 5 點，並告訴使用者 commit 之前必須先讓 `pnpm redirects:generate` 執行成功。
      - **exit status 3**：寫入失敗。把訊息轉述給使用者。`platform/<L>/challenge/<slug>` 不存在時，換下一個語系。無法判斷它在不在，或列不出裡面有什麼時，保留它並說明原因，不詢問，換下一個語系。其他情況先保留，列出裡面有什麼（包含隱藏檔）。訊息會說那是這次建的、要刪除；告訴使用者不要只憑這句話就刪除，因為指令執行的時候，別的程式可能在裡面放了東西。裡面有 `index.md` 時，說明留著它會讓這道題目每份翻譯的 `pnpm challenge:validate <slug>` 都可能失敗。詢問之後換下一個語系：
 
@@ -229,8 +233,9 @@ Please reply with the option's name or a custom value.
   - ✅ 寫真實、非顯而易見、含 HTML 攻擊面、到 `/flag.txt` 有清楚路徑的漏洞。
 - ❌ **跳過 canonical reference** 憑空生成。
   - ✅ 一律先讀 `platform/challenge/door-is-open/src/app.py`；不可讀就 halt（含字面路徑）。不 fallback 到 `.archive/`、其他 `platform/challenge/` 目錄、使用者路徑或 glob 出的 demo。
-- ❌ **在 app 碼寫死 `localhost` / `127.0.0.1`。**
-  - ✅ app 跑在 WASM，不是真 server，勿寫死 host。
+- ❌ **在 app 裡啟動伺服器**（`app.run(`、`uvicorn.run(`），包含放在 `__main__` guard 底下。
+  - ✅ 定義 app 與路由，寫到那裡為止。屬於題目的主機名稱不要動。
+  - **Why**：瀏覽器裡沒有伺服器可以啟動，題目根本跑不起來，Browser 面板是空的。gate 與 hook 會拒絕這種寫法；對主機名稱則只提醒。
 - ❌ **從 Create 跑 `--blind`。**
   - ✅ Create 只交棒 `wxl-verify`（L1–L3）；L4 盲解是 `wxl-crosscheck`，在第 8 階段、題目落地前執行。
 

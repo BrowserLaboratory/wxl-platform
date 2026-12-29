@@ -18,6 +18,7 @@ import {
   type AnalysisResult,
 } from '../scripts/challenge-analyze'
 import type { Locale } from '../.vitepress/locales'
+import { NO_LINKS, NO_MODES } from './__helpers__/rangeGit'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -377,45 +378,194 @@ describe('analyzeChallenge', () => {
     expect(names).toContain('templates/index.html')
   })
 
-  it('warns when flag does not match expected pattern', () => {
-    const ch = createChallenge(tmpDir, 'bad-flag', {
-      flagContent: 'this-is-not-a-flag',
-    })
+  // ── A server start (V1-V4, V20, V24) ──
 
-    const result = analyzeChallenge(ch)
+  /** VA1, written out. */
+  const va1 = (app: string, line: number, call: string): string =>
+    `${app} line ${line} calls ${call}…), which starts a server. A challenge runs inside the browser, where no server can start: ` +
+    'if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.'
+  const declare = (backend: string, app = 'app.py'): string => `backend: ${backend}\napp: ${app}\ndifficulty: easy\n`
+  /** The analysis of one challenge whose app holds `appContent`. */
+  function analyzed(appContent: string, declaration = declare('flask'), extraFiles: Record<string, string> = {}): AnalysisResult {
+    rmSync(join(tmpDir, 'platform'), { recursive: true, force: true })
+    return analyzeChallenge(createChallenge(tmpDir, 's', { declaration, appContent, extraFiles }))
+  }
 
-    expect(result.warnings.some((w) => w.includes('FLAG{') || w.includes('CTF{'))).toBe(true)
+  it('V1: the skeleton of released versions: app.run on the line after the guard', () => {
+    const app = "from flask import Flask\napp = Flask(__name__)\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=8000)\n"
+    expect(analyzed(app).problems).toEqual([va1('app.py', 5, 'app.run(')])
   })
 
-  it('does not warn when flag matches FLAG{...} pattern', () => {
-    const ch = createChallenge(tmpDir, 'good-flag', {
-      flagContent: 'FLAG{correct_format}\n',
-    })
-
-    const result = analyzeChallenge(ch)
-
-    expect(result.warnings.filter((w) => w.includes('Flag does not match'))).toHaveLength(0)
+  it.each([
+    ['on the guard\'s own line, single quotes', "if __name__ == '__main__': app.run()", 'app.run('],
+    ['on the guard\'s own line, double quotes', 'if __name__ == "__main__": app.run()', 'app.run('],
+    ['without the guard', 'app.run()', 'app.run('],
+    ['indented by tabs', '\t\tapp.run()', 'app.run('],
+    ['a space before the parenthesis', 'app.run ()', 'app.run('],
+    ['uvicorn', 'uvicorn.run(app)', 'uvicorn.run('],
+    ['uvicorn, imported on the guard\'s line', 'if __name__ == "__main__": import uvicorn; uvicorn.run(app)', 'uvicorn.run('],
+  ])('V1, V2: %s, for either backend', (_label, line, call) => {
+    for (const backend of ['flask', 'fastapi']) {
+      expect(analyzed(`x = 1\n${line}\n`, declare(backend)).problems).toEqual([va1('app.py', 2, call)])
+    }
   })
 
-  it('does not warn when flag matches CTF{...} pattern', () => {
-    const ch = createChallenge(tmpDir, 'ctf-flag', {
-      flagContent: 'CTF{also_valid}\n',
-    })
-
-    const result = analyzeChallenge(ch)
-
-    expect(result.warnings.filter((w) => w.includes('Flag does not match'))).toHaveLength(0)
+  it('V1: one problem, for the first line that matches', () => {
+    expect(analyzed('x = 1\nuvicorn.run(app)\napp.run()\n').problems).toEqual([va1('app.py', 2, 'uvicorn.run(')])
   })
 
-  it('warns when app code contains localhost references', () => {
-    const ch = createChallenge(tmpDir, 'localhost-warn', {
-      appContent: 'import requests\nresponse = requests.get("http://127.0.0.1:8000/api")\n',
-    })
-
-    const result = analyzeChallenge(ch)
-
-    expect(result.warnings.some((w) => w.includes('Hardcoded localhost'))).toBe(true)
+  it.each([
+    ['CRLF', 'a = 1\r\nb = 2\r\napp.run()\r\n', 3],
+    ['CR alone', 'a = 1\rb = 2\rapp.run()\r', 3],
+    ['a byte-order mark', '\ufeffapp.run()\n', 1],
+  ])('V24: %s', (_label, app, line) => {
+    expect(analyzed(app).problems).toEqual([va1('app.py', line, 'app.run(')])
   })
+
+  it.each(['server.py', 'server.txt'])('V1: the declaration names the file, whatever it is called: %s', (name) => {
+    expect(analyzed('x = 1\n', declare('flask', name), { [name]: 'app.run()\n' }).problems).toEqual([va1(name, 1, 'app.run(')])
+  })
+
+  it.each([
+    ['a comment', '# app.run()'],
+    ['a comment after the guard', "if __name__ == '__main__': # app.run()"],
+    ['another object', 'myapp.run()'],
+    ['subprocess', 'subprocess.run(["id"])'],
+    ['asyncio', 'asyncio.run(main())'],
+    ['no call', 'f = app.run'],
+    ['no call at the start of a line', 'app.run'],
+    ['behind another condition on its line', 'if x: app.run()'],
+    ['an import alone', 'import uvicorn'],
+    ['an import and a call on one line', 'import uvicorn; uvicorn.run(app)'],
+    ['a # in a string before the call', "if __name__ == '__main__': print('#'); app.run()"],
+    ['on the line after the guard, behind an import', "if __name__ == '__main__':\n    import uvicorn; uvicorn.run(app)"],
+    ['after U+2028 in a comment', '# x\u2028app.run()'],
+    ['quotes that do not pair', `if __name__ == '__main__": app.run()`],
+  ])('V3, V4: no problem: %s', (_label, line) => {
+    expect(analyzed(`x = 1\n${line}\n`).problems).toEqual([])
+  })
+
+  it('V4: no problem in another file, nor in a php challenge', () => {
+    expect(analyzed('x = 1\n', declare('flask'), { 'helper.py': 'app.run()\n' }).problems).toEqual([])
+    expect(analyzed('x = 1\n', declare('php', 'x.py'), { 'x.py': 'app.run()\n' }).problems).toEqual([])
+  })
+
+  it.each([
+    ['a line of a multi-line string', 'HELP = """\napp.run()\n"""\n', 2],
+    ['under a condition that never holds', "if __name__ == 'nope':\n    app.run()\n", 2],
+    ['a string on the guard\'s line (TQ15)', 'x = 1\nif __name__ == \'__main__\': print("; app.run(")\n', 2],
+  ])('V20: a problem although nothing starts, a known limit: %s', (_label, app, line) => {
+    expect(analyzed(app).problems).toEqual([va1('app.py', line, 'app.run(')])
+  })
+
+  // ── A mention of the local host (V5, V6) ──
+
+  /** VA2, written out. */
+  const va2 = (file: string): string =>
+    `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.`
+
+  it.each(['localhost', 'LOCALHOST', '127.0.0.1', '0.0.0.0'])('V5: %s in the app is a hint and no problem', (host) => {
+    const result = analyzed(`BLOCK = ['${host}']\n`)
+    expect(result.hints).toEqual([va2('app.py')])
+    expect(result.problems).toEqual([])
+  })
+
+  it('V5: only the addresses themselves, anywhere in the file', () => {
+    expect(analyzed("A = '127x0y0z1 0x0y0z0'\n").hints).toEqual([])
+    expect(analyzed(`${'#'.repeat(70_000)}\n${'x = 1\n'.repeat(20_000)}H = 'localhost'\n`).hints).toEqual([va2('app.py')])
+  })
+
+  it('V5: one hint per file, sorted by UTF-16 code unit, also in a folder and in a file that is not text', () => {
+    const result = analyzed('A = "localhost 127.0.0.1 0.0.0.0"\n', declare('flask'), {
+      'a.txt': 'localhost', 'Z.txt': '127.0.0.1', 'templates/x.html': '0.0.0.0', 'templates-old.txt': 'localhost', 'none.txt': 'example.com',
+    })
+    // `-` sorts before `/`: a walk that visits sorted names gives the folder's file first.
+    expect(result.hints).toEqual(['Z.txt', 'a.txt', 'app.py', 'templates-old.txt', 'templates/x.html'].map(va2))
+    writeFileSync(join(tmpDir, 'platform/challenge/s/src/none.txt'), Buffer.from([0xff, 0xfe, 0x00, ...Buffer.from('localhost'), 0x80]))
+    const again = analyzeChallenge(discoverChallenges(tmpDir, 'zh-TW', 's')[0])
+    expect(again.hints).toContain(va2('none.txt'))
+  })
+
+  it('V6: a problem and a hint for the same file', () => {
+    const result = analyzed("app.run(host='0.0.0.0')\n")
+    expect(result.problems).toEqual([va1('app.py', 1, 'app.run(')])
+    expect(result.hints).toEqual([va2('app.py')])
+  })
+
+  // ── What is analysed: the files keygen packs (D21, TQ13) ──
+
+  /** The names, and that the two sums count those files and no other. */
+  function packed(result: AnalysisResult): string[] {
+    const bytes = result.files.reduce((sum, file) => sum + file.sizeBytes, 0)
+    expect(result.files.every((file) => file.sizeBytes > 0)).toBe(true)
+    expect([result.totalFiles, result.totalSizeBytes, result.estimatedWasmBytes]).toEqual([result.files.length, bytes, bytes * 4])
+    return result.files.map((file) => file.name).sort()
+  }
+
+  it('V5: a file .fsignore names is not packed: no hint, not in the list, not in the sums', () => {
+    const result = analyzed('x = 1\n', declare('flask'), {
+      '.fsignore': 'notes.txt\ndocs/\n', 'notes.txt': 'localhost', 'docs/a.txt': 'localhost', 'venv/b.txt': 'localhost',
+    })
+    expect(result.hints).toEqual([])
+    expect(packed(result)).toEqual(['app.py', 'flag.txt'])
+  })
+
+  it.each(['app.py', './app.py'])('V5: the app is packed whatever .fsignore says, and counts once (app: %s)', (app) => {
+    const result = analyzed("app.run(host='localhost')\n", declare('flask', app), { '.fsignore': 'app.py\n' })
+    expect(result.problems).toEqual([va1(app, 1, 'app.run(')])
+    expect(result.hints).toEqual([va2('app.py')])
+    expect(packed(result)).toEqual(['app.py', 'flag.txt'])
+  })
+
+  it('V5: an app that is not excluded counts once too', () => {
+    expect(packed(analyzed('x = 1\n', declare('flask', './app.py')))).toEqual(['app.py', 'flag.txt'])
+  })
+
+  it('V5: a .fsignore that cannot be parsed counts as absent', () => {
+    const result = analyzed('x = 1\n', declare('flask'), { '.fsignore': '[z-a]\n', 'notes.txt': 'localhost', 'venv/b.txt': 'localhost' })
+    expect(result.hints).toEqual([va2('notes.txt')])
+  })
+
+  it('N45: an app that points outside src/ is not looked at', () => {
+    for (const app of ['../../../outside.py', '../src-old/app.py', join(tmpDir, 'platform', 'outside.py')]) {
+      const ch = createChallenge(tmpDir, 'out', { declaration: declare('flask', JSON.stringify(app)), appContent: 'x = 1\n' })
+      mkdirSync(join(tmpDir, 'platform/challenge/out/src-old'), { recursive: true })
+      for (const path of ['platform/outside.py', 'platform/challenge/out/src-old/app.py']) writeFileSync(join(tmpDir, path), "app.run(host='localhost')\n")
+      const result = analyzeChallenge(ch)
+      expect([result.problems, result.hints, packed(result)]).toEqual([[], [], ['app.py', 'flag.txt']])
+    }
+  })
+
+  it('N45: an app that is inside src/ by a longer way is looked at; a folder is not read', () => {
+    expect(analyzed('app.run()\n', declare('flask', 'sub/../app.py')).problems).toEqual([va1('sub/../app.py', 1, 'app.run(')])
+    const folder = analyzed('x = 1\n', declare('flask', 'd.py'), { 'd.py/x.txt': 'app.run()\n' })
+    expect(folder.problems).toEqual([])
+    expect(packed(folder)).toEqual(['app.py', 'd.py/x.txt', 'flag.txt'])
+  })
+
+  it.skipIf(NO_MODES)('V5: a file that cannot be read is passed over, the app included', () => {
+    const files = { 'closed.txt': 'localhost', 'open.txt': 'localhost' }
+    const ch = createChallenge(tmpDir, 'closed', { declaration: declare('flask'), appContent: 'app.run()\n', extraFiles: files })
+    const src = join(dirname(ch.declarationPath), 'src')
+    for (const name of ['closed.txt', 'app.py']) chmodSync(join(src, name), 0o000)
+    const result = analyzeChallenge(ch)
+    expect([result.problems, result.hints]).toEqual([[], [va2('open.txt')]])
+  })
+
+  it.skipIf(NO_LINKS)('V5 (TQ14): links are followed, as keygen follows them', () => {
+    const ch = createChallenge(tmpDir, 'linked', {})
+    mkdirSync(join(tmpDir, 'elsewhere'))
+    for (const name of ['f.txt', 'g.txt']) writeFileSync(join(tmpDir, 'elsewhere', name), 'localhost')
+    symlinkSync(join(tmpDir, 'elsewhere/f.txt'), join(dirname(ch.declarationPath), 'src/one.txt'))
+    symlinkSync(join(tmpDir, 'elsewhere'), join(dirname(ch.declarationPath), 'src/dir'), 'dir')
+    expect(analyzeChallenge(ch).hints).toEqual(['dir/f.txt', 'dir/g.txt', 'one.txt'].map(va2))
+  })
+
+  it.each(['this-is-not-a-flag', 'flag{abcdefgh}', 'Ctf{abcdefgh}', 'FLAG{abcd efgh}', 'FLAG{abcd{efgh}}', 'secret-value-1'])(
+    'V7, V8: the analysis says nothing of the flag: %s', (flagContent) => {
+      const result = analyzeChallenge(createChallenge(tmpDir, 'f', { flagContent }))
+      expect([result.problems, result.hints]).toEqual([[], []])
+    })
 
   it('reports the injected browser for a list that omits it', () => {
     const ch = createChallenge(tmpDir, 'code-only-tools', {
@@ -494,7 +644,8 @@ describe('formatAnalysis', () => {
       totalSizeBytes: 1230,
       estimatedWasmBytes: 4920,
       toolsSummary: 'browser, network, repeater, code (default)',
-      warnings: [],
+      problems: [],
+      hints: [],
     }
 
     const output = formatAnalysis(result)
@@ -509,10 +660,10 @@ describe('formatAnalysis', () => {
     expect(output).toContain('Total:  2 files')
     expect(output).toContain('Est. WASM payload:')
     expect(output).toContain('Tools:    browser, network, repeater, code (default)')
-    expect(output).toContain('(none)')
+    expect(output.endsWith('\n\nProblems:\n  (none)\n\nHints:\n  (none)')).toBe(true)
   })
 
-  it('shows warnings when present', () => {
+  it('V12: shows problems and hints, names in plain form', () => {
     const result: AnalysisResult = {
       slug: 'warn-chall',
       title: 'Warn Challenge',
@@ -525,16 +676,13 @@ describe('formatAnalysis', () => {
       totalSizeBytes: 0,
       estimatedWasmBytes: 0,
       toolsSummary: 'browser, network, repeater, code (default)',
-      warnings: ['Flag does not match pattern', 'Hardcoded localhost in app.py'],
+      problems: ['a\nb.py starts'],
+      hints: ['c\u001b.txt mentions', 'd.txt mentions'],
     }
 
     const output = formatAnalysis(result)
 
-    expect(output).toContain('- Flag does not match pattern')
-    expect(output).toContain('- Hardcoded localhost in app.py')
-    // Warnings section should not show "(none)" — but Tags may show "(none)" separately
-    const warningsSection = output.split('Warnings:')[1]
-    expect(warningsSection).not.toContain('(none)')
+    expect(output.endsWith('\n\nProblems:\n  - a\\nb.py starts\n\nHints:\n  - c\\u001b.txt mentions\n  - d.txt mentions')).toBe(true)
   })
 })
 
@@ -553,7 +701,8 @@ describe('formatSummaryTable', () => {
         totalSizeBytes: 1024,
         estimatedWasmBytes: 4096,
         toolsSummary: 'browser, network, repeater, code (default)',
-        warnings: [],
+        problems: [],
+        hints: [],
       },
       {
         slug: 'chall-b',
@@ -567,7 +716,8 @@ describe('formatSummaryTable', () => {
         totalSizeBytes: 5120,
         estimatedWasmBytes: 20480,
         toolsSummary: 'browser, code',
-        warnings: ['some warning'],
+        problems: ['p'],
+        hints: ['h1', 'h2'],
       },
     ]
 
@@ -578,8 +728,13 @@ describe('formatSummaryTable', () => {
     expect(output).toContain('chall-b')
     expect(output).toContain('flask')
     expect(output).toContain('fastapi')
-    expect(output).toContain('ok')
-    expect(output).toContain('1 warning(s)')
+    const rows = output.split('\n')
+    expect(rows.find((l) => l.startsWith('Slug'))).toMatch(/ Analysis$/)
+    expect(rows.find((l) => l.startsWith('chall-a'))).toMatch(/ ok$/)
+    expect(rows.find((l) => l.startsWith('chall-b'))).toMatch(/ 1 problem\(s\), 2 hint\(s\)$/)
+    const only = (problems: string[], hints: string[]) => formatSummaryTable([{ ...results[0], problems, hints }]).split('\n')
+    expect(only(['p'], []).find((l) => l.startsWith('chall-a'))).toMatch(/ KB +1 problem\(s\)$/)
+    expect(only([], ['h']).find((l) => l.startsWith('chall-a'))).toMatch(/ KB +1 hint\(s\)$/)
     expect(output).toContain('Total challenges: 2')
   })
 })
@@ -664,6 +819,39 @@ describe('challenge-analyze CLI on a fixture tree (temp copy)', () => {
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('=== Need to Know ===')
     expect(r.stdout).not.toContain('知的必要')
+  }, 60_000)
+
+  it.each([
+    ['a problem', "app.run(host='localhost')\n", ['Problems:', '  - app.py line 1 calls app.run(…), which', '', 'Hints:', '  - app.py mentions localhost']],
+    ['a hint', "H = 'localhost'\n", ['Problems:', '  (none)', '', 'Hints:', '  - app.py mentions localhost']],
+    ['neither', 'x = 1\n', ['Problems:', '  (none)', '', 'Hints:', '  (none)']],
+  ])('V12: %s: printed, and exit status 0', (_label, appContent, tail) => {
+    createChallenge(root, 'door', { declaration: 'backend: flask\napp: app.py\ndifficulty: easy\n', appContent })
+    const r = run(['door'])
+    expect([r.status, r.stderr]).toEqual([0, ''])
+    const lines = r.stdout.trimEnd().split('\n').slice(-tail.length)
+    tail.forEach((start, i) => expect(start.startsWith('  - ') ? lines[i].startsWith(start) : lines[i] === start).toBe(true))
+  }, 60_000)
+
+  it.skipIf(platform() === 'win32')('V12 (TQ16): the name of the app is printed in plain form', () => {
+    const name = 'a\nb\u001b.py'
+    createChallenge(root, 'door', { declaration: `backend: flask\napp: ${JSON.stringify(name)}\ndifficulty: easy\n`, extraFiles: { [name]: "app.run(host='localhost')\n" } })
+    const r = run(['door'])
+    expect(r.status).toBe(0)
+    expect(r.stdout.split('Problems:\n')[1]).toMatch(/^ {2}- a\\nb\\u001b\.py line 1 calls app\.run\(…\), .*\n\nHints:\n {2}- a\\nb\\u001b\.py mentions /)
+  }, 60_000)
+
+  it.skipIf(platform() === 'win32')('N45: an app outside src/ is not even opened: one that is a FIFO keeps nothing waiting', () => {
+    createChallenge(root, 'door', { declaration: 'backend: flask\napp: ../../../pipe.py\ndifficulty: easy\n' })
+    expect(spawnSync('mkfifo', [resolve(root, 'platform/pipe.py')]).status).toBe(0)
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 20_000 })
+    expect([r.signal, r.status]).toEqual([null, 0])
+  }, 60_000)
+
+  it('V12: a validation error still ends with 1, whatever the analysis would say', () => {
+    writeDoor()
+    rmSync(resolve(root, 'platform/challenge/door/src/flag.txt'))
+    expect(run(['door']).status).toBe(1)
   }, 60_000)
 
   // The text is `.vitepress/primary-locale.ts`'s own (5a's Y36 table, as in keygen's RANGE_FAULTS).

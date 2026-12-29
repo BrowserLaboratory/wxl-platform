@@ -1,9 +1,10 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { makeDefaultRunners, formatHuman, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
+import { NO_LINKS } from '../../__helpers__/rangeGit'
+import { makeDefaultRunners, formatHuman, formatJson, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
 
 const DECLARATION = [
   'difficulty: easy',
@@ -43,6 +44,13 @@ from fastapi import FastAPI
 app = FastAPI()
 flag = open('/flag.txt').read().strip()
 `
+
+/** VA1 and VA2 (spec 0012), written out. */
+const va1 = (app: string, line: number, call: string): string =>
+  `${app} line ${line} calls ${call}…), which starts a server. A challenge runs inside the browser, where no server can start: ` +
+  'if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.'
+const va2 = (file: string): string =>
+  `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.`
 
 interface FakeSpawnCall { cmd: string; args: string[] }
 
@@ -133,6 +141,94 @@ describe('L2 layer (task 4.3)', () => {
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toContain('wasm-tools validate exit 1')
+  })
+
+  const app = () => join(projectRoot, 'platform/challenge/door-is-open/src/app.py')
+  const wasm = () => {
+    mkdirSync(join(projectRoot, 'platform/public/challenge/door-is-open'), { recursive: true })
+    writeFileSync(join(projectRoot, 'platform/public/challenge/door-is-open/runtime.wasm'), 'WASM')
+  }
+
+  it('V1, V2 (0012): a server start fails L2 with VA1, and keygen does not run', async () => {
+    writeFileSync(app(), `${FASTAPI_APP}\nuvicorn.run(app)\n`)
+    const { spawn, calls } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.results).toEqual([{ layer: 'L2', status: 'fail', reason: `analyze: ${va1('app.py', 6, 'uvicorn.run(')}` }])
+    expect([result.exitCode, calls]).toEqual([1, []])
+    expect(formatHuman(result)[0]).toBe(`✗ L2 failed: analyze: ${va1('app.py', 6, 'uvicorn.run(')}`)
+  })
+
+  it('V1 (0012): L2 by itself goes by the declaration, not by the extension: flask with server.txt', async () => {
+    const dir = join(projectRoot, 'platform/challenge/door-is-open')
+    writeFileSync(join(dir, 'challenge.yaml'), DECLARATION.replace('backend: fastapi', 'backend: flask').replace('app: app.py', 'app: server.txt'))
+    writeFileSync(join(dir, 'src/server.txt'), 'app.run()\n')
+    const { spawn, calls } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.results).toEqual([{ layer: 'L2', status: 'fail', reason: `analyze: ${va1('server.txt', 1, 'app.run(')}` }])
+    expect(calls).toEqual([])
+  })
+
+  it('V5 (0012): a hint is printed after the layer and L2 passes', async () => {
+    writeFileSync(app(), `${FASTAPI_APP}\nBLOCK = ['localhost']\n`)
+    wasm()
+    const { spawn } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.exitCode).toBe(0)
+    expect(formatHuman(result)).toEqual(['✓ L2 passed', `  hint: ${va2('app.py')}`, 'verified: door-is-open (L2)'])
+  })
+
+  it('V6 (0012): a problem and a hint: both printed, L2 fails', async () => {
+    writeFileSync(app(), "app.run(host='0.0.0.0')\n")
+    const { spawn } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.exitCode).toBe(1)
+    expect(formatHuman(result)).toEqual([
+      `✗ L2 failed: analyze: ${va1('app.py', 1, 'app.run(')}`, `  hint: ${va2('app.py')}`, 'failed: door-is-open at L2',
+    ])
+  })
+
+  it('V5 (0012): the hint is printed when keygen fails, and none when the challenge was not analysed', async () => {
+    writeFileSync(app(), "H = 'localhost'\n")
+    const { spawn } = makeFakeSpawn({ 'challenge:keygen': { status: 7, stderr: 'keygen broke' } })
+    const runners = makeDefaultRunners({ projectRoot, spawn })
+    const args = parseVerifyArgs(['door-is-open', '--layers', 'L2'])
+    expect(formatHuman(await runVerify(args, runners)).slice(0, 2)).toEqual(['✗ L2 failed: keygen exit 7: keygen broke', `  hint: ${va2('app.py')}`])
+    rmSync(join(projectRoot, 'platform/challenge/door-is-open/src/flag.txt'))
+    const lines = formatHuman(await runVerify(args, runners))
+    expect(lines[0]).toMatch(/^✗ L2 failed: analyze errors: Flag file not found/)
+    expect(lines).toHaveLength(2)
+  })
+
+  it.skipIf(NO_LINKS)('V5, TQ14 (0012): L1 refuses a link, and the analysis behind it does not run', async () => {
+    symlinkSync(join(projectRoot, 'elsewhere.txt'), join(projectRoot, 'platform/challenge/door-is-open/src/link.txt'))
+    writeFileSync(join(projectRoot, 'elsewhere.txt'), 'localhost')
+    const { spawn, calls } = makeFakeSpawn({})
+    const runners = makeDefaultRunners({ projectRoot, spawn, git: () => ({ state: 'clear' }) })
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1,L2']), runners)
+    expect(result.results.map((r) => [r.layer, r.status, r.hints])).toEqual([['L1', 'fail', undefined]])
+    expect(calls).toEqual([])
+  })
+
+  it('TQ16 (0012): what the analysis says is printed in plain form, and no other reason is touched', () => {
+    const shown = (layer: 'L2' | 'L4', reason: string, hints?: string[]): string[] =>
+      formatHuman({ slug: 's', layersRun: [layer], results: [{ layer, status: 'fail', reason, ...(hints ? { hints } : {}) }], summary: 'failed', failedAt: layer, exitCode: 1 }).slice(0, -1)
+    const raw = 'a\nb\u001bc.py'
+    expect(shown('L2', `analyze: ${va1(raw, 1, 'app.run(')}`, [va2(raw)])).toEqual([
+      `✗ L2 failed: analyze: ${va1('a\\nb\\u001bc.py', 1, 'app.run(')}`, `  hint: ${va2('a\\nb\\u001bc.py')}`,
+    ])
+    for (const reason of ['keygen exit 1: one\ntwo\u001b[0m', 'analyze errors: one\ntwo']) expect(shown('L2', reason)).toEqual([`✗ L2 failed: ${reason}`])
+    expect(shown('L4', 'analyze: one\ntwo\u001b')).toEqual(['✗ L4 failed: analyze: one\ntwo\u001b'])
+  })
+
+  it.skipIf(platform() === 'win32')('V11 (0012): the runner keeps the names as they are, and --json gives them back', async () => {
+    const name = 'a\nb\u001b.py'
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/challenge.yaml'), DECLARATION.replace('app: app.py', `app: ${JSON.stringify(name)}`))
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/src', name), "app.run(host='localhost')\n")
+    const { spawn } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2', '--json']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(JSON.parse(JSON.stringify(formatJson(result))).results).toEqual([
+      { layer: 'L2', status: 'fail', reason: `analyze: ${va1(name, 1, 'app.run(')}`, hints: [va2(name)] },
+    ])
   })
 
   it.each(RANGE_FAULTS)('Y109: %s → L2 fails with the PL line, keygen never spawned', async (_label, make, line) => {

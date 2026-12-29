@@ -18,6 +18,7 @@ import {
   SCAFFOLD_TEXT,
   type ScaffoldOptions,
 } from '../../../scripts/create-challenge'
+import { analyzeChallenge, discoverChallenges } from '../../../scripts/challenge-analyze'
 import { isChallengeNumber } from '../../../scripts/challenge-numbers'
 
 // ─── Task 7.1: CLI arg validation ────────────────────────────────────────────
@@ -147,6 +148,31 @@ describe('flaskSkeleton', () => {
 
   it('reads from /flag.txt', () => {
     expect(flaskSkeleton('sqli-basic')).toContain('/flag.txt')
+  })
+})
+
+describe('the skeletons and the content analysis (0012 V14)', () => {
+  it('the flask skeleton starts no server and ends with its last statement', () => {
+    const app = flaskSkeleton('test')
+    expect(app).not.toContain('app.run')
+    expect(app).not.toContain('__main__')
+    expect(app.endsWith("    return Response(html, mimetype='text/html')\n")).toBe(true)
+  })
+
+  it('no skeleton gives a problem or a hint', () => {
+    for (const [backend, name, app] of [['flask', 'app.py', flaskSkeleton('t')], ['fastapi', 'app.py', fastApiSkeleton('t')], ['php', 'index.php', phpSkeleton('t')]]) {
+      const root = mkdtempSync(join(tmpdir(), 'wxl-skeleton-'))
+      const dir = join(root, 'platform/challenge/t')
+      mkdirSync(join(dir, 'src'), { recursive: true })
+      writeFileSync(join(dir, 'challenge.yaml'), `backend: ${backend}\napp: ${name}\ndifficulty: easy\n`)
+      writeFileSync(join(dir, 'src', name), app)
+      try {
+        const { problems, hints } = analyzeChallenge(discoverChallenges(root, 'en', 't')[0])
+        expect([backend, problems, hints]).toEqual([backend, [], []])
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
   })
 })
 

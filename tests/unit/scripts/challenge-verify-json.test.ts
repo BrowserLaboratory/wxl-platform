@@ -43,6 +43,23 @@ describe('verify --json output (task 4.7)', () => {
     expect(json.failed_at).toBe('L2')
     expect(json.layers_run).toEqual(['L1', 'L2'])
   })
+
+  it('V11 (0012): hints on the entry of L2 when there are some, passed or failed, as they are', async () => {
+    const hints = ['a\nb\u001b.txt mentions', 'c.txt mentions']
+    const reason = 'analyze: d\ne.py line 1'
+    for (const outcome of [{ status: 'pass', reason: null }, { status: 'fail', reason }] as const) {
+      const run = (extra: { hints?: string[] }) =>
+        runVerify(parseVerifyArgs(['s']), { ...passRunners(), L2: async () => ({ layer: 'L2', ...outcome, ...extra }) })
+      const text = JSON.stringify(formatJson(await run({ hints })))
+      const results = JSON.parse(text).results
+      expect(results[1]).toEqual({ layer: 'L2', ...outcome, hints })
+      expect(results.filter((r: object) => 'hints' in r)).toHaveLength(1)
+      // Without that key the output is what it is for a challenge with no hint.
+      const without = JSON.stringify(formatJson(await run({})))
+      expect(text.replace(`,"hints":${JSON.stringify(hints)}`, '')).toBe(without)
+      expect(JSON.stringify(formatJson(await run({ hints: [] })))).toBe(without)
+    }
+  })
 })
 
 describe('verify --json includes perAgent + aggregate when L4 ran multi-runtime (task 4.1)', () => {

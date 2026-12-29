@@ -40,6 +40,13 @@ function brief(title = 'T'): string {
 
 const VALID_DECLARATION = ['number: 1', 'backend: flask', 'app: app.py'].join('\n')
 
+/** VA1 and VA2 (spec 0012), written out. */
+const va1 = (app: string, line: number, call: string): string =>
+  `${app} line ${line} calls ${call}…), which starts a server. A challenge runs inside the browser, where no server can start: ` +
+  'if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.'
+const va2 = (file: string): string =>
+  `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.`
+
 interface Chall {
   slug?: string
   /** challenge.yaml text; null writes no file (and no src/). */
@@ -189,7 +196,7 @@ describe('runLintStaged', () => {
   it.each([
     ['zh-TW (no range.json in the index)', undefined, { 'zh-TW': brief() }],
     ['en (range.json in the index)', '{"primaryLocale":"en"}', { en: brief() }],
-  ] as const)('Y69: the analysis step reports a hardcoded localhost reference, P = %s', (_label, range, briefs) => {
+  ] as const)('Y69, V5 (0012): a mention of localhost is a hint and stops nothing, P = %s', (_label, range, briefs) => {
     makeRepo(tmpDir, {
       briefs,
       src: { 'app.py': 'import requests\nrequests.get("http://127.0.0.1:8000")', 'flag.txt': 'FLAG{test_case}' },
@@ -200,8 +207,35 @@ describe('runLintStaged', () => {
     }
 
     const result = runLintStaged(tmpDir, ['s'])
-    expect(result.hasErrors).toBe(true)
-    expect(result.errors).toEqual([{ slug: 's', messages: ['Hardcoded localhost reference in app.py'] }])
+    expect(result).toEqual({ hasErrors: false, errors: [], hints: [{ slug: 's', messages: [va2('app.py')] }] })
+  })
+
+  it('V1, V6 (0012): a server start stops the commit, with the hints beside it', () => {
+    makeRepo(tmpDir, { src: { 'app.py': "app.run(host='0.0.0.0')\n", 'flag.txt': 'FLAG{test_case}' } })
+    expect(runLintStaged(tmpDir, ['s'])).toEqual({
+      hasErrors: true,
+      errors: [{ slug: 's', messages: [va1('app.py', 1, 'app.run(')] }],
+      hints: [{ slug: 's', messages: [va2('app.py')] }],
+    })
+  })
+
+  it('V5 (0012): a challenge that validation refuses is not analysed', () => {
+    makeRepo(tmpDir, { src: { 'app.py': "H = 'localhost'\napp.run()\n", 'flag.txt': 'short' } })
+    const result = runLintStaged(tmpDir, ['s'])
+    expect(result.errors[0].messages.map((m) => m.split(':')[0])).toEqual(['flag-length', 'flag-shape'])
+    expect(result.hints).toBeUndefined()
+  })
+
+  it.each(['flag{abcdefgh}', 'Ctf{abcdefgh}'])('V7 (0012): the flag %s passes', (flag) => {
+    makeRepo(tmpDir, { src: { 'app.py': 'x = 1\n', 'flag.txt': flag } })
+    expect(runLintStaged(tmpDir, ['s'])).toEqual({ hasErrors: false, errors: [] })
+  })
+
+  it.each(['FLAG{abcd efgh}', 'FLAG{abcd{efgh}}', 'secret-value-1'])('V8 (0012): the flag %s fails validation alone, in its own words', (flag) => {
+    makeRepo(tmpDir, { src: { 'app.py': 'x = 1\n', 'flag.txt': flag } })
+    expect(runLintStaged(tmpDir, ['s']).errors).toEqual([{ slug: 's', messages: [
+      'flag-shape: flag is not FLAG{...} or CTF{...} shaped (one token, no braces or whitespace in the body); the white-box display copy cannot redact it by value',
+    ] }])
   })
 
   it('catches invalid tools values (full validator check)', () => {
@@ -522,7 +556,9 @@ describe('challenge-lint-staged command', () => {
 
   // The script takes its root from the working directory, so nothing of the live tree is read or written.
   function run(...paths: string[]) {
-    const env = { ...gitEnv(), NODE_NO_WARNINGS: '1' }
+    // The hook asks git what it ignores: nothing of this machine's own configuration may answer.
+    const isolated = { HOME: tmpDir, XDG_CONFIG_HOME: join(tmpDir, 'xdg'), GIT_CONFIG_GLOBAL: join(tmpDir, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' }
+    const env = { ...gitEnv(), ...isolated, NODE_NO_WARNINGS: '1' }
     return spawnSync(
       process.execPath,
       ['--experimental-strip-types', join(REPO_ROOT, 'scripts', 'challenge-lint-staged.ts'), ...paths],
@@ -541,6 +577,34 @@ describe('challenge-lint-staged command', () => {
     const r = run('platform/en/challenge/s/index.md')
     expect(r.stderr).toBe('[pre-commit] ✓ s\n')
     expect(r.status).toBe(0)
+  })
+
+  it('V5 (0012): a hint alone: printed after the challenge, exit status 0', () => {
+    makeRepo(tmpDir, { src: { 'app.py': 'x = 1\n', 'flag.txt': 'FLAG{test_case}', 'b.txt': 'localhost', 'a.txt': '127.0.0.1' } })
+    const r = run('platform/challenge/s/src/app.py')
+    expect(r.stderr).toBe(`[pre-commit] ✓ s\n  hint: ${va2('a.txt')}\n  hint: ${va2('b.txt')}\n`)
+    expect(r.status).toBe(0)
+  })
+
+  it('V1, V6 (0012): two challenges, one that starts a server: each with its own hint, exit status 1', () => {
+    makeRepo(tmpDir, { src: { 'app.py': "app.run(host='0.0.0.0')\n", 'flag.txt': 'FLAG{test_case}' } })
+    writeChallenge(tmpDir, { slug: 'ok', src: { 'app.py': "H = 'localhost'\n", 'flag.txt': 'FLAG{test_case}' } })
+    git(tmpDir, 'add', '-A', '-f', '.')
+    const r = run('platform/challenge/s/src/app.py', 'platform/challenge/ok/src/app.py')
+    expect(r.stderr).toBe(
+      `[pre-commit] ✗ s\n  - ${va1('app.py', 1, 'app.run(')}\n  hint: ${va2('app.py')}\n[pre-commit] ✓ ok\n  hint: ${va2('app.py')}\n`,
+    )
+    expect(r.status).toBe(1)
+  })
+
+  it.skipIf(process.platform === 'win32')('TQ16 (0012): the app\'s name is printed in plain form', () => {
+    const name = 'a\nb\u001b.py'
+    makeRepo(tmpDir, {
+      declaration: `number: 1\nbackend: flask\napp: ${JSON.stringify(name)}`,
+      src: { [name]: "app.run(host='localhost')\n", 'flag.txt': 'FLAG{test_case}' },
+    })
+    const r = run('platform/challenge/s/challenge.yaml')
+    expect(r.stderr).toBe(`[pre-commit] ✗ s\n  - ${va1('a\\nb\\u001b.py', 1, 'app.run(')}\n  hint: ${va2('a\\nb\\u001b.py')}\n`)
   })
 
   it('ignores a brief in a locale that is not on the list', () => {

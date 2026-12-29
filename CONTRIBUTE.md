@@ -192,9 +192,13 @@ pnpm challenge:retype <slug> --backend flask
 | Layer | Gate | Default? |
 |-------|------|----------|
 | L1 | Name, declaration, brief and structure validation, and git's ignore rules (delegates to `challenge:validate`) | yes |
-| L2 | Content analysis + keygen + `wasm-tools validate runtime.wasm` (delegates to `challenge:analyze`) | yes |
+| L2 | Content analysis + keygen + `wasm-tools validate runtime.wasm` (uses the same analysis function as `challenge:analyze` and the pre-commit hook) | yes |
 | L3 | Playwright e2e exploit spec at `tests/challenges/<slug>.spec.ts` | yes |
 | L4 | Spawn a fresh agent CLI session and require it to solve the challenge blind | only with `--blind` |
+
+The content analysis reports two things. A **problem** fails L2, and the hook refuses the commit: the app of a flask or fastapi challenge starts a server (`app.run(…)`, `uvicorn.run(…)`), which cannot work inside the browser. A **hint** is printed by both and refuses nothing: a file the challenge packs from `src/` mentions `localhost`, `127.0.0.1` or `0.0.0.0`, which is fine when it is part of the challenge.
+
+`pnpm challenge:analyze` prints both and ends with exit status 0 whatever it found; `pnpm challenge:verify` is the gate.
 
 ```bash
 # Default: L1 + L2 + L3

@@ -6,7 +6,8 @@
  * (the declaration tree) and platform/<L>/challenge/<slug>/index.md for each listed locale L
  * (the briefs) name a challenge; so does a folder of either tree that is itself a link in the index. Derives the affected slugs, runs the full validator
  * (challenge-validate.ts) and analyzer (challenge-analyze.ts) on each, and exits with code 1
- * if any issues are found (blocking the commit). The primary locale is read from the index's
+ * when validation or the analysis finds a problem (blocking the commit). A hint of the analysis is printed
+ * and blocks nothing; `challenge:verify` prints the same ones and judges the same way (0012 D22). The primary locale is read from the index's
  * range.json, not the working tree (D122); an unusable one ends the run with its PL line.
  *
  * Usage (from scripts/pre-commit.sh), from the repository root:
@@ -25,7 +26,7 @@ import { askGit, type AskGit } from './ask-git.ts'
 import { indexLinks, indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readIndexPrimaryLocale } from '../.vitepress/primary-locale.ts'
 
 // ─── Slug derivation ────────────────────────────────────────────────────────
@@ -79,7 +80,10 @@ export function stagedLinkFolders(root: string, staged: readonly string[], links
 
 export interface LintStagedResult {
   hasErrors: boolean
+  /** Lines ready to print, as those of `hints`: the analysis's in plain form, validation's as it composed them. */
   errors: Array<{ slug: string; messages: string[] }>
+  /** What the analysis points out without refusing anything; absent when there is nothing. */
+  hints?: Array<{ slug: string; messages: string[] }>
 }
 
 /**
@@ -145,16 +149,17 @@ export function runLintStaged(
       continue
     }
 
-    // ── Step 2: Analysis (challenge-analyze.ts — warnings) ────────────
+    // ── Step 2: Analysis (challenge-analyze.ts) ───────────────────────
     const challenges = discoverChallenges(root, primary, slug)
     if (challenges.length === 0) continue
 
-    const analysisResult = analyzeChallenge(challenges[0])
-    if (analysisResult.warnings.length > 0) {
+    // The names in these texts are the challenge's own, hence plain form.
+    const { problems, hints } = analyzeChallenge(challenges[0])
+    if (problems.length > 0) {
       result.hasErrors = true
-      result.errors.push({ slug, messages: analysisResult.warnings })
-      continue
+      result.errors.push({ slug, messages: problems.map(plainForm) })
     }
+    if (hints.length > 0) (result.hints ??= []).push({ slug, messages: hints.map(plainForm) })
   }
 
   return result
@@ -185,11 +190,18 @@ async function main(): Promise<void> {
     throw err
   }
 
+  const printHints = (slug: string): void => {
+    for (const { messages } of (result.hints ?? []).filter((h) => h.slug === slug)) {
+      for (const msg of messages) console.error(`  hint: ${msg}`)
+    }
+  }
+
   for (const err of result.errors) {
     console.error(`[pre-commit] ✗ ${err.slug}`)
     for (const msg of err.messages) {
       console.error(`  - ${msg}`)
     }
+    printHints(err.slug)
   }
 
   // Print success for slugs without errors
@@ -197,6 +209,7 @@ async function main(): Promise<void> {
   for (const slug of slugs) {
     if (!errorSlugs.has(slug)) {
       console.error(`[pre-commit] ✓ ${slug}`)
+      printHints(slug)
     }
   }
 

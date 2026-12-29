@@ -177,7 +177,7 @@ interface SourceLook {
   isBehindLink: (ref: string) => boolean
 }
 
-const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /**
  * Looks for the links before any check opens a file of `src/`, so that none reads or walks through one.
@@ -223,7 +223,7 @@ function lookAtSource(baseDir: string, app: string, flag: string): SourceLook {
 }
 
 /** `ref` relative to `src/`, with `/`, or `undefined` when it points outside. */
-function insideSrc(srcDir: string, ref: string): string | undefined {
+export function insideSrc(srcDir: string, ref: string): string | undefined {
   const rel = relative(srcDir, resolve(srcDir, ref))
   // A NUL cannot be in a file's name, and would end the path early where git is asked.
   if (rel === '' || rel.includes('\0') || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined
