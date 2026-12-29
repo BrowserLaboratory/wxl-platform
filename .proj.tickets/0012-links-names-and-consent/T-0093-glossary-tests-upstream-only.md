@@ -205,37 +205,39 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 - 「語料範圍」：「**拿語料比對的兩個測試只在上游自己的 repository 執行**：靶場與 fork 的網站名稱、說明頁與文章寫到本表標成新造詞的詞，不會讓那裡的這兩個測試失敗；`_新造詞_` 說的是上游的文字，不是靶場的。」
 - 「機械檢查擋的也只有」，接在「同一個詞不得出現兩次）。」之後：「上面這些檢查裡，用語有據的那條由兩個拿語料比對的測試守（沒標新造詞的要已經在用、標了的不得已經在用），它們只在上游自己的 repository 執行；其餘在靶場與 fork 也照跑。」
 
-**變異**（確切改法與重跑：`python3 -I .proj.specs/0012-links-names-and-consent/review/mutate-T-0093.py`，會改檔再還原；`GLOSSARY.md` 那一列是手動刪掉那一小句）
+**變異**（`966c8e2`；確切改法與重跑：`python3 -I .proj.specs/0012-links-names-and-consent/review/mutate-T-0093.py`，在暫存副本裡跑，不動 checkout。`GLOSSARY.md` 那一列是在 `e0059cf` 手動刪掉那一小句）
 
 | 變異 | 變紅的列 |
 |---|---|
-| 放回原本的 `describe(` | T1、T2、T3、T5、T7 |
-| **manifest 從錯的地方讀**（委員會指定） | T4b、T7 上游 |
-| **`isWorkTree` 寫死成 `false`**（委員會指定） | T4b、T7 上游 |
-| **多加「沒有 `range.json` 就略過」**（委員會指定） | T4、T4b、T7 上游 |
-| 有設 `GITHUB_REPOSITORY` 就當成上游 | T2 |
-| 只看 `range.json` | T3 |
-| `describe.skip` | T4、T4b |
-| 連「definitions」那組也略過 | T1、T2、T3、T5、T7 |
-| 到處都讀語料 | T7 靶場 |
-| 標題不帶理由 | T1、T2、T3、T5、T7 |
-| 永遠不讀語料 | T4、T4b、T7 上游 |
-| 吞掉上游讀檔的錯誤 | T7 上游 |
-| 其中一個方向改成 `it.skip.each` | T4、T4b |
+| M0 放回原本的 `describe(` | T1、T2、T2b、T3、T3b、T5、T7 靶場、T9 |
+| **M1 manifest 從錯的地方讀**（第八次會議指定） | T4b、T7 上游、T8 |
+| **M2 `isWorkTree` 寫死成 `false`**（第八次會議指定） | T4b、T7 上游、T8 |
+| **M3 多加「沒有 `range.json` 就略過」**（第八次會議指定） | T4、T4b、T7 上游、T8 |
+| M4 有設 `GITHUB_REPOSITORY` 就當成上游 | T2、T2b |
+| M5 只看 `range.json` | T2b、T3、T3b |
+| M6 `describe.skip` | T4、T4b |
+| **M7 忽略 `GITHUB_REPOSITORY`**（Q4） | T2b |
+| M8 連「definitions」那組也略過 | T1、T2、T2b、T3、T3b、T5、T7 靶場、T9 |
+| M9 到處都讀語料 | T7 靶場 |
+| M10 標題不帶理由 | T1、T2、T2b、T3、T3b、T5、T7 靶場、T9 |
+| M11 永遠不讀語料 | T4、T4b、T7 上游 |
+| M12 吞掉上游讀檔的錯誤 | T7 上游 |
+| M13 其中一個方向改成 `it.skip.each` | T4、T4b |
+| **M14 `isWorkTree` 寫死成 `true`**（Q4，第 6 階段審查找到） | T3b |
+| **M15 一組測試在上游以外不註冊**（第十一次會議） | T8 |
+| **M16 在 git 工作目錄裡把 `range.json` 判斷寫錯**（第十一次會議） | T9 |
 | `GLOSSARY.md` 兩段各拿掉那一小句 | T6 對應的那一個 |
-| **忽略 `GITHUB_REPOSITORY`** | **沒有變紅** |
-| **`isWorkTree` 寫死成 `true`**（第 6 階段審查找到） | **沒有變紅** |
 
-最後兩項是計畫的缺口，沒有自行加測試，列在「待委員會決定」。
+每一種都有案例變紅；不改任何東西時 0 個變紅。
 
 **Coverage report**（沒有量測工具，填 not measured；證據是上面的變異）
 
 | Seam | Tests | Measured coverage | AC | Uncovered, and why |
 |---|---|---|---|---|
-| S9，`glossary.test.ts` 在假樹裡 | T1、T2、T3、T4、T4b、T5、T7（兩個），共 8 | not measured | AC-1：G1–G5、G7 | 忽略 `GITHUB_REPOSITORY`、把 `isWorkTree` 寫死成 `true` 的寫法（見下）；「每一條詞都有案例」由第 8 階段證明 |
+| S9，`glossary.test.ts` 在假樹裡 | T1、T2、T2b、T3、T3b、T4、T4b、T5、T7（兩個）、T8、T9，共 12 | not measured | AC-1：G1–G5、G7 | 測試內容裡提早 `return` 的寫法；縮小語料來源（假樹沒有介面字串與根目錄文件，原本就有的缺口）；「每一條詞都有案例」由第 8 階段證明 |
 | S9，`GLOSSARY.md` 的文字 | T6，2 個 | not measured | AC-1：G6 | 測試檔開頭的說明只靠人讀 |
 
-### 待委員會決定（階段 2）
+### 待委員會決定（階段 2；已由第十一次會議決定，見最後一節）
 
 **Q4：要不要補兩列，擋住兩種還抓不到的寫錯方式？** 現在的實作兩種情況都會略過，是對的；缺的是日後改壞時的測試。兩種都是老師還沒跑 `fork:init`（manifest 仍是上游，沒有 `range.json`）、頁面寫到新造詞。
 
@@ -328,7 +330,7 @@ pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/glossary-range.
 
 - (a) `npm pkg get repository`：`type` 是 `git`，網址是根目錄 manifest 的網址，`directory` 是 `create-wxl`。
 - (b) `node scripts/check-publish.mjs`：`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`，結束碼 1。沒有跑 `prepare-dist.mjs`。
-- (c) PR 的 CI：開 PR 後補。
+- (c) [PR 的 CI](https://github.com/BrowserLaboratory/wxl-platform/pull/139)，`caf859d` 的 run `52451575141`：10 項全部通過，`test` 是 157 個檔案，含 `tests/unit/workflows/` 的測試；log 裡 `glossary.test.ts (337 tests)` 沒有略過數。之後的 commit 由各自的 CI 涵蓋，最後的 head 由回報與落地紀錄寫明。
 
 **沒有涵蓋**：真正的靶場在 GitHub 上的 CI；Windows；Linux 只由 CI 跑上游的樹；G8 的其餘條件（改過的 `.gitignore`、skill 等）由 T-0097 收尾。
 
@@ -341,3 +343,22 @@ pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/glossary-range.
 - 一併決定：T3b 限制 git 往上找的範圍；加 T8（兩種樹的案例全名相同）與 T9（在 git 工作目錄裡的靶場）；git 的設定要真的隔離，並評估 `NODE_OPTIONS`；變異表、coverage 與案例總數同步。
 
 計畫第 4 版已改在上面的 test plan。
+
+### 第十一次會議各項的實作與實測（`966c8e2`）
+
+`glossary-range.test.ts` 現在有 14 個案例：12 個在假樹裡跑，2 個是 T6。
+
+| 項 | 做法與結果 |
+|---|---|
+| Q4：T2b、T3b | 已加；M7、M14 各由它們抓到 |
+| 限制 git 往上找 | `GIT_CEILING_DIRECTORIES` 設成假樹的上層，**每一棵樹都設**，不只 T3b。實測：`TMPDIR` 放在一個 git 工作目錄裡，加之前 T3b 失敗，加之後 14 個通過 |
+| 其餘測試到處都註冊 | T8；M15 由它抓到。提早 `return` 抓不到，列為已知限制 |
+| 在 git 工作目錄裡的靶場 | T9；M16 由它抓到 |
+| 隔離 git 的設定 | 和 `tests/__helpers__/preCommitRepo.ts` 的 `isolatedEnv` 同樣的做法：`HOME` 與 `GIT_CONFIG_GLOBAL` 指向假樹自己的設定，`GIT_CONFIG_NOSYSTEM=1`。沒有直接 import 它，因為那個模組是 hook 測試的輔助程式，假樹只需要這幾個變數。實測：全域設定壞掉時 `git init` 會以 128 結束；隔離之後，把壞掉的設定放在 `HOME` 或 `GIT_CONFIG_GLOBAL`，12 個都通過。T6 的 2 個會略過，因為父程序用既有的 helper 判斷上游，那一步仍讀機器的設定；這是所有只在上游執行的測試共同的行為 |
+| `NODE_OPTIONS` | **清掉**。實測：`NODE_OPTIONS="--require ./x.cjs"`（相對路徑）在加之前讓 12 個案例失敗（`Cannot find module`），清掉之後 14 個通過。沒有看到副作用：子程序不連網，也不需要額外記憶體 |
+
+四個新案例一寫就是綠的（實作本來就對），各由上面的變異證明會紅；隔離的部分是先重現成紅的再改。
+
+**重跑第 8 階段的定向測試**（`966c8e2`，新的拋棄式 clone，同樣的 `fork:init`；`glossary`、`glossary-range`、`upstream-guard` 三個檔案）：靶場與 fork 各在沒有設 `GITHUB_REPOSITORY` 與 `GITHUB_REPOSITORY=ada/r` 下跑，四次都是 0 失敗；語料 53＋13 個略過並帶各自的理由，其他 271 個通過，`glossary-range` 12 個通過、T6 的 2 個略過。上游 checkout 473 通過、1 略過（`WXL_EXPECT_UPSTREAM` 沒有設）。靶場的整套測試沒有重跑，因為之後只改了 `glossary-range.test.ts` 與審查工具。
+
+第 6、7 階段的審查對象是 `a1e3521` 與 `ae024ed`；`966c8e2` 的測試改動沒有再派審查者，由 master 的獨立核對涵蓋。
