@@ -2,7 +2,7 @@
 id: T-0093
 title: "The glossary's corpus tests run only upstream"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: []
 ---
 
@@ -38,7 +38,30 @@ RP0 applies (`tests/`).
 
 ## Test plan (stage 5)
 
-To be written. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+**Status: proposed (revision 2, after the challenge), not approved.** The master settles it; the rows marked "new rule" or "rewrites" go to the committee (OQ-041).
+
+The change under test, all in `tests/unit/site/glossary.test.ts` and `GLOSSARY.md`:
+
+1. The last `describe`, which holds the two corpus tests and nothing else, becomes `describe.skipIf(CORPUS_SKIP !== undefined)(upstreamOnlyTitle('<today's title>', CORPUS_SKIP), …)`. `CORPUS_SKIP` is `upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(ROOT), isGitWorkTree(ROOT), hasRootRangeJson(ROOT))`, the form `home-links.test.ts:171` uses. The two tests' names, tables and assertions stay byte for byte.
+2. The header comment and the two paragraphs of `GLOSSARY.md` say that the check runs only upstream (G6).
+
+Seam: S9, the root test suite in a range. Rows T1–T5 are in a new file, `tests/unit/site/glossary-range.test.ts` (Q1), and run the real `glossary.test.ts` in a child vitest on a small fixture tree, then read its JSON report. The fixture writes its own `GLOSSARY.md` (one coined term that the page uses, one uncoined term that nothing uses, one ordinary term), page, `package.json` (another repository), `range.json`, interface strings and a `scripts/fork-init.ts` that exports only `UPSTREAM_SLUG`. It copies from the repository only `glossary.test.ts`, `upstreamDecision.ts`, `tests/setup.ts`, `tests/__mocks__` and `vitest.config.ts`, and links `node_modules`. So a teacher's glossary, pages, interface strings and scripts cannot change the result, and the rows run everywhere, as S9 has it for cases on fixtures.
+
+| # | Seam | Test intent | Scope | Matrix, AC | Boundary conditions | New rule? | Rewrites an existing assertion or file? |
+|---|---|---|---|---|---|---|---|
+| T1 | S9 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, and their full names carry `[skipped: not upstream: this tree has its own range.json (a range)]`; every other case of the file passed | child vitest, fixture | G2, G3; AC-1 | the word is in a heading (site name) and in the text; `GITHUB_REPOSITORY` unset; the number of cases that passed is above zero | no | no |
+| T2 | S9 | the same with `GITHUB_REPOSITORY` set to the teacher's repository, as in CI | child vitest, fixture | G7; AC-1 | `range.json` present | no | no |
+| T3 | S9 | a fork without `range.json`, whose manifest names another repository: as T1, with the fork's reason | child vitest, fixture | G4; AC-1 | `GITHUB_REPOSITORY` unset | no | no |
+| T4 | S9 | **upstream still runs both tests**: on T1's tree, `range.json` included, with `GITHUB_REPOSITORY` set to the fixture's `UPSTREAM_SLUG`, no case of the file is skipped, and both directions of the rule report: the coined word that is in use, and an uncoined word that is not | child vitest, fixture | G1, G7; AC-1 | no title has `[skipped:`; the failures are exactly these two; the fixture's glossary carries the two paragraphs of G6, because T6's check runs here too | no | no |
+| T5 | S9 | in a range, a digit in a definition and a repeated term still fail, each in its own test, while the corpus cases are skipped | child vitest, fixture | G5; AC-1 | both faults in one run | no | no |
+| T6 | S9 | `GLOSSARY.md`'s paragraph on the corpus, and the one that lists what is checked by machine, each say 「只在上游自己的 repository 執行」 | `glossary.test.ts`, in a `describe` of its own, marked with the same `skipIf` and `upstreamOnlyTitle`: a teacher may rewrite the glossary | G6; AC-1 | each paragraph is cut out by its first words, so one sentence cannot stand for both | no | changes `GLOSSARY.md` (named in Files) |
+| — | S9 | the declaration passes its title through `upstreamOnlyTitle` | `upstream-guard.test.ts:653`, unchanged, already scans every test file | AC-1 | — | no | no |
+
+Order (`/tdd`): T1 red (today's file fails on the coined word), then `skipIf`; T6 red, then the text. T2–T5 are green as soon as T1 is, so each is shown to fail by a mutation: T2, a condition that takes any set `GITHUB_REPOSITORY` for upstream; T3, a condition that asks only for `range.json`; T4, `describe.skip`, and a condition that ignores `GITHUB_REPOSITORY`; T5, `skipIf` on the other `describe`s. Putting today's `describe(` back must turn T1–T3 and T5 red.
+
+Checked by reading, not by a test: the header comment of `glossary.test.ts` (G6).
+
+Not covered by a test: G1's "for every entry" on the real glossary, and G2, G3, G7 on a range that `fork:init` made. Stage 8 runs them: upstream's checkout must show 337 passed plus T6's, none skipped; the CI log of the pull request shows the file without a skipped count, and `WXL_EXPECT_UPSTREAM` (`quality-gates.yml:23`) already fails the run if upstream does not count as upstream there. G8 is closed by T-0097; the whole suite is run here on both kinds of range for what this ticket changes.
 
 ## 給使用者（zh-TW）
 
@@ -49,3 +72,95 @@ To be written. Rows that state a rule the spec does not have, or whose behaviour
 **排程**：不用等別的票，可以最先做。
 
 ## Comments
+
+### 2026-12-29 第 5 階段第一段：調查與重現（分支從 `efd25c3` 切；還沒改 `tests/` 與任何產品檔案）
+
+**調查**
+
+- 兩個語料測試是 `glossary.test.ts` 最後一個 `describe`（第 316 行起）的全部內容，所以標一次就夠，不必拆。目前共 337 個 case，語料佔 66 個（53 條詞各一個，加 13 個新造詞）。
+- `upstreamOnlySkipReason` 的既有寫法是 `describe.skipIf(X !== undefined)(upstreamOnlyTitle(標題, X), …)`。`upstream-guard.test.ts:653` 會掃 `tests/` 底下每個 `*.test.ts`，條件用到 `upstreamOnlySkipReason` 而標題沒有經過 `upstreamOnlyTitle` 就失敗；`skipIf(...).each(...)` 不符合它要的形狀，所以標在 `describe`，理由出現在每個 case 的完整名稱裡。
+- `describe.skipIf` 的內容在略過時仍會執行（`range-collection.test.ts:9-10` 也這樣說）。`collectCorpus()` 現在寫在內容裡，所以只加 `skipIf` 的話，靶場仍會把老師的每一頁讀一遍（Q2）。
+- `GITHUB_REPOSITORY` 有值時單獨決定是不是上游；沒有值時看 manifest、git 工作目錄與 `range.json`。
+
+**重現**（拋棄式 clone，`efd25c3`；`GITHUB_REPOSITORY` 未設）
+
+```bash
+pnpm fork:init --author Ada --repo ada/r --host github-pages --site-name '委託書挑戰賽'
+```
+
+```bash
+pnpm vitest run tests/unit/site/glossary.test.ts
+```
+
+| 情況 | 結果 |
+|---|---|
+| clone，還沒 `fork:init` | 337 通過 |
+| 上面的指令 | **1 失敗、336 通過**：`engagement brief（委託書） does not declare itself new while already in use`，訊息結尾是 `Remove the declaration.` |
+| `--site-name '普通靶場' --primary-locale zh-TW` | 337 通過 |
+| 同上，再於 `platform/zh-TW/challenge/door-is-open/index.md` 加「每一次嘗試都會留下紀錄。」 | **1 失敗、336 通過**：`attempt（一次嘗試）…` |
+| 同上，`GITHUB_REPOSITORY=ada/r` | 同樣 1 失敗、336 通過 |
+| 普通靶場，`platform/zh-TW/broken.md` 是斷掉的連結 | 整個檔案載入失敗（`ENOENT … stat`），`no tests` |
+
+沒有 `--primary-locale` 時 `fork:init` 不寫 `range.json`，所以第一個指令做出來的是 G4（fork 的理由），不是 G2；第 8 階段的 G2 要加 `--primary-locale`，和 `traceability.md`「Stage 8」寫的一樣。
+
+**原型**（只在拋棄式 clone 裡改，量數字用）
+
+| 樹 | 結果 |
+|---|---|
+| 靶場，說明頁有「一次嘗試」 | 271 通過、66 略過，標題帶 range 的理由 |
+| 同上，`GITHUB_REPOSITORY=ada/r` | 同上 |
+| 拿掉 `range.json` | 271 通過、66 略過，標題帶 fork 的理由 |
+| 同一棵樹，`GITHUB_REPOSITORY` 設成上游 | 1 失敗、336 通過、0 略過：規則在上游仍然會擋 |
+| `GLOSSARY.md` 有數字定義與重複的詞 | 那兩個測試各自失敗，其他照跑 |
+| 斷掉的連結，只加 `skipIf` | 仍然整個檔案載入失敗 |
+| 斷掉的連結，`collectCorpus()` 移進 `beforeAll` | 271 通過、66 略過 |
+
+計畫裡的小型假靶場也試過（詞彙表、頁面、介面字串、`package.json` 與只匯出 `UPSTREAM_SLUG` 的 `fork-init.ts` 都由測試自己寫）：子 vitest 每次約 0.4～0.7 秒；靶場略過、fork 略過、上游失敗三種結果都分得出來；用現在的 `glossary.test.ts` 跑是紅的；把條件改成不看 `GITHUB_REPOSITORY`，上游那一種從失敗變成略過，T4 抓得到。
+
+**整套測試的基準**（同一個靶場加原型，本機沒有建 WASM）：141 失敗、7527 通過、152 略過。失敗只在 `ChallengeLayout*.test.ts` 四個檔案與 `challenge-keygen.test.ts`，訊息是找不到 `virtual_fs.js` 與 `Template WASM not found`；CI 會先跑 `pnpm wasm:build` 與 `challenge:keygen`。`glossary.test.ts` 沒有失敗。第 8 階段要先建 WASM 再量，才能說「整套通過」。
+同一棵樹再放一個斷掉的連結：202 失敗，多出來的 61 個在 `page-list`、`challenge-data-loaders`、`config-base`、`range-collection` 四個檔案。
+
+### 待委員會決定
+
+**Q1：要不要有自動測試守住「在靶場會略過、在上游會執行」？** spec 沒有要求，票的 Files 也只列兩個檔案。
+
+- A：不加。只靠第 8 階段手動跑。代價：以後有人拿掉 `skipIf`，上游 CI 是綠的，老師的第一次 CI 才紅，正是這張票要修的那種問題。
+- B：在既有的 `range-collection.test.ts` 加 case。那個檔案的用途最接近。代價：改到票沒有列的既有檔案；它的樹是複製真實的 `platform`，要另寫一份小的。
+- C（建議）：新檔案 `tests/unit/site/glossary-range.test.ts`，放 T1–T5。代價：多一個檔案（一樣不在票的 Files 裡），和 B 的檔案有約 20 行相近的準備程式，測試多約 3 秒。不動任何既有斷言。
+- 反方檢查另提的混合法：略過的情形（G2、G3）交給 B 的檔案，只有 T4、T5 用假靶場。不建議：兩個檔案各證一半，而且 B 的樹複製老師真正的 `GLOSSARY.md`，老師改壞它時會多紅一個檔案。
+
+**Q2：`collectCorpus()` 要不要移進 `beforeAll`？** 只加 `skipIf` 時，靶場仍會讀老師的每一頁；`platform/` 有讀不到的 `.md`（例如斷掉的連結），整個 `glossary.test.ts` 就載入失敗，嚴格說不符合 D1 的「其他測試在任何地方都執行」。
+
+- A（建議）：不移，計畫裡不列。理由：那種靶場本來就有另外四個檔案、61 個測試失敗，少紅一個檔案幫不到老師；這不是用詞造成的，也不在 G1–G7 裡。
+- B：移，加一列測試（標為新增規則）。代價：約三行加一個測試。原型確認可行；上游讀不到檔案時仍然是紅的。
+
+**Q3：T6（`GLOSSARY.md` 兩段文字的檢查）要不要做成測試？** 建議要：S9 把 G6 列在「各自標成只在上游執行」的例子裡，讀起來是預期有測試。代價：以後改寫那兩段要保留那句話。
+
+擬用的文字（G6）：
+
+- 「語料範圍」那一點的結尾加：「**拿語料比對的兩個測試只在上游自己的 repository 執行**：靶場與 fork 的網站名稱、說明頁與文章可以用任何詞，包括這裡標成新造詞的。」
+- 「機械檢查擋的也只有」那一段的結尾加：「其中拿語料比對的兩個測試（用語要有據、標成新造詞的不得已經在用）只在上游自己的 repository 執行，其餘在靶場與 fork 也照跑。」
+
+### 沒有確認的事
+
+- 真正的靶場在 GitHub 上的 CI（要另建 repository，spec 已列為不涵蓋）。
+- 建好 WASM 之後的靶場整套測試：第 8 階段才跑。
+- Windows：沒有跑。
+
+### 反方檢查（`harness-challenger`，對計畫第 1 版）與處置
+
+原文：`docs/reviews/test-plan-T-0093-challenge.md`。
+
+| 意見 | 處置 |
+|---|---|
+| T2 的變異寫錯：有 `range.json` 時，忽略 `GITHUB_REPOSITORY` 不會讓 T2 變紅 | **成立，已改**。實測確認那個變異是 T4 抓到的；T2 改用「有值就當成上游」 |
+| T4 的樹沒寫明有沒有 `range.json` | **成立，已改**：T4 用 T1 的樹，含 `range.json` 與別人的 manifest |
+| 「假靶場不含老師的東西」不是真的：複製了 `.vitepress`、`scripts`、`package.json`，老師改介面字串可能讓 T4 變紅 | **成立，已改**：這些都由測試自己寫，實測可行；計畫寫明剩下哪幾個檔案是複製的 |
+| 只複製 `scripts/fork-init.ts` 就夠，因為它只 import `node:*` 與 `yaml` | **前提不成立**：它在第 1996 行另有 `import('./generate-redirects.ts')`，只複製它時 vitest 載入失敗（實測）。改成自己寫一個只匯出 `UPSTREAM_SLUG` 的檔案 |
+| T7（現在的 T6）沒寫明自己也要標成只在上游執行 | **成立，已改**：寫進那一列 |
+| Q1 的 B 被低估，並漏了混合法 | **部分採納**：混合法列進 Q1，建議不變，理由寫在那裡 |
+| C 超出票的 Files | **成立**：寫進 Q1，由委員會決定 |
+| 擬用文字的「用語有據的那條」會讓人以為新造詞那個方向在靶場照跑 | **成立，已改**：兩句都寫「兩個測試」，第二句把兩個都說出來 |
+| 語料 `describe` 的行號是 316，不是 318 | **成立，已改** |
+| T4 只證明「判為上游時會跑」，沒證明「真的上游會被判為上游」；假靶場只有幾個詞，證不了「每一條詞」 | **成立，不加測試**：前者由 `upstream-guard.test.ts` 與 CI 的 `WXL_EXPECT_UPSTREAM` 守，後者由第 8 階段的 337 通過、0 略過證明；計畫原本就寫明 |
+| 移進 `beforeAll` 可行而且合理 | 可行；但後來量到斷掉的連結本來就讓另外四個檔案失敗，所以建議改為不做（Q2） |
