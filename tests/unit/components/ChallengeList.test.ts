@@ -838,7 +838,7 @@ describe('ChallengeList server rendering', () => {
     // Comments stripped first: Vue's server renderer emits template comments verbatim,
     // and the comment above this element explains itself using the very words the
     // assertion looks for. Checking raw HTML fails on the explanation, not on a render.
-    // The range's address goes too: each row ships it, and a repository can be named `CTF-Solved` (T-0092).
+    // The range's address goes too: each numbered row ships it, and a repository can be named `CTF-Solved` (T-0092).
     const rendered = html.replace(/<!--[\s\S]*?-->/g, '').replaceAll(DISPLAY_ORIGIN, '')
     expect(rendered).not.toContain('data-progress-summary')
     expect(rendered).not.toContain('Solved')
@@ -996,7 +996,8 @@ describe('ChallengeList while the shared-machine choice is unanswered', () => {
 // list's short link or that page's URL. The runtime locale is set apart from the page's, so only
 // the page's locale can explain the mark.
 describe('ChallengeList with an untranslated entry', () => {
-  // Without the range's address, which can hold a title: a repository named `Unnumbered` (T-0092).
+  // Both match the text without the range's address, which a row shows and which can hold a title: a
+  // repository named `Unnumbered` (T-0092). A card shows no address today.
   const rowOf = (wrapper: ReturnType<typeof mount>, title: string) =>
     wrapper.findAll('a.ch-list-row').find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
   const cardOf = (wrapper: ReturnType<typeof mount>, title: string) =>

@@ -63,8 +63,8 @@ turns red because of a timer.
 ## Files
 
 `tests/unit/components/MergedNav.test.ts`, `tests/unit/components/ChallengeList.test.ts`; perhaps other test files that click the copy control.
-Shares no file with the drafts of epic 0012 (`.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`), so it can
-go first or beside them.
+Shares no file with the five tickets drafted in `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`, so it can
+go first or beside them. On 2026-12-29 it added question G3 to that document (Comments).
 
 ## Stage 8
 
@@ -86,6 +86,8 @@ the user; if one appears, the user sees it first.
 ## 給使用者（zh-TW）
 
 **老師會看到什麼**：現在，老師把 repository 取名叫 `my-range`（或名稱裡有這幾個字），新靶場的第一次 CI 一定紅 4 個測試，和老師做的事無關。另外還有一種偶發的紅燈：所有測試都通過，CI 卻說失敗，重跑就好。做完之後，這兩種都不會再出現。學生看不到任何差別。
+
+**後來加進來的（2026-12-28～29）**：名稱含 `Solved`、`Plain`、`Borrowed` 或 `Unnumbered` 的 repository 也會誤紅，一併修好。**還沒修的**：老師寫的中文（網站名稱、題目說明、文章）剛好用到詞彙表的新造詞，例如「委託書」或「一次嘗試」，CI 仍會紅；這要先決定規則，移到 epic 0012（G3）。以後新增的測試仍可能留下計時器。
 
 **怎麼做**：只改測試，不改產品程式。第一種已經重現過兩次；第二種只在 CI 上看過兩次，原因是讀錯誤訊息推論的，所以要先故意讓它發生，再修。
 
@@ -411,3 +413,35 @@ master session 轉述。master 沒有照這個 session 列的 A、B、C，另外
 上游網址下四個目標檔 `355 passed`；stderr 的警告和這次修正之前相同（7 種「has already been registered」各 232 則），`Cannot unmount` 0 則。
 
 依 M-5 的讀法補記：`tests/` 以外多改了 `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`（加 G3），是規劃文件，不是程式或產品檔案。
+
+### 2026-12-29 — 補充審查與處置
+
+一位 `harness-reviewer` 只看沒送審過的部分：`600934a` 與 `28d566d` 之後的變更。共 14 項：中 2、低 12，沒有 high；**測試程式碼沒有找到讓斷言變弱、或讓輔助函式找錯列的情況**。原文附在 [code-review-T-0092.md](../../docs/reviews/code-review-T-0092.md) 的最後。範圍小但仍補審，因為兩次測試修正都是送審之後才加的。
+
+| 項目 | 處置 |
+|---|---|
+| R2-1：G3 只談網站名稱，但老師寫的說明頁與文章也會被擋 | **實測成立，已改 G3**：在 `platform/zh-TW/challenge/door-is-open/index.md` 加一句「每一次嘗試都會留下紀錄。」，`npx --no vitest run tests/unit/site/glossary.test.ts` 是 1 失敗、336 通過 |
+| R2-2：漏了「只在上游執行」的選項 | **已加**為 G3 的 D |
+| R2-3、R2-4：C 與 B 的代價寫得太輕 | **已改** |
+| R2-5：`## Files` 說不共用檔案；M-5 的解讀被擴大 | `## Files` **已改**。改 `stage-1-input.md` 是使用者同意的做法的一部分（master 轉述的第 4 項），不是靠 M-5 解讀 |
+| R2-6：缺指令 | 見下面「重現」 |
+| R2-7：A、B、C 沒有寫在紀錄裡 | 補記，原本在 PR 描述：A 另開維護票處理前 4 項、後 4 項只留紀錄；B 8 項都放進新的票；C 都只留紀錄 |
+| R2-8：同檔其他依文字找列的寫法 | 補記：`:602-603` 依 `href` 找；`:1435`、`:1466-1469`、`:1663` 找的字含 ` (`，靶場網址不會有空白和括號，所以不改 |
+| R2-9：test plan 與 coverage 兩張表沒有對應的列 | 補在下面 |
+| R2-10、R2-12：兩處註解不夠準 | **已改** |
+| R2-11：同樣的寫法重複四處 | 不改：決定只改三個輔助函式，不另加共用函式 |
+| R2-13：`stage-1-input.md` 的日期 | **已改** |
+| R2-14：給使用者的一節沒有反映範圍 | **已改** |
+
+**重現**：在 clone 把 `.vitepress/challenge/shortLink.ts` 的 `SITE_ORIGIN` 改成表中的網址，跑 `npx --no vitest run tests/unit/components/ChallengeList.test.ts`；改前先 `git checkout 28d566d -- tests/unit/components/ChallengeList.test.ts`。未編號的列：把 `ChallengeList.vue` 裡 `ShortLinkShare` 的 `:number="c.number"` 改成 `:number="c.number ?? 9"`。找錯列：在上游網址下，把其中一個函式結尾的 `.includes(title)` 改成 `.includes(title) === false`。四個目標檔的指令是 `npx vitest run --reporter=default tests/unit/components/{ChallengeList,MergedNav,ShortLinkShare,ShortLinkShare.mode-default}.test.ts`。
+
+**補列（test plan 與 coverage）**，兩列都是改寫既有測試，使用者已同意（master 轉述）：
+
+| Seam | Tests | Measured coverage | 對應 | Uncovered, and why |
+|---|---|---|---|---|
+| 清單的伺服器輸出 | `ships no progress summary at all` | not measured；兩種破壞下都紅 | 使用者 2026-12-28「照 A 一起修」 | — |
+| 清單的列與卡片 | S53 的 4 個 mount 案例，以及「with an untranslated entry」裡用到 `rowOf`、`cardOf` 的案例 | not measured；找錯列時 4、8、5 個紅 | 使用者 2026-12-29「照你的建議」 | 掃描清單第 4～8 項 |
+
+根目錄全套（`4704c40`，clone，分兩個 shard）：`5452 passed`、`2481 passed | 1 skipped`，合計 7933 passed，兩個都 exit 0，沒有未處理的錯誤。之後只改了兩處註解與文件。
+
+**第 4 項的歸屬**：使用者 2026-12-29 在這個 session 按了「開票處理 4 項」。那個按鈕是 master 轉述決定之前列的，而前 3 項當時已經修好，所以沒有開票；已向使用者說明，並問第 4 項要留在 epic 0012 還是另開維護票，寫這段時還沒有回答。目前照 master 轉述的決定留在 G3。
