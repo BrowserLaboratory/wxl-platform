@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises, config } from '@vue/test-utils'
+import { mount, flushPromises, config, enableAutoUnmount } from '@vue/test-utils'
 import { LOCALE_LANG } from '../../../.vitepress/locales'
 import type { ChallengeData, ChallengeLists } from '../../../platform/shared/challenges.data'
 import { mergeLocaleChallenges } from '../../../platform/shared/mergeChallenges'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
+import { MADE_UP_BASE } from '../../__helpers__/madeUpBase'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
 import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
@@ -111,6 +112,10 @@ const CHINESE_ONLY_ZH: ChallengeData[] = [
 const listsOf = (list: ChallengeData[]): ChallengeLists => ({ en: list, 'zh-TW': list })
 
 let ChallengeList: typeof import('../../../.vitepress/theme/components/ChallengeList.vue').default
+
+// Unmounts what each case mounted: a copy control left mounted keeps its 2 s timer, which can fire after
+// the test environment is gone and fail the whole run (T-0092).
+enableAutoUnmount(afterEach)
 
 beforeEach(async () => {
   sessionStorage.clear()
@@ -310,7 +315,7 @@ describe('ChallengeList copy controls', () => {
 describe('ChallengeList in page mode with a non-root base (N04)', () => {
   beforeEach(() => {
     mockMode.value = 'page'
-    mockWithBase.prefix = '/my-range'
+    mockWithBase.prefix = MADE_UP_BASE
     Object.defineProperty(globalThis.navigator, 'clipboard', {
       value: { writeText: vi.fn(() => Promise.resolve()) },
       configurable: true,
@@ -332,7 +337,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
     const { copied, href, shown } = await copiedFrom([{ id: 1, number: 1, title: 'SQL', url, locale: 'en', difficulty: 'easy', category: 'web' }])
     expect(copied).toBe(`${SITE_ORIGIN}/challenge/sqli-demo/`)
     expect(shown).toBe(`${DISPLAY_ORIGIN}/challenge/sqli-demo/`)
-    expect(href).toBe(`/my-range${url}`)
+    expect(href).toBe(`${MADE_UP_BASE}${url}`)
   })
 
   it('copies the Traditional Chinese page URL from a zh-TW row', async () => {
@@ -341,7 +346,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
       'zh-TW',
     )
     expect(copied).toBe(`${SITE_ORIGIN}/zh-TW/challenge/selected-excerpts/`)
-    expect(href).toBe('/my-range/zh-TW/challenge/selected-excerpts/')
+    expect(href).toBe(`${MADE_UP_BASE}/zh-TW/challenge/selected-excerpts/`)
   })
 
   // S54: the page URL follows P (D68): the primary locale's pages have no segment, the other
@@ -361,7 +366,7 @@ describe('ChallengeList in page mode with a non-root base (N04)', () => {
     )
     expect(copied).toBe(`${SITE_ORIGIN}${path}`)
     expect(shown).toBe(`${DISPLAY_ORIGIN}${path}`)
-    expect(href).toBe(`/my-range${url}`)
+    expect(href).toBe(`${MADE_UP_BASE}${url}`)
   })
 })
 
@@ -430,7 +435,8 @@ describe.each(['en', 'zh-TW'] as const)('ChallengeList short-mode controls by li
       Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
       const wrapper = mount(ChallengeList, { props: { lists: listsOf(list) } })
       const rows = wrapper.findAll('a.ch-list-row')
-      const rowOf = (title: string) => rows.find((r) => r.text().includes(title))!
+      // The row's text holds the range's address, which can hold a title: a repository named `Plain-CTF` (T-0092).
+      const rowOf = (title: string) => rows.find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
       for (const [title, n] of [['Translated', '001'], ['Borrowed', '007']]) {
         const row = rowOf(title)
         expect(row.findAll('[data-short-link]')).toHaveLength(1)
@@ -832,7 +838,8 @@ describe('ChallengeList server rendering', () => {
     // Comments stripped first: Vue's server renderer emits template comments verbatim,
     // and the comment above this element explains itself using the very words the
     // assertion looks for. Checking raw HTML fails on the explanation, not on a render.
-    const rendered = html.replace(/<!--[\s\S]*?-->/g, '')
+    // The range's address goes too: each numbered row ships it, and a repository can be named `CTF-Solved` (T-0092).
+    const rendered = html.replace(/<!--[\s\S]*?-->/g, '').replaceAll(DISPLAY_ORIGIN, '')
     expect(rendered).not.toContain('data-progress-summary')
     expect(rendered).not.toContain('Solved')
     expect(rendered).not.toContain('已完成')
@@ -989,10 +996,12 @@ describe('ChallengeList while the shared-machine choice is unanswered', () => {
 // list's short link or that page's URL. The runtime locale is set apart from the page's, so only
 // the page's locale can explain the mark.
 describe('ChallengeList with an untranslated entry', () => {
+  // Both match the text without the range's address, which a row shows and which can hold a title: a
+  // repository named `Unnumbered` (T-0092). A card shows no address today.
   const rowOf = (wrapper: ReturnType<typeof mount>, title: string) =>
-    wrapper.findAll('a.ch-list-row').find((r) => r.text().includes(title))!
+    wrapper.findAll('a.ch-list-row').find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
   const cardOf = (wrapper: ReturnType<typeof mount>, title: string) =>
-    wrapper.findAll('[data-challenge-card]').find((r) => r.text().includes(title))!
+    wrapper.findAll('[data-challenge-card]').find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
   async function toGrid(wrapper: ReturnType<typeof mount>) {
     // The button's title follows the page's locale (CS8), which these cases set apart from the runtime's;
     // either table's value finds it.

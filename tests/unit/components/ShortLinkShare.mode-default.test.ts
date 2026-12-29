@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
 import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
@@ -10,6 +10,11 @@ import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
 // `P` (D31): 'en' unless a case sets it (the page URL follows it, D68); reset before each case.
 const mockPrimaryLocale = vi.hoisted(() => ({ value: 'en' as 'en' | 'zh-TW' }))
 vi.mock('../../../.vitepress/theme/i18n/primaryLocale', () => ({ primaryLocale: () => mockPrimaryLocale.value }))
+
+// Unmounts what each case mounted: a copy control left mounted keeps its 2 s timer, which can fire after
+// the test environment is gone and fail the whole run (T-0092).
+enableAutoUnmount(afterEach)
+
 beforeEach(() => {
   mockPrimaryLocale.value = 'en'
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import en from '../../../.vitepress/theme/i18n/messages/en.json'
@@ -7,6 +7,7 @@ import zhTW from '../../../.vitepress/theme/i18n/messages/zh-TW.json'
 import ShortLinkShare from '../../../.vitepress/theme/components/ShortLinkShare.vue'
 import { SITE_ORIGIN } from '../../../.vitepress/challenge/shortLink'
 import { matchesOriginGrammar } from '../../../scripts/fork-init'
+import { MADE_UP_BASE } from '../../__helpers__/madeUpBase'
 
 // The link mode is a build-time constant read through one module. Replaced here so each test
 // picks its mode; `vi.mock` is hoisted per file, so the mode itself has to be mutable. Short
@@ -81,6 +82,10 @@ beforeEach(() => {
   mockPrimaryLocale.value = 'en'
 })
 
+// Unmounts what each case mounted: a copy control left mounted keeps its 2 s timer, which can fire after
+// the test environment is gone and fail the whole run (T-0092).
+enableAutoUnmount(afterEach)
+
 describe('ShortLinkShare', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -122,6 +127,11 @@ describe('ShortLinkShare', () => {
 
   it('SITE_ORIGIN matches the origin grammar (traceability.md)', () => {
     expect(matchesOriginGrammar(SITE_ORIGIN)).toBe(true)
+  })
+
+  it('the made-up base of the base-leak tests is outside the origin grammar and this range\'s address (T-0092)', () => {
+    expect(matchesOriginGrammar(`https://a.example${MADE_UP_BASE}`)).toBe(false)
+    expect(SITE_ORIGIN).not.toContain(MADE_UP_BASE)
   })
 
   it('announces a successful copy through a live region and then returns to rest', async () => {
