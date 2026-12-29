@@ -19,7 +19,7 @@ A teacher may use any word in the range's name and pages without a red CI run. U
 
 ## Files
 
-`tests/unit/site/glossary.test.ts`, `GLOSSARY.md` (the two paragraphs of G6).
+`tests/unit/site/glossary.test.ts`, `GLOSSARY.md` (the two paragraphs of G6), `tests/unit/site/glossary-range.test.ts` (new; added by the committee's eighth session, Q1).
 
 ## Acceptance criteria
 
@@ -38,30 +38,33 @@ RP0 applies (`tests/`).
 
 ## Test plan (stage 5)
 
-**Status: proposed (revision 2, after the challenge), not approved.** The master settles it; the rows marked "new rule" or "rewrites" go to the committee (OQ-041).
+**Status: approved, revision 3** (2026-12-29). Settled by the committee's eighth session, `.proj.specs/0012-links-names-and-consent/committee/session8/decision-8.md`, relayed by the master session. Four members voted; neon was absent, its quota used up.
 
-The change under test, all in `tests/unit/site/glossary.test.ts` and `GLOSSARY.md`:
+The change under test:
 
-1. The last `describe`, which holds the two corpus tests and nothing else, becomes `describe.skipIf(CORPUS_SKIP !== undefined)(upstreamOnlyTitle('<today's title>', CORPUS_SKIP), …)`. `CORPUS_SKIP` is `upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(ROOT), isGitWorkTree(ROOT), hasRootRangeJson(ROOT))`, the form `home-links.test.ts:171` uses. The two tests' names, tables and assertions stay byte for byte.
-2. The header comment and the two paragraphs of `GLOSSARY.md` say that the check runs only upstream (G6).
+1. In `glossary.test.ts` the last `describe`, which holds the two corpus tests and nothing else, becomes `describe.skipIf(CORPUS_SKIP !== undefined)(upstreamOnlyTitle('<today's title>', CORPUS_SKIP), …)`, with `CORPUS_SKIP` from `upstreamOnlySkipReason` in the form `home-links.test.ts:171` uses. The two tests' names, tables and assertions stay byte for byte.
+2. The corpus is read only where the two tests run (Q2), by a condition as in `source-layout.test.ts:89-93`. Upstream still fails when a file cannot be read.
+3. The header comment and the two paragraphs of `GLOSSARY.md` say that the two tests run only upstream (G6).
 
-Seam: S9, the root test suite in a range. Rows T1–T5 are in a new file, `tests/unit/site/glossary-range.test.ts` (Q1), and run the real `glossary.test.ts` in a child vitest on a small fixture tree, then read its JSON report. The fixture writes its own `GLOSSARY.md` (one coined term that the page uses, one uncoined term that nothing uses, one ordinary term), page, `package.json` (another repository), `range.json`, interface strings and a `scripts/fork-init.ts` that exports only `UPSTREAM_SLUG`. It copies from the repository only `glossary.test.ts`, `upstreamDecision.ts`, `tests/setup.ts`, `tests/__mocks__` and `vitest.config.ts`, and links `node_modules`. So a teacher's glossary, pages, interface strings and scripts cannot change the result, and the rows run everywhere, as S9 has it for cases on fixtures.
+Seam: S9, the root test suite in a range. All rows are in the new `tests/unit/site/glossary-range.test.ts`. T1–T5 and T7 run the real `glossary.test.ts` in a child vitest on a small tree and read its JSON report. The tree copies only `glossary.test.ts` and `upstreamDecision.ts` and links `node_modules`; the test writes the rest: a `vitest.config.ts` with nothing but `include`, `GLOSSARY.md` (a coined term that the page uses, an uncoined term that nothing uses, an ordinary term that the page uses), one page, the interface strings, `package.json`, `range.json` where the row has one, and a `scripts/fork-init.ts` that exports only a made-up `UPSTREAM_SLUG`. `VITEST*`, `GITHUB_REPOSITORY` and `WXL_EXPECT_UPSTREAM` are removed from the child's environment, and each row sets its own.
 
-| # | Seam | Test intent | Scope | Matrix, AC | Boundary conditions | New rule? | Rewrites an existing assertion or file? |
-|---|---|---|---|---|---|---|---|
-| T1 | S9 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, and their full names carry `[skipped: not upstream: this tree has its own range.json (a range)]`; every other case of the file passed | child vitest, fixture | G2, G3; AC-1 | the word is in a heading (site name) and in the text; `GITHUB_REPOSITORY` unset; the number of cases that passed is above zero | no | no |
-| T2 | S9 | the same with `GITHUB_REPOSITORY` set to the teacher's repository, as in CI | child vitest, fixture | G7; AC-1 | `range.json` present | no | no |
-| T3 | S9 | a fork without `range.json`, whose manifest names another repository: as T1, with the fork's reason | child vitest, fixture | G4; AC-1 | `GITHUB_REPOSITORY` unset | no | no |
-| T4 | S9 | **upstream still runs both tests**: on T1's tree, `range.json` included, with `GITHUB_REPOSITORY` set to the fixture's `UPSTREAM_SLUG`, no case of the file is skipped, and both directions of the rule report: the coined word that is in use, and an uncoined word that is not | child vitest, fixture | G1, G7; AC-1 | no title has `[skipped:`; the failures are exactly these two; the fixture's glossary carries the two paragraphs of G6, because T6's check runs here too | no | no |
-| T5 | S9 | in a range, a digit in a definition and a repeated term still fail, each in its own test, while the corpus cases are skipped | child vitest, fixture | G5; AC-1 | both faults in one run | no | no |
-| T6 | S9 | `GLOSSARY.md`'s paragraph on the corpus, and the one that lists what is checked by machine, each say 「只在上游自己的 repository 執行」 | `glossary.test.ts`, in a `describe` of its own, marked with the same `skipIf` and `upstreamOnlyTitle`: a teacher may rewrite the glossary | G6; AC-1 | each paragraph is cut out by its first words, so one sentence cannot stand for both | no | changes `GLOSSARY.md` (named in Files) |
-| — | S9 | the declaration passes its title through `upstreamOnlyTitle` | `upstream-guard.test.ts:653`, unchanged, already scans every test file | AC-1 | — | no | no |
+| # | Test intent | Matrix, AC | Boundary conditions | New rule? | Rewrites an existing assertion or file? |
+|---|---|---|---|---|---|
+| T1 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, with the range's reason in their full names; every other case passed | G2, G3; AC-1 | the word is in a heading and in the text; `GITHUB_REPOSITORY` unset | no | no |
+| T2 | the same with `GITHUB_REPOSITORY` set to the teacher's repository, as in CI | G7; AC-1 | `range.json` present | no | no |
+| T3 | a fork without `range.json`, whose manifest names another repository: as T1, with the fork's reason | G4; AC-1 | `GITHUB_REPOSITORY` unset | no | no |
+| T4 | **upstream still runs both tests**, as in CI: a tree shaped like upstream (no `range.json`, the manifest names the tree's own upstream, a git work tree), `GITHUB_REPOSITORY` set to it: no case is skipped, and exactly two fail, one for each direction of the rule | G1, G7; AC-1 | no title has `[skipped:` | no | no |
+| T4b | the same tree with `GITHUB_REPOSITORY` unset, as on a maintainer's machine | G1; AC-1 | the decision goes through the manifest, the work tree and `range.json` | no | no |
+| T5 | in a range, a digit in a definition and a repeated term still fail, each in its own test, while the corpus cases are skipped | G5; AC-1 | both faults in one run | no | no |
+| T6 | `GLOSSARY.md`'s paragraph on the corpus, and the one that lists what is checked by machine, each contain 「只在上游自己的 repository 執行」; runs only upstream | G6; AC-1 | each paragraph is cut out by its first words; only the phrase is compared | **yes (fixed wording)**, approved by Q3 | changes `GLOSSARY.md` (in Files) |
+| T7 | in a range with a page that cannot be read (a dangling link `x.md`), the file loads and gives T1's result; on the tree shaped like upstream the same page fails the run | G2, D1; AC-1 | today: `ENOENT`, "no tests" | **yes**, approved by Q2 | no |
+| — | the declaration passes its title through `upstreamOnlyTitle`: `upstream-guard.test.ts:653`, unchanged, scans every test file | AC-1 | — | no | no |
 
-Order (`/tdd`): T1 red (today's file fails on the coined word), then `skipIf`; T6 red, then the text. T2–T5 are green as soon as T1 is, so each is shown to fail by a mutation: T2, a condition that takes any set `GITHUB_REPOSITORY` for upstream; T3, a condition that asks only for `range.json`; T4, `describe.skip`, and a condition that ignores `GITHUB_REPOSITORY`; T5, `skipIf` on the other `describe`s. Putting today's `describe(` back must turn T1–T3 and T5 red.
+Order (`/tdd`): T1 red, then `skipIf`; T7 red, then the condition; T6 red, then the text. T2–T5 are green as soon as T1 is, so each is shown to fail by a mutation. The committee asks for three wrong ways of writing the condition, each of which T4 or T4b must catch: the manifest read from the wrong place, the work tree answer hard-coded, and an added "skip where there is no `range.json`".
 
 Checked by reading, not by a test: the header comment of `glossary.test.ts` (G6).
 
-Not covered by a test: G1's "for every entry" on the real glossary, and G2, G3, G7 on a range that `fork:init` made. Stage 8 runs them: upstream's checkout must show 337 passed plus T6's, none skipped; the CI log of the pull request shows the file without a skipped count, and `WXL_EXPECT_UPSTREAM` (`quality-gates.yml:23`) already fails the run if upstream does not count as upstream there. G8 is closed by T-0097; the whole suite is run here on both kinds of range for what this ticket changes.
+Not covered by a test: G1's "for every entry" on the real glossary, and G2, G3, G7 on a range that `fork:init` made. Stage 8 runs them: upstream's checkout must show, for each direction of the corpus rule, how many cases ran and passed, and that none was skipped. `WXL_EXPECT_UPSTREAM` is no evidence for that: it compares only the decision, not whether these tests ran. G8 is closed by T-0097; the whole suite is run here on both kinds of range for what this ticket changes.
 
 ## 給使用者（zh-TW）
 
@@ -164,3 +167,19 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 | 語料 `describe` 的行號是 316，不是 318 | **成立，已改** |
 | T4 只證明「判為上游時會跑」，沒證明「真的上游會被判為上游」；假靶場只有幾個詞，證不了「每一條詞」 | **成立，不加測試**：前者由 `upstream-guard.test.ts` 與 CI 的 `WXL_EXPECT_UPSTREAM` 守，後者由第 8 階段的 337 通過、0 略過證明；計畫原本就寫明 |
 | 移進 `beforeAll` 可行而且合理 | 可行；但後來量到斷掉的連結本來就讓另外四個檔案失敗，所以建議改為不做（Q2） |
+
+### 2026-12-29 計畫定案：委員會第八次會議的決議（由 master 轉述）
+
+決議與各委員原文：`.proj.specs/0012-links-names-and-consent/committee/session8/`。主席、opus、astra、sol 四位出席；neon 因配額用完缺席。這是委員會的決議，不是使用者本人的回答。
+
+| 題 | 決議 |
+|---|---|
+| Q1 | 要：新增 `tests/unit/site/glossary-range.test.ts`（4：0）；Files 已補 |
+| Q2 | **要改**（3：1，與這張票的建議相反）：語料測試被略過時不讀老師的頁面，上游讀不到檔案時仍然失敗；加一列測試（T7） |
+| Q3 | 要（3：1）：只在上游執行，放在新檔案，只比對一小句 |
+
+計畫修正六項，都寫進上面的 test plan 第 3 版：(1) T6 移到新檔案，解開它與 T1 的矛盾；(2) T4 的假樹改成上游的形狀，分成有、沒有 `GITHUB_REPOSITORY` 兩列；(3) 不拿 `WXL_EXPECT_UPSTREAM` 當「那兩個測試有執行」的證據；(4) 假樹自己寫 `vitest.config.ts`，不複製 setup 與 mocks，清掉外層的環境變數，上游名稱用虛構的；(5) T6 與 T7 標成新增規則；(6) `GLOSSARY.md` 擬用文字的三處修正，定稿見第 5 階段紀錄。
+
+上面「待委員會決定」與反方檢查的處置保留當時的寫法；和這一節不同的地方以這一節為準（例如 `WXL_EXPECT_UPSTREAM` 的說法、Q2 的建議）。
+
+**候選事項，不在這張票處理**：上游的 repository 若改名或搬到別的組織，而 `UPSTREAM_SLUG` 沒有同步，所有只在上游執行的測試會一起安靜略過，守門的檢查也照樣通過（opus 提出，推論，沒有實測）。
