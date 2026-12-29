@@ -26,11 +26,11 @@ Creating such a challenge is refused at once, with the reason. An existing one i
 
 ## Acceptance criteria
 
-- [ ] AC-2: N1–N4 as `traceability.md` states (closed here)
-- [ ] AC-3: N2, N5–N13, N40–N42, N47 as `traceability.md` states (closed here)
+- [x] AC-2: N1–N4 as `traceability.md` states (closed here)
+- [x] AC-3: N2, N5–N13, N40–N42, N47 as `traceability.md` states (closed here)
 - [ ] AC-4: N14–N24, N43, N48 as `traceability.md` states (closed by T-0097)
-- [ ] AC-5: N26, N36–N37 as `traceability.md` states (closed here)
-- [ ] AC-6: N27–N35, N38–N39, N44–N46 as `traceability.md` states (closed here, but for N45's "not looked at by D21", which T-0096 builds and tests)
+- [x] AC-5: N26, N36–N37 as `traceability.md` states (closed here)
+- [x] AC-6: N27–N35, N38–N39, N44–N46 as `traceability.md` states (closed here, but for N45's "not looked at by D21", which T-0096 builds and tests)
 
 ## Notes
 
@@ -138,6 +138,27 @@ After the committee's answers, every string and row they change is read once mor
 
 **Order**: P1–P11, then G1–G10, one commit or more for each group; stage 6 reads the two halves separately (TQ7).
 
+## Coverage report (stage 5)
+
+No coverage tool measures these scripts: **not measured**. In its place: every group was seen red first (exceptions under "偏離" in the Comments), and the mutations named here were run by hand in a throwaway clone.
+
+| Seam | Tests | Measured coverage | Rows, AC | Evidence that the tests can fail | Uncovered, and why |
+|---|---|---|---|---|---|
+| name function, constant (P1) | `challenge-name`, create-wxl `layout-move` | not measured | N3, N4, N11; AC-2, AC-3 | red; mutation: one walk keeps its own spelling | — |
+| S1, names (P2, P3) | `create-challenge-run`, `create-translation-run` | not measured | N1–N4; AC-2, AC-3 | red on the first case of each | — |
+| S2, names (P4) | `challenge-validate` | not measured | N5; AC-3 | red; a second red for a folder without `index.md` | — |
+| S3 (P5, P9) | `redirects-generated`, `name-rule-entries` | not measured | N6, N10, N13, N40; AC-3 | red; mutation: `dist` out of the constant fails all seven entries | N12 and the build and L3 of N13: stage 8 |
+| numbering (P8a, P8b) | `challenge-numbers`, `create-challenge-run`, `challenge-validate` | not measured | N41, N47; AC-3 | N47 red; N41 regression, mutation: reserved names left out | — |
+| hook, names and index (P7, W1) | `pre-commit-sh`, `challenge-lint-staged` | not measured | N7, N8, N9, N33; AC-3, AC-6 | red | a `dist` that is a submodule: known limit |
+| create-wxl (P10) | `failures`, `publish` | not measured | N42; AC-3 | red by the written-out list | — |
+| plain form, relayed text (G1) | `layout-error` | not measured | GI1–GI4; AC-4 | red | the wider set: T-0097 |
+| which git, whose rule, the answer (G2–G4c) | `ask-git` | not measured | N16, N18–N23, N43, N48; AC-4 | red group by group; 22 mutations, 21 caught at once, the last after a case was added | see "Not verified on Windows" |
+| S1, git (G5, G5u, G6) | `create-challenge-run`, `upstream-ignored-names`, `create-translation-run` | not measured | N14–N22, N24, N26, N36, N37, N43; AC-4, AC-5 | red on the first case of each | the second half of N37 is held by two cases, not one |
+| the commands and TB5 (G6t) | `ask-git-commands` | not measured | N23; AC-4–AC-6 | the control leaves both traces | Windows |
+| scan, links, the check `git` (G7, G8a, G8b) | `challenge-utils`, `challenge-validate` | not measured | N27–N32, N38, N39, N44–N46; AC-6 | red; three mutations caught | N45's half in T-0096 |
+| L1, hook, links (G9, G9u, W2, W3) | `challenge-verify-L1`, `pre-commit-sh`, `challenge-lint-staged` | not measured | N33–N35, N38; AC-6 | red; W3 and the review's fixes were seen red on the code of `306e3c1` (20 cases) | N34's `pnpm build`: stage 8; the hook's limits under N33 |
+| CI (G10) | `upstream-only-jobs` | not measured | N14, N23, N48 | red | — |
+
 ## 給使用者（zh-TW）
 
 **老師現在會遇到什麼**：題目叫 `dist` 時，建立和檢查都成功，學生打開卻是 404。叫 `logs`、`coverage`、`temp` 等 11 個名稱時，git 會忽略它，老師以為 commit 了，其實沒有。這張讓工具在建立時就說清楚，也會找出已經存在的。
@@ -211,3 +232,14 @@ TQ9 的條件：1、2 在 `isInIndex` 與 W1；3 沿用 `indexPaths()`，TB5 已
 **第 6 階段。** 三份審查（規格兩半、標準）沒有高嚴重度；原文 `review/code-review-T-0094.md`，逐項處置 `review/disposition-T-0094.md`。這一輪的修正先改程式才寫測試；補救方式是把新測試放到 `306e3c1` 的程式上跑：20 個案例變紅，符合預期。
 
 **偏離計畫。** G2 到 G4 的模組先寫好，再以「函式只丟錯誤」的版本逐組看紅；`EPIPE` 在 128 時另外用注入固定，因為真的子行程不保證每次都發生。
+
+**第 6 階段第二輪與第 7 階段。** 第二輪 code review 看 `306e3c1..c3fd447`：沒有高嚴重度，三項 medium 都已修（`79e1eca`），原文 `review/code-review-T-0094-round-2.md`。安全審查 `review/security-T-0094.md`：兩位審查者，沒有達到報告門檻的項目；原文 `review/security-T-0094-raw.md`。
+
+**第 8 階段。** `review/stage-8-T-0094.md`，HEAD `c3fd447`。之後的 `79e1eca` 只改 hook 在 `core.symlinks=false` 時的說法、連結排序與註解，沒有重做第 8 階段。RP0 (a)、(b) 在同一份檔案，(c) 看 PR 的 CI。
+
+**給後面三張票的介面**（以程式為準）：
+- 名稱：`.vitepress/challenge/challengeName.ts` 的 `RESERVED_NAMES`、`challengeNameFault`、`reservedNameText`（NM1）、`renameText`（NM3）。
+- 印外來文字：`.vitepress/layout-error.ts` 的 `plainForm`、`relayedText`；跳脫集合只在 `escapeCodePoints` 用到的兩個判斷裡，T-0097 改那裡。
+- 問 git：`scripts/ask-git.ts` 的 `askGit`、`findGit`、`whoseRule`、`refusalText`（GI1、GI2）、`notCheckedText`（GI3）、`ignoredText`、`NOT_THIS_RANGES`（SD）；GI4 在 `challenge-validate.ts` 的 `gitCheck`、`linkText`。
+- 來源檔與連結：`scripts/challenge-utils.ts` 的 `scanSourceFiles`；`scripts/challenge-numbers.ts` 的 `challengeFolderNames`、`indexPaths`、`indexLinks`。
+- `runLintStaged(root, slugs, paths?, git?, linkFolders?)`、`validateChallenge(root, slug, primary?, git?)`、`makeDefaultRunners({ git })`。
