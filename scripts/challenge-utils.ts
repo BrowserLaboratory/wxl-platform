@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, statSync } from 'node:fs'
-import { join, relative, basename } from 'node:path'
+import { join, relative, basename, posix, sep } from 'node:path'
+import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
 
 export interface ScanResult {
   virtualPath: string   // e.g. "/flag.txt", "/templates/index.html"
@@ -82,7 +83,7 @@ export function scanSrcDirectory(
       const isDir = stats.isDirectory()
       const relativePath = relative(srcDir, absolutePath)
       // Use forward slashes for consistency
-      const normalizedRelative = relativePath.split(/[\\/]/).join('/')
+      const normalizedRelative = relativePath.split(sep).join('/')
 
       // Check built-in exclusions
       const excluded = DEFAULT_EXCLUDES.some(pattern => matchesGlob(pattern, normalizedRelative, isDir))
@@ -133,8 +134,6 @@ export function scanSourceFiles(
     for (const name of names) {
       const path = join(dir, name)
       const rel = prefix + name
-      // keygen matches with every `\` as `/`, also in a name on POSIX.
-      const matched = rel.replaceAll('\\', '/')
       let isLink: boolean
       let isDir: boolean
       try {
@@ -144,7 +143,7 @@ export function scanSourceFiles(
       } catch {
         continue
       }
-      if (DEFAULT_EXCLUDES.some((pattern) => matchesGlob(pattern, matched, isDir)) || isExcluded?.(matched, isDir)) continue
+      if (DEFAULT_EXCLUDES.some((pattern) => matchesGlob(pattern, rel, isDir)) || isExcluded?.(rel, isDir)) continue
       if (isLink) found.links.push(rel)
       else if (isDir) walk(path, `${rel}/`)
       else found.files.push(rel)
@@ -161,4 +160,117 @@ function pointsToFolder(link: string): boolean {
   } catch {
     return false // dangling: it counts as a file
   }
+}
+
+/** What a declaration's `app` or `flag` names. `path` and `name` (relative to `src/`, with `/`) are the disk's spelling. */
+export type SourceRef =
+  | { state: 'file'; name: string; path: string }
+  | { state: 'absent' }
+  /** `link`: the first link on the way, relative to the challenge's folder, when that is the reason. */
+  | { state: 'refused'; reason: string; link?: string }
+
+/**
+ * The one rule on `app` and `flag` (0012, N49; the texts and the order are "Canonical strings"): a regular file
+ * under `src/`, spelled as on the disk. It opens no file. `absent` is final: a caller must not ask the disk about
+ * the declared spelling again, which a file system may take for another name.
+ *
+ * @param isDefault  The declaration does not hold the value: it is the tool's default
+ */
+export function sourceRef(srcDir: string, key: 'app' | 'flag', ref: string, isDefault = false): SourceRef {
+  const value = jsonStringifyEscaped(ref)
+  const begin = isDefault ? `${key}, which defaults to ${value} when omitted from challenge.yaml,` : `${key} in challenge.yaml`
+  const refused = (what: string, link?: string): SourceRef => ({ state: 'refused', reason: `${begin} ${what}`, ...(link === undefined ? {} : { link }) })
+  const place = `inside the challenge's own src/ folder, by its path from there, such as ${key === 'app' ? 'app.py' : 'flag.txt'}.`
+  const inside = `Name a file ${place}`
+
+  // The string first, by no rule of the system this runs on, so that the answer is the same everywhere.
+  if (/^(?:\/|\\\\|[A-Za-z]:)/.test(ref)) return refused(`is an absolute path or begins with a drive letter: ${value}. ${inside}`)
+  if (ref.includes('\\')) {
+    return refused(`holds a backslash: ${value}. Write / between folders; a file or folder whose own name holds a backslash has to be renamed.`)
+  }
+  const simple = posix.normalize(ref)
+  if (simple === '.' || ref.endsWith('/')) return refused(`does not end with a file name: ${value}. ${inside}`)
+  const steps = simple.split('/')
+  if (steps[0] === '..') return refused(`leads out of src/: ${value}. ${inside}`)
+
+  const shown = (name: string): string => plainForm(name === '' ? 'src' : `src/${name}`)
+  const unchecked = (name: string, err: unknown): SourceRef =>
+    refused(`could not be checked: the system answered ${errorCode(err)} for ${shown(name)}. It was not read. Put that right, then run the command again.`)
+
+  // Then the disk, one step after the other; '' is `src` itself, whose name nobody declared.
+  let name = ''
+  let path = srcDir
+  let isOtherCase = false
+  for (const [i, step] of ['', ...steps].entries()) {
+    if (i > 0) {
+      let names: string[]
+      try {
+        names = readdirSync(path)
+      } catch (err) {
+        return unchecked(name, err)
+      }
+      const found = listedName(names, step)
+      if (found === undefined) return { state: 'absent' }
+      if (nfc(found) !== nfc(step)) isOtherCase = true
+      name = name === '' ? found : `${name}/${found}`
+      path = join(path, found)
+    }
+    let stats
+    try {
+      stats = lstatSync(path, { throwIfNoEntry: false })
+    } catch (err) {
+      if (isNotThere(err)) return { state: 'absent' }
+      return unchecked(name, err)
+    }
+    if (stats === undefined) return { state: 'absent' }
+    if (stats.isSymbolicLink()) {
+      return refused(`goes through a symbolic link: ${shown(name)}. Put the file or folder itself there.`, name === '' ? 'src' : `src/${name}`)
+    }
+    if (i < steps.length) {
+      if (!stats.isDirectory()) return { state: 'absent' }
+    } else if (!stats.isFile()) {
+      return refused(`names ${shown(name)}, which is not a regular file. Name a regular file ${place}`)
+    }
+  }
+  if (isOtherCase) {
+    const disk = jsonStringifyEscaped(name)
+    const change = isDefault ? `Name the file ${value}, or write ${disk} as ${key} in challenge.yaml.` : `Write ${disk} in challenge.yaml.`
+    return refused(`is ${value}, but the file in src/ is named ${disk}: upper and lower case differ, and on some systems those are two names. ${change}`)
+  }
+  return { state: 'file', name, path }
+}
+
+const nfc = (name: string): string => name.normalize('NFC')
+
+/** The name in `names` that `step` stands for: the same one, else the only one equal in NFC, else the only one that differs in letter case. */
+function listedName(names: readonly string[], step: string): string | undefined {
+  if (names.includes(step)) return step
+  const only = (form: (name: string) => string): string | undefined => {
+    const found = names.filter((n) => form(n) === form(step))
+    return found.length === 1 ? found[0] : undefined
+  }
+  return only(nfc) ?? only((name) => nfc(name).toLowerCase())
+}
+
+/** Whether a look failed because a step above is no folder: then nothing is there. */
+const isNotThere = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === 'ENOTDIR'
+
+const errorCode = (err: unknown): string => plainForm(String((err as NodeJS.ErrnoException).code))
+
+/**
+ * Why a file that a tool opens by its name must not be opened, or undefined: it is a regular file, a link to one,
+ * or not there, which is the caller's to say (0012, N51). Asked before the file is read, because reading a FIFO waits.
+ *
+ * @param shown  The file as the text names it
+ */
+export function openedFileFault(path: string, shown: string): string | undefined {
+  let stats
+  try {
+    stats = statSync(path, { throwIfNoEntry: false })
+  } catch (err) {
+    if (isNotThere(err)) return undefined
+    return `${plainForm(shown)} could not be checked: the system answered ${errorCode(err)}. It was not read. Put that right, then run the command again.`
+  }
+  if (stats === undefined || stats.isFile()) return undefined
+  return `${plainForm(shown)} is not, and does not lead to, a regular file. Put a regular file there.`
 }
