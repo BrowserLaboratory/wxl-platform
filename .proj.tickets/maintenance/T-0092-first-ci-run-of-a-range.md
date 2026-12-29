@@ -322,7 +322,7 @@ U-1、U-2 與第 2 列由 [checks-T-0092.md](../../docs/reviews/checks-T-0092.md
 
 - (a) `npm pkg get repository`：`type` 是 `git`，`url` 是 `git+https://github.com/BrowserLaboratory/wxl-platform.git`，`directory` 是 `create-wxl`。
 - (b) `node scripts/check-publish.mjs`：`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`，exit 1。
-- (c) PR 的 CI：`d32ac60`，run 52287888461，10 項檢查全部通過。`test` job 是 `Test Files 156 passed (156)`、`Tests 7926 passed | 8 skipped (7934)`，沒有未處理的錯誤，包含 W01–W14 的 workflow 測試。重現：`gh run view --job 161703870737 --log`。之後的 commit 只補這一行。
+- (c) PR 的 CI：`d32ac60`，run 52287888461，10 項檢查全部通過。`test` job 是 `Test Files 156 passed (156)`、`Tests 7926 passed | 8 skipped (7934)`，沒有未處理的錯誤，包含 W01–W14 的 workflow 測試。重現：`gh run view --job 161703870737 --log`。那之後改了測試，所以在 `768e228` 重驗：run 52424611067，10 項檢查全部通過，`test` job 是 `Test Files 156 passed (156)`、`Tests 7926 passed | 8 skipped (7934)`，沒有未處理的錯誤（`gh run view --job 162168858808 --log`）。`768e228` 之後的 commit 只改這張票。
 
 沒有跑 `prepare-dist.mjs`，不需要清理。另外 `pnpm --dir create-wxl test`：`1457 passed | 2 skipped (1459)`。C-02 的證據是刻意重現的紅與綠，不是 CI 的一次綠燈。
 
@@ -444,4 +444,4 @@ master session 轉述。master 沒有照這個 session 列的 A、B、C，另外
 
 根目錄全套（`4704c40`，clone，分兩個 shard）：`5452 passed`、`2481 passed | 1 skipped`，合計 7933 passed，兩個都 exit 0，沒有未處理的錯誤。之後只改了兩處註解與文件。
 
-**第 4 項的歸屬**：使用者 2026-12-29 在這個 session 按了「開票處理 4 項」。那個按鈕是 master 轉述決定之前列的，而前 3 項當時已經修好，所以沒有開票；已向使用者說明，並問第 4 項要留在 epic 0012 還是另開維護票，寫這段時還沒有回答。目前照 master 轉述的決定留在 G3。
+**第 4 項的歸屬**：使用者 2026-12-29 在這個 session 按了「開票處理 4 項」。那個按鈕是 master 轉述決定之前列的，而前 3 項當時已經修好，所以沒有開票；已向使用者說明，並問第 4 項要留在 epic 0012 還是另開維護票，使用者沒有直接回答那個問題。master 回覆：留在 G3，不另開票；依據是使用者同意的建議原文「第 4 項的規則問題記進 epic 0012 的第 1 階段一起決定」（原句「照你的建議」）。master 並轉述，使用者之後指示 epic 0012 的問題交給一個委員會審查決議，G3 是其中一題。
