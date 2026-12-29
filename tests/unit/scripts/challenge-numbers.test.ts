@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -109,6 +109,80 @@ describe('challenge number validation', () => {
     const joined = failures(root).join('\n')
     expect(joined).toContain('earlier')
     expect(joined).toContain('later')
+  })
+
+  // ─── 0012 D4: the number of a challenge with a reserved name ─────────────
+  describe('dist', () => {
+    const DIST = 'platform/challenge/dist'
+    let outside: string
+    beforeEach(() => { outside = mkdtempSync(join(tmpdir(), 'challenge-numbers-out-')) })
+    afterEach(() => { rmSync(outside, { recursive: true, force: true }) })
+    const declarationOutside = (): string => {
+      const path = join(outside, 'challenge.yaml')
+      writeFileSync(path, 'number: 70\n')
+      return path
+    }
+
+    it('N41: its number counts, and two challenges with it are both named', () => {
+      writeDeclaration(root, 'dist', 7)
+      expect(nextChallengeNumber(root)).toBe(8)
+      writeDeclaration(root, 'other', 7)
+      expect(failures(root)).toEqual(['number 7 is held by more than one challenge: dist, other'])
+    })
+
+    it('N41: `number` alone is used: another key of it may be wrong', () => {
+      writeDeclaration(root, 'dist', '7\nbackend: nonsense')
+      expect(collectChallengeNumbers(root)).toEqual([{ slug: 'dist', value: 7, path: `${DIST}/challenge.yaml` }])
+    })
+
+    it('one that can be read and has no number is reported as today', () => {
+      writeDeclaration(root, 'dist')
+      expect(failures(root)).toEqual([`dist (${DIST}/challenge.yaml) has no \`number\` in its declaration`])
+    })
+
+    const leftOut: Array<[string, boolean, () => void]> = [
+      ['challenge.yaml is a link to a file', true, () => {
+        mkdirSync(join(root, DIST), { recursive: true })
+        symlinkSync(declarationOutside(), join(root, DIST, 'challenge.yaml'))
+      }],
+      ['challenge.yaml is a dangling link', true, () => {
+        mkdirSync(join(root, DIST), { recursive: true })
+        symlinkSync(join(outside, 'nowhere'), join(root, DIST, 'challenge.yaml'))
+      }],
+      ['the folder is a link', true, () => {
+        declarationOutside()
+        symlinkSync(outside, join(root, DIST))
+      }],
+      ['challenge.yaml is a folder', true, () => { mkdirSync(join(root, DIST, 'challenge.yaml'), { recursive: true }) }],
+      ['challenge.yaml may not be read', process.platform !== 'win32' && process.getuid?.() !== 0, () => {
+        writeDeclaration(root, 'dist', 70)
+        chmodSync(join(root, DIST, 'challenge.yaml'), 0o000)
+      }],
+      ['challenge.yaml is not YAML', true, () => { writeDeclaration(root, 'dist', '70\nx: [') }],
+    ]
+    for (const [name, possible, put] of leftOut) {
+      it.skipIf(!possible)(`N47: left out and not reported when ${name}`, () => {
+        writeDeclaration(root, 'first', 3)
+        put()
+        expect(collectChallengeNumbers(root).map((x) => x.slug)).toEqual(['first'])
+        expect(failures(root)).toEqual([])
+        expect(nextChallengeNumber(root)).toBe(4)
+      })
+    }
+
+    it('N47: the same states under another name are read and reported as today', () => {
+      const other = join(root, 'platform/challenge/other')
+      mkdirSync(other, { recursive: true })
+      symlinkSync(declarationOutside(), join(other, 'challenge.yaml'))
+      expect(nextChallengeNumber(root)).toBe(71)
+      writeDeclaration(root, 'broken', '5\nx: [')
+      expect(failures(root)).toEqual(['broken (platform/challenge/broken/challenge.yaml) has no `number` in its declaration'])
+    })
+
+    it('a retired dist is read as today', () => {
+      writeRetired(root, 'dist', 9)
+      expect(nextChallengeNumber(root)).toBe(10)
+    })
   })
 
   it('S19: one entry per declaration file; briefs and an old-layout page are not entries', () => {

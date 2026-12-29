@@ -120,14 +120,34 @@ function slugsUnder(dir: string, file: string): string[] {
     .sort()
 }
 
-/** Every live challenge's number: one entry per declaration file. Briefs are not read. */
+/**
+ * Whether the declaration of a challenge with a reserved name can lend its number (0012 D4): a regular
+ * file, not a link, that can be read and parsed. Its folder is a real one: `slugsUnder` takes no link.
+ */
+function lendsNumber(yamlPath: string): boolean {
+  try {
+    if (!lstatSync(yamlPath).isFile()) return false
+    parseYaml(readFileSync(yamlPath, 'utf-8'))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Every live challenge's number: one entry per declaration file. Briefs are not read. A challenge with
+ * a reserved name is refused everywhere, but its number counts, so that no new challenge takes it before
+ * the rename; where its declaration cannot lend one it is left out, and not reported as without a number.
+ */
 export function collectChallengeNumbers(root: string): ChallengeNumberEntry[] {
   const dir = join(root, ...LIVE_TREE)
-  return slugsUnder(dir, 'challenge.yaml').map((slug) => ({
-    slug,
-    value: readChallengeNumber(join(dir, slug, 'challenge.yaml')),
-    path: [...LIVE_TREE, slug, 'challenge.yaml'].join('/'),
-  }))
+  return slugsUnder(dir, 'challenge.yaml')
+    .filter((slug) => !isReserved(slug) || lendsNumber(join(dir, slug, 'challenge.yaml')))
+    .map((slug) => ({
+      slug,
+      value: readChallengeNumber(join(dir, slug, 'challenge.yaml')),
+      path: [...LIVE_TREE, slug, 'challenge.yaml'].join('/'),
+    }))
 }
 
 /**
