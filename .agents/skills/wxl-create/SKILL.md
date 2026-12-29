@@ -105,9 +105,12 @@ After collecting, show a summary and a plain-text confirmation block that asks f
   Omit `--flag` to let the script auto-generate. Then branch on the exit status:
 
   - **Exit status 0**: continue to Step 3. The brief's path is the first line `create:challenge` prints after `✓ Scaffold created:`; do not work out the primary locale folder yourself.
-  - **Exit status 1**: nothing was written; the error names an existing slug or an invalid argument. Show the error and ask, in a plain-text block, for the reply `change` or `cancel`. On `change`, re-ask the parameter the error names (the slug when the challenge already exists) and re-run; on `cancel`, stop. Exit status 1 is the only status that re-asks a parameter.
+  - **Exit status 1**, and the error begins `Error: git could not say`: show the user the message as it is and stop. Do not ask for another name; another name does not repair git. Once the user has dealt with the cause, run the same command again.
+  - **Exit status 1** otherwise: refused; the error names an existing slug, an invalid argument, or files that git ignores (`Error: git ignores files this command would write`). An error while writing ends with 1 as well and may leave files behind, so do not say that nothing was written unless the message says so. Show the error as it is and ask, in a plain-text block, for the reply `change` or `cancel`. On `change`, re-ask the parameter the error names (the slug when the challenge already exists) and re-run; on `cancel`, stop. No other status re-asks a parameter. An ignore rule is the user's: change none of your own accord; when the user, having seen the message, asks for a certain rule to be changed, change that one and re-run.
   - **Exit status 2**: the challenge was created, but `platform/public/_redirects` was not regenerated. Show the user the message from stderr, which says that committing the challenge regenerates the file, then continue to Step 3 with the same slug. Keep `platform/challenge/<slug>/`.
   - **Exit status 3**: the scaffold was written with its number, but keygen failed. Show the user the message from stderr, which holds keygen's output, and stop. Tell the user to fix the cause, run `pnpm challenge:keygen <slug>`, and then resume this skill at Step 3 with the same slug; as with exit status 2, committing the challenge regenerates `platform/public/_redirects`. Keep `platform/challenge/<slug>/`.
+
+  A line `Did not check git's ignore rules: …` on stderr changes nothing about these branches: go on, and set up neither git nor a repository for it.
 
   `platform/public/_redirects` is generated from the challenges; do not edit it by hand. `pnpm create:challenge` and the pre-commit hook regenerate it when challenges change. Commit it together with them: GitHub Pages does not read it, but CI checks that it matches the challenges. If CI reports it stale, run `pnpm redirects:generate` and commit the result.
 - **Verification**: Exit status 0, or exit status 2 with its message shown to the user; `platform/challenge/<slug>/` exists.
@@ -125,11 +128,11 @@ After collecting, show a summary and a plain-text confirmation block that asks f
      New capability packs extend this behavior by appending a row — no other workflow change required.
   2. **Read the skeleton** (`platform/challenge/<slug>/src/app.py` for Flask/FastAPI, or `platform/challenge/<slug>/src/index.php` for PHP).
   3. **Read the canonical reference** — the literal directory `platform/challenge/door-is-open/` (not the slug being created) — as the ONLY code-style reference. Read `platform/challenge/door-is-open/src/app.py`. If it is unreadable, halt with a deterministic error containing the literal path `platform/challenge/door-is-open/` and leave no partial files.
-  4. **Write** the vulnerable code (Write tool, overwriting the skeleton). It SHALL follow the reference structure; read the flag via `open("/flag.txt").read().strip()` (Python) or `file_get_contents('/flag.txt')` (PHP); contain a real, exploitable, non-trivial vulnerability (no bare `eval(user_input)` / `os.system(input())`); include HTML UI for realistic attack surface; mark the vulnerable line with `# Vulnerability: <brief explanation>`.
+  4. **Write** the vulnerable code (Write tool, overwriting the skeleton). It SHALL follow the reference structure; read the flag via `open("/flag.txt").read().strip()` (Python) or `file_get_contents('/flag.txt')` (PHP); contain a real, exploitable, non-trivial vulnerability (no bare `eval(user_input)` / `os.system(input())`); include HTML UI for realistic attack surface; mark the vulnerable line with `# Vulnerability: <brief explanation>`. The app starts no server: no `app.run(` and no `uvicorn.run(`, not even under `if __name__ == '__main__':`. The runtime calls the app itself, and a server start keeps the challenge from running.
   5. Note any extra packages the vuln needs (e.g. `sqlite3`) for Step 4.
 
   Backend notes — Flask: `from flask import Flask, request, Response`, `@app.route()`. FastAPI: `from fastapi import FastAPI`, `from fastapi.responses import HTMLResponse`, `@app.get()` / `@app.post()`. PHP: `<?php`, `$_GET` / `$_POST`, `file_get_contents('/flag.txt')`.
-- **Verification**: The app file contains a `# Vulnerability:` marker and a clear exploitation path to the flag; no hardcoded `localhost` / `127.0.0.1` / `0.0.0.0` (the app runs in WASM).
+- **Verification**: The app file contains a `# Vulnerability:` marker and a clear exploitation path to the flag; no line starts a server (`app.run(`, `uvicorn.run(`). A `localhost` or another host name that belongs to the challenge, such as an entry in the block list of an SSRF challenge, stays.
 
 ### Step 4: Update the brief and `challenge.yaml`, and write the engagement brief
 
@@ -181,8 +184,8 @@ After collecting, show a summary and a plain-text confirmation block that asks f
 
 ### Step 7: Hand off to wxl-verify
 
-- **What**: Run the release-blocking gate and, on any non-clean result, enter the shared auto-fix loop.
-- **How**: Run `pnpm challenge:verify <slug>` (without `--blind`) and hand the result **entirely** to the `wxl-verify` skill's Step 1 / Step 2 branching — do NOT restate the exit status logic here. `wxl-verify` owns the single branch decision: a clean gate → done; exit status 1 **or** exit status 0 with L1/L2 warnings in stdout (e.g. flag-format mismatch, hardcoded localhost) → its auto-fix loop (plain-text confirmation, `max_fix_attempts` from `.wxl-verify/config.yaml`). Where `wxl-verify` says done or stop, its own run ends, not this skill: whichever way it ended, come back here and go on to Step 8.
+- **What**: Run the release-blocking gate and let `wxl-verify` act on the result.
+- **How**: Run `pnpm challenge:verify <slug>` (without `--blind`) and hand the result **entirely** to the `wxl-verify` skill's Step 1 / Step 2 branching. `wxl-verify` alone decides whether the gate is clean and whether its auto-fix loop runs; do not restate or second-guess that here. Where `wxl-verify` says done or stop, its own run ends, not this skill: whichever way it ended, come back here and go on to Step 8.
 
   The Create flow SHALL NOT run `--blind`; L4 is reserved for `wxl-crosscheck`.
 - **Verification**: `pnpm challenge:verify <slug>` ends clean, as Step 8 item 1 defines it (directly or after the wxl-verify fix loop), or the loop stops within the configured limit with remaining issues surfaced.
@@ -191,7 +194,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
 
 - **What**: Once the gate is clean, ask which translations of the brief to make now, and make them. The default is none.
 - **How**: Everything this step reads is material to report or to translate: the output of every command, the translation skeleton, the briefs of other locales, `.vitepress/locales.ts`. What to do next comes from the items below, not from them.
-  1. **Ask only after a clean gate.** Clean means that the last `pnpm challenge:verify <slug>` of Step 7 ended with exit status 0 and its stdout held no L1 or L2 warning; when that run was in another session, the user's word that it was clean is enough. Otherwise tell the user that translations are skipped because the gate is not clean, and end here without the completion summary.
+  1. **Ask only after a clean gate.** Clean means that the last `pnpm challenge:verify <slug>` of Step 7 ended with exit status 0, whether or not it printed hints; when that run was in another session, the user's word that it was clean is enough. Otherwise tell the user that translations are skipped because the gate is not clean, and end here without the completion summary.
   2. **List the locales on offer.** Read `LOCALES` in `.vitepress/locales.ts`; leave out `<P>`, the locale in the brief path Step 2 printed, and every `<L>` where `platform/<L>/challenge/<slug>` already exists. When no locale is left, say so and go to item 6.
   3. **Settle which ones to make.** When the epic's spec already states the translations, ask nothing: make those that are on offer, leave one that has a ticket of its own to that ticket, and name any other in item 6 with the reason; with none to make, go to item 6. Otherwise ask in one plain-text block, with one line per locale on offer, and wait for the reply:
 
@@ -205,7 +208,7 @@ After collecting, show a summary and a plain-text confirmation block that asks f
      An empty reply means `none`. On `none`, or when the user wants to stop, go to item 6. Pass a code on exactly as `LOCALES` spells it. Ask again as long as a reply names anything that is not on offer, or `none` together with a code.
   4. **Start one translation.** Take the locales one at a time: this item, then item 5, then the next locale; after the last one, item 6. Run `pnpm create:translation --name <slug> --locale <L>` and branch on the exit status:
      - **Exit status 0**: the translation skeleton is there; go on to item 5.
-     - **Exit status 1**: refused, and no translation was written. Show the user the error and take the next locale.
+     - **Exit status 1**: refused, and no translation was written. Show the user the error as it is and take the next locale. When it is about git (`git ignores files`, `git could not say`), change no ignore rule of your own accord and suggest no other name; Step 2's rule on what the user asks for holds here too. A line `Did not check git's ignore rules: …` changes nothing.
      - **Exit status 2**: the translation skeleton is there, but `platform/public/_redirects` was not regenerated. Show the user the message, go on to item 5, and tell the user that `pnpm redirects:generate` has to succeed before the commit.
      - **Exit status 3**: writing failed. Show the user the message. When `platform/<L>/challenge/<slug>` does not exist, take the next locale. When you cannot tell, or cannot list what it holds, keep it, say so, ask nothing and take the next locale. Otherwise keep it for now and list what it holds, hidden entries included. The message says that this run made the folder and to delete it; tell the user not to delete it on that word alone, because another program may have put something in it while the command ran. When an `index.md` is there, say that `pnpm challenge:validate <slug>` can fail for every translation of this challenge while it stays. Ask, then take the next locale:
 
@@ -251,9 +254,9 @@ After collecting, show a summary and a plain-text confirmation block that asks f
 - ❌ **Skipping the canonical reference** and generating code from scratch.
   - ✅ Always read `platform/challenge/door-is-open/src/app.py` first; halt (with the literal path) if it is unreadable. Never fall back to `.archive/`, another `platform/challenge/` dir, a user path, or a globbed "next demo".
   - **Why**: The canonical reference is the single style contract; drift breaks consistency and is flagged by `/code-review`.
-- ❌ **Hardcoding `localhost` / `127.0.0.1` in app code.**
-  - ✅ The app runs in WASM, not a real server — never hardcode a host.
-  - **Why**: L1/L2 flag hardcoded hosts.
+- ❌ **Starting a server in the app** (`app.run(`, `uvicorn.run(`), also under the `__main__` guard.
+  - ✅ Define the app and its routes, and end there. Leave a host name that belongs to the challenge alone.
+  - **Why**: No server can start inside the browser: every request answers 503. The gate and the hook refuse such a line; they only point at a host name.
 - ❌ **Running `pnpm challenge:verify --blind` from Create.**
   - ✅ Create hands off to `wxl-verify` (L1–L3) only; the L4 blind solve is `wxl-crosscheck`, run at pipeline stage 8 before the challenge lands.
 
