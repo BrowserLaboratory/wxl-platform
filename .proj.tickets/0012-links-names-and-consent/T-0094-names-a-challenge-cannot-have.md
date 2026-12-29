@@ -2,7 +2,7 @@
 id: T-0094
 title: "A challenge whose name cannot work is refused or reported"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -257,3 +257,13 @@ TQ9 的條件：1、2 在 `isInIndex` 與 W1；3 沿用 `indexPaths()`，TB5 已
 | V13 | `review/stage-8-T-0094.md` 最後一節 |
 | K1、K3 | `candidate-tickets.md` |
 | K4、V11、V12 | T-0099 |
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #141](https://github.com/BrowserLaboratory/wxl-platform/pull/141) 以 squash 合併到 `main`，commit `0c064f351e2f3c256a260219d01f4c8d6c44a25f`，時間 2026-12-29T07:15:16Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `e38b8dbea676175d94e94ee7293b3f63459d538f`。分支從 T-0093 之前切出，所以兩個 commit 的 tree 不直接相等；把 head 併入合併當時的 `main`（`40825aa`）得到的 tree，與 `0c064f3` 的 tree 都是 `f1fe601e6beba7cfa4d197f68030cd4dd0b2dfc6`（`git merge-tree --write-tree 40825aa e38b8db`、`git rev-parse 0c064f3^{tree}`）。
+- **CI，也是 RP0 (c)**：`e38b8db` 的 10 項檢查全部通過（Quality Gates 是 run 52469307598）。`test` 是 162 個檔案、8321 通過、9 略過、0 失敗；Windows job 的 `ask-git.test.ts` 與 `upstream-ignored-names.test.ts` 共 92 通過、32 略過。合併後 `main` 的那次 CI（run 52471164162）寫這段時還在跑。
+- **AC-4 保持未勾**：N14–N24、N43、N48 都有證據；同一條還包含 N25，由 T-0097 收尾時一起勾。AC-6 已勾，但 N45 的「不由內容分析檢查」由 T-0096 做。
+- **接下去的事**：T-0095 與 T-0096 不再被這張票擋住；第十三次決議另開的 T-0099 等 T-0096。候選事項在 `candidate-tickets.md`。
+- **仍然存在的缺口**：見 PR 描述的「已知未修與沒有涵蓋」與規格的 "Known limits"、N33。
+- 票改為 `done`。
