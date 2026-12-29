@@ -1,6 +1,6 @@
 # T-0095：test plan（第 5 階段，第 4 版，照第十五到第十七次決議改）
 
-票：`.proj.tickets/0012-links-names-and-consent/T-0095-fork-init-and-hook-refuse-links.md`。規格第 10 版。
+票：`.proj.tickets/0012-links-names-and-consent/T-0095-fork-init-and-hook-refuse-links.md`。規格第 11 版（原本寫成第 10 版；T-0096 先合併，rebase 時改號）。
 證據：`review/measure-T-0095.md`。TQ1～TQ8 由 `committee/session15/decision-15.md` 回答，TQ9、TQ10 由 `committee/session16/decision-16.md` 回答；訊息的定稿在 `committee/session17/decision-17.md`，「認不出自己的 stash entry」（HK9、L35）移到 T-0100（都在 `.proj.specs/0012-links-names-and-consent/`）。
 
 - **⚠ 刪改**：這一列的行為會刪除、改寫或放回既有的檔案，或逐字斷言這些動作的訊息。

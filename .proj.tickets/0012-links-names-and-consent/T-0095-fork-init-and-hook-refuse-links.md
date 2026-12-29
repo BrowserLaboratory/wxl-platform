@@ -11,7 +11,7 @@ blocked_by: [T-0094]
 Where the home page, `package.json`, `README.md` or the site's configuration is a link, `fork:init` copies what it points to into the range; the hook writes through a linked `_redirects`. A preview says `removed` before anything happened. The hook tells teachers who edited nothing not to edit by hand.
 Sources: C-04, C-08, C-09 and C-10; `reproductions.md` section 2; and, measured during the review, the hook's own stash deletes an unstaged `_redirects` when a folder is replaced by a staged link (`review/disposition.md`, R-2).
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 10. This is the stage 1 input's F3. Rows: L1–L34, P1–P12, X-1.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 11. This is the stage 1 input's F3. Rows: L1–L34, P1–P12, X-1.
 
 ## Deliverable
 
@@ -38,7 +38,7 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31–L34, P1–P3, P11.
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
-- L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own. L33, L34 and the changes of revision 10 come from the fifteenth meeting and were self-checked only (`review/disposition-revision-10.md`).
+- L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own. L33, L34 and the changes of revision 11 come from the fifteenth to seventeenth and the nineteenth meeting and were self-checked only (`review/disposition-revision-11.md`).
 - D11's rule for the two versions of `_redirects` (committee, fifteenth meeting, TQ1): before the hook writes, what another program saved there stays and the old version is kept and named; before writing, the hook saves such a version; after a later failure the old one is put back and the saved one named. Putting back comes after the stash is restored, runs even when that failed, with or without a stash, looks at all three levels first, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). A stash entry the hook does not recognise is T-0100's (seventeenth meeting, F7). New canonical strings are shown to the committee before they are settled (sixteenth meeting).
 
 ## Stage 8
@@ -88,3 +88,7 @@ Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit
 既有案例 H48（「SIGINT while git's own `git checkout --no-overlay` blocks」）在本機六份平行跑時出現過一次 `kill EPERM`，單獨重跑兩次、之後兩輪全跑都通過；沒有追查。
 
 **2026-12-29，委員會第十九次會議（PR 的獨立審查），由 master 轉述。** K1、K2、K4 接受為已知限制，K3 交給 T-0100；合併前六項的前五項做完，第六項（規格改成第 11 版）等 T-0096 合併。sol 推論的兩個 `fork:init` mutation 都存活，各補一例後都變紅：`renameSync` 改成直接寫入原檔，由「a file is replaced whole, never written into」抓到；拿掉 `chmodSync`，由「a file that is replaced keeps its permissions」抓到。
+
+**2026-12-29，使用者對 test plan 核准方式的答覆，由 master 轉述：「委員會核准即可」。** 問題全文與答覆記在 `.proj.specs/OPEN-QUESTIONS.md` 的 OQ-041。這張票的 test plan 第 4 版由委員會核准，因此算數。
+
+**2026-12-29，rebase 到 `ed9b1f1`（T-0096 與它的落地紀錄合併之後）。** T-0096 用掉了規格第 10 版，這張票的修訂改成第 11 版，自審檔改名為 `review/disposition-revision-11.md`。第十五到第十九次會議的紀錄與更早的問題檔裡寫的「第 10 版」與 `disposition-revision-10.md`，指的是這張票現在的第 11 版，紀錄照原樣保留。這張票、第 8 階段紀錄與量測裡的 commit 編號都是 rebase 之前的；這張票的程式、測試與 README 的差異在 rebase 前後相同（`git patch-id` 比對）。
