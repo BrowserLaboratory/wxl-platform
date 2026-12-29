@@ -177,7 +177,7 @@ interface SourceLook {
   isBehindLink: (ref: string) => boolean
 }
 
-const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /**
  * Looks for the links before any check opens a file of `src/`, so that none reads or walks through one.

@@ -82,7 +82,7 @@ digraph fixloop {
      - Wrong file type for backend → fix the mismatch.
      - Failed check `git` or `name` → no fix to propose. Show the user the check's message as it is and leave the choice to them: change no ignore rule, rename nothing, and do not run `git add -f`. When nothing else failed, stop here, without the block of item 4.
      - Failed check `flag-shape` or `flag-length` → rewrite `flag.txt`.
-     - L2 says `analyze:` and names a line that starts a server (`app.run(`, `uvicorn.run(`) → remove that call, the import of uvicorn if there is one, and an `if __name__ == '__main__':` that is left empty. The runtime calls the app itself. Leave host names elsewhere in the app alone.
+     - L2 says `analyze:` and names a line that starts a server (`app.run(`, `uvicorn.run(`) → remove that call, the import of uvicorn if there is one, and an `if __name__ == '__main__':` that is left empty. The file is the one `app` in `challenge.yaml` names, under `platform/challenge/<slug>/src/`. The challenge runtime calls the app itself. Leave host names elsewhere in the app alone.
      - Missing files → create via Write.
      - L3 spec assertion failure → revise `platform/challenge/<slug>/src/<app>` so the exploit returns the flag; do NOT edit `tests/challenges/<slug>.spec.ts`.
      - If the failing challenge's `tags` intersect a registered capability pack's taxonomy, read that pack's reference doc and consult its `Per-primitive fix hints` section before proposing the fix. For A01 (tags intersecting `idor`, `access-control`, `jwt`, `path-traversal`, `broken-access`), read `../wxl-create/reference/a01-access-control.md` (relative to this skill).
@@ -96,7 +96,7 @@ digraph fixloop {
      ```
 
      Wait for the user's next message before applying. Any other reply, a number included, is neither: ask for one of the two words again.
-  5. **On `apply`**: apply fixes, then re-run `pnpm challenge:verify <slug>`. Exit 0 → done. Otherwise loop back to (1).
+  5. **On `apply`**: apply fixes, then re-run `pnpm challenge:verify <slug>`. Exit 0 → finish as Step 1 does, hints included. Otherwise display the output, with `pnpm challenge:validate <slug>` after a failed L1 as in Step 1, and loop back to (1).
   6. **On `skip`**: display remaining errors and stop.
 - **Verification**: The gate exits 0, or the loop stops within `max_fix_attempts` with the remaining issues surfaced. The confirmation is always plain text — never a host-specific question primitive.
 

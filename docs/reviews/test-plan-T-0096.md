@@ -52,6 +52,13 @@
 
 **略過的平台**：H3、C2 在 `pre-commit-sh.test.ts` 略過 Windows 的同樣條件下略過；檔名含控制字元的案例在 Windows 略過。**CI 的 Windows job 只跑它列出的測試檔**（`quality-gates.yml`，T-0094），這張票的測試檔都不在裡面，所以 Windows 上沒有驗證；第 2 版寫的「三個平台都跑」不正確。
 
+## 實作時和計畫不同的地方
+
+- **測試檔的位置**：U1 與 S1 合成 `tests/unit/site/challenge-tools-upstream.test.ts`，R1 是 `tests/unit/site/challenge-tools-range.test.ts`。合起來之後那個檔沒有通用的案例，所以 R1 只驗「全部具名略過、一例不少、沒有失敗」。
+- **`LintStagedResult` 的字串是可以直接印的**，不是原值：同一個陣列裡還有驗證的訊息，那些本來就可能有好幾行，印出時不能一律套 plain form。gate 的 `LayerOutcome` 照計畫保留原值，因為 `--json` 需要。
+- **讀不了的檔案略過**，和以前一樣（code review 發現實作一度會丟例外）。
+- **已知的邊界**：`app: App.py` 而磁碟上是 `app.py`（不分大小寫的檔案系統），或檔名含反斜線時，同一個檔會算兩次。keygen 也會打包兩次，所以沒有另外處理。
+
 ## 既有靶場會看到的改變
 
 1. ◆ 提到 `localhost`、`127.0.0.1`、`0.0.0.0` 的題目可以 commit，會多一行 `hint:`。

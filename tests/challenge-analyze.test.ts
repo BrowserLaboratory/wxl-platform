@@ -18,7 +18,7 @@ import {
   type AnalysisResult,
 } from '../scripts/challenge-analyze'
 import type { Locale } from '../.vitepress/locales'
-import { NO_LINKS } from './__helpers__/rangeGit'
+import { NO_LINKS, NO_MODES } from './__helpers__/rangeGit'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -537,6 +537,15 @@ describe('analyzeChallenge', () => {
     expect(packed(folder)).toEqual(['app.py', 'd.py/x.txt', 'flag.txt'])
   })
 
+  it.skipIf(NO_MODES)('V5: a file that cannot be read is passed over, the app included', () => {
+    const files = { 'closed.txt': 'localhost', 'open.txt': 'localhost' }
+    const ch = createChallenge(tmpDir, 'closed', { declaration: declare('flask'), appContent: 'app.run()\n', extraFiles: files })
+    const src = join(dirname(ch.declarationPath), 'src')
+    for (const name of ['closed.txt', 'app.py']) chmodSync(join(src, name), 0o000)
+    const result = analyzeChallenge(ch)
+    expect([result.problems, result.hints]).toEqual([[], [va2('open.txt')]])
+  })
+
   it.skipIf(NO_LINKS)('V5 (TQ14): links are followed, as keygen follows them', () => {
     const ch = createChallenge(tmpDir, 'linked', {})
     mkdirSync(join(tmpDir, 'elsewhere'))
@@ -816,6 +825,14 @@ describe('challenge-analyze CLI on a fixture tree (temp copy)', () => {
     expect([r.status, r.stderr]).toEqual([0, ''])
     const lines = r.stdout.trimEnd().split('\n').slice(-tail.length)
     tail.forEach((start, i) => expect(start.startsWith('  - ') ? lines[i].startsWith(start) : lines[i] === start).toBe(true))
+  }, 60_000)
+
+  it.skipIf(platform() === 'win32')('V12 (TQ16): the name of the app is printed in plain form', () => {
+    const name = 'a\nb\u001b.py'
+    createChallenge(root, 'door', { declaration: `backend: flask\napp: ${JSON.stringify(name)}\ndifficulty: easy\n`, extraFiles: { [name]: "app.run(host='localhost')\n" } })
+    const r = run(['door'])
+    expect(r.status).toBe(0)
+    expect(r.stdout.split('Problems:\n')[1]).toMatch(/^ {2}- a\\nb\\u001b\.py line 1 calls app\.run\(…\), .*\n\nHints:\n {2}- a\\nb\\u001b\.py mentions /)
   }, 60_000)
 
   it('V12: a validation error still ends with 1, whatever the analysis would say', () => {

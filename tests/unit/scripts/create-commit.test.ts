@@ -55,6 +55,7 @@ describe.skipIf(process.platform === 'win32')('0012 V13: create:challenge, git a
     expectCommitted(buildFirstCommitFixture(), backend)
   }, 60_000)
 
+  // Holds the isolation of this file: without `git` injected above, this machine's configuration would answer.
   it('the same on a machine whose own git configuration ignores flag.txt', () => {
     const xdg = mkdtempSync(join(tmpdir(), 'wxl-xdg-'))
     dirs.push(xdg)

@@ -80,6 +80,7 @@ export function stagedLinkFolders(root: string, staged: readonly string[], links
 
 export interface LintStagedResult {
   hasErrors: boolean
+  /** Lines ready to print, as those of `hints`: the analysis's in plain form, validation's as it composed them. */
   errors: Array<{ slug: string; messages: string[] }>
   /** What the analysis points out without refusing anything; absent when there is nothing. */
   hints?: Array<{ slug: string; messages: string[] }>
@@ -152,7 +153,7 @@ export function runLintStaged(
     const challenges = discoverChallenges(root, primary, slug)
     if (challenges.length === 0) continue
 
-    // The names in these texts are the challenge's own, so they are printed in plain form.
+    // The names in these texts are the challenge's own, hence plain form.
     const { problems, hints } = analyzeChallenge(challenges[0])
     if (problems.length > 0) {
       result.hasErrors = true

@@ -1,8 +1,9 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { NO_LINKS } from '../../__helpers__/rangeGit'
 import { makeDefaultRunners, formatHuman, formatJson, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
 
 const DECLARATION = [
@@ -186,6 +187,16 @@ describe('L2 layer (task 4.3)', () => {
     const lines = formatHuman(await runVerify(args, runners))
     expect(lines[0]).toMatch(/^✗ L2 failed: analyze errors: Flag file not found/)
     expect(lines).toHaveLength(2)
+  })
+
+  it.skipIf(NO_LINKS)('V5, TQ14 (0012): L1 refuses a link, and the analysis behind it does not run', async () => {
+    symlinkSync(join(projectRoot, 'elsewhere.txt'), join(projectRoot, 'platform/challenge/door-is-open/src/link.txt'))
+    writeFileSync(join(projectRoot, 'elsewhere.txt'), 'localhost')
+    const { spawn, calls } = makeFakeSpawn({})
+    const runners = makeDefaultRunners({ projectRoot, spawn, git: () => ({ state: 'clear' }) })
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1,L2']), runners)
+    expect(result.results.map((r) => [r.layer, r.status, r.hints])).toEqual([['L1', 'fail', undefined]])
+    expect(calls).toEqual([])
   })
 
   it('TQ16 (0012): what the analysis says is printed in plain form, and no other reason is touched', () => {

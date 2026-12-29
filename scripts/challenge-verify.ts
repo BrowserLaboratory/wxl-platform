@@ -345,7 +345,7 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       if (challenges.length === 0) {
         return { layer: 'L2', status: 'fail', reason: `analyze could not discover slug ${slug}` }
       }
-      // What the analysis cannot do without: a usable declaration, src/, the app and the flag.
+      // What the rest of L2 cannot do without: a usable declaration, src/, the app and the flag.
       const contentErrors = analyzeValidate(challenges[0])
       if (contentErrors.length > 0) {
         return { layer: 'L2', status: 'fail', reason: `analyze errors: ${contentErrors.join('; ')}` }

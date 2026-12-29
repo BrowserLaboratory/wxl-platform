@@ -99,11 +99,11 @@ Please reply with the option's name or a custom value.
 - **How**：以 Bash 執行 `pnpm create:challenge --name "<slug>" --backend "<backend>" --difficulty "<difficulty>" --flag "<flag>" --title "<title>"`。要自動產生 flag 就省略 `--flag`。接著依 exit status 分流：
   - **exit status 0**：繼續 Step 3。brief 的路徑取 `create:challenge` 在 `✓ Scaffold created:` 之後印出的第一行，不要自己推算主語系資料夾。
   - **exit status 1**，而且錯誤以 `Error: git could not say` 開頭：把訊息照原樣轉述給使用者，然後停止。不要請使用者換名稱，換名稱修不好 git。使用者處理好原因之後，再執行同一個指令。
-  - **其他的 exit status 1**：指令拒絕了；錯誤訊息會指出已存在的 slug、不合法的引數，或會被 git 忽略的檔案（`Error: git ignores files this command would write`）。寫入途中出錯也是 1，而且可能留下部分檔案，所以訊息沒說時，不要說「沒有寫入任何檔案」。照原樣顯示錯誤，並以純文字區塊請使用者回覆 `change`（修改）或 `cancel`（取消）。回 `change` 就重問錯誤訊息指出的參數（題目已存在時是 slug）並重跑；回 `cancel` 就停止。其他 exit status 都不重問參數。忽略規則是使用者的：不要主動改任何一條；使用者看過訊息之後要求改某一條時，才改那一條並重跑。
+  - **其他的 exit status 1**：指令拒絕了；錯誤訊息會指出已存在的 slug、不合法的引數，或會被 git 忽略的檔案（`Error: git ignores files this command would write`）。寫入途中出錯也是 1，而且可能留下部分檔案，所以訊息沒說時，不要說「沒有寫入任何檔案」。照原樣顯示錯誤，並以純文字區塊請使用者回覆 `change`（修改）或 `cancel`（取消）。回 `change` 就重問錯誤訊息指出的參數（題目已存在時是 slug）並重跑；回 `cancel` 就停止。其他 exit status 都不重問參數。忽略規則是使用者的：不要主動改任何一條，也不要主動執行 `git init`；使用者看過訊息之後要求改某一條時，才改那一條並重跑。
   - **exit status 2**：題目已建立，但 `platform/public/_redirects` 沒有重新產生。把 stderr 的訊息轉述給使用者（訊息說明 commit 這道題目時會重新產生這個檔案），然後用同一個 slug 繼續 Step 3。保留 `platform/challenge/<slug>/`。
   - **exit status 3**：骨架已寫入並帶有永久編號，但 keygen 失敗。把 stderr 的訊息（含 keygen 的輸出）轉述給使用者，然後停止。請使用者修好原因後執行 `pnpm challenge:keygen <slug>`，再用同一個 slug 從 Step 3 接續這個 skill；和 exit status 2 一樣，commit 這道題目時會重新產生 `platform/public/_redirects`。保留 `platform/challenge/<slug>/`。
 
-  stderr 出現 `Did not check git's ignore rules: …` 時，上面的分流都不變：照常繼續，不要為了它安裝 git 或建立 repository。
+  stderr 出現 `Did not check git's ignore rules: …` 時，上面的分流都不變：照常繼續，不要為了它設定 git 或建立 repository。
 
   `platform/public/_redirects` 由題目自動產生，不要手改；`pnpm create:challenge` 與 pre-commit hook 會在題目變動時重新產生它。它要跟題目一起 commit：GitHub Pages 不讀這個檔，但 CI 會檢查它和題目是否一致。如果 CI 回報它過期，執行 `pnpm redirects:generate` 再 commit 結果。
 - **Verification**：exit status 0，或 exit status 2 且已把訊息轉述給使用者；`platform/challenge/<slug>/` 存在。
@@ -121,7 +121,7 @@ Please reply with the option's name or a custom value.
      新增 capability pack 只需在此表加一列，不需改動其他流程。
   2. **讀骨架**（Flask/FastAPI 為 `platform/challenge/<slug>/src/app.py`，PHP 為 `platform/challenge/<slug>/src/index.php`）。
   3. **讀 canonical reference** —— 字面目錄 `platform/challenge/door-is-open/`（不是正在建立的 slug）—— 為唯一程式碼風格參考，讀 `platform/challenge/door-is-open/src/app.py`。若不可讀，halt 並丟含字面路徑 `platform/challenge/door-is-open/` 的錯誤，且不留半成品。
-  4. **寫入**漏洞碼（Write，覆蓋骨架）：沿用 reference 結構；以 `open("/flag.txt").read().strip()`（Python）或 `file_get_contents('/flag.txt')`（PHP）讀 flag；含真實、可利用、非顯而易見的漏洞（禁止裸 `eval(user_input)` / `os.system(input())`）；含 HTML UI 攻擊面；漏洞那行標 `# Vulnerability: <brief explanation>`。app 不啟動伺服器：不寫 `app.run(` 與 `uvicorn.run(`，放在 `if __name__ == '__main__':` 底下也不行。執行環境會自己呼叫 app，啟動伺服器會讓題目跑不起來。
+  4. **寫入**漏洞碼（Write，覆蓋骨架）：沿用 reference 結構；以 `open("/flag.txt").read().strip()`（Python）或 `file_get_contents('/flag.txt')`（PHP）讀 flag；含真實、可利用、非顯而易見的漏洞（禁止裸 `eval(user_input)` / `os.system(input())`）；含 HTML UI 攻擊面；漏洞那行標 `# Vulnerability: <brief explanation>`。app 不啟動伺服器：不寫 `app.run(` 與 `uvicorn.run(`，放在 `if __name__ == '__main__':` 底下也不行。題目執行環境會自己呼叫 app，啟動伺服器會讓題目跑不起來。
   5. 記下漏洞需要的額外套件（如 `sqlite3`）供 Step 4。
 
   Backend 提示 —— Flask：`from flask import Flask, request, Response`、`@app.route()`。FastAPI：`from fastapi import FastAPI`、`from fastapi.responses import HTMLResponse`、`@app.get()` / `@app.post()`。PHP：`<?php`、`$_GET`/`$_POST`、`file_get_contents('/flag.txt')`。

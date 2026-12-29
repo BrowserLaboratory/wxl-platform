@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -37,6 +37,8 @@ describe('0012 S9: the cases on upstream\'s own content, in a range', () => {
       copyFileSync(join(REPO_ROOT, path), join(root, path))
     }
     const env: NodeJS.ProcessEnv = { ...process.env }
+    const home = join(root, 'home')
+    const isolated = { HOME: home, XDG_CONFIG_HOME: join(home, 'xdg'), GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: dirname(root) }
     for (const key of Object.keys(env)) {
       if (/^(VITEST|GIT_)/.test(key) || ['GITHUB_REPOSITORY', 'WXL_EXPECT_UPSTREAM', 'NODE_OPTIONS'].includes(key)) delete env[key]
     }
@@ -44,8 +46,9 @@ describe('0012 S9: the cases on upstream\'s own content, in a range', () => {
     const child = spawnSync(
       process.execPath,
       [join(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run', '--no-cache', '--reporter=json', `--outputFile=${report}`],
-      { cwd: root, env: { ...env, GIT_CEILING_DIRECTORIES: dirname(root), ...extra }, encoding: 'utf8', timeout: 50_000 },
+      { cwd: root, env: { ...env, ...isolated, ...extra }, encoding: 'utf8', timeout: 50_000 },
     )
+    expect(existsSync(report), `the child vitest wrote no report:\n${child.stdout}\n${child.stderr}`).toBe(true)
     const [file] = JSON.parse(readFileSync(report, 'utf8')).testResults as [{ message: string; assertionResults: { fullName: string; status: string }[] }]
     expect([child.status, file.message]).toEqual([0, ''])
     expect(file.assertionResults.map((t) => t.status)).toEqual(Array(5).fill('skipped'))

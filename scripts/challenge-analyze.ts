@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { parseDocument } from 'yaml'
 import { VALID_TOOLS, validateChallengeDeclaration, type ChallengeDeclaration } from '../.vitepress/challenge/config.ts'
 import { scanSrcDirectory } from './challenge-utils.ts'
-import { insideSrc, parseYamlStrict } from './challenge-validate.ts'
+import { byCodeUnit, insideSrc, parseYamlStrict } from './challenge-validate.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
@@ -231,15 +231,23 @@ interface PackedFiles {
 function packedFiles(srcDir: string, app: string): PackedFiles {
   const files = scanSrcDirectory(srcDir, readFsIgnore(srcDir)).map((f) => ({ name: f.virtualPath.slice(1), path: f.absolutePath }))
   const name = insideSrc(srcDir, app)
-  const path = name === undefined ? undefined : join(srcDir, name)
-  if (name === undefined || path === undefined || !statSync(path, { throwIfNoEntry: false })?.isFile()) {
-    return { files, appPath: undefined }
-  }
+  if (name === undefined) return { files, appPath: undefined }
+  const path = join(srcDir, name)
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return { files, appPath: undefined }
   if (!files.some((f) => f.name === name)) files.push({ name, path })
   return { files, appPath: path }
 }
 
-/** The exclusions of `src/.fsignore`. One that is missing or cannot be used excludes nothing here: validation reports it. */
+/** The text of a file; empty when it cannot be read, which is keygen's to report: the analysis passes over it. */
+function readText(path: string): string {
+  try {
+    return readFileSync(path, 'utf-8')
+  } catch {
+    return ''
+  }
+}
+
+/** The exclusions of `src/.fsignore`. Without one, or with one that cannot be used, the built-in ones stay; validation reports the latter. */
 function readFsIgnore(srcDir: string): ReturnType<typeof parseFsIgnore> | undefined {
   try {
     return parseFsIgnore(readFileSync(join(srcDir, '.fsignore'), 'utf-8'))
@@ -283,13 +291,13 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
 
   const problems: string[] = []
   if (packed.appPath !== undefined && (backend === 'flask' || backend === 'fastapi')) {
-    const problem = serverStart(appRef, readFileSync(packed.appPath, 'utf-8'))
+    const problem = serverStart(appRef, readText(packed.appPath))
     if (problem !== undefined) problems.push(problem)
   }
   const hints = packed.files
-    .filter(({ path }) => LOCAL_HOST.test(readFileSync(path, 'utf-8')))
+    .filter(({ path }) => LOCAL_HOST.test(readText(path)))
     .map(({ name }) => name)
-    .sort((x, y) => (x < y ? -1 : 1))
+    .sort(byCodeUnit)
     .map(localHostHint)
 
   // ─── Tools summary ────────────────────────────────────────────────

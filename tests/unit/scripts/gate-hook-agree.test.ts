@@ -1,20 +1,23 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { formatHuman, makeDefaultRunners, parseVerifyArgs, runVerify } from '../../../scripts/challenge-verify'
 import { askGit } from '../../../scripts/ask-git'
-import { buildFixture, commit, git, read, removeRepo, write, type Repo } from '../../__helpers__/preCommitRepo'
+import { buildFixture, cloneFixture, commit, git, read, removeRepo, write, type Fixture, type Repo } from '../../__helpers__/preCommitRepo'
 
 // 0012 V9, V10: the gate and the hook print the same problems and hints for the same content. What is
 // compared is what each prints: the gate's lines for people, and the hook's stderr in a real `git commit`.
 
 const D = 'platform/challenge/door'
 const repos: Repo[] = []
+let base: Fixture
+beforeAll(() => { base = buildFixture('en') })
+afterAll(() => removeRepo(base))
 afterEach(() => {
   for (const repo of repos.splice(0)) removeRepo(repo)
 })
 function fixture(files: Record<string, string> = {}): Repo {
-  const repo = buildFixture('en')
+  const repo = cloneFixture(base)
   repos.push(repo)
   for (const [path, content] of Object.entries(files)) write(repo, `${D}/${path}`, content)
   git(repo, ['add', '-A'])
@@ -81,28 +84,33 @@ describe.skipIf(process.platform === 'win32')('0012 V10: the gate judges the dis
     expect(existsSync(join(repo.dir, D, path)) ? read(repo, `${D}/${path}`) : null).toBe(disk)
     return said
   }
-  const summary = ({ gate: g, hook: h }: { gate: Said; hook: Said }) => ({
-    gate: [g.status, g.problems.length, files(g)], hook: [h.status, h.problems.length, files(h)],
+  /** Both answers in full: the exit status, VA1 for a start in `app`, VA2 for the files named. */
+  const says = (status: number, app: string | null, mentions: string[] = []): Said => ({
+    status,
+    problems: app === null ? [] : [
+      `${app} line 1 calls app.run(…), which starts a server. A challenge runs inside the browser, where no server can start: ` +
+      'if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.',
+    ],
+    hints: mentions.map((file) => `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.`),
   })
 
   it('a server start that is not staged, and one that only is', async () => {
-    expect(summary(await apart('src/app.py', 'x = 1\n', 'app.run()\n'))).toEqual({ gate: [1, 1, []], hook: [0, 0, []] })
-    expect(summary(await apart('src/app.py', 'app.run()\n', 'x = 1\n'))).toEqual({ gate: [0, 0, []], hook: [1, 1, []] })
+    expect(await apart('src/app.py', 'x = 1\n', 'app.run()\n')).toEqual({ gate: says(1, 'app.py'), hook: says(0, null) })
+    expect(await apart('src/app.py', 'app.run()\n', 'x = 1\n')).toEqual({ gate: says(0, null), hook: says(1, 'app.py') })
   }, 60_000)
 
   it('.fsignore: untracked, changed on disk either way', async () => {
     const rest = { 'src/notes.txt': 'localhost' }
-    const seen = [0, 0, ['notes.txt']]
-    const excluded = [0, 0, []]
-    expect(summary(await apart('src/.fsignore', null, 'notes.txt\n', rest))).toEqual({ gate: excluded, hook: seen })
-    expect(summary(await apart('src/.fsignore', '# nothing\n', 'notes.txt\n', rest))).toEqual({ gate: excluded, hook: seen })
-    expect(summary(await apart('src/.fsignore', 'notes.txt\n', '# nothing\n', rest))).toEqual({ gate: seen, hook: excluded })
+    const seen = says(0, null, ['notes.txt'])
+    const excluded = says(0, null)
+    expect(await apart('src/.fsignore', null, 'notes.txt\n', rest)).toEqual({ gate: excluded, hook: seen })
+    expect(await apart('src/.fsignore', '# nothing\n', 'notes.txt\n', rest)).toEqual({ gate: excluded, hook: seen })
+    expect(await apart('src/.fsignore', 'notes.txt\n', '# nothing\n', rest)).toEqual({ gate: seen, hook: excluded })
   }, 60_000)
 
   it('challenge.yaml: the app it names', async () => {
     const yaml = (app: string): string => `number: 2\nbackend: flask\napp: ${app}\n`
     const said = await apart('challenge.yaml', yaml('app.py'), yaml('other.py'), { 'src/other.py': 'app.run()\n' })
-    expect(summary(said)).toEqual({ gate: [1, 1, []], hook: [0, 0, []] })
-    expect(said.gate.problems[0]).toMatch(/^other\.py line 1 calls app\.run\(…\), /)
+    expect(said).toEqual({ gate: says(1, 'other.py'), hook: says(0, null) })
   }, 60_000)
 })

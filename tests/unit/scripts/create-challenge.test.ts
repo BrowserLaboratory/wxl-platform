@@ -166,9 +166,12 @@ describe('the skeletons and the content analysis (0012 V14)', () => {
       mkdirSync(join(dir, 'src'), { recursive: true })
       writeFileSync(join(dir, 'challenge.yaml'), `backend: ${backend}\napp: ${name}\ndifficulty: easy\n`)
       writeFileSync(join(dir, 'src', name), app)
-      const { problems, hints } = analyzeChallenge(discoverChallenges(root, 'en', 't')[0])
-      rmSync(root, { recursive: true, force: true })
-      expect([backend, problems, hints]).toEqual([backend, [], []])
+      try {
+        const { problems, hints } = analyzeChallenge(discoverChallenges(root, 'en', 't')[0])
+        expect([backend, problems, hints]).toEqual([backend, [], []])
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
     }
   })
 })
