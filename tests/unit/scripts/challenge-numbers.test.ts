@@ -172,6 +172,15 @@ describe('challenge number validation', () => {
       })
     }
 
+    it('N51: under another name, one that is not read is marked so, for a caller that must not say it has no number', () => {
+      mkdirSync(join(root, 'platform/challenge/other/challenge.yaml'), { recursive: true })
+      writeDeclaration(root, 'plain')
+      expect(collectChallengeNumbers(root)).toEqual([
+        { slug: 'other', value: undefined, isUnread: true, path: 'platform/challenge/other/challenge.yaml' },
+        { slug: 'plain', value: undefined, path: 'platform/challenge/plain/challenge.yaml' },
+      ])
+    })
+
     it.skipIf(NO_LINKS)('N47: the same states under another name are read and reported as today', () => {
       const other = join(root, 'platform/challenge/other')
       mkdirSync(other, { recursive: true })

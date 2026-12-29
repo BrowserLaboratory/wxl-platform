@@ -2818,11 +2818,11 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
   const SRC = 'platform/challenge/door/src'
   /** Commit what is staged now without the hook, so that a case stages only its own change. */
   const settle = (): void => { git(repo, ['commit', '-q', '--no-verify', '-m', 'the state before']) }
-  function refused(message: string): void {
+  function refused(message: string, first: readonly string[] = []): void {
     const before = snapshot(repo)
     const run = runHook(repo)
     expect(run.status, run.stderr).toBe(1)
-    expect(run.stderr).toContain(`[pre-commit] ✗ door\n  - git: ${message}`)
+    expect(run.stderr).toContain(`[pre-commit] ✗ door\n${first.map((line) => `  - ${line}\n`).join('')}  - git: ${message}`)
     expectNothingChanged(before, snapshot(repo))
   }
 
@@ -2874,7 +2874,11 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     renameSync(join(repo.dir, SRC), join(repo.base, 'door-src'))
     symlinkSync(join(repo.base, 'door-src'), join(repo.dir, SRC))
     git(repo, ['add', '-A', 'platform/challenge/door'])
-    refused(`src${LINKED}`)
+    // N49: the app, and the flag, which this declaration does not name, say it before git does.
+    refused(`src${LINKED}`, [
+      'app: app in challenge.yaml goes through a symbolic link: src. Put the file or folder itself there.',
+      'flag: flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src. Put the file or folder itself there.',
+    ])
   }, TIMEOUT)
 
   it.skipIf(NO_LINKS)('0012: a link that git ignores stays out of the stash, and is refused', () => {

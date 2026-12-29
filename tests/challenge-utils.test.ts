@@ -1,8 +1,9 @@
-import { chmodSync, mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { scanSourceFiles, scanSrcDirectory, matchesGlob, DEFAULT_EXCLUDES } from '../scripts/challenge-utils'
+import { parseFsIgnore } from '../scripts/fsignore'
 import { NO_LINKS } from './__helpers__/rangeGit'
 
 describe('matchesGlob', () => {
@@ -211,11 +212,18 @@ describe('scanSourceFiles', () => {
     }
   })
 
-  it.skipIf(process.platform === 'win32')('a backslash in a name is matched as keygen matches it, and the name is kept', () => {
-    writeFileSync(join(src, 'data\\out.txt'), '')
-    writeFileSync(join(src, 'data\\in.txt'), '')
-    const isExcluded = (path: string): boolean => path === 'data/out.txt'
-    expect(scanSrcDirectory(src, isExcluded).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data/in.txt'])
+  // 0012 TQ19: a backslash separates folders on Windows alone; elsewhere it belongs to the name.
+  it.skipIf(process.platform === 'win32')('a backslash in a name is kept, beside a file whose path has a slash there', () => {
+    folder('data')
+    for (const name of ['data\\in.txt', 'data/in.txt']) writeFileSync(join(src, name), `this is ${name}`)
+    expect(scanSrcDirectory(src).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data/in.txt', '/data\\in.txt'])
+    expect(scanSourceFiles(src).files.sort()).toEqual(['app.py', 'data/in.txt', 'data\\in.txt'])
+    // The path that is opened is the one of the name shown.
+    for (const { virtualPath, absolutePath } of scanSrcDirectory(src).filter((f) => f.virtualPath !== '/app.py')) {
+      expect(readFileSync(absolutePath, 'utf8')).toBe(`this is ${virtualPath.slice(1)}`)
+    }
+    const isExcluded = parseFsIgnore('data/in.txt\n')
+    expect(scanSrcDirectory(src, isExcluded).map((f) => f.virtualPath).sort()).toEqual(['/app.py', '/data\\in.txt'])
     expect(scanSourceFiles(src, isExcluded).files.sort()).toEqual(['app.py', 'data\\in.txt'])
   })
 

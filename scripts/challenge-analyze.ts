@@ -17,12 +17,12 @@
  */
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
-import { resolve, dirname, join, basename, relative } from 'node:path'
+import { resolve, dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseDocument } from 'yaml'
 import { VALID_TOOLS, validateChallengeDeclaration, type ChallengeDeclaration } from '../.vitepress/challenge/config.ts'
-import { scanSrcDirectory } from './challenge-utils.ts'
-import { byCodeUnit, insideSrc, parseYamlStrict } from './challenge-validate.ts'
+import { declaredFiles, openedFileFault, scanSrcDirectory } from './challenge-utils.ts'
+import { byCodeUnit, parseYamlStrict, stateOf } from './challenge-validate.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
@@ -118,6 +118,8 @@ export function discoverChallenges(root: string, primary: Locale, targetSlug?: s
  * validateChallengeDeclaration. A file with several documents is unparsable (the parser says so).
  */
 function readDeclaration(declarationPath: string): { value: unknown } | { error: string } {
+  const fault = openedFileFault(declarationPath, 'challenge.yaml')
+  if (fault !== undefined) return { error: fault }
   let raw: string
   try {
     raw = readFileSync(declarationPath, 'utf-8')
@@ -130,8 +132,9 @@ function readDeclaration(declarationPath: string): { value: unknown } | { error:
   return { value: parsed.value }
 }
 
-/** The brief's string `title`, or undefined when the brief is unreadable, has no frontmatter or no such key (Y67). */
+/** The brief's string `title`, or undefined when the brief is no regular file, unreadable, has no frontmatter or no such key (Y67). */
 function readBriefTitle(briefPath: string): string | undefined {
+  if (openedFileFault(briefPath, briefPath) !== undefined) return undefined
   let raw: string
   try {
     raw = readFileSync(briefPath, 'utf-8')
@@ -170,24 +173,26 @@ export function validateChallenge(challenge: ChallengeFile): string[] {
   }
 
   const baseDir = dirname(challenge.declarationPath)
-  const appRef = String(declaration.app ?? 'app.py')
+  const briefName = relative(resolve(baseDir, '..', '..', '..'), challenge.briefPath).split(sep).join('/')
+  const briefFault = openedFileFault(challenge.briefPath, briefName)
+  if (briefFault !== undefined) errors.push(briefFault)
 
   const srcDir = resolve(baseDir, 'src')
-  if (!existsSync(srcDir)) {
+  // By `lstat`: a link that leads nowhere is not a missing src/, and the rule names it. Without src/ only what the
+  // string alone says is said of the two, as at the other entries, and one sentence stands for "not found".
+  const isMissing = stateOf(srcDir) === 'absent'
+  const { app, flag } = declaredFiles(declaration, srcDir)
+  if (app.at.state === 'refused') errors.push(app.at.reason)
+  else if (app.at.state === 'absent' && !isMissing) errors.push(`App file not found: ${resolve(srcDir, app.ref)}`)
+  if (flag.at.state === 'refused') errors.push(flag.at.reason)
+  else if (flag.at.state === 'absent' && !isMissing) errors.push(`Flag file not found: ${resolve(srcDir, flag.ref)}`)
+  if (isMissing) {
     errors.push(`src/ directory not found: ${srcDir}`)
     return errors
   }
 
-  const appPath = resolve(srcDir, appRef)
-  if (!existsSync(appPath)) {
-    errors.push(`App file not found: ${appPath}`)
-  }
-
-  const flagRef = String(declaration.flag ?? 'flag.txt')
-  const flagPath = resolve(srcDir, flagRef)
-  if (!existsSync(flagPath)) {
-    errors.push(`Flag file not found: ${flagPath}`)
-  }
+  const ignoreFault = openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore')
+  if (ignoreFault !== undefined) errors.push(ignoreFault)
 
   return errors
 }
@@ -220,20 +225,22 @@ function localHostHint(file: string): string {
 interface PackedFiles {
   /** Every file keygen packs, once, by its path relative to `src/`. */
   files: { name: string; path: string }[]
-  /** The app, when it is a file under `src/`. */
+  /** The app, when the rule accepts it. */
   appPath: string | undefined
 }
 
 /**
  * The files keygen packs (0012 D21): what its scan of `src/` leaves, and the app, which it packs whatever
- * the exclusions say. An app outside `src/` is not looked at (N45). Links are followed, as in keygen's scan.
+ * the exclusions say, under the name the disk has. Links are followed, as in keygen's scan; so where the rule refuses the
+ * app or the flag, or `.fsignore` must not be opened, keygen packs nothing and nothing is scanned (N49, N51).
  */
-function packedFiles(srcDir: string, app: string): PackedFiles {
+function packedFiles(srcDir: string, { app: { at: app }, flag: { at: flag } }: ReturnType<typeof declaredFiles>): PackedFiles {
+  if (app.state === 'refused' || flag.state === 'refused' || openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore') !== undefined) {
+    return { files: [], appPath: undefined }
+  }
   const files = scanSrcDirectory(srcDir, readFsIgnore(srcDir)).map((f) => ({ name: f.virtualPath.slice(1), path: f.absolutePath }))
-  const name = insideSrc(srcDir, app)
-  if (name === undefined) return { files, appPath: undefined }
-  const path = join(srcDir, name)
-  if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return { files, appPath: undefined }
+  if (app.state !== 'file') return { files, appPath: undefined }
+  const { name, path } = app
   if (!files.some((f) => f.name === name)) files.push({ name, path })
   return { files, appPath: path }
 }
@@ -259,7 +266,8 @@ function readFsIgnore(srcDir: string): ReturnType<typeof parseFsIgnore> | undefi
 // ─── Analysis ───────────────────────────────────────────────────────────────
 
 /**
- * Analyze a single challenge. Assumes validation has already passed.
+ * Analyze a single challenge. Assumes validation has already passed; of one that it would refuse for its app, its flag
+ * or `.fsignore`, no file is read and none is listed.
  */
 export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
   const read = readDeclaration(challenge.declarationPath)
@@ -277,9 +285,9 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
 
   // ─── Collect files ─────────────────────────────────────────────────
 
-  const appRef = String(fm.app ?? 'app.py')
   const srcDir = resolve(baseDir, 'src')
-  const packed = packedFiles(srcDir, appRef)
+  const declared = declaredFiles(fm, srcDir)
+  const packed = packedFiles(srcDir, declared)
   const files: FileInfo[] = packed.files.map(({ name, path }) => ({ name, sizeBytes: statSync(path).size }))
 
   const totalFiles = files.length
@@ -291,7 +299,7 @@ export function analyzeChallenge(challenge: ChallengeFile): AnalysisResult {
 
   const problems: string[] = []
   if (packed.appPath !== undefined && (backend === 'flask' || backend === 'fastapi')) {
-    const problem = serverStart(appRef, readText(packed.appPath))
+    const problem = serverStart(declared.app.ref, readText(packed.appPath))
     if (problem !== undefined) problems.push(problem)
   }
   const hints = packed.files

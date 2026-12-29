@@ -19,8 +19,8 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 ## 第十四次會議
 
 - **小寫的 flag 過不了 L4**。閘門與 hook 都收 `flag{…}`、`Ctf{…}`，但 `scripts/challenge-verify-blind.ts` 的預設式子只收大寫，解出來也判失敗（實測）；wxl-create 給解題測試的式子也分大小寫，L3 會失敗（推論）。做法：兩處改用 `FLAG_VALUE_SHAPE`。
-- **`src/` 裡有兩個指回自己的連結時，掃描停不下來**。一個連結 32 到 33 個檔案、十幾毫秒內結束；兩個連結超過 8 秒沒有結束（實測）。keygen 用同一個掃描，今天就是如此。可以併入 T-0099 評估，由它的計畫決定。
-- **`src/` 裡的一般附檔是 FIFO 時，內容分析會一直等**，hook 也是（安全審查 F2，讀碼）。只能用複製來的資料夾帶進來，git 帶不了；以前就是如此。N49–N51 只管 app、flag 與檢查會開的檔案，不含附檔。`challenge:analyze` 現在也會等一個是 FIFO 的 `.fsignore`，這是 T-0096 新增的。同樣交給 T-0099 的計畫評估。
+- **`src/` 裡有兩個指回自己的連結時，掃描停不下來**。一個連結 32 到 33 個檔案、十幾毫秒內結束；兩個連結超過 8 秒沒有結束（實測）。keygen 用同一個掃描，今天就是如此。T-0099 評估過，委員會第二十次決議（TQ20）留在候選。
+- **`src/` 裡的一般附檔是 FIFO 時，內容分析會一直等**，hook 也是（安全審查 F2，讀碼）。只能用複製來的資料夾帶進來，git 帶不了；以前就是如此。N49–N51 只管 app、flag 與檢查會開的檔案，不含附檔。委員會第二十次決議（TQ20，四比一）留在候選；少數意見（sol）：會永久等待的附檔也該在 T-0099 管。
 
 ## 第十八次會議
 
@@ -31,6 +31,18 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 
 - **hook 沒有在 Windows 上驗證**（sol 的少數意見）。hook 是 bash，Windows 的老師用 Git Bash 執行；T-0095 加的檢查沒有一道在 Windows 跑過。至少要驗證基本的連結與 junction。
 
+## T-0099 的安全審查
+
+都在這張票之前就有，見 [`review/security-T-0099.md`](review/security-T-0099.md)。
+
+keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會議決定在這個 epic 內做，見 T-0101。
+
+- **`.fsignore` 指名的 `app` 或 `flag` 改了，keygen 仍然 `[skip]`（C17，讀碼）**：判斷新舊時沒有算進去，但會打包。
+- **`.fsignore` 的規則（C6，讀碼）**：很多個 `**` 或很長的空白會讓比對很慢；`[z-a]` 讓 keygen 丟出堆疊，而不是說明原因。
+- **`create:challenge` 讀 `.archive/<slug>/index.md` 時會等 FIFO（C12，讀碼）**。
+- **讀不了的 `flag` 或說明頁（mode 000）讓驗證以未處理的錯誤結束**（第二十一次會議，L2）。整棵樹驗證會停在那一題，後面的題目沒有結果（opus，推論）。
+- **只跑 `docs:build` 時會等一個是 FIFO 的 `challenge.yaml`**（第二十一次會議，L3，三比一）。`pnpm build` 與 `pnpm dev` 先跑 keygen，會先停下。少數意見（sol）：在 epic 內另開票。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
@@ -38,3 +50,5 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 - **`fork:init` 遇到連結會停下**（T-0095）：要讀寫的檔案、上層資料夾或暫存路徑是連結、讀不到或不是檔案時，以前會照樣執行，現在一次列出全部路徑、結束碼 1、什麼都不改。要先把檔案本身放回那裡再執行。
 - **hook 遇到連結會擋下 commit**（T-0095）：這次 commit 要重建 `_redirects`，而它或上層的 `platform`、`platform/public` 是連結時停下。hook 失敗時可能在暫存資料夾留下備份並印出位置，不會自動清掉；README 寫了怎麼取回。
 - **預覽的字樣變了**（T-0095）：`fork:init` 的預覽改成「會做什麼」的時態，並列出每個要建立、改寫、刪除的檔案。
+- **`app`、`flag` 必須是題目自己 `src/` 裡的一般檔案，寫法和磁碟上相同**（T-0099）：指到 `src/` 外、用絕對路徑、經過連結、含反斜線、以 `/` 結尾、以一個英文字母加 `:` 開頭（例如 `a:b.py`，在 macOS 與 Linux 上也是）、或大小寫和檔名不同時，驗證、commit 與 build 都會停下並說明要改什麼。完整清單在 `docs/reviews/test-plan-T-0099.md`「既有靶場會看到的改變」。
+- **用過連結的題目要重建一次模組**（T-0099）：`pnpm challenge:keygen <slug> --force`。用 `mv` 或 `cp -p` 把檔案放回來時，keygen 會以為模組還是新的而略過。

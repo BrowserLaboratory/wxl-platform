@@ -2,7 +2,7 @@
 id: T-0099
 title: "An app or a flag stays inside the challenge"
 epic: 0012-links-names-and-consent
-status: todo
+status: review
 blocked_by: [T-0094, T-0096]
 ---
 
@@ -10,7 +10,7 @@ blocked_by: [T-0094, T-0096]
 
 A declaration's `app` and `flag` may point anywhere: `app: ../../../secret.py`, or an absolute path. Validation only looks whether the file is there, and keygen packs it into the challenge's public WASM, so a pull request could publish a file of the machine that builds it. L1 and the hook follow a link at `platform/challenge`, because they have no layout check, and validation waits for ever where `.fsignore` or the flag is a FIFO. None of the three is new; T-0094's security review and the committee's review of its pull request found them.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 9; the committee's thirteenth resolution, V4, V11 and V12 (`committee/session13/decision-13.md`, condition 7). Rows: N49–N51.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 12; the committee's thirteenth resolution, V4, V11 and V12 (`committee/session13/decision-13.md`, condition 7), and its twentieth (`committee/session20/decision-20.md`: TQ17–TQ24, the texts and twelve conditions). Rows: N49–N51.
 
 ## Deliverable
 
@@ -23,7 +23,7 @@ A challenge whose app or flag is not a regular file under its own `src/` is refu
 
 ## Acceptance criteria
 
-- [ ] AC-24: N49–N51 as `traceability.md` states (closed here)
+- [x] AC-24: N49–N51 as `traceability.md` states (closed here)
 
 ## Notes
 
@@ -35,13 +35,39 @@ A challenge whose app or flag is not a regular file under its own `src/` is refu
 - From the same: one path has one spelling. On a file system that ignores letter case, `app: App.py` for `app.py` is analysed and packed twice; so is an `app` whose name holds a backslash (measured). An ordinary file `a\b.txt` is counted once and printed as `a/b.txt`, which does not exist (measured); beside a real `a/b.txt` the sets of the analysis and of keygen differ (astra, by reading).
 - Shares files with T-0097: not side by side. Whichever comes second prints the other's texts escaped.
 
+- `tests/pre-commit-sh.test.ts` has one case to rewrite (the twentieth resolution, condition 12). A commit that stages only a new link above the challenges is T-0100's (condition 11).
+- For the release notes: the list in the test plan, `challenge:keygen <slug> --force` for a challenge that used a link among it.
+
 ## Stage 8
 
 Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:verify`, `challenge:keygen`, `pnpm build` and a real `git commit` on N49–N51, every FIFO case with a time limit; one built page of an ordinary challenge with its Browser panel open. RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-To be written.
+[`docs/reviews/test-plan-T-0099.md`](../../docs/reviews/test-plan-T-0099.md), settled on 2026-12-29 by the committee's twentieth resolution on TQ17–TQ24 ([`review/T-0099-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0099-questions.md)); the master session compared the texts. Measurements: [`review/measure-T-0099.md`](../../.proj.specs/0012-links-names-and-consent/review/measure-T-0099.md).
+
+## Coverage report (stage 5)
+
+Statement coverage was not measured. 45 mutations were tried on `2febd1a`, each listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0099.md`; it also corrects an earlier claim that 31 were noticed. The numbers below are those of that list.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| the rule, the string (R1) | `tests/unit/scripts/source-ref.test.ts` | not measured | N49; AC-24 | red first; 1–5, 31 |
+| the rule, the disk (R2, R3) | the same | not measured | N49; AC-24 | a FIFO is tested at the commands, not here (no such case may run in the test's own process); red first; 6–12, 32 |
+| the two scans (R4) | `tests/challenge-utils.test.ts` | not measured | the ticket's Notes, D21 | red first; 33. Windows has no such name |
+| validation (V1, V3) | `tests/challenge-validate.test.ts`, `challenge-verify-L1` | not measured | N45, N49–N51; AC-24 | red first; 13–19 |
+| content analysis (A1) | `tests/challenge-analyze.test.ts` | not measured | N45, N49, N51; AC-24 | red first; 20–24, 35–37 |
+| the commands: validation, analysis, L1, L2, keygen (V2, L1, K1, U1) | `tests/unit/scripts/source-ref-commands.test.ts`, `challenge-verify-L2` | not measured | N49–N51; AC-24 | red first where today does not wait; 25–30, 34, 38–45. The plan put V2 and K1 into the older files; one file runs them all with one time limit |
+| the hook, real commits (H1) | `source-ref-commands`, one case of `tests/pre-commit-sh.test.ts` | not measured | N49–N51; AC-24 | red first; 46; a tracked file that became a FIFO is stopped by the hook's own `git stash` (stage 8) |
+| the Windows job (P1) | `source-ref.test.ts` on windows-latest, pinned by `upstream-only-jobs.test.ts` | not measured | N49 | validation, analysis, keygen and the hook on Windows |
+
+Not covered by any test: what the test plan lists under 「不由測試涵蓋」.
+
+## Records
+
+- Stage 6: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0099.md`, 34 findings, each with what was done.
+- Stage 7: `review/security-T-0099.md`; no defect in the new code. What keygen writes through a link is T-0101; three older ones are in `candidate-tickets.md`.
+- Stage 8: `review/stage-8-T-0099.md`, with its script.
 
 ## 給使用者（zh-TW）
 
@@ -52,5 +78,9 @@ To be written.
 **排程**：在 T-0096 之後、epic 結案之前。
 
 ## Comments
+
+**2026-12-29，第 5 到第 8 階段**：test plan 由委員會第二十次會議定案。規格是第 12 版。過程中的三件事：`fork:init` 的測試在 CI 上紅過一次，因為產生器多引用了一個模組，已改掉；code review 找到「`src` 是斷掉的連結時，內容分析的說法和其他入口不同」，已修；安全審查找到 keygen 會沿著 `platform/public/` 的連結覆寫靶場外的檔案，這是以前就有的，不在 N49–N51 內，交委員會決定。
+
+**2026-12-29，第二十一次會議之後**：照決議條件 1～8 修正（`2febd1a` 與其後的文件）；沿著連結寫出去的問題另開 T-0101。修正之後把第 8 階段的 96 次指令全部重跑，輸出相同；`pnpm build` 與頁面沒有重跑，見 `review/stage-8-T-0099.md`。
 
 **2026-12-29**：由委員會第十三次會議決定在 epic 0012 內另開（V4 為 5：0，V11、V12 併入為 4：1），master 轉述。
