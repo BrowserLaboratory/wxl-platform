@@ -50,7 +50,7 @@
 
 **不由測試涵蓋**：X-2（`CONTRIBUTE.md` 的用字，在第 6 階段逐句對照）；V17、V18、V21、V22、V25（agent 執行）；V23（真的瀏覽器）；L3 抓不抓得到未宣告的 `import uvicorn`。
 
-**略過的平台**：H3、C2 在 `pre-commit-sh.test.ts` 略過 Windows 的同樣條件下略過；檔名含控制字元的案例在 Windows 略過。其餘在三個平台都跑。
+**略過的平台**：H3、C2 在 `pre-commit-sh.test.ts` 略過 Windows 的同樣條件下略過；檔名含控制字元的案例在 Windows 略過。**CI 的 Windows job 只跑它列出的測試檔**（`quality-gates.yml`，T-0094），這張票的測試檔都不在裡面，所以 Windows 上沒有驗證；第 2 版寫的「三個平台都跑」不正確。
 
 ## 既有靶場會看到的改變
 
