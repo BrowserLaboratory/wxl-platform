@@ -2,7 +2,7 @@
 id: T-0096
 title: "A new flask challenge runs, and the gate and the hook give one answer"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0093, T-0094]
 ---
 
@@ -25,11 +25,11 @@ A challenge just created runs in the browser and is accepted by the first commit
 ## Acceptance criteria
 
 - [ ] AC-1: X-3 as `traceability.md` states (closed by T-0097)
-- [ ] AC-18: V1–V4, V9–V10, V20, V24 as `traceability.md` states (closed here)
-- [ ] AC-19: V5–V6, V9, V11–V12, V15 as `traceability.md` states (closed here)
-- [ ] AC-20: V7–V8 as `traceability.md` states (closed here)
-- [ ] AC-21: V13–V14, V23 as `traceability.md` states (closed here)
-- [ ] AC-22: V16–V19, V21–V22, V25 as `traceability.md` states (closed here)
+- [x] AC-18: V1–V4, V9–V10, V20, V24 as `traceability.md` states (closed here)
+- [x] AC-19: V5–V6, V9, V11–V12, V15 as `traceability.md` states (closed here)
+- [x] AC-20: V7–V8 as `traceability.md` states (closed here)
+- [x] AC-21: V13–V14, V23 as `traceability.md` states (closed here)
+- [x] AC-22: V16–V19, V21–V22, V25 as `traceability.md` states (closed here)
 - [ ] AC-23: X-2–X-3 as `traceability.md` states (closed by T-0098)
 
 ## Notes
@@ -52,6 +52,32 @@ RP0 applies (`scripts/`, `tests/`).
 
 The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fourteenth resolution (`committee/session14/decision-14.md`), it is settled (checked by the master session, 2026-12-29). The user did not approve it row by row; the committee settled it. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
 
+## Coverage report (stage 5)
+
+No coverage tool measures these scripts (`@vitest/coverage-v8` is not a dependency): **not measured**. In its place: the first case of every group was seen red, and 28 mutations were run in throwaway clones; 26 were caught at once, the other two after a case was added for each.
+
+| Seam | Tests | Measured coverage | Rows, AC | Evidence that the tests can fail | Uncovered, and why |
+|---|---|---|---|---|---|
+| content analysis (A1–A7, A9) | `challenge-analyze` | not measured | V1–V8, V20, V24, N45's half; AC-6, AC-18–AC-20 | red; 17 mutations | an app whose name differs from the file's only in letter case, or holds a backslash, counts twice, as keygen packs it twice |
+| `challenge:analyze` (A8) | `challenge-analyze`, the command on a fixture tree | not measured | V12; AC-19 | red; mutation: names not escaped | — |
+| L2, `formatHuman`, `formatJson` (G1–G3) | `challenge-verify-L2`, `-L1`, `-json` | not measured | V1, V2, V5–V8, V11; AC-18–AC-20 | red; 4 mutations, among them "looks at the prefix and not at the layer" | the other reasons' escapes: T-0097 |
+| the hook's lint (H1) | `challenge-lint-staged`, function and command | not measured | V1, V2, V5–V8; AC-18–AC-20 | red; 3 mutations | — |
+| both sides, real commits (H2, H3) | `gate-hook-agree` | not measured | V9, V10; AC-18, AC-19 | mutation: a problem that does not stop the commit | Windows |
+| skeletons, real commits (C1, C2) | `create-challenge`, `create-commit` | not measured | V13, V14; AC-21 | red (C1); mutation: the old skeleton back | the real keygen: stage 8. Windows |
+| upstream's content, in upstream and in a range (U1, S1, R1) | `challenge-tools-upstream`, `challenge-tools-range` | not measured | V15, V16, V19; AC-19, AC-22 | S1 red; mutation: a skill read outside a case | whether an agent follows the words: stage 8 |
+| glossary (D1) | `glossary` | not measured | X-3; AC-1, AC-23 | mutation: one declaration taken out | — |
+| X-2 | none | — | X-2; AC-23 | — | read against the row at stage 6 |
+
+**Windows**: CI's Windows job runs none of these files, so nothing here is verified there.
+
+Whole root suite on `e5618fb`, before the review's fixes: 166 files, 8434 passed, 2 skipped (macOS). Later heads: CI, in the Comments.
+
+## Records
+
+- Stage 6: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0096.md`, no high finding; what was fixed and what was not is at its end.
+- Stage 7: `review/security-T-0096.md`, nothing to fix before the merge.
+- Stage 8: `review/stage-8-T-0096.md`; rules committed before the first run: `review/stage-8-T-0096-rules.md`.
+
 ## 給使用者（zh-TW）
 
 **老師現在會遇到什麼**：現在 `create:challenge` 預設建出來的 flask 題目根本跑不起來：學生打開是空白，Repeater 也送不出請求。閘門卻說通過，commit 又因為別的理由被擋。SSRF 題目的黑名單必須寫 `localhost`，也一樣會被擋。
@@ -61,3 +87,11 @@ The plan is `docs/reviews/test-plan-T-0096.md`; revised after the committee's fo
 **排程**：等 T-0093、T-0094 落地。hook 會因此變寬鬆：提到 `localhost` 的題目，以及 flag 寫成小寫 `flag{…}` 的題目，以前不能 commit，之後可以。小寫的 flag 目前還過不了盲解（L4）。
 
 ## Comments
+
+### 2026-12-29 — 第 5 到第 8 階段
+
+- 階段 1 的計畫由委員會第十四次會議決定，master 核對後定案；使用者沒有逐列核准。
+- 第 6 階段沒有高嚴重度的發現；修了讀不了的檔案會讓檢查中斷、wxl-verify 重跑後的說明等。第 7 階段沒有合併前要修的。
+- 第 8 階段更正了規格的 V23，也因 V25 第一輪不通過而改了 wxl-verify 的文字，用到它的各列整組重跑後通過。
+- AC-1、AC-23 由 T-0097、T-0098 收尾，這張票的部分（X-2、X-3）已完成。N45 的後半（AC-6）也已完成並有測試。
+- 規格第 10 版的版號和 T-0095 的分支相同；後合併的那一張要改成第 11 版（master 通知）。
