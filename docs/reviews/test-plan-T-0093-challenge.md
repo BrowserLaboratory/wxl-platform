@@ -1,6 +1,6 @@
 # T-0093：test plan 的反方檢查（原文）
 
-`harness-challenger` 對計畫第 1 版的回報，2026-12-29，原文照錄。逐項處置在票的 Comments；其中有兩項與程式碼不符，處置裡註明。
+`harness-challenger` 對計畫第 1 版的回報，2026-12-29，原文照錄，只把一處上游的 owner/repo 換成代稱（上游守門測試不准這個資料夾寫出它）。逐項處置在票的 Comments；其中有兩項與程式碼不符，處置裡註明。
 
 ---
 
@@ -52,7 +52,7 @@
 
 **`scripts/` 整包複製但只需 `scripts/fork-init.ts`（信心高，嚴重度低）**
 - helper 在 upstreamDecision.ts:14 `import { UPSTREAM_SLUG } from '../../scripts/fork-init'`，fork-init.ts 依 D17 只 import `node:*` 與 `yaml`。只複製該檔即足。
-- 好消息：`fork:init` 的 `SELF_EXCLUDE`（fork-init.ts:747）永不改寫 `scripts/fork-init.ts`，故 rebrand 後 `UPSTREAM_SLUG`（540 行）仍為 `BrowserLaboratory/wxl-platform`；且 parent 與 child 都讀假樹同一份常數，即使老師手改該常數也自洽，T4 仍過。唯一會壞的是老師手改 fork-init.ts 造成 import/語法錯 → child 載入失敗 → parent 紅。嚴重度低（非日常編輯）。
+- 好消息：`fork:init` 的 `SELF_EXCLUDE`（fork-init.ts:747）永不改寫 `scripts/fork-init.ts`，故 rebrand 後 `UPSTREAM_SLUG`（540 行）仍為 `<上游的 owner/repo>`；且 parent 與 child 都讀假樹同一份常數，即使老師手改該常數也自洽，T4 仍過。唯一會壞的是老師手改 fork-init.ts 造成 import/語法錯 → child 載入失敗 → parent 紅。嚴重度低（非日常編輯）。
 - 比較省／比較穩的替代（見 Q4）：只複製 `scripts/fork-init.ts`，並**自寫合成 zh-TW.json** 取代整包 `.vitepress`，可讓「不含老師任何東西」成真。
 
 **T7 必須是 upstream-only，否則重現它要修的 bug（信心中，嚴重度中）**
