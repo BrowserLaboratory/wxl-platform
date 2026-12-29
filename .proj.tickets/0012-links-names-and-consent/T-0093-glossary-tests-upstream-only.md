@@ -2,7 +2,7 @@
 id: T-0093
 title: "The glossary's corpus tests run only upstream"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -183,3 +183,59 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 上面「待委員會決定」與反方檢查的處置保留當時的寫法；和這一節不同的地方以這一節為準（例如 `WXL_EXPECT_UPSTREAM` 的說法、Q2 的建議）。
 
 **候選事項，不在這張票處理**：上游的 repository 若改名或搬到別的組織，而 `UPSTREAM_SLUG` 沒有同步，所有只在上游執行的測試會一起安靜略過，守門的檢查也照樣通過（opus 提出，推論，沒有實測）。
+
+### 第 5 階段紀錄（commit `e0059cf`）
+
+**紅→綠順序**
+
+| 步 | 紅 | 綠 |
+|---|---|---|
+| T1 | 兩個方向各一個失敗（`alpha… does not declare…`、`beta… is in use…`） | `describe.skipIf` 加 `upstreamOnlyTitle` |
+| T7（靶場） | `ENOENT … broken.md`，檔案載入失敗 | 被略過時不讀語料（一行條件式） |
+| T6 | 兩段都沒有那一小句 | `GLOSSARY.md` 兩段 |
+
+**偏離 `/tdd` 的地方**：T2、T3、T4、T4b、T5 與 T7 的上游那一半一寫就是綠的（T1、T7 的實作已經涵蓋），所以一次加入，各用下面的變異證明會紅。這和計畫寫的一樣。
+
+**`GLOSSARY.md` 的定稿**
+
+- 「語料範圍」：「**拿語料比對的兩個測試只在上游自己的 repository 執行**：靶場與 fork 的網站名稱、說明頁與文章寫到本表標成新造詞的詞，不會讓那裡的這兩個測試失敗。」
+- 「機械檢查擋的也只有」，接在「同一個詞不得出現兩次）。」之後：「上面這些檢查裡，拿語料比對的兩個測試（用語要有據、標成新造詞的不得已經在用）只在上游自己的 repository 執行，其餘在靶場與 fork 也照跑。」
+
+**變異**（改 `glossary.test.ts` 一處，跑 `pnpm vitest run tests/unit/site/glossary-range.test.ts`，再還原）
+
+| 變異 | 變紅的列 |
+|---|---|
+| 放回原本的 `describe(` | T1、T2、T3、T5、T7 |
+| **manifest 從錯的地方讀**（委員會指定） | T4b、T7 上游 |
+| **`isWorkTree` 寫死成 `false`**（委員會指定） | T4b、T7 上游 |
+| **多加「沒有 `range.json` 就略過」**（委員會指定） | T4、T4b、T7 上游 |
+| 有設 `GITHUB_REPOSITORY` 就當成上游 | T2 |
+| 只看 `range.json` | T3 |
+| `describe.skip` | T4、T4b |
+| 連「definitions」那組也略過 | T1、T2、T3、T5、T7 |
+| 到處都讀語料 | T7 靶場 |
+| 標題不帶理由 | T1、T2、T3、T5、T7 |
+| 永遠不讀語料 | T4、T4b、T7 上游 |
+| 吞掉上游讀檔的錯誤 | T7 上游 |
+| 拿掉其中一個方向 | T4、T4b |
+| `GLOSSARY.md` 兩段各拿掉那一小句 | T6 對應的那一個 |
+| **忽略 `GITHUB_REPOSITORY`** | **沒有變紅** |
+
+最後一項是計畫的缺口，沒有自行加測試，列在「待委員會決定」。
+
+**Coverage report**（沒有量測工具，填 not measured；證據是上面的變異）
+
+| Seam | Tests | Measured coverage | AC | Uncovered, and why |
+|---|---|---|---|---|
+| S9，`glossary.test.ts` 在假樹裡 | T1、T2、T3、T4、T4b、T5、T7（兩個），共 8 | not measured | AC-1：G1–G5、G7 | 忽略 `GITHUB_REPOSITORY` 的寫法（見下）；「每一條詞都有案例」由第 8 階段證明 |
+| S9，`GLOSSARY.md` 的文字 | T6，2 個 | not measured | AC-1：G6 | 測試檔開頭的說明只靠人讀 |
+
+### 待委員會決定（階段 2）
+
+**Q4：要不要補一列「上游形狀的樹，`GITHUB_REPOSITORY` 是老師的 repository」（T2b）？**
+
+- 情境：老師從範本或 fork 建了 repository，還沒跑 `fork:init`（manifest 仍是上游，沒有 `range.json`），頁面寫到新造詞，CI 執行。現在的實作會略過，是對的。
+- 缺口：若日後有人把條件改成忽略 `GITHUB_REPOSITORY`，現在的十個案例都是綠的，這種老師的 CI 會紅。第 2 版計畫的 T4 抓得到；第 3 版把它的假樹改成上游的形狀之後就抓不到了。
+- A（建議）：補一列，約三行，預期略過並帶 fork 的理由；屬於 G7，不是新增規則。
+- B：不補。`upstream-guard.test.ts:559` 已經測「`GITHUB_REPOSITORY` 不是上游就不算上游」，漏的只有 `glossary.test.ts` 傳錯參數這一種。
+
