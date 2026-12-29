@@ -21,3 +21,8 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 - **小寫的 flag 過不了 L4**。閘門與 hook 都收 `flag{…}`、`Ctf{…}`，但 `scripts/challenge-verify-blind.ts` 的預設式子只收大寫，解出來也判失敗（實測）；wxl-create 給解題測試的式子也分大小寫，L3 會失敗（推論）。做法：兩處改用 `FLAG_VALUE_SHAPE`。
 - **`src/` 裡有兩個指回自己的連結時，掃描停不下來**。一個連結 32 到 33 個檔案、十幾毫秒內結束；兩個連結超過 8 秒沒有結束（實測）。keygen 用同一個掃描，今天就是如此。可以併入 T-0099 評估，由它的計畫決定。
 - **`src/` 裡的一般附檔是 FIFO 時，內容分析會一直等**，hook 也是（安全審查 F2，讀碼）。只能用複製來的資料夾帶進來，git 帶不了；以前就是如此。N49–N51 只管 app、flag 與檢查會開的檔案，不含附檔。`challenge:analyze` 現在也會等一個是 FIFO 的 `.fsignore`，這是 T-0096 新增的。同樣交給 T-0099 的計畫評估。
+
+## 第十八次會議
+
+- **L2 的成功測試預寫了產物，也只檢查指令的名稱**。把 keygen 的 slug 換成別題，或讓 `wasm-tools validate` 指向別的 WASM，測試可能照樣通過（sol，推論；既有測試的缺口）。
+- **CI 的 Windows job 加上這張票可攜的測試**：`tests/challenge-analyze.test.ts` 與 L2 的測試。`gate-hook-agree` 與 `create-commit` 在 Windows 本來就整組略過。

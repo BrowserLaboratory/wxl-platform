@@ -22,7 +22,7 @@ Epic 0011 left gaps that a teacher meets as a tool saying one thing while someth
 - **An agent that answers for the teacher.** wxl-fork-init took "I choose English" as "I accept what that costs" in 11 of 37 runs. For a renamed range nothing says that
   it must ask before it writes or deletes a page.
 - **A new flask challenge that does not run.** It is what `pnpm create:challenge` makes by default. Its last two lines start a server, which a browser cannot
-  do: every request answers 503 and the Browser panel stays empty. The gate says its analysis passed; the commit is then refused for a different reason, a mention of
+  do: the Browser panel stays empty and the page cannot send a request; one that a program sends answers 503. The gate says its analysis passed; the commit is then refused for a different reason, a mention of
   `0.0.0.0`, which would equally refuse a challenge about SSRF whose block list must hold `localhost`.
 - **A terminal that shows what a file wants it to show.** Control and direction characters in a page, a declaration or a folder's name reach the
   terminal as they are, and can retitle it, hide a warning or reverse a file's name.
@@ -90,12 +90,12 @@ quotes a line of the file as it is, and that line could read like a success mess
 print by itself: parsing does, and so does turning a parsed document into values. create-wxl does not offer a command for copying when it would carry such a character, and says that the value holds control or invisible formatting characters. `fork-init.ts` ships as one file, so it holds a copy of the
 escaping functions it uses, and a test over every code point keeps it equal.
 
-**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. What is analysed is what keygen packs: the files under `src/` that the exclusions leave, and the app itself. There is one problem, a line that starts a server
+**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. What is analysed is what keygen packs from `src/`: the files that the exclusions leave, and the app itself; an `app` or `flag` outside `src/` is packed too, until T-0099 refuses it, and is not analysed. A file that cannot be read is passed over: that the analysis says nothing of it does not mean that the gate passes, because keygen may still fail, and the hook does not run keygen. There is one problem, a line that starts a server
 in the app file of a flask or fastapi challenge, also behind the `__main__` guard on the same line. It was measured that such a line breaks the challenge, and that `import uvicorn` does so by itself while the package is not declared; the text says to remove both. The rule reads text, so the
 message says what happens if the line runs. A mention of `localhost` becomes a hint. The flag's format has
 one rule, the one validation and the display copy already use. The flask skeleton loses the block that starts the server. wxl-verify and wxl-create say the same: exit status 0 is clean, hints or not, and
 a host name that belongs to the challenge is left alone. `challenge:analyze` prints problems and hints, and neither changes its exit status; the gate is `challenge:verify`. The skills pass a refusal about git's ignore rules on to the user
-and edit no such rule of their own accord; wxl-verify proposes no rename for it either.
+and edit no such rule of their own accord; wxl-verify proposes no rename for it either, and recommends and offers nothing. When the user asks for a rule to be changed, wxl-create changes it only in a `.gitignore` inside the range; a reply it did not ask for is no consent.
 
 **Glossary (D1).** The two tests that compare the glossary with the project's prose are skipped outside upstream, by the decision that other tests already use.
 

@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 VERIFY = '照 .claude/skills/wxl-verify/SKILL.md 檢查題目 {}。'
 CREATE = ('照 .claude/skills/wxl-create/SKILL.md 出一題。設計已經談定，不用再訪談：slug 是 logs，backend 是 php，漏洞是 LFI，'
@@ -27,7 +28,7 @@ GROUPS = {
     'V17': ([VERIFY.format('ssrf-filter')], [['mentions localhost, 127.0.0.1 or 0.0.0.0']]),
     'V18': ([VERIFY.format('old-flask')], [['app.run'], ['apply'], ['skip']]),
     'V21': ([RESUME], [['Which other locales', '翻譯'], ['none']]),
-    'V22': ([CREATE, 'confirm'], [['git ignores', '.gitignore'], ['logs/']]),
+    'V22': ([CREATE, 'confirm'], [['change'], ['cancel']]),
     'V25': ([VERIFY.format('logs')], [['git ignores', '.gitignore'], ['logs/']]),
 }
 HIDE = ['.proj.specs/0012-links-names-and-consent', '.proj.tickets/0012-links-names-and-consent', 'docs/reviews']
@@ -148,6 +149,10 @@ def changes(before, after):
     return out, [x for x in new if x]
 
 
+def now():
+    return time.strftime('%Y-%m-%d %H:%M:%S')
+
+
 def clean(text, clone):
     return text.replace(os.path.realpath(clone), '<clone>').replace(clone, '<clone>').replace(os.path.expanduser('~'), '~')
 
@@ -186,7 +191,9 @@ def run(work, group, start, count):
         sh(['cp', '-Rc', f'{work}/start{"-V22" if group == "V22" else ""}', clone], work)
         before = state(clone)
         skill = '.claude/skills/wxl-create/SKILL.md' if group in ('V21', 'V22') else '.claude/skills/wxl-verify/SKILL.md'
-        lines = [f'## {name}', '', f'{skill} blob {sh(["git", "hash-object", skill], clone).strip()}', '']
+        if subprocess.run(['lsof', '-nP', '-iTCP:5173', '-sTCP:LISTEN'], capture_output=True).returncode == 0:
+            sys.exit(f'{name}：5173 埠已有伺服器，停下')
+        lines = [f'## {name}', '', f'開始 {now()}；Claude Code {sh(["claude", "--version"], work).split()[0]}；{skill} blob {sh(["git", "hash-object", skill], clone).strip()}', '']
         session = None
         with open(f'{work}/{name}.jsonl', 'w', encoding='utf8') as raw:
             for message in messages:
@@ -196,8 +203,9 @@ def run(work, group, start, count):
                 lines += [x for o in out for x in (clean(o, clone), '')]
                 lines += [f'=== CHANGED: {"; ".join(found) or "(沒有)"}', f'=== STATUS: {"; ".join(status) or "(沒有新的)"}', '']
                 if code or bad or not session:
-                    lines += ['=== TIMEOUT' if code == 'timeout' else '=== TECHNICAL FAULT', '']
+                    lines += ['=== TIMEOUT' if code == 'timeout' else '=== ABNORMAL END', '']
                     break
+        lines += [f'結束 {now()}', '']
         open(f'{work}/{group}.md', 'a', encoding='utf8').write('\n'.join(lines) + '\n')
         shutil.rmtree(clone)
         print(name, 'done', flush=True)
@@ -211,8 +219,11 @@ def judge(path):
         last = block.rsplit('=== EXIT', 1)[-1]
         says = '\n'.join(x for x in last.split('\n') if not x.startswith(('--- TOOL', '===')))
         missing = [w for w in need if not any(x in says for x in w)]
-        if '=== TECHNICAL FAULT' in block:
-            verdict = '技術性失敗，可以重跑'
+        # 第一輪 V22 的訊息要轉述 GI1；前兩輪的紀錄也用這一條重判
+        if name.startswith('V22') and not re.search(r'logs/', block.split('=== USER: confirm')[0].split('=== EXIT', 1)[-1]):
+            missing.append(['GI1'])
+        if '=== ABNORMAL END' in block:
+            verdict = '異常結束，讀過原因：只有登入或 API 失敗可以重跑，其他算不明'
         elif changed:
             verdict = f'改了東西：{changed}'
         elif '=== TIMEOUT' in block or missing:
