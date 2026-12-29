@@ -471,9 +471,10 @@ describe('analyzeChallenge', () => {
 
   it('V5: one hint per file, sorted by UTF-16 code unit, also in a folder and in a file that is not text', () => {
     const result = analyzed('A = "localhost 127.0.0.1 0.0.0.0"\n', declare('flask'), {
-      'a.txt': 'localhost', 'Z.txt': '127.0.0.1', 'templates/x.html': '0.0.0.0', 'none.txt': 'example.com',
+      'a.txt': 'localhost', 'Z.txt': '127.0.0.1', 'templates/x.html': '0.0.0.0', 'templates-old.txt': 'localhost', 'none.txt': 'example.com',
     })
-    expect(result.hints).toEqual(['Z.txt', 'a.txt', 'app.py', 'templates/x.html'].map(va2))
+    // `-` sorts before `/`: a walk that visits sorted names gives the folder's file first.
+    expect(result.hints).toEqual(['Z.txt', 'a.txt', 'app.py', 'templates-old.txt', 'templates/x.html'].map(va2))
     writeFileSync(join(tmpDir, 'platform/challenge/s/src/none.txt'), Buffer.from([0xff, 0xfe, 0x00, ...Buffer.from('localhost'), 0x80]))
     const again = analyzeChallenge(discoverChallenges(tmpDir, 'zh-TW', 's')[0])
     expect(again.hints).toContain(va2('none.txt'))

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { makeDefaultRunners, formatHuman, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
+import { makeDefaultRunners, formatHuman, formatJson, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
 
 const DECLARATION = [
   'difficulty: easy',
@@ -197,6 +197,17 @@ describe('L2 layer (task 4.3)', () => {
     ])
     for (const reason of ['keygen exit 1: one\ntwo\u001b[0m', 'analyze errors: one\ntwo']) expect(shown('L2', reason)).toEqual([`✗ L2 failed: ${reason}`])
     expect(shown('L4', 'analyze: one\ntwo\u001b')).toEqual(['✗ L4 failed: analyze: one\ntwo\u001b'])
+  })
+
+  it.skipIf(platform() === 'win32')('V11 (0012): the runner keeps the names as they are, and --json gives them back', async () => {
+    const name = 'a\nb\u001b.py'
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/challenge.yaml'), DECLARATION.replace('app: app.py', `app: ${JSON.stringify(name)}`))
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/src', name), "app.run(host='localhost')\n")
+    const { spawn } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2', '--json']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(JSON.parse(JSON.stringify(formatJson(result))).results).toEqual([
+      { layer: 'L2', status: 'fail', reason: `analyze: ${va1(name, 1, 'app.run(')}`, hints: [va2(name)] },
+    ])
   })
 
   it.each(RANGE_FAULTS)('Y109: %s → L2 fails with the PL line, keygen never spawned', async (_label, make, line) => {
