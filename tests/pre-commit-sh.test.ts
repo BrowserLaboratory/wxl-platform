@@ -45,7 +45,9 @@ import {
   gitChildBlocker,
   gitRun,
   gitWrapper,
+  isolatedEnv,
   killStrayGroups,
+  leftInTemp,
   lines,
   lockingGenerator,
   markerDir,
@@ -123,6 +125,8 @@ let fixture: Fixture
 let fixtureZh: Fixture
 let repo: Fixture
 let real: RealState
+/** How many of the hook's temporary folders this case leaves. */
+let kept = 0
 
 beforeAll(() => {
   fixture = buildFixture('en')
@@ -200,6 +204,9 @@ function fourRules(number: string, slug: string, at: { en: string; zh: string })
 afterEach(() => {
   // A case that failed before its group's done() leaves no blocked process behind.
   killStrayGroups()
+  // The hook's own temporary folder is gone, unless the case says that it is kept.
+  expect(leftInTemp(repo).length).toBe(kept)
+  kept = 0
   // H29: the pre-existing entry is still listed with its commit id. The
   // first-commit fixture (H27, H28) has none.
   if (repo.preexisting !== null) {
@@ -216,6 +223,7 @@ afterEach(() => {
 function expectNothingChanged(before: Snapshot, after: Snapshot): void {
   expect(after.index).toEqual(before.index)
   expect(after.files).toEqual(before.files)
+  expect(after.modes).toEqual(before.modes)
   expect(after.untracked).toEqual(before.untracked)
   expect(after.stash).toEqual(before.stash)
 }
@@ -241,6 +249,38 @@ function expectNoW3W4(run: Run): void {
 }
 
 // ─── H15, H12: today's cases against the real hook ──────────────────────────
+
+describe('what "nothing changed" compares', () => {
+  it.skipIf(process.platform === 'win32').each([
+    ['a mode', () => chmodSync(join(repo.dir, REDIRECTS), 0o600)],
+    ['an empty folder', () => mkdirSync(join(repo.dir, 'platform/empty'))],
+    ['a link that is gone', () => unlinkSync(join(repo.dir, 'platform/link'))],
+    ['a FIFO in the place of a file', () => {
+      unlinkSync(join(repo.dir, REDIRECTS))
+      expect(spawnSync('mkfifo', [join(repo.dir, REDIRECTS)]).status).toBe(0)
+    }],
+  ])('sees %s', (_what, change) => {
+    symlinkSync('nowhere', join(repo.dir, 'platform/link'))
+    const before = snapshot(repo)
+    expectNothingChanged(before, snapshot(repo))
+    change()
+    expect(() => expectNothingChanged(before, snapshot(repo))).toThrow()
+  })
+
+  it('reads nothing of the machine: variables that change bash, Node or git do not reach the hook', () => {
+    const outside = { BASH_ENV: '/nonexistent', POSIXLY_CORRECT: '1', CDPATH: '/', NODE_OPTIONS: '--bad', LC_ALL: 'zh_TW.UTF-8', LANG: 'zh_TW.UTF-8', GIT_DIR: '/nonexistent' }
+    const was = { ...process.env }
+    try {
+      Object.assign(process.env, outside)
+      expect(Object.keys(outside).filter((key) => key in isolatedEnv(repo.base))).toEqual([])
+    } finally {
+      for (const key of Object.keys(outside)) {
+        if (was[key] === undefined) delete process.env[key]
+        else process.env[key] = was[key]
+      }
+    }
+  })
+})
 
 describe('pre-commit.sh: today’s cases (H15)', () => {
   it('exits 0 when no challenge files are staged', () => {

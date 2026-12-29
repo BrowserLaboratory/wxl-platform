@@ -82,18 +82,39 @@ function pinMtimes(root: string) {
   for (const rel of listFiles(root)) utimesSync(join(root, rel), FIXED_PAST, FIXED_PAST)
 }
 
-/** Every file's relative path, bytes and mtimeMs — a byte- and time-exact tree snapshot. */
-function snapshotTree(root: string): Array<{ path: string; bytes: string; mtimeMs: number }> {
-  return listFiles(root)
-    .sort()
-    .map((rel) => {
-      const abs = join(root, rel)
-      return {
-        path: rel,
-        bytes: readFileSync(abs).toString('base64'),
-        mtimeMs: statSync(abs).mtimeMs,
-      }
-    })
+interface Entry {
+  path: string
+  /** A file's bytes; for anything else, what it is: a link and its target, a folder, a FIFO. */
+  bytes: string
+  /** The kind and every permission bit. */
+  mode: number
+  /** 0 for a folder, whose own time moves with what is written in it. */
+  mtimeMs: number
+}
+
+/** Every path but `node_modules`, by `lstat`: nothing is followed, and what is no file is not opened. */
+function snapshotTree(root: string, rel = ''): Entry[] {
+  const out: Entry[] = []
+  for (const name of readdirSync(join(root, rel))) {
+    if (name === 'node_modules') continue
+    const path = rel ? `${rel}/${name}` : name
+    const abs = join(root, path)
+    const kind = lstatSync(abs)
+    const { mode, mtimeMs } = kind
+    if (kind.isDirectory()) out.push({ path, bytes: 'folder', mode, mtimeMs: 0 }, ...snapshotTree(root, path))
+    else if (kind.isSymbolicLink()) out.push({ path, bytes: `link ${readlinkSync(abs)}`, mode, mtimeMs })
+    else if (!kind.isFile()) out.push({ path, bytes: 'neither file nor folder', mode, mtimeMs })
+    else out.push({ path, bytes: bytesOf(abs), mode, mtimeMs })
+  }
+  return rel ? out : out.sort((a, b) => (a.path < b.path ? -1 : 1))
+}
+
+function bytesOf(abs: string): string {
+  try {
+    return readFileSync(abs).toString('base64')
+  } catch {
+    return 'unreadable'
+  }
 }
 
 /** Overwrite the fixture's manifest with an arbitrary (possibly invalid) raw string. */
@@ -298,6 +319,27 @@ function argError(argv: string[]): ForkInitArgError {
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
+
+describe('what "nothing changed" compares', () => {
+  it.skipIf(process.platform === 'win32').each([
+    ['a link is gone', (root: string) => unlinkSync(join(root, 'link'))],
+    ['a link points elsewhere', (root: string) => (unlinkSync(join(root, 'link')), symlinkSync('b', join(root, 'link')))],
+    ['a mode', (root: string) => chmodSync(join(root, 'file'), 0o600)],
+    ['an empty folder', (root: string) => mkdirSync(join(root, 'folder'))],
+  ])('sees %s', (_what, change) => {
+    const root = mkdtempSync(join(tmpdir(), 'fork-init-snapshot-'))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    writeFileSync(join(root, 'file'), '')
+    chmodSync(join(root, 'file'), 0o644)
+    symlinkSync('a', join(root, 'link'))
+    expect(spawnSync('mkfifo', [join(root, 'fifo')]).status).toBe(0)
+    const before = [snapshotTree(root), treeState(root)]
+    expect([snapshotTree(root), treeState(root)]).toEqual(before)
+    change(root)
+    expect(snapshotTree(root)).not.toEqual(before[0])
+    expect(treeState(root)).not.toEqual(before[1])
+  })
+})
 
 describe('UPSTREAM_SLUG', () => {
   it('is exported and equals the upstream repository slug exactly, case included', () => {
@@ -4823,8 +4865,7 @@ function composeExpectedStdout(result: ForkInitResult): string {
 
 /** Run the fixture's copy of the CLI under `node --experimental-strip-types`, without `tsx`. */
 function runCli(root: string, argv: string[]) {
-  const env = { ...process.env }
-  delete env.NODE_OPTIONS
+  const env = isolatedEnv(root)
   return spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/fork-init.ts', ...argv], {
     cwd: root,
     encoding: 'utf8',
@@ -5780,8 +5821,7 @@ function isolatedGit(root: string, ...args: string[]) {
 
 /** As `pnpm fork:init` runs it. By its module, never `.bin/tsx`, a `.cmd` on Windows. */
 function runCliWithTsx(root: string, argv: string[]) {
-  const env = { ...process.env }
-  delete env.NODE_OPTIONS
+  const env = isolatedEnv(root)
   const tsx = join(CLI_REPO_ROOT, 'node_modules/tsx/dist/cli.mjs')
   return spawnSync(process.execPath, [tsx, 'scripts/fork-init.ts', ...argv], { cwd: root, encoding: 'utf8', timeout: 20_000, env })
 }
