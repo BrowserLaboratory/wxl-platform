@@ -2,7 +2,7 @@
 id: T-0095
 title: "fork:init and the hook look before they write, and the preview says what it would do"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0094]
 ---
 
@@ -28,7 +28,7 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - [x] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
 - [x] AC-8: L17–L18 as `traceability.md` states (closed here)
 - [x] AC-9: L19 as `traceability.md` states (closed here)
-- [ ] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
+- [x] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
 - [x] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
 - [x] AC-12: P9–P10 as `traceability.md` states (closed here)
 - [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
@@ -53,7 +53,7 @@ Settled on 2026-12-29: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/t
 
 ## Coverage report (stage 5)
 
-No coverage tool measures bash, and none is installed for the scripts: **not measured**. In its place, the tests were made to fail. "Old hook" is `scripts/pre-commit.sh` of `8e93f13` under this ticket's tests: 119 of the 127 cases picked fail there, and the 8 that pass are the regressions of L24, L25, L28, the order after W8, two of L26 and one older case. Mutations were applied one at a time in throwaway copies.
+No coverage tool measures bash, and none is installed for the scripts: **not measured**. In its place, the tests were made to fail. "Old hook" is `scripts/pre-commit.sh` of `8e93f13` under this ticket's tests as they stood at `4d9968b`: 119 of the 127 cases picked fail there, and the 8 that pass are the regressions of L24, L25, L28, the order after W8, two of L26 and one older case. Mutations were applied one at a time in throwaway copies; those of the texts were run again after the fourth version. On `f218dcb` 435 hook cases, 2283 of `fork-init` (one runs on CI's Linux only), 5953 others of the root and 1464 of create-wxl pass.
 
 | Seam | Tests | Measured coverage | Rows, AC | Evidence that the tests can fail | Uncovered, and why |
 |---|---|---|---|---|---|
@@ -65,7 +65,7 @@ No coverage tool measures bash, and none is installed for the scripts: **not mea
 | CI (C3) | `fork-init` | not measured | L-rows; AC-7, AC-10 | runs on CI's Linux only | — |
 | S5, looks (B1–B5) | `pre-commit-sh` | not measured | L21–L26, L28, L29; AC-10 | old hook; 9 mutations | Windows; a link put there between the look and the use (TB1) |
 | S5, both versions (B6–B8) | `pre-commit-sh` | not measured | L31, L33; AC-10 | old hook; 10 mutations, two of which survived until a case was sharpened | a save between the second copy and the end of `git add` |
-| S5, the way out (B9–B11) | `pre-commit-sh` | not measured | L27, L32, L34; AC-10 | old hook; 9 mutations, one of which survived until a case was added | SIGKILL |
+| S5, the way out (B9–B11) | `pre-commit-sh` | not measured | L27, L32, L34; AC-10 | old hook; 9 mutations, one of which survived until a case was added | SIGKILL; an entry the hook does not recognise (T-0100) |
 | S5, W3 (B12) | `pre-commit-sh` | not measured | P9, P10; AC-12 | old hook | — |
 | S3, `--plain-form` | `redirects` | not measured | R10; AC-14 | not seen red | the wider set: T-0097 |
 
@@ -82,3 +82,7 @@ Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit
 ## Comments
 
 **2026-12-29，實作先於第十七次決議的經過。** 這張票的 session 在回報 `3d9203c`（test plan 第 3 版）之後、master 傳來第十七次決議之前，收到一則沒有標明來自別的 session 的訊息，全文是「定案，開始實作」。session 沒有記下確切時刻；依 commit 時間，它在 17:01（`3d9203c`）與 17:12（第一個實作 commit `2ecb60d`）之間（`git log --format='%h %ci' 3d9203c^..2ecb60d`）。session 把它當成使用者的指示，照第 3 版寫完 A～D 區（到 `8bdd899`）。master 之後說明那句話不是它傳的。第十七次決議到了之後先停手，只改規格與計畫；第 4 版定案後，才把 HK9 與它的判斷方式拿掉，HK3、HK7、HK8 與 Node 不能啟動時的字樣換成定稿。
+
+**2026-12-29，第 6～8 階段。** 審查：[`code-review-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/code-review-T-0095.md)、[`security-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/security-T-0095.md)（沒有成立的弱點）。實際操作：[`stage-8-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/stage-8-T-0095.md)，RP0 也在裡面。CI 的 `test` 約 4 分鐘。
+
+既有案例 H48（「SIGINT while git's own `git checkout --no-overlay` blocks」）在本機六份平行跑時出現過一次 `kill EPERM`，單獨重跑兩次、之後兩輪全跑都通過；沒有追查。
