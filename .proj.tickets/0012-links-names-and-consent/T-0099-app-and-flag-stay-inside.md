@@ -1,0 +1,54 @@
+---
+id: T-0099
+title: "An app or a flag stays inside the challenge"
+epic: 0012-links-names-and-consent
+status: todo
+blocked_by: [T-0094, T-0096]
+---
+
+## Context
+
+A declaration's `app` and `flag` may point anywhere: `app: ../../../secret.py`, or an absolute path. Validation only looks whether the file is there, and keygen packs it into the challenge's public WASM, so a pull request could publish a file of the machine that builds it. L1 and the hook follow a link at `platform/challenge`, because they have no layout check, and validation waits for ever where `.fsignore` or the flag is a FIFO. None of the three is new; T-0094's security review and the committee's review of its pull request found them.
+
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 9; the committee's thirteenth resolution, V4, V11 and V12 (`committee/session13/decision-13.md`, condition 7). Rows: N49–N51.
+
+## Deliverable
+
+A challenge whose app or flag is not a regular file under its own `src/` is refused with the reason, by every tool that would read it, before it is read. Validation never reads behind a linked folder and never waits.
+
+## Files
+
+- One rule for both references, used by `scripts/challenge-validate.ts`, `challenge-analyze.ts` and `challenge-keygen.ts`; `.vitepress/challenge/config.ts` if the rule belongs to the declaration; `challenge-verify.ts` or `challenge-lint-staged.ts` for the folders above a challenge; their tests.
+- `traceability.md` and both spec files (N45, "source files", the known limits of N33); README, if it says where an app may be.
+
+## Acceptance criteria
+
+- [ ] AC-24: N49–N51 as `traceability.md` states (closed here)
+
+## Notes
+
+- First look for ranges that use such a path on purpose. Upstream's four challenges have `app: app.py` and no `flag` (2026-12-29).
+- N45 is T-0094's row and says that such a file is left alone; its other half ("not looked at by D21") is T-0096's. This ticket rewrites the row. T-0094's sentence `git ignores none of its files` is then no longer too wide for such a challenge.
+- For the folders above a challenge: calling `checkSourceLayout` from L1 would make today's L1 tests meet PL-E10, because their fixtures have no home page (neon, by reading).
+- With git, L1 fails today at such a link with git's own words; without git it passes (opus, measured). A FIFO at `src/.fsignore` or at the flag blocks `readFileSync` on the merge base `efd25c3` too (opus, measured).
+- Shares files with T-0097: not side by side. Whichever comes second prints the other's texts escaped.
+
+## Stage 8
+
+Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:verify`, `challenge:keygen`, `pnpm build` and a real `git commit` on N49–N51, every FIFO case with a time limit; one built page of an ordinary challenge with its Browser panel open. RP0 applies (`scripts/`, `tests/`).
+
+## Test plan (stage 5)
+
+To be written.
+
+## 給使用者（zh-TW）
+
+**現在會遇到什麼**：題目宣告裡的 `app` 和 `flag` 可以寫成題目資料夾以外的路徑。別人送來的 PR 可以藉此把建置機器上的檔案打包進公開的網站。另外，有些特殊的檔案或連結會讓檢查卡住，或讀到題目以外的地方。
+
+**做完之後**：`app` 和 `flag` 只能是題目自己 `src/` 裡的一般檔案，否則檢查、分析與打包都會拒絕並說明原因。一般的題目不受影響。
+
+**排程**：在 T-0096 之後、epic 結案之前。
+
+## Comments
+
+**2026-12-29**：由委員會第十三次會議決定在 epic 0012 內另開（V4 為 5：0，V11、V12 併入為 4：1），master 轉述。

@@ -1,6 +1,6 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 9 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
@@ -65,10 +65,10 @@ that the layout check and the page list share. It is asked by the two creating c
 reaches the build, the hook, `fork:init --primary-locale` and `npm create wxl`; a test runs all entries. No tool renames a challenge.
 
 **Asking git (D5–D7).** Before the first write the creating commands ask `git check-ignore` about the files they are about to write. Ignored files, or a git that
-fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: when git finds no repository at all and the range's own root holds a `.git`, it refuses, because whoever has it means to commit; with a sound repository above, git answers by that one's rules. git is never taken from inside the range, and gets ten seconds a call. The text names the file that holds the rule, and proposes `git init` only for a rule of a repository above the range, the one kind it helps against (measured). A path that a later rule takes back is
+fails, refuse; a machine without git, a Mac without the developer tools that its `git` needs, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: when git finds no repository at all and the range's own root holds a `.git`, it refuses, because whoever has it means to commit; with a sound repository above, git answers by that one's rules. git is never taken from inside the range, and gets ten seconds a call. The text names the file that holds the rule, and proposes `git init` only for a rule of a repository above the range, the one kind it helps against (measured). A path that a later rule takes back is
 not ignored, although git reports the rule. `create:translation` asks about the one page it writes, as its last check. Validation asks the same about every source file of an existing challenge, those keygen packs and `.fsignore` included, and
 fails for an ignored one, saying what can be done. A link among the files keygen would pack is named and fails too, and is not followed: what a sound link points to is packed, and only the link is committed. The number of a challenge with a reserved name still counts where its declaration is a regular file that can be read, so that no new
-challenge takes it before the rename. The generator and the build do not ask.
+challenge takes it before the rename. The links are looked for before any check opens a file of the challenge, and nothing is read behind a declaration, a challenge's folder or a brief's folder that is a link. The generator and the build do not ask. The hook takes the index's word for whether a challenge is still there, so that taking one out of version control goes through while its folder stays; and it validates a source file that became a link, and a challenge whose own folder is one, which it did not before.
 
 **Looking before touching (D8–D11).** `fork:init` takes the state of each path it uses by name, the folders above it and its temporary file, in the six states of
 ADR-0011, before any other look at the tree, in a preview too. A file may be absent or readable, a folder above it absent or a folder; every other path is named in one refusal, A0. A readable leftover temporary file is removed as before, by a real run that writes its file, and the list of actions says so. In B mode, links met
@@ -126,6 +126,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-21** A challenge just created, for each backend, is accepted by the hook, and the flask one answers in the Browser panel (V13, V14, V23).
 - **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21, V22 and V25 end without one violation, in the numbers set by "Stage 8".
 - **AC-23** The documents say what X-1 to X-4 state.
+- **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed, and validation neither reads behind a linked folder above a challenge nor waits for a FIFO (N49–N51).
 
 ## Trust Boundaries and Threat Model
 
@@ -159,7 +160,7 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
 - Noticing a server start in other files, in php, or behind other code on its line, or an `import uvicorn` without a call. The hook lets such a challenge through; `challenge:verify` catches it when the exploit spec sends a request.
-- Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Limiting `app` and `flag` to `src/`. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
+- Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
 - Reading every file before the first write in B mode; asking git about `platform/public/_redirects` when a challenge is created.
 - A real range's CI: running one would need a repository made for it.
 - An exemption per challenge in `challenge.yaml`.

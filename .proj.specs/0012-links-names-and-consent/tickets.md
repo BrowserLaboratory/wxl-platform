@@ -1,7 +1,7 @@
 # Tickets: 0012-links-names-and-consent
 
-Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; `review/check-matrix.py` compares the claims with the matrix (164 rows). Range, order and the point of
-release are the committee's (`committee/decision.md`, D1): six tickets, and the release after the epic closes.
+Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; `review/check-matrix.py` compares the claims with the matrix (167 rows). Range, order and the point of
+release are the committee's (`committee/decision.md`, D1): six tickets, and the release after the epic closes. T-0099 is the seventh, added by the thirteenth resolution on 2026-12-29 (`committee/session13/decision-13.md`).
 
 ## The breakdown
 
@@ -13,12 +13,13 @@ release are the committee's (`committee/decision.md`, D1): six tickets, and the 
 | T-0096 | A new flask challenge runs, and the gate and the hook give one answer | F6 | T-0093, T-0094 | V1–V25, X-2, X-3 |
 | T-0097 | What a tool prints from a file is escaped at every exit | F5 | T-0094, T-0095, T-0096 | E1–E20, N25, G8 |
 | T-0098 | wxl-fork-init asks for the cost by itself and leaves a renamed range alone | F4 | T-0095, T-0097 | C1–C15, X-4 |
+| T-0099 | An app or a flag stays inside the challenge | thirteenth resolution, V4, V11, V12 | T-0094, T-0096 | N49–N51 |
 
 T-0096's edge to T-0093 is the committee's amendment of its D1 (`committee/session5/decision-5.md`, Q12): both edit `GLOSSARY.md` (`docs/agents/workflow.md`, stage 4).
 
 ## Order
 
-T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by side. Then T-0097, then T-0098.
+T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by side. Then T-0097, then T-0098. T-0099 comes after T-0096 and before the epic closes; it shares files with T-0097, so the two do not run side by side.
 
 | File | Tickets, in order |
 |---|---|
@@ -26,9 +27,13 @@ T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by sid
 | `README.md`, `README.en.md` | T-0094, T-0095 |
 | `scripts/create-challenge.ts` | T-0094, T-0096, T-0097 |
 | `scripts/generate-redirects.ts` | T-0094, T-0095, T-0097 |
-| `scripts/challenge-validate.ts`, `create-translation.ts`, `challenge-numbers.ts` | T-0094, T-0097 |
-| `scripts/fork-init.ts`, `scripts/pre-commit.sh` | T-0095, T-0097 |
-| `scripts/challenge-analyze.ts`, `challenge-lint-staged.ts`, `challenge-verify.ts` | T-0096, T-0097 |
+| `scripts/challenge-validate.ts` | T-0094, T-0097, T-0099 |
+| `scripts/create-translation.ts`, `challenge-numbers.ts` | T-0094, T-0097 |
+| `scripts/challenge-keygen.ts` | T-0097, T-0099 |
+| `scripts/fork-init.ts` | T-0095, T-0097 |
+| `scripts/pre-commit.sh` | T-0094, T-0095, T-0097 |
+| `scripts/challenge-analyze.ts` | T-0096, T-0097, T-0099 |
+| `scripts/challenge-lint-staged.ts`, `challenge-verify.ts` | T-0094, T-0096, T-0097 |
 | `.vitepress/layout-error.ts` | T-0094, T-0097 |
 | `tests/pre-commit-sh.test.ts` | T-0094, T-0095, T-0097. T-0096 puts V13 into a file of its own |
 | `.github/workflows/quality-gates.yml` and the tests that pin it | T-0094 |
@@ -47,6 +52,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | X-1 | T-0095 | names, git and `docs:build` in T-0094 |
 | X-3 | T-0096 | G6's paragraphs in T-0093 |
 | N25 | T-0097 | GI1–GI4 in plain form with today's set in T-0094 |
+| N45 | T-0094 | "not looked at by D21" in T-0096, whose content analysis is what looks |
 | E7, E19 | T-0097 | relayed text for GI2 and GI4 in T-0094 |
 | E16 | T-0097 | HK3 through Node in T-0095 |
 | E17 | T-0097 | the plain form in `fork-init.ts`, and its comparison, in T-0095 |
@@ -78,6 +84,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | AC-21 | T-0096 | T-0096: V13–V14, V23 |
 | AC-22 | T-0096 | T-0096: V16–V19, V21–V22, V25 |
 | AC-23 | T-0098 | T-0095: X-1; T-0096: X-2–X-3; T-0098: X-4 |
+| AC-24 | T-0099 | T-0099: N49–N51 |
 
 ## RP0 and stage 8
 
@@ -85,7 +92,7 @@ RP0 applies to T-0093 to T-0097, and to T-0098 only if the test that pins a sent
 
 ## Candidate tickets for the close-out
 
-Collected in `review/disposition-round-2.md`, "列為候選票". create-wxl's rule for finding git is listed to the user when the epic closes, with the minority's reason (the committee's Q11).
+Collected in `candidate-tickets.md`, which takes over the list in `review/disposition-round-2.md`, "列為候選票". create-wxl's rule for finding git is listed to the user when the epic closes, with the minority's reason (the committee's Q11).
 
 ## Pending tickets looked at
 

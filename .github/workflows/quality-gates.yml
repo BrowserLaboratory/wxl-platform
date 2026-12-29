@@ -351,3 +351,6 @@ jobs:
 
       - name: Run create-wxl tests
         run: pnpm --dir create-wxl install --frozen-lockfile && pnpm --dir create-wxl test
+
+      - name: Run the tests of asking git
+        run: pnpm vitest run tests/unit/scripts/ask-git.test.ts tests/unit/scripts/upstream-ignored-names.test.ts

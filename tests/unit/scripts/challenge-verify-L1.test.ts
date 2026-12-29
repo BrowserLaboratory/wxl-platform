@@ -1,8 +1,10 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { makeDefaultRunners, formatHuman, runVerify, parseVerifyArgs } from '../../../scripts/challenge-verify'
+import { askGit } from '../../../scripts/ask-git'
+import { NO_LINKS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 
 const DECLARATION = [
   'number: 1',
@@ -37,6 +39,9 @@ const E02: [string, (path: string) => void, string] = [
   'PL-E02: range.json could not be read (EACCES).',
 ]
 
+/** These cases are not about git's ignore rules. */
+const CLEAR = () => ({ state: 'clear' as const })
+
 describe('L1 layer (task 4.2)', () => {
   let projectRoot: string
   const challengeDir = () => join(projectRoot, 'platform', 'challenge', 'door-is-open')
@@ -59,7 +64,7 @@ describe('L1 layer (task 4.2)', () => {
   })
 
   it('passes for a well-formed challenge and surfaces "✓ L1 passed"', async () => {
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results).toHaveLength(1)
     expect(result.results[0].layer).toBe('L1')
@@ -69,7 +74,7 @@ describe('L1 layer (task 4.2)', () => {
 
   it('Y86: challenge.yaml absent → VF1', async () => {
     rmSync(join(challengeDir(), 'challenge.yaml'))
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toBe(
@@ -79,7 +84,7 @@ describe('L1 layer (task 4.2)', () => {
 
   it('Y86: present and failing → validate failed: <failed labels>', async () => {
     rmSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open', 'index.md'))
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     let result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toBe('validate failed: brief (zh-TW)')
@@ -92,7 +97,7 @@ describe('L1 layer (task 4.2)', () => {
 
   it.each(RANGE_FAULTS)('Y109: %s → L1 fails with the PL line', async (_label, make, line) => {
     make(rangeJson())
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toBe(line)
@@ -102,7 +107,7 @@ describe('L1 layer (task 4.2)', () => {
     rmSync(join(challengeDir(), 'challenge.yaml'))
     const [, make, line] = RANGE_FAULTS.find(([label]) => label.startsWith('PL-E03'))!
     make(rangeJson())
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toBe('PL-E03: range.json is not valid JSON.')
@@ -111,9 +116,55 @@ describe('L1 layer (task 4.2)', () => {
 
   it.skipIf(platform() === 'win32' || process.getuid?.() === 0)('Y109: PL-E02 mode 000 → L1 fails with the PL line', async () => {
     E02[1](rangeJson())
-    const runners = makeDefaultRunners({ projectRoot })
+    const runners = makeDefaultRunners({ projectRoot, git: CLEAR })
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L1']), runners)
     expect(result.results[0].status).toBe('fail')
     expect(result.results[0].reason).toBe(E02[2])
+  })
+})
+
+// ─── 0012 N33: the check `git` in L1 ─────────────────────────────────────────
+
+describe('L1 and what git ignores (0012 N33)', () => {
+  let lab: Lab
+  let projectRoot: string
+  beforeEach(() => {
+    lab = makeLab()
+    projectRoot = lab.repository('range')
+    lab.put({
+      'range/.gitignore': 'logs/\n',
+      'range/platform/challenge/logs/challenge.yaml': DECLARATION,
+      'range/platform/challenge/logs/src/app.py': 'from fastapi import FastAPI',
+      'range/platform/challenge/logs/src/flag.txt': 'FLAG{test_case}',
+      'range/platform/zh-TW/challenge/logs/index.md': BRIEF,
+    })
+  })
+  afterEach(() => { lab.remove() })
+  const l1 = async () => {
+    const runners = makeDefaultRunners({ projectRoot, git: (r, paths) => askGit(r, paths, { env: lab.env }) })
+    const { status, reason } = (await runVerify(parseVerifyArgs(['logs', '--layers', 'L1']), runners)).results[0]
+    return { status, reason }
+  }
+
+  it('an ignored challenge fails, and the reason is the name of the check alone; added with -f it passes', async () => {
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+    lab.git('range', 'add', '-f', '.')
+    expect(await l1()).toEqual({ status: 'pass', reason: null })
+  })
+
+  it.skipIf(NO_LINKS)('the declaration a dangling link, or behind a linked folder, is not "not found"', async () => {
+    const folder = join(projectRoot, 'platform/challenge/logs')
+    rmSync(join(folder, 'challenge.yaml'))
+    symlinkSync('nowhere', join(folder, 'challenge.yaml'))
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+    rmSync(folder, { recursive: true })
+    symlinkSync(join(lab.base, 'empty'), folder)
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+  })
+
+  it.skipIf(NO_LINKS)('a link fails it', async () => {
+    lab.git('range', 'add', '-f', '.')
+    lab.link('app.py', 'range/platform/challenge/logs/src/copy.py')
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
   })
 })

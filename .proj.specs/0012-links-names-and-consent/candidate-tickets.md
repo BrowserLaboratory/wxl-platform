@@ -1,0 +1,17 @@
+# 候選票：epic 0012
+
+epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round-2.md`](review/disposition-round-2.md) 搬來，後面幾項來自委員會第十三次會議（[`committee/session13/decision-13.md`](committee/session13/decision-13.md)）與 T-0094 的審查。
+
+## 第 3 階段留下的
+
+- **create-wxl 找 git 的規則（Q11，三比二決定不在這個 epic 改）**。要一起處理的差異：Windows 上沒有磁碟代號或 UNC 的項目；選中的執行檔本身的實體路徑；不分大小寫找 `PATH` 只在 Windows 做。另外，`upgrade` 與 create-wxl 其他的 git 呼叫都沒有停用 `core.fsmonitor`。測試要用 Windows 的路徑語意，現有的測試注入平台之後仍用本機的路徑函式。**少數意見（astra、sol）**：這是已知的缺口，而且就在老師會對既有靶場執行的 `upgrade` 裡；註解只能解釋差異，不能保護老師。epic 結案時要列給使用者。
+- keygen 打包編輯器與系統留下的檔案（R-8）。
+- Windows 上以裸名啟動的程式（R-5）。
+
+`app`、`flag` 指到 `src/` 之外（R-9）不再是候選：第十三次會議決定在這個 epic 內做，見 T-0099。
+
+## 第十三次會議
+
+- **檔名像樣式時誤說「沒有忽略」（V1）**。被忽略的檔案叫 `*.log`，剛好吻合已追蹤的 `app.log` 時，`check-ignore` 會說沒有忽略；目前是已知限制，有測試固定。做法：`check-ignore --no-index` 減去 `git --literal-pathspecs ls-files`。opus 實測這兩個指令各自的答案正確，組合沒有做成程式；要改「最多兩次呼叫」。
+- **hook 與產生器以裸名啟動 git（V3）**。範圍是整個 hook 與產生器，和上面 create-wxl 那一項一起看。可以一併做：說明頁資料夾由一般檔案變成連結時 hook 認不出來，opus 指出只差 `--diff-filter=T` 那一行多一個 `':(glob)platform/*/challenge/*'`，實測不影響 0007 的 H24。
+- **低嚴重度，只留紀錄**：問 git 時設 `GIT_NO_LAZY_FETCH`（推論）；L1 沒有納入「留下痕跡的假 git」案例；Windows 上三個指令的層級與 `realpathSync.native` 的大小寫別名沒有案例。

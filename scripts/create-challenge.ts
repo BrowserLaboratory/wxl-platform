@@ -14,10 +14,15 @@
  *
  * Exit status:
  *   0  created, keygen ran, _redirects regenerated
- *   1  invalid argument, unusable range.json, legacy-layout tree or name collision;
- *      nothing was written
+ *   1  refused: invalid argument (a name the site cannot build included), unusable range.json,
+ *      legacy-layout tree, name collision, or files that git ignores or cannot answer for;
+ *      nothing was written. A failure during the writes ends
+ *      with 1 too, with Node's own error text, and may leave some of the files behind
  *   2  created and keygen ran, but _redirects was not regenerated (W1)
  *   3  the scaffold was written but keygen failed (W2)
+ *
+ * Before the first write it asks git whether it would ignore the files. Where there is no git to ask, one
+ * line on stderr says so and the challenge is created; the exit status does not change.
  */
 
 import { parseArgs } from 'node:util'
@@ -26,9 +31,10 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { stringify as yamlStringify } from 'yaml'
+import { askGit, notCheckedText, refusalText, type AskGit } from './ask-git.ts'
 import { nextChallengeNumber } from './challenge-numbers.ts'
 import { writeRedirects } from './generate-redirects.ts'
-import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
+import { challengeNameFault, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
@@ -118,7 +124,9 @@ export function validateArgs(args: RawArgs): ScaffoldArgs {
   }
 
   const slug = args.name
-  if (!SLUG_GRAMMAR.test(slug)) {
+  const fault = challengeNameFault(slug)
+  if (fault === 'reserved') throw new Error(`Invalid --name "${slug}". ${reservedNameText(slug)}`)
+  if (fault === 'grammar') {
     throw new Error(
       `Invalid --name "${slug}". Must be kebab-case (lowercase alphanumeric and hyphens only).`,
     )
@@ -302,6 +310,8 @@ export interface RunDeps {
   root: string
   /** Runs `challenge:keygen` for one slug under `root`. A throw counts as failure. */
   runKeygen: (slug: string, root: string) => KeygenResult
+  /** Asks git which files it ignores; `askGit` unless a test replaces it. */
+  git?: AskGit
   /** Output sinks; the CLI passes the process streams. */
   stdout?: (text: string) => void
   stderr?: (text: string) => void
@@ -317,7 +327,7 @@ const USAGE =
  * `pnpm build` do. Returns the exit status.
  */
 export function run(argv: string[], deps: RunDeps): number {
-  const { root, runKeygen } = deps
+  const { root, runKeygen, git = askGit } = deps
   const out = deps.stdout ?? ((s: string) => { process.stdout.write(s) })
   const err = deps.stderr ?? ((s: string) => { process.stderr.write(s) })
   const challengesDir = resolve(root, 'platform', 'challenge')
@@ -342,7 +352,7 @@ export function run(argv: string[], deps: RunDeps): number {
   }
 
   // ── 2. The primary locale (D123), then the layout check (D19) ─────────────
-  // Order: arguments, primary locale, layout check, collision, number, write (D82).
+  // Order: arguments, primary locale, layout check, collision, git, number, write (D82; 0012 D5).
   let primary: Locale
   try {
     primary = readPrimaryLocale(resolve(root, 'range.json'))
@@ -367,6 +377,22 @@ export function run(argv: string[], deps: RunDeps): number {
     return 1
   }
 
+  // ── 4. git's ignore rules (0012 D5) ──────────────────────────────────────
+  // Every source file about to be written: one that git ignores would never reach a commit.
+  const appFile  = backend === 'php' ? 'index.php' : 'app.py'
+  const briefRel = `platform/${primary}/challenge/${slug}/index.md`
+  const answer = git(root, [
+    `platform/challenge/${slug}/challenge.yaml`,
+    `platform/challenge/${slug}/src/${appFile}`,
+    `platform/challenge/${slug}/src/flag.txt`,
+    briefRel,
+  ])
+  if (answer.state === 'ignored' || answer.state === 'failed') {
+    err(refusalText(answer, 'create:challenge'))
+    return 1
+  }
+  if (answer.state === 'not checked') err(notCheckedText(answer.reason))
+
   // The number is assigned here, once, from the whole tree — live challenges
   // and retired ones alike. It is never derived from an ordering and never
   // changed afterwards; see scripts/challenge-numbers.ts.
@@ -376,15 +402,13 @@ export function run(argv: string[], deps: RunDeps): number {
     number: nextChallengeNumber(root),
   }
 
-  // ── 4. Create directories and write files ───────────────────────────────
+  // ── 5. Create directories and write files ───────────────────────────────
   const slugDir = resolve(challengesDir, slug)
   const srcDir = resolve(slugDir, 'src')
-  const briefRel = `platform/${primary}/challenge/${slug}/index.md`
   const briefPath = resolve(root, briefRel)
   mkdirSync(srcDir, { recursive: true })
   mkdirSync(dirname(briefPath), { recursive: true })
 
-  const appFile  = backend === 'php' ? 'index.php' : 'app.py'
   const skeleton =
     backend === 'flask'   ? flaskSkeleton(slug)
     : backend === 'fastapi' ? fastApiSkeleton(slug)
@@ -403,7 +427,7 @@ export function run(argv: string[], deps: RunDeps): number {
     `  platform/challenge/${slug}/src/flag.txt\n`,
   )
 
-  // ── 5. Auto-run keygen ───────────────────────────────────────────────────
+  // ── 6. Auto-run keygen ───────────────────────────────────────────────────
   out(`\nRunning challenge:keygen ${slug} …\n`)
   let keygen: KeygenResult
   try {
@@ -428,7 +452,7 @@ export function run(argv: string[], deps: RunDeps): number {
   out(keygen.output)
   out(`✓ Keygen complete.\n`)
 
-  // ── 6. Regenerate _redirects over the whole working tree ─────────────────
+  // ── 7. Regenerate _redirects over the whole working tree ─────────────────
   try {
     writeRedirects(root)
   } catch (e) {

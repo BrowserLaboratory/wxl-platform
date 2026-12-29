@@ -35,6 +35,7 @@ A challenge just created runs in the browser and is accepted by the first commit
 ## Notes
 
 - **This loosens the hook**: a challenge that mentions `localhost` can be committed afterwards (the committee's decision).
+- The half of N45 that says an `app` or `flag` outside `src/` is not looked at by the content analysis (D21) is built and tested here; T-0094 claims the row and closes the rest of it (the committee's ninth resolution).
 - T-0093 blocks this ticket only because both edit `GLOSSARY.md` (the committee's Q12, which amends its D1).
 - The flask skeleton is broken in released versions too. The user was asked whether to fix it before the epic; if so, V13, V14 and V23 leave this ticket.
 - The two glossary entries are declared `_新造詞_` (the committee's Q13, five to none, `committee/session6/decision-6.md`): neither Chinese word is in the corpus. The mark says where they were before (X-3).

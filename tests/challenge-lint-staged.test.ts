@@ -1,10 +1,11 @@
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, symlinkSync } from 'node:fs'
+import { NO_LINKS } from './__helpers__/rangeGit'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { deriveSlugs, runLintStaged } from '../scripts/challenge-lint-staged'
+import { deriveSlugs, runLintStaged as lintWith, stagedLinkFolders } from '../scripts/challenge-lint-staged'
 import { LOCALES } from '../.vitepress/locales'
 import { SiteLayoutError } from '../.vitepress/layout-error'
 
@@ -25,6 +26,13 @@ function git(root: string, ...args: string[]): string {
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`)
   return r.stdout
 }
+
+// `runLintStaged` reads the index with the environment of this process: nothing of a hook that runs the tests.
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key]
+
+/** These cases are not about git's ignore rules: git answers that nothing is ignored. */
+const runLintStaged = (root: string, slugs: string[], paths?: string[], linkFolders?: string[]) =>
+  lintWith(root, slugs, paths, () => ({ state: 'clear' }), linkFolders)
 
 function brief(title = 'T'): string {
   return ['---', `title: ${title}`, 'layout: challenge', '---', '', `# ${title}`, ''].join('\n')
@@ -65,9 +73,11 @@ function writeChallenge(root: string, c: Chall = {}): void {
   }
 }
 
+/** A repository whose index holds the challenge: the hook goes by the index (0012, TQ9). */
 function makeRepo(root: string, c: Chall = {}): void {
   git(root, 'init', '-q')
   writeChallenge(root, c)
+  git(root, 'add', '-A', '-f', '.')
 }
 
 // Y88 (D122, D127): which staged paths name a challenge. Every input is tried relative, absolute
@@ -217,6 +227,146 @@ describe('runLintStaged', () => {
         hasErrors: true,
         errors: [{ slug: 's', messages: [LS1] }],
       })
+    })
+
+    // 0012 TQ9: the index says whether a challenge is still there.
+    describe('a challenge the index holds, or does not', () => {
+      const removed = (slugs: string[], paths?: string[]): { errors: unknown[]; said: unknown[] } => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+          return { errors: runLintStaged(tmpDir, slugs, paths).errors, said: spy.mock.calls.flat() }
+        } finally {
+          spy.mockRestore()
+        }
+      }
+
+      it.each(['dist', 's'])('%s, whole on disk and gone from the index, is removed', (slug) => {
+        makeRepo(tmpDir, { slug })
+        git(tmpDir, 'rm', '-r', '-q', '--cached', '.')
+        expect(removed([slug])).toEqual({ errors: [], said: [`[pre-commit] ⊘ ${slug} (removed)`] })
+      })
+
+      it('what a retired challenge, an unlisted locale or a longer name holds does not count', () => {
+        makeRepo(tmpDir)
+        const others = ['.archive/challenge/s/challenge.yaml', 'platform/ja/challenge/s/index.md', 'platform/challenge/s-2/challenge.yaml', 'platform/en/challenge/s/hints.md']
+        expect(removed(['s'], others)).toEqual({ errors: [], said: ['[pre-commit] ⊘ s (removed)'] })
+      })
+
+      it.each([
+        ['one file under src/', 'platform/challenge/s/src/app.py'],
+        ['the declaration folder itself, a link', 'platform/challenge/s'],
+        ['a translation', 'platform/en/challenge/s/index.md'],
+        ["a locale's folder itself, a link", 'platform/zh-TW/challenge/s'],
+      ])('held in the index and missing on disk, it is refused: %s', (_name, path) => {
+        makeRepo(tmpDir, { directory: false, briefs: {} })
+        const { errors, said } = removed(['s'], [path])
+        expect(errors).toEqual([{ slug: 's', messages: [
+          'declaration: platform/challenge/s/challenge.yaml not found',
+        ] }])
+        expect(said).toEqual([])
+      })
+    })
+
+    // 0012 TQ11: a challenge's own folder that is a link.
+    describe('a folder that is a link in the index', () => {
+      const LINK = ' is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there'
+
+      it('is found by its place and its mode, and git is asked only for such a place', () => {
+        const staged = ['platform/challenge/a', 'platform/en/challenge/b', 'platform/challenge/s.md', 'platform/ja/challenge/c', 'platform/challenge/gone', 'platform/challenge/a/src/x', '.archive/challenge/d']
+        const links = ['platform/challenge/a', 'platform/en/challenge/b', 'platform/ja/challenge/c', 'platform/challenge/a/src/x']
+        expect(stagedLinkFolders(tmpDir, staged, () => links)).toEqual(['platform/challenge/a', 'platform/en/challenge/b'])
+        const never = (): string[] => { throw new Error('asked') }
+        expect(stagedLinkFolders(tmpDir, ['platform/challenge/a/src/x', 'platform/zh-TW/challenge/a/index.md', 'README.md'], never)).toEqual([])
+      })
+
+      it('where the disk has a regular file in its place (core.symlinks false), it is refused all the same', () => {
+        makeRepo(tmpDir)
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        writeFileSync(join(tmpDir, 'platform/en/challenge/s'), '/outside')
+        const link = 'platform/en/challenge/s'
+        expect(runLintStaged(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], [link])).toEqual({
+          hasErrors: true, errors: [{ slug: 's', messages: [`git: ${link}${LINK}`] }],
+        })
+        // The declaration folder: said to be a link, not to lack a declaration.
+        writeFileSync(join(tmpDir, 'platform/challenge/t'), '/outside')
+        expect(runLintStaged(tmpDir, [], ['platform/challenge/t'], ['platform/challenge/t']).errors).toEqual([
+          { slug: 't', messages: [`git: platform/challenge/t${LINK}`] },
+        ])
+      })
+
+      it('there, a link counts among the ten that are named', () => {
+        makeRepo(tmpDir)
+        const link = 'platform/en/challenge/s'
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        writeFileSync(join(tmpDir, link), '/outside')
+        const ignored = Array.from({ length: 12 }, (_, i) => ({ path: `f${i}`, source: '.gitignore', line: '1', pattern: 'p', owner: 'own' as const }))
+        const { errors } = lintWith(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], () => ({ state: 'ignored', ignored }), [link])
+        const [message] = errors[0].messages
+        expect(errors[0].messages).toHaveLength(1)
+        expect(message.startsWith(`git: ${link}${LINK}; git ignores f0 (`)).toBe(true)
+        expect(message.match(/ is a symbolic link| \(\.gitignore:1: p\)/g)).toHaveLength(10)
+        expect(message).toContain('f8 (.gitignore:1: p); and 3 more. Files git ignores')
+      })
+
+      it.skipIf(NO_LINKS)('there, for the declaration folder, together with a brief folder that the disk shows as a link', () => {
+        mkdirSync(join(tmpDir, 'platform/challenge'), { recursive: true })
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        git(tmpDir, 'init', '-q')
+        writeFileSync(join(tmpDir, 'platform/challenge/s'), '/outside')
+        symlinkSync('/outside', join(tmpDir, 'platform/en/challenge/s'))
+        const both = ['platform/en/challenge/s', 'platform/challenge/s']
+        expect(runLintStaged(tmpDir, [], both, both).errors).toEqual([
+          { slug: 's', messages: [`git: platform/challenge/s${LINK}; platform/en/challenge/s${LINK}`] },
+        ])
+        // Also when only the hidden one is staged.
+        expect(runLintStaged(tmpDir, [], both, ['platform/challenge/s']).errors[0].messages).toEqual([
+          `git: platform/challenge/s${LINK}; platform/en/challenge/s${LINK}`,
+        ])
+      })
+
+      it('there, for the primary locale: the brief is not called missing', () => {
+        makeRepo(tmpDir)
+        const link = 'platform/zh-TW/challenge/s'
+        rmSync(join(tmpDir, link), { recursive: true })
+        writeFileSync(join(tmpDir, link), '/outside')
+        expect(runLintStaged(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], [link]).errors).toEqual([
+          { slug: 's', messages: [`git: ${link}${LINK}`] },
+        ])
+      })
+
+      it('there, one check `git`, the link first; and nothing of it where the declaration cannot be used', () => {
+        makeRepo(tmpDir)
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        const link = 'platform/en/challenge/s'
+        writeFileSync(join(tmpDir, link), '/outside')
+        const ignoring = () => ({ state: 'ignored' as const, ignored: [{ path: 'p', source: '.gitignore', line: '1', pattern: 'p', owner: 'own' as const }] })
+        const paths = [link, 'platform/challenge/s/challenge.yaml']
+        const { errors } = lintWith(tmpDir, [], paths, ignoring, [link])
+        expect(errors[0].messages).toHaveLength(1)
+        expect(errors[0].messages[0]).toMatch(/^git: platform\/en\/challenge\/s is a symbolic link, .* itself there; git ignores p \(\.gitignore:1: p\)\./)
+        writeFileSync(join(tmpDir, 'platform/challenge/s/challenge.yaml'), 'x: [')
+        expect(runLintStaged(tmpDir, [], paths, [link]).errors[0].messages.map((m) => m.split(':')[0])).toEqual(['declaration'])
+      })
+    })
+
+    // 0012 N7: the name comes before "incomplete challenge", for a reserved name only.
+    it.each([['src/ only', { briefs: {} }], ['only a brief', { directory: false }]] as Array<[string, Chall]>)(
+      'dist is refused by its name (%s)', (_name, extra) => {
+        makeRepo(tmpDir, { slug: 'dist', declaration: null, ...extra })
+        const { errors } = runLintStaged(tmpDir, ['dist'])
+        expect(errors.map((e) => e.messages.length)).toEqual([1])
+        expect(errors[0].messages[0]).toMatch(/^name: "dist" is reserved: the site never builds a page/)
+      })
+
+    it('Foo without challenge.yaml keeps LS1, and a removed dist is skipped', () => {
+      makeRepo(tmpDir, { slug: 'Foo', declaration: null, briefs: {} })
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        expect(runLintStaged(tmpDir, ['Foo', 'dist'])).toEqual({ hasErrors: true, errors: [{ slug: 'Foo', messages: [LS1] }] })
+        expect(spy.mock.calls).toEqual([['[pre-commit] ⊘ dist (removed)']])
+      } finally {
+        spy.mockRestore()
+      }
     })
 
     it.each([

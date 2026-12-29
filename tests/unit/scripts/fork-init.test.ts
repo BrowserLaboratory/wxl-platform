@@ -5628,6 +5628,12 @@ it('order: A10 before A8', () => {
   expectRefusal(root, ['--primary-locale', 'en', '--origin', 'https://e.example'], 'A10: range.json does not parse as JSON')
 })
 
+it('0012 N9: a challenge called dist: A11 with the generator\'s text, nothing written', () => {
+  const root = localeFixture()
+  put(root, { 'platform/challenge/dist/challenge.yaml': declaration(77), 'platform/en/challenge/dist/index.md': BRIEF })
+  expectRefusal(root, ['--primary-locale', 'en'], 'A11: platform/public/_redirects: redirects: challenge slug "dist" is refused: "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.')
+})
+
 it('order: A8 before A11', () => {
   const root = localeFixture({ '.vitepress/challenge/shortLink.ts': null, 'platform/en/index.md': null })
   expectRefusal(root, ['--primary-locale', 'en', '--origin', 'https://e.example'], 'A8: .vitepress/challenge/shortLink.ts is missing')
@@ -5752,6 +5758,7 @@ function localeCliFixture(files: Files = {}): string {
     '.vitepress/source-layout.ts',
     '.vitepress/layout-error.ts',
     '.vitepress/challenge/shortLink.ts',
+    '.vitepress/challenge/challengeName.ts',
   ]) {
     put(root, { [rel]: readFileSync(join(CLI_REPO_ROOT, rel)) })
   }

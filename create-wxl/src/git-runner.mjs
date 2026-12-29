@@ -5,6 +5,12 @@
 // is ignored, and so is an entry whose realpath equals the current call's own `cwd` (the target)
 // or lies under it (decision 2, "never from the target directory"); a `PATH` entry that does not
 // exist is simply skipped. `bin`'s own wiring is T-0025's.
+//
+// `scripts/ask-git.ts` finds git by a rule of its own, because a range has no `create-wxl/`. That rule
+// differs in at least three points: on Windows it wants a drive letter or a UNC start, so that `\tools` is not
+// taken; it also looks at the real path of the program it chose; and it prefers a variable called exactly
+// `PATH` to one in another letter case, which it takes on every system. Here the first name that matches is
+// taken on Windows, and only the exact one elsewhere. It also turns `core.fsmonitor` off. A change to one of the two should look at the other.
 
 import { spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, realpathSync, statSync } from 'node:fs'

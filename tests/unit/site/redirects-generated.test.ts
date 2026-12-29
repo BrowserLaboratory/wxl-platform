@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { LOCALES } from '../../../.vitepress/locales'
+import { isolatedEnv } from '../../__helpers__/preCommitRepo'
+import { NO_LINKS } from '../../__helpers__/rangeGit'
 import {
   generateRedirects,
   writeRedirects,
@@ -752,6 +754,81 @@ describe('generateRedirects', () => {
         expect(existsSync(join(root, 'platform', 'public', '_redirects'))).toBe(false)
       })
     }
+
+    // 0012 N34: the generator does not ask git
+    it('N34: a challenge that git ignores gets its rules as before', () => {
+      setPrimary(root, primary)
+      challenge(root, 'logs', 5, [primary])
+      writeFileSync(join(root, '.gitignore'), 'logs/\n')
+      const home = join(root, 'home')
+      mkdirSync(home)
+      execFileSync('git', ['init', '-q'], { cwd: root, env: isolatedEnv(home) })
+      expect(generateRedirects(root)).toContain('/challenge/logs/')
+    })
+
+    // 0012 N6, N40: NM5
+    const NM5 = 'redirects: challenge slug "dist" is refused: "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
+    const messageOf = (): string => {
+      try {
+        generateRedirects(root)
+      } catch (err) {
+        return (err as Error).message
+      }
+      return ''
+    }
+
+    it.each(places)('N6: dist in %s is refused with NM5, nothing written', (_place, put) => {
+      setPrimary(root, primary)
+      writeHome(root, primary)
+      mkdirSync(join(root, 'platform', 'public'), { recursive: true })
+      put(root, 'dist')
+      expect(messageOf()).toBe(NM5)
+      expect(() => writeRedirects(root)).toThrow(new Error(NM5))
+      expect(existsSync(join(root, 'platform', 'public', '_redirects'))).toBe(false)
+    })
+
+    it('N6: with the other slug faults, one line each, sorted', () => {
+      setPrimary(root, primary)
+      challenge(root, 'dist', 1, [primary])
+      challenge(root, 'a_b', 2, [primary])
+      challenge(root, '005', 9, [primary])
+      challenge(root, 'other', 5, [primary])
+      expect(messageOf().split('\n')).toEqual([
+        "redirects: challenge slug \"005\" equals challenge 005's padded number",
+        `redirects: challenge slug "a_b" is outside ${GRAMMAR}`,
+        NM5,
+      ])
+    })
+
+    it.skipIf(NO_LINKS).each([
+      ['the declaration folder', 'platform/challenge/dist'],
+      ["a locale's folder", 'platform/en/challenge/dist'],
+    ])('N40: %s called dist, a link to anything, is refused', (_name, rel) => {
+      setPrimary(root, primary)
+      challenge(root, 'other', 5, [primary])
+      mkdirSync(join(root, rel, '..'), { recursive: true })
+      symlinkSync(join(root, 'nowhere'), join(root, rel))
+      expect(messageOf()).toBe(NM5)
+    })
+
+    it.skipIf(NO_LINKS).each(['a link to a file outside', 'a dangling link'])('N40: a dist whose challenge.yaml is %s is refused, and not for its number', (kind) => {
+      setPrimary(root, primary)
+      const outside = join(root, 'elsewhere.yaml')
+      // Read through the link, the number would add a line about the challenge called 070.
+      challenge(root, '070', 9, [primary])
+      if (kind === 'a link to a file outside') writeFileSync(outside, 'number: 70\n')
+      mkdirSync(join(root, 'platform/challenge/dist'), { recursive: true })
+      symlinkSync(outside, join(root, 'platform/challenge/dist/challenge.yaml'))
+      expect(messageOf()).toBe(NM5)
+    })
+
+    it('a dist that `includeSlug` leaves out is not refused (N8)', () => {
+      setPrimary(root, primary)
+      challenge(root, 'dist', 1, [primary])
+      challenge(root, 'other', 5, [primary])
+      const text = generateRedirects(root, { includeSlug: (slug) => slug !== 'dist' })
+      expect(text).not.toContain('/challenge/dist/')
+    })
 
     it('an all-digit slug equal to another challenge’s padded number is refused', () => {
       setPrimary(root, primary)

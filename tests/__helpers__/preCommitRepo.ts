@@ -73,6 +73,7 @@ const COPIED_FILES = [
   'scripts/challenge-lint-staged.ts',
   'scripts/challenge-analyze.ts',
   'scripts/challenge-validate.ts',
+  'scripts/ask-git.ts',
   'scripts/challenge-utils.ts',
   'scripts/challenge-numbers.ts',
   'scripts/challenge-source-display.ts',
@@ -80,6 +81,7 @@ const COPIED_FILES = [
   'scripts/generate-redirects.ts',
   '.vitepress/challenge/config.ts',
   '.vitepress/challenge/shortLink.ts',
+  '.vitepress/challenge/challengeName.ts',
   '.vitepress/challenge/reserved-keys.ts',
   '.vitepress/challenge/declaration.ts',
   '.vitepress/locales.ts',
@@ -116,6 +118,8 @@ export function isolatedEnv(home: string): NodeJS.ProcessEnv {
     if (!key.startsWith('GIT_')) env[key] = value
   }
   env.HOME = home
+  // git reads `$XDG_CONFIG_HOME/git/ignore`, and the hook asks git what it ignores.
+  env.XDG_CONFIG_HOME = join(home, 'xdg')
   env.GIT_CONFIG_GLOBAL = join(home, 'gitconfig')
   env.GIT_CONFIG_NOSYSTEM = '1'
   return env

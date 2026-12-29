@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
 import { UPSTREAM_SLUG } from '../../../scripts/fork-init'
+import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
+
+const ROOT_OF_REPO = resolve(__dirname, '..', '..', '..')
+const ASK_GIT_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(ROOT_OF_REPO), isGitWorkTree(ROOT_OF_REPO), hasRootRangeJson(ROOT_OF_REPO))
 
 // T71-T72/AC-C2/AC-C3, and spec 0009 W2/W09: the release job, the new cross-OS job and
 // publish-npm.yml's stage job must run only in the upstream repository, never in a fork
@@ -111,6 +115,13 @@ describe(`${NEW_JOB_ID} (T72)`, () => {
     const steps = job().steps ?? []
     const runSteps = steps.filter((s) => s.run !== undefined).map((s) => s.run)
     expect(runSteps).toContain('pnpm vitest run tests/unit/scripts/fork-init.test.ts tests/unit/scripts/upstream-guard.test.ts')
+  })
+
+  // 0012 N14, N23, N48: the rules about git's paths, with the real git of each system. Only upstream: a range may
+  // change or remove this workflow.
+  it.skipIf(ASK_GIT_SKIP !== undefined)(upstreamOnlyTitle('has a step of its own for the tests of asking git', ASK_GIT_SKIP), () => {
+    const runSteps = (job().steps ?? []).filter((s) => s.run !== undefined).map((s) => s.run)
+    expect(runSteps).toContain('pnpm vitest run tests/unit/scripts/ask-git.test.ts tests/unit/scripts/upstream-ignored-names.test.ts')
   })
 
   // T-0025/U3: create-wxl's own tests get a pinned CI step too, after the existing one.

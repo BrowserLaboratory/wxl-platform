@@ -1,12 +1,14 @@
 import {
-  mkdtempSync, writeFileSync, mkdirSync, rmSync, cpSync, realpathSync, symlinkSync, chmodSync, readdirSync, readFileSync,
+  mkdtempSync, writeFileSync, mkdirSync, rmSync, cpSync, realpathSync, renameSync, symlinkSync, chmodSync, readdirSync, readFileSync,
 } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
-import { validateChallenge, discoverChallenges } from '../scripts/challenge-validate'
+import { validateChallenge as validateWith, discoverChallenges } from '../scripts/challenge-validate'
+import { askGit, type AskGit, type GitAnswer, type IgnoredPath } from '../scripts/ask-git'
+import { NO_LINKS, NO_MODES, WINDOWS, makeLab, type Lab } from './__helpers__/rangeGit'
 import {
   upstreamOnlySkipReason,
   upstreamOnlyTitle,
@@ -16,6 +18,10 @@ import {
 } from './__helpers__/upstreamDecision'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+/** These cases are not about git: it answers that nothing is ignored, unless a case says otherwise. */
+const validateChallenge = (root: string, slug: string, primary?: Parameters<typeof validateWith>[2], git: AskGit = () => ({ state: 'clear' })) =>
+  validateWith(root, slug, primary, git)
 
 // ── Fixture tree (revision 2.3: every fixture lives in a temporary directory) ─────────────────
 // `<root>/platform/challenge/<slug>/{challenge.yaml,src/}` and one brief per locale named in `briefs`,
@@ -395,6 +401,7 @@ describe('validateChallenge: declaration, brief and structure checks', () => {
       writeTree(tmpDir, { rangeJson, declaration: null, briefs: { [locale]: brief() } })
       const result = validateChallenge(tmpDir, 'x')
       expect(result.checks).toEqual([
+        { label: 'name', passed: true, message: 'x' },
         { label: 'declaration', passed: false, message: 'platform/challenge/x/challenge.yaml not found' },
       ])
       expect(result.allPassed).toBe(false)
@@ -822,6 +829,7 @@ describe('discoverChallenges', () => {
       for (const locale of locales) writeBriefFile(locale, 'x')
       expect(discoverChallenges(tmpDir)).toContain('x')
       expect(validateChallenge(tmpDir, 'x').checks).toEqual([
+        { label: 'name', passed: true, message: 'x' },
         { label: 'declaration', passed: false, message: 'platform/challenge/x/challenge.yaml not found' },
       ])
     })
@@ -851,6 +859,398 @@ describe('discoverChallenges', () => {
   })
 })
 
+// ─── 0012 N5: the name of a challenge ────────────────────────────────────────
+
+const NM4_DIST =
+  '"dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
+const NM4_GRAMMAR = ' is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end'
+
+describe('the check `name` (0012 D3, D4)', () => {
+  let root: string
+  let outside: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'challenge-name-'))
+    outside = mkdtempSync(join(tmpdir(), 'challenge-name-out-'))
+  })
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+
+  const DIST_ONLY = { slug: 'dist', checks: [{ label: 'name', passed: false, message: NM4_DIST }], allPassed: false }
+
+  it('dist with a sound declaration: `name` fails and no other check runs', () => {
+    writeTree(root, { slug: 'dist' })
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it('dist named only by a brief', () => {
+    writeTree(root, { slug: 'dist' })
+    rmSync(join(root, 'platform/challenge'), { recursive: true })
+    expect(discoverChallenges(root)).toEqual(['dist'])
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it('a valid name passes first, with its slug as the message', () => {
+    writeTree(root)
+    expect(validateChallenge(root, 'x').checks.slice(0, 2).map((c) => [c.label, c.passed, c.message])).toEqual([
+      ['name', true, 'x'],
+      ['declaration', true, 'valid challenge.yaml with required keys'],
+    ])
+  })
+
+  it('Foo fails `name`, and the other checks run as today', () => {
+    writeTree(root, { slug: 'Foo' })
+    const { checks, allPassed } = validateChallenge(root, 'Foo')
+    expect(checks[0]).toEqual({ label: 'name', passed: false, message: `"Foo"${NM4_GRAMMAR}` })
+    expect(checks.map((c) => c.label)).toEqual(expect.arrayContaining(['declaration', 'number', 'app', 'flag', 'structure', 'brief (zh-TW)']))
+    expect(checks.slice(1).every((c) => c.passed)).toBe(true)
+    expect(allPassed).toBe(false)
+  })
+
+  it('a name with a line feed is quoted', () => {
+    writeTree(root, { slug: 'a\nb' })
+    expect(validateChallenge(root, 'a\nb').checks[0].message).toBe(`"a\\nb"${NM4_GRAMMAR}`)
+  })
+
+  it.skipIf(NO_LINKS).each([
+    ['a link to a folder', 'platform/challenge/dist', true],
+    ['a dangling link', 'platform/challenge/dist', false],
+    ["a locale's folder, a link", 'platform/en/challenge/dist', true],
+    ["a locale's folder, a dangling link", 'platform/en/challenge/dist', false],
+  ])('%s called dist is discovered, whatever is behind it', (_name, rel, there) => {
+    writeTree(root)
+    mkdirSync(dirname(join(root, rel)), { recursive: true })
+    symlinkSync(there ? outside : join(outside, 'nowhere'), join(root, rel))
+    expect(discoverChallenges(root)).toEqual(['dist', 'x'])
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it.skipIf(NO_LINKS)('a folder of a locale called dist is a challenge only with an index.md (D127), a dangling one included', () => {
+    writeTree(root)
+    const folder = join(root, 'platform/en/challenge/dist')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'notes.md'), 'notes')
+    expect(discoverChallenges(root)).toEqual(['x'])
+    symlinkSync(join(outside, 'nowhere'), join(folder, 'index.md'))
+    expect(discoverChallenges(root)).toEqual(['dist', 'x'])
+  })
+
+  it.skipIf(NO_LINKS)('a linked folder of another name is as little a challenge as before', () => {
+    writeTree(root)
+    for (const name of ['logs', 'node_modules']) symlinkSync(outside, join(root, 'platform/challenge', name))
+    expect(discoverChallenges(root)).toEqual(['x'])
+  })
+})
+
+// ─── 0012 D7: the check `git` ────────────────────────────────────────────────
+
+const LINK = ' is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there'
+const WHY = (change = 'change the rule') =>
+  `. Files git ignores are not in a commit, so the published site is built without them: rename the challenge, ${change}, or, for a file under src/ the challenge does not need, name it in src/.fsignore`
+const OUTER_WHY = `${WHY('change the rule in the repository above, or make this folder a repository of its own (git init)')}. git init settles only the rules from above: check again afterwards`
+const PASSED = { label: 'git', passed: true, message: 'git ignores none of its files' }
+const gitCheck = (result: { checks: Array<{ label: string }> }) => result.checks.find((c) => c.label === 'git')
+
+describe('the check `git` (0012 D7), the real git', () => {
+  let lab: Lab
+  let root: string
+  beforeEach(() => {
+    lab = makeLab()
+    root = lab.repository('range')
+  })
+  afterEach(() => { lab.remove() })
+  const git: AskGit = (r, paths) => askGit(r, paths, { env: lab.env })
+  const check = (slug: string) => gitCheck(validateWith(root, slug, 'zh-TW', git))
+  const failed = (message: string) => ({ label: 'git', passed: false, message })
+
+  it('N27: an untracked challenge called logs, and N28: the same one added with -f', () => {
+    writeTree(root, { slug: 'logs', briefs: { en: brief(), 'zh-TW': brief() } })
+    lab.put({ 'range/.gitignore': 'logs/\n' })
+    const rule = '(.gitignore:1: logs/)'
+    expect(check('logs')).toEqual(failed(
+      `git ignores platform/challenge/logs/challenge.yaml ${rule}; platform/en/challenge/logs/index.md ${rule}; platform/zh-TW/challenge/logs/index.md ${rule}; platform/challenge/logs/src/app.py ${rule}; platform/challenge/logs/src/flag.txt ${rule}${WHY()}`,
+    ))
+    expect(validateWith(root, 'logs', 'zh-TW', git).allPassed).toBe(false)
+    lab.git('range', 'add', '-f', '.')
+    expect(check('logs')).toEqual(PASSED)
+  })
+
+  it('N29: ignored files that keygen packs, in a tracked challenge; N30: those it does not pack', () => {
+    writeTree(root)
+    lab.put({ 'range/.gitignore': '.env\n*.log\n__pycache__/\n*.wasm\n*.txt\n.fsignore\n' })
+    lab.git('range', 'add', '-f', '.')
+    lab.put({
+      'range/platform/challenge/x/src/__pycache__/a.pyc': '',
+      'range/platform/public/challenge/x/runtime.wasm': '',
+      'range/platform/challenge/x/src/skipped.log': '',
+      'range/platform/challenge/x/src/.fsignore': 'skipped.log\n',
+    })
+    lab.git('range', 'add', '-f', 'platform/challenge/x/src/.fsignore')
+    expect(check('x')).toEqual(PASSED)
+    lab.put({ 'range/platform/challenge/x/src/sub/.env': '', 'range/platform/challenge/x/src/debug.log': '' })
+    expect(check('x')).toEqual(failed(
+      `git ignores platform/challenge/x/src/debug.log (.gitignore:2: *.log); platform/challenge/x/src/sub/.env (.gitignore:1: .env)${WHY()}`))
+  })
+
+  it('N29: an ignored .fsignore, app and flag, which .fsignore names; N31: an ignored translation', () => {
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', '.fsignore': 'app.py\nflag.txt\n' }, briefs: { 'zh-TW': brief(), en: brief() } })
+    lab.put({ 'range/.gitignore': 'app.py\nflag.txt\n.fsignore\nplatform/en/\n' })
+    const at = 'platform/challenge/x/src'
+    expect(check('x')).toEqual(failed(
+      `git ignores platform/en/challenge/x/index.md (.gitignore:4: platform/en/); ${at}/app.py (.gitignore:1: app.py); ${at}/flag.txt (.gitignore:2: flag.txt); ${at}/.fsignore (.gitignore:3: .fsignore)${WHY()}`))
+  })
+
+  it('N39: an .fsignore that cannot be parsed fails its own check, and the built-in exclusions stay', async () => {
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', '.fsignore': '[z-a]\n', 'debug.log': '', '__pycache__/x.pyc': '' } })
+    lab.put({ 'range/.gitignore': '*.log\n__pycache__/\n' })
+    const result = validateWith(root, 'x', 'zh-TW', git)
+    expect(result.checks.find((c) => c.label === '.fsignore')).toMatchObject({ passed: false, message: expect.stringMatching(/^parse error: /) })
+    expect(gitCheck(result)).toEqual(failed(`git ignores platform/challenge/x/src/debug.log (.gitignore:1: *.log)${WHY()}`))
+  })
+
+  it('N46: twelve ignored files: the first ten, in order', () => {
+    const names = Array.from({ length: 12 }, (_, i) => `d${String(i).padStart(2, '0')}.log`)
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', ...Object.fromEntries(names.map((n) => [n, ''])) } })
+    lab.put({ 'range/.gitignore': '*.log\n' })
+    const named = names.slice(0, 10).map((n) => `platform/challenge/x/src/${n} (.gitignore:1: *.log)`).join('; ')
+    expect(check('x')).toEqual(failed(`git ignores ${named}; and 2 more${WHY()}`))
+  })
+})
+
+// 0012 N35. Only upstream: a teacher's challenges are not known here.
+const N35_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
+it.skipIf(N35_SKIP !== undefined)(upstreamOnlyTitle('N35: every check of the command passes for the four challenges, in a fresh clone', N35_SKIP), () => {
+  const lab = makeLab()
+  try {
+    lab.git('.', 'clone', '-q', '--shared', REPO_ROOT, 'clone')
+    symlinkSync(join(REPO_ROOT, 'node_modules'), join(lab.base, 'clone/node_modules'), 'junction')
+    const res = spawnSync(process.execPath, ['--experimental-strip-types', join(lab.base, 'clone/scripts/challenge-validate.ts')], {
+      cwd: join(lab.base, 'clone'), encoding: 'utf8', timeout: 30_000, env: { ...lab.env, NODE_NO_WARNINGS: '1' },
+    })
+    expect(res.stdout.match(/^ {2}\u2713 git: git ignores none of its files$/gm)).toHaveLength(4)
+    expect(res.stdout).not.toContain('\u2717')
+    expect(res.status, res.stderr).toBe(0)
+  } finally {
+    lab.remove()
+  }
+}, 60_000)
+
+describe('the check `git` (0012 D7), what is said', () => {
+  let root: string
+  let asked: string[][]
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'challenge-git-'))
+    asked = []
+  })
+  afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+  const src = (name: string): string => join(root, 'platform/challenge/x/src', name)
+  const validated = (answer: GitAnswer = { state: 'clear' }) =>
+    validateWith(root, 'x', 'zh-TW', (_r, paths) => { asked.push([...paths]); return answer })
+  const said = (answer?: GitAnswer) => gitCheck(validated(answer))
+  const rule = (path: string, owner: IgnoredPath['owner'] = 'own', source = '.gitignore'): IgnoredPath => ({ path, source, line: '1', pattern: 'p', owner })
+
+  it('stands after `structure` and before the briefs, and asks once, in the order declaration, briefs, app, flag, .fsignore, the rest', () => {
+    writeTree(root, { src: { 'b.txt': '', 'a/z.txt': '', 'app.py': '', 'flag.txt': 'FLAG{long_enough}', '.fsignore': '' }, briefs: { 'zh-TW': brief(), en: brief() } })
+    const labels = validated().checks.map((c) => c.label)
+    expect(labels.slice(labels.indexOf('structure'), labels.indexOf('structure') + 3)).toEqual(['structure', 'git', 'brief (zh-TW)'])
+    const at = 'platform/challenge/x'
+    expect(asked).toEqual([[`${at}/challenge.yaml`, 'platform/en/challenge/x/index.md', 'platform/zh-TW/challenge/x/index.md', `${at}/src/app.py`, `${at}/src/flag.txt`, `${at}/src/.fsignore`, `${at}/src/a/z.txt`, `${at}/src/b.txt`]])
+  })
+
+  it.each(['git was not found', 'git says this folder is in no repository', 'git did not run, because macOS cannot use its developer tools'])('N32: not checked passes and says so: %s', (reason) => {
+    writeTree(root)
+    expect(said({ state: 'not checked', reason })).toEqual({ label: 'git', passed: true, message: `not checked: ${reason}` })
+  })
+
+  it.each([
+    ['the git folder', { state: 'failed', text: 'the .git in this folder is not a repository git can use; repair or remove it' }],
+    ['a signal', { state: 'failed', text: 'git was ended by SIGKILL' }],
+    ['no answer', { state: 'failed', text: 'git did not answer within 10 seconds; run the command again' }],
+    ['nothing said', { state: 'failed', text: 'git ended with exit status 3' }],
+    ['too much output', { state: 'failed', text: "git's answer is longer than 64 MiB" }],
+    ['EPIPE', { state: 'failed', text: 'EPIPE' }],
+    ['an answer that could not be read', { state: 'failed', text: "git's answer could not be read" }],
+    ['a bare repository', { state: 'failed', text: 'fatal: this operation must be run in a work tree' }],
+  ] as Array<[string, Extract<GitAnswer, { state: 'failed' }>]>)('N32: a failure fails the check: %s', (_name, answer) => {
+    writeTree(root)
+    expect(said(answer)).toEqual({ label: 'git', passed: false, message: `git could not say whether it ignores them: ${answer.text}` })
+  })
+
+  it("N32: another owner's repository above: git's lines marked, and the advice on a line of its own", () => {
+    writeTree(root)
+    expect(said({ state: 'failed', foreign: true, text: 'fatal: dubious\n\tgit config --add safe.directory /up' })).toEqual({
+      label: 'git',
+      passed: false,
+      message: "git could not say whether it ignores them: fatal: dubious\n  | \\u0009git config --add safe.directory /up\nThat repository is not this range's: do not mark it as safe for this. Make this folder a repository of its own (git init).",
+    })
+  })
+
+  it.each([
+    ['a rule from above, together with others', [rule('a', 'global', '/g'), rule('b', 'outer', '/up/.gitignore')], `git ignores a (/g:1: p); b (/up/.gitignore:1: p)${OUTER_WHY}`],
+    ['a global rule', [rule('a', 'global', '/g')], `git ignores a (/g:1: p)${WHY('change the rule in /g')}`],
+    ['a rule from above alone', [rule('a', 'outer', '/up/.gitignore')], `git ignores a (/up/.gitignore:1: p)${OUTER_WHY}`],
+    ["the range's own rule in someone else's repository", [rule('a', 'own', 'sub/.gitignore')], `git ignores a (sub/.gitignore:1: p)${WHY()}`],
+  ] as Array<[string, IgnoredPath[], string]>)('N32: %s', (_name, ignored, message) => {
+    writeTree(root)
+    expect(said({ state: 'ignored', ignored })).toEqual({ label: 'git', passed: false, message })
+  })
+
+  it.skipIf(NO_LINKS)('N38: links are named first, sorted, and fail whatever git says', () => {
+    writeTree(root)
+    symlinkSync('nowhere', src('z'))
+    symlinkSync('.', src('a'))
+    const links = `src/a${LINK}; src/z${LINK}`
+    expect(said()).toEqual({ label: 'git', passed: false, message: links })
+    expect(said({ state: 'not checked', reason: 'git was not found' })).toEqual({ label: 'git', passed: false, message: links })
+    expect(said({ state: 'ignored', ignored: [rule('p')] })).toEqual({ label: 'git', passed: false, message: `${links}; git ignores p (.gitignore:1: p)${WHY()}` })
+    expect(said({ state: 'failed', text: 'EIO' })).toEqual({ label: 'git', passed: false, message: `${links}; git could not say whether it ignores them: EIO` })
+    expect(asked[0]).toEqual(['platform/challenge/x/challenge.yaml', 'platform/zh-TW/challenge/x/index.md', 'platform/challenge/x/src/app.py', 'platform/challenge/x/src/flag.txt'])
+  })
+
+  it.skipIf(NO_LINKS).each([
+    ['ten links', 10, 0, '', ''],
+    ['five links and five ignored files', 5, 5, '', WHY()],
+    ['eleven links', 11, 0, '; and 1 more', ''],
+    ['six links and six ignored files', 6, 6, '; and 2 more', WHY()],
+    ['eleven links and one ignored file', 11, 1, '; and 2 more', WHY()],
+  ])('N46: %s: ten named', (_name, links, files, more, why) => {
+    writeTree(root)
+    const linked = Array.from({ length: links }, (_, i) => `l${String(i).padStart(2, '0')}`)
+    for (const name of linked) symlinkSync('nowhere', src(name))
+    const ignored = Array.from({ length: files }, (_, i) => rule(`f${i}`))
+    const namedLinks = linked.slice(0, 10).map((l) => `src/${l}${LINK}`).join('; ')
+    const namedFiles = ignored.slice(0, Math.max(0, 10 - links)).map((x) => `${x.path} (.gitignore:1: p)`).join('; ')
+    const message = namedLinks + (namedFiles === '' ? '' : `; git ignores ${namedFiles}`) + more + why
+    expect(said(files === 0 ? { state: 'clear' } : { state: 'ignored', ignored })).toEqual({ label: 'git', passed: false, message })
+  })
+
+  it.skipIf(NO_LINKS)('N38: src itself a link: named alone, and nothing below it is asked about', () => {
+    writeTree(root)
+    const outside = join(root, 'moved')
+    renameSync(join(root, 'platform/challenge/x/src'), outside)
+    symlinkSync(outside, join(root, 'platform/challenge/x/src'))
+    const result = validated()
+    expect(gitCheck(result)).toEqual({ label: 'git', passed: false, message: `src${LINK}` })
+    expect(asked).toEqual([['platform/challenge/x/challenge.yaml', 'platform/zh-TW/challenge/x/index.md']])
+    expect(result.checks.map((c) => c.label)).not.toEqual(expect.arrayContaining(['flag-length']))
+  })
+
+  it.skipIf(NO_LINKS).each([
+    ['the app', 'app.py'], ['the flag', 'flag.txt'], ['.fsignore', '.fsignore'],
+  ])('N38: %s a link, also when .fsignore names it', (_name, file) => {
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', ...(file === '.fsignore' ? {} : { '.fsignore': `${file}\n` }) } })
+    writeFileSync(join(root, 'target'), 'FLAG{long_enough}')
+    rmSync(src(file), { force: true })
+    symlinkSync(join(root, 'target'), src(file))
+    expect(said()).toEqual({ label: 'git', passed: false, message: `src/${file}${LINK}` })
+    expect(asked[0]).not.toContain(`platform/challenge/x/src/${file}`)
+  })
+
+  it.skipIf(NO_LINKS)('an app and a flag below a linked folder: the folder is named, once, also when .fsignore leaves it out', () => {
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: sub/app.py\nflag: sub/flag.txt\n', src: { '.fsignore': 'sub\n' } })
+    mkdirSync(join(root, 'elsewhere'))
+    writeFileSync(join(root, 'elsewhere/app.py'), '')
+    writeFileSync(join(root, 'elsewhere/flag.txt'), 'short')
+    symlinkSync(join(root, 'elsewhere'), src('sub'))
+    const result = validated()
+    expect(gitCheck(result)).toEqual({ label: 'git', passed: false, message: `src/sub${LINK}` })
+    expect(asked[0].filter((p) => p.includes('/sub'))).toEqual([])
+    expect(result.checks.map((c) => c.label)).not.toContain('flag-length')
+  })
+
+  it.skipIf(NO_LINKS)('N45: an app and a flag outside src/ are not asked about, and the other checks run as today', () => {
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: ../../app.py\nflag: ../../flag.txt\n', src: {} })
+    writeFileSync(join(root, 'platform/challenge/app.py'), '')
+    symlinkSync(join(root, 'platform/challenge/app.py'), join(root, 'platform/challenge/flag.txt'))
+    const result = validated()
+    expect(asked).toEqual([['platform/challenge/x/challenge.yaml', 'platform/zh-TW/challenge/x/index.md']])
+    expect(gitCheck(result)).toEqual(PASSED)
+    expect(result.checks.filter((c) => ['app', 'flag', 'flag-length'].includes(c.label)).map((c) => c.passed)).toEqual([true, true, false])
+  })
+
+  it('an app that is not there is not asked about', () => {
+    writeTree(root, { src: { 'flag.txt': 'FLAG{long_enough}' } })
+    const result = validated()
+    expect(asked[0]).not.toContain('platform/challenge/x/src/app.py')
+    expect(gitCheck(result)).toEqual(PASSED)
+    expect(result.checks.find((c) => c.label === 'app')).toMatchObject({ passed: false })
+  })
+
+  it.skipIf(NO_MODES)('one that cannot be looked at is asked about: that is not "not there"', () => {
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: closed/app.py\n', src: { 'closed/app.py': '', 'flag.txt': 'FLAG{long_enough}' } })
+    chmodSync(src('closed'), 0o000)
+    try {
+      validated()
+      expect(asked[0]).toContain('platform/challenge/x/src/closed/app.py')
+    } finally {
+      chmodSync(src('closed'), 0o755)
+    }
+  })
+
+  it.skipIf(NO_LINKS)('an app and a flag that are dangling links are named, and ten links with a failed git keep both parts', () => {
+    writeTree(root, { src: {} })
+    for (const name of ['app.py', 'flag.txt']) symlinkSync('nowhere', src(name))
+    expect(said()).toEqual({ label: 'git', passed: false, message: `src/app.py${LINK}; src/flag.txt${LINK}` })
+    for (let i = 0; i < 8; i++) symlinkSync('nowhere', src(`l${i}`))
+    const message = said({ state: 'failed', text: 'EIO' })!.message
+    expect(message.split('is a symbolic link')).toHaveLength(11)
+    expect(message.endsWith(`src/l7${LINK}; git could not say whether it ignores them: EIO`)).toBe(true)
+  })
+
+  // ── TQ11: the challenge's own folders ─────────────────────────────────────
+  /** Move `rel` out of the tree and put a link to it in its place. */
+  const linkAway = (rel: string): void => {
+    const away = join(root, `away-${rel.replaceAll('/', '-')}`)
+    renameSync(join(root, rel), away)
+    symlinkSync(away, join(root, rel))
+  }
+
+  it.skipIf(NO_LINKS)('TQ11: the declaration folder a link: `name` and `git` only, a linked brief folder named with it, git not asked', () => {
+    writeTree(root, { briefs: { 'zh-TW': brief(), en: brief() } })
+    linkAway('platform/challenge/x')
+    expect(validated().checks).toEqual([
+      { label: 'name', passed: true, message: 'x' },
+      { label: 'git', passed: false, message: `platform/challenge/x${LINK}` },
+    ])
+    linkAway('platform/en/challenge/x')
+    expect(said()).toEqual({ label: 'git', passed: false, message: `platform/challenge/x${LINK}; platform/en/challenge/x${LINK}` })
+    expect(asked).toEqual([])
+  })
+
+  it.skipIf(NO_LINKS)('TQ11: challenge.yaml and a brief folder, both links, are named together', () => {
+    writeTree(root, { briefs: { 'zh-TW': brief(), en: brief() } })
+    linkAway('platform/challenge/x/challenge.yaml')
+    linkAway('platform/en/challenge/x')
+    expect(said()).toEqual({ label: 'git', passed: false, message: `challenge.yaml${LINK}; platform/en/challenge/x${LINK}` })
+  })
+
+  it.skipIf(NO_LINKS).each(['en', 'zh-TW'])('TQ11: the brief folder of %s a link: named, its brief neither read nor asked about, the rest as ever', (locale) => {
+    writeTree(root, { briefs: { 'zh-TW': 'no frontmatter', en: 'no frontmatter' } })
+    linkAway(`platform/${locale}/challenge/x`)
+    const { checks } = validated()
+    expect(gitCheck({ checks })).toEqual({ label: 'git', passed: false, message: `platform/${locale}/challenge/x${LINK}` })
+    const other = locale === 'en' ? 'zh-TW' : 'en'
+    expect(checks.map((c) => c.label).filter((l) => l.startsWith('brief'))).toEqual([`brief (${other})`])
+    expect(asked[0]).not.toContain(`platform/${locale}/challenge/x/index.md`)
+    expect(checks.map((c) => c.label)).toEqual(expect.arrayContaining(['declaration', 'app', 'flag-length', 'structure']))
+  })
+
+  it.skipIf(NO_LINKS)('TQ11: dist, both folders links: its own text alone', () => {
+    writeTree(root, { slug: 'dist' })
+    linkAway('platform/challenge/dist')
+    linkAway('platform/zh-TW/challenge/dist')
+    expect(validateWith(root, 'dist', 'zh-TW', () => { throw new Error('asked') }).checks).toEqual([{ label: 'name', passed: false, message: NM4_DIST }])
+  })
+
+  it('as today, nothing after a declaration that cannot be used: git is not asked', () => {
+    writeTree(root, { declaration: 'x: [' })
+    expect(validated().checks.map((c) => c.label)).toEqual(['name', 'declaration'])
+    expect(asked).toEqual([])
+  })
+})
+
 // ─── The command, run on a temporary copy of the repository (revision 2.3) ──────────────────────
 // The copy holds package.json, scripts/ and .vitepress/ (not dist/ or cache/), with node_modules
 // linked to the live one. platform/ and range.json are never copied from the live tree: each case
@@ -858,8 +1258,10 @@ describe('discoverChallenges', () => {
 
 describe('challenge:validate CLI (temp copy)', () => {
   let copy: string
+  let lab: Lab
 
   beforeAll(() => {
+    lab = makeLab()
     copy = mkdtempSync(join(realpathSync(tmpdir()), 'challenge-validate-cli-'))
     cpSync(join(REPO_ROOT, 'package.json'), join(copy, 'package.json'))
     cpSync(join(REPO_ROOT, 'scripts'), join(copy, 'scripts'), { recursive: true })
@@ -874,6 +1276,7 @@ describe('challenge:validate CLI (temp copy)', () => {
   })
 
   afterAll(() => {
+    lab.remove()
     rmSync(copy, { recursive: true, force: true })
   })
 
@@ -882,11 +1285,13 @@ describe('challenge:validate CLI (temp copy)', () => {
     rmSync(join(copy, 'range.json'), { recursive: true, force: true })
   })
 
+  let timeout = 60_000
   const run = (...args: string[]) => {
     const res = spawnSync(process.execPath, ['--experimental-strip-types', join(copy, 'scripts', 'challenge-validate.ts'), ...args], {
       cwd: copy,
       encoding: 'utf8',
-      env: { ...process.env, NODE_NO_WARNINGS: '1' },
+      timeout,
+      env: { ...lab.env, NODE_NO_WARNINGS: '1' },
     })
     return { status: res.status, stdout: res.stdout, stderr: res.stderr, firstErrLine: res.stderr.split('\n')[0] }
   }
@@ -912,6 +1317,116 @@ describe('challenge:validate CLI (temp copy)', () => {
     walk(dir)
     return out
   }
+
+  // 0012 N5
+  it.skipIf(process.platform === 'win32')('N5: dist, a link to a folder outside whose challenge.yaml is a FIFO: exit 1 with NM4, and it does not wait', () => {
+    validFixture()
+    const outside = mkdtempSync(join(tmpdir(), 'challenge-name-fifo-'))
+    try {
+      execFileSync('mkfifo', [join(outside, 'challenge.yaml')])
+      symlinkSync(outside, join(copy, 'platform/challenge/dist'))
+      const res = run()
+      expect(res.stdout).toContain(`Validating: dist\n  \u2717 name: ${NM4_DIST}\n  Some checks FAILED.\n`)
+      expect(res.stdout).toContain('Validating: door-is-open\n  \u2713 name: door-is-open\n')
+      expect(res.status).toBe(1)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  describe('0012 N41, N47: the numbering over the whole tree', () => {
+    const DIST_YAML = () => join(copy, 'platform/challenge/dist/challenge.yaml')
+    beforeEach(() => {
+      validFixture()
+      writeTree(copy, { slug: 'dist' })
+    })
+
+    it('N41: two challenges with one number are both named, dist one of them', () => {
+      expect(run().stdout).toContain('\u2717 number-unique: number 1 is held by more than one challenge: dist, door-is-open')
+    })
+
+    const states: Array<[string, boolean, () => void]> = [
+      ['a link', !NO_LINKS, () => { rmSync(DIST_YAML()); symlinkSync(join(copy, 'platform/challenge/door-is-open/challenge.yaml'), DIST_YAML()) }],
+      ['in a linked folder', !NO_LINKS, () => {
+        rmSync(join(copy, 'platform/challenge/dist'), { recursive: true })
+        symlinkSync(join(copy, 'platform/challenge/door-is-open'), join(copy, 'platform/challenge/dist'))
+      }],
+      ['unreadable', !NO_MODES, () => { chmodSync(DIST_YAML(), 0o000) }],
+      ['not YAML', true, () => { writeFileSync(DIST_YAML(), 'number: 1\nx: [') }],
+    ]
+    for (const [name, possible, put] of states) {
+      it.skipIf(!possible)(`N47: ${name}: left out, and not reported as without a number`, () => {
+        put()
+        const res = run()
+        expect(res.status).toBe(1)
+        expect(res.stdout).toContain('\u2713 number: 1 declaration(s) carry an integer number')
+        expect(res.stdout).toContain('\u2713 number-unique')
+      })
+    }
+  })
+
+  // 0012 G8a: no check opens what is behind a link. The FIFO makes a reader wait; the command is then ended after
+  // ten seconds with status null, which fails the case whatever it printed before.
+  describe.skipIf(WINDOWS)('N38: a FIFO behind a link is not opened', () => {
+    beforeAll(() => { timeout = 10_000 })
+    afterAll(() => { timeout = 60_000 })
+    const at = (rel: string): string => join(copy, 'platform/challenge/x', rel)
+    const cases: Array<[string, string, () => void]> = [
+      ['src a link, flag.txt behind it', `src${LINK}`, () => {
+        rmSync(at('src/flag.txt'))
+        execFileSync('mkfifo', [at('src/flag.txt')])
+        renameSync(at('src'), join(lab.base, 'src-1'))
+        symlinkSync(join(lab.base, 'src-1'), at('src'))
+      }],
+      ['src a link, .fsignore behind it', `src${LINK}`, () => {
+        execFileSync('mkfifo', [at('src/.fsignore')])
+        renameSync(at('src'), join(lab.base, 'src-2'))
+        symlinkSync(join(lab.base, 'src-2'), at('src'))
+      }],
+      ['src/.fsignore a link', `src/.fsignore${LINK}`, () => {
+        lab.fifo('fifo-3')
+        symlinkSync(join(lab.base, 'fifo-3'), at('src/.fsignore'))
+      }],
+      ['the flag a link', `src/flag.txt${LINK}`, () => {
+        lab.fifo('fifo-4')
+        rmSync(at('src/flag.txt'))
+        symlinkSync(join(lab.base, 'fifo-4'), at('src/flag.txt'))
+      }],
+      ['the app and the flag below a linked folder', `src/sub${LINK}`, () => {
+        lab.fifo('sub-5/flag.txt')
+        lab.fifo('sub-5/app.py')
+        writeFileSync(at('challenge.yaml'), 'number: 1\nbackend: fastapi\napp: sub/app.py\nflag: sub/flag.txt\n')
+        symlinkSync(join(lab.base, 'sub-5'), at('src/sub'))
+      }],
+    ]
+    it.each(cases)('%s', (_name, message, put) => {
+      writeTree(copy)
+      writeFileSync(join(copy, 'platform/zh-TW/index.md'), '# Home\n')
+      put()
+      const res = run('x')
+      expect(res.status).toBe(1)
+      expect(res.stdout).toContain(`  \u2717 git: ${message}\n`)
+    }, 20_000)
+
+    // The command's layout check stops at such a link first (PL-E07); L1 and the hook have no layout check.
+    it('challenge.yaml a link: `name` and `git` only', () => {
+      writeTree(copy)
+      writeFileSync(join(copy, 'platform/zh-TW/index.md'), '# Home\n')
+      lab.fifo('fifo-6')
+      rmSync(at('challenge.yaml'))
+      symlinkSync(join(lab.base, 'fifo-6'), at('challenge.yaml'))
+      const script = `import { validateChallenge } from ${JSON.stringify(join(copy, 'scripts/challenge-validate.ts'))}; console.log(JSON.stringify(validateChallenge(${JSON.stringify(copy)}, 'x').checks))`
+      const res = spawnSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script], {
+        cwd: copy, encoding: 'utf8', timeout: 10_000, env: { ...lab.env, NODE_NO_WARNINGS: '1' },
+      })
+      expect(res.status, res.stderr).toBe(0)
+      expect(JSON.parse(res.stdout)).toEqual([
+        { label: 'name', passed: true, message: 'x' },
+        { label: 'git', passed: false, message: `challenge.yaml${LINK}` },
+      ])
+      expect(run('x').stderr).toMatch(/^PL-E07: .*\n {2}"platform\/challenge\/x\/challenge\.yaml"\n$/s)
+    }, 20_000)
+  })
 
   // Y35
   describe('Y35', () => {
