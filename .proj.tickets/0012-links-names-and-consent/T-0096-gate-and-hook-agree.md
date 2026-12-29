@@ -95,3 +95,10 @@ Whole root suite on `e5618fb`, before the review's fixes: 166 files, 8434 passed
 - 第 8 階段更正了規格的 V23，也因 V25 第一輪不通過而改了 wxl-verify 的文字，用到它的各列整組重跑後通過。
 - AC-1、AC-23 由 T-0097、T-0098 收尾，這張票的部分（X-2、X-3）已完成。N45 的後半（AC-6）也已完成並有測試。
 - 規格第 10 版的版號和 T-0095 的分支相同；後合併的那一張要改成第 11 版（master 通知）。
+
+### 2026-12-29 — 第十八次會議
+
+- PR 的五項待決事項都有決議（`committee/session18/decision-18.md`）。wxl-create 加上兩條規則，V22 與 V21 依變嚴的判準重跑，都符合。
+- 委員指出的六個 mutation，五個在這裡重現為存活，另一個的替換處不同；各補了測試。新增與補上的 12 個 mutation 都會被抓到。
+- `.fsignore` 是 FIFO、`app` 路徑的同一性，交給 T-0099。
+- test plan 的標記列由委員會定案，使用者沒有逐列核准；這一題由 master 交給使用者。
