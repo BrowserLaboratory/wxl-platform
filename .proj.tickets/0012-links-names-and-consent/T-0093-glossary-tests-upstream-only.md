@@ -38,7 +38,7 @@ RP0 applies (`tests/`).
 
 ## Test plan (stage 5)
 
-**Status: approved, revision 3** (2026-12-29). Settled by the committee's eighth session, `.proj.specs/0012-links-names-and-consent/committee/session8/decision-8.md`, relayed by the master session. Four members voted; neon was absent, its quota used up.
+**Status: approved, revision 4** (2026-12-29). Settled by the committee's eighth session, `.proj.specs/0012-links-names-and-consent/committee/session8/decision-8.md`; its eleventh session (`committee/session11/decision-11.md`) added T2b, T3b, T8, T9 and the isolation of git's configuration. Relayed by the master session. Four members voted each time; neon was absent, its quota used up.
 
 The change under test:
 
@@ -46,18 +46,22 @@ The change under test:
 2. The corpus is read only where the two tests run (Q2), by a condition as in `source-layout.test.ts:89-93`. Upstream still fails when a file cannot be read.
 3. The header comment and the two paragraphs of `GLOSSARY.md` say that the two tests run only upstream (G6).
 
-Seam: S9, the root test suite in a range. All rows are in the new `tests/unit/site/glossary-range.test.ts`. T1–T5 and T7 run the real `glossary.test.ts` in a child vitest on a small tree and read its JSON report. The tree copies only `glossary.test.ts` and `upstreamDecision.ts` and links `node_modules`; the test writes the rest: a `vitest.config.ts` with nothing but `include`, `GLOSSARY.md` (a coined term that the page uses, an uncoined term that nothing uses, an ordinary term that the page uses), one page, the interface strings, `package.json`, `range.json` where the row has one, and a `scripts/fork-init.ts` that exports only a made-up `UPSTREAM_SLUG`. `VITEST*`, `GITHUB_REPOSITORY` `GIT_*` and `WXL_EXPECT_UPSTREAM` are removed from the child's environment, and each row sets its own.
+Seam: S9, the root test suite in a range. All rows are in the new `tests/unit/site/glossary-range.test.ts`. T1–T5 and T7–T9 run the real `glossary.test.ts` in a child vitest on a small tree and read its JSON report. The tree copies only `glossary.test.ts` and `upstreamDecision.ts` and links `node_modules`; the test writes the rest: a `vitest.config.ts` with nothing but `include`, `GLOSSARY.md` (a coined term that the page uses, an uncoined term that nothing uses, an ordinary term that the page uses), one page, the interface strings, `package.json`, `range.json` where the row has one, and a `scripts/fork-init.ts` that exports only a made-up `UPSTREAM_SLUG`. `VITEST*`, `GITHUB_REPOSITORY` `GIT_*` and `WXL_EXPECT_UPSTREAM` are removed from the child's environment, and each row sets its own `GITHUB_REPOSITORY`. Git reads a configuration that the tree brings along, no system configuration, and does not look for a repository above the tree (`GIT_CEILING_DIRECTORIES`).
 
 | # | Test intent | Matrix, AC | Boundary conditions | New rule? | Rewrites an existing assertion or file? |
 |---|---|---|---|---|---|
 | T1 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, with the range's reason in their full names; every other case passed | G2, G3; AC-1 | the word is in a heading and in the text; `GITHUB_REPOSITORY` unset | no | no assertion; changes the declaration in `glossary.test.ts` (in Files) |
 | T2 | the same with `GITHUB_REPOSITORY` set to the teacher's repository, as in CI | G7; AC-1 | `range.json` present | no | no |
+| T2b | a tree shaped like upstream with `GITHUB_REPOSITORY` set to the teacher's repository (set up by nobody yet): skipped, with the fork's reason | G4, G7; AC-1 | fails when the condition ignores `GITHUB_REPOSITORY` | no | no |
 | T3 | a fork without `range.json`, whose manifest names another repository: as T1, with the fork's reason | G4; AC-1 | `GITHUB_REPOSITORY` unset | no | no |
+| T3b | upstream's manifest, no `range.json`, not a git work tree, as in a downloaded ZIP: skipped, with the fork's reason | G4; AC-1 | `GITHUB_REPOSITORY` unset; fails when the work tree answer is hard-coded to true | no | no |
 | T4 | **upstream still runs both tests**, as in CI: a tree shaped like upstream (no `range.json`, the manifest names the tree's own upstream, a git work tree), `GITHUB_REPOSITORY` set to it: no case is skipped, and exactly two fail, one for each direction of the rule | G1, G7; AC-1 | no title has `[skipped:` | no | no |
 | T4b | the same tree with `GITHUB_REPOSITORY` unset, as on a maintainer's machine | G1; AC-1 | the decision goes through the manifest, the work tree and `range.json` | no | no |
 | T5 | in a range, a digit in a definition and a repeated term still fail, each in its own test, while the corpus cases are skipped | G5; AC-1 | both faults in one run | no | no |
 | T6 | `GLOSSARY.md`'s paragraph on the corpus, and the one that lists what is checked by machine, each contain 「只在上游自己的 repository 執行」; runs only upstream | G6; AC-1 | each paragraph is cut out by its first words; only the phrase is compared | **yes (fixed wording)**, approved by Q3 | changes `GLOSSARY.md` (in Files) |
 | T7 | in a range with a page that cannot be read (a dangling link `broken.md`), the file loads and gives T1's result; on the tree shaped like upstream the same page fails the run | G2, D1; AC-1 | today: `ENOENT`, "no tests" | **yes**, approved by Q2 | no assertion; changes when `glossary.test.ts` reads the corpus (in Files) |
+| T8 | the range and the tree shaped like upstream register the same cases: with the reason removed, the full names are equal | D1 ("every other test of the file runs everywhere"); AC-1 | the same glossary in both; does not see a case that returns early | no | no |
+| T9 | a range that is a git work tree: as T1, with the range's reason | G2, G3; AC-1 | fails when `range.json` is looked up wrongly | no | no |
 | — | the declaration passes its title through `upstreamOnlyTitle`: `upstream-guard.test.ts:653`, unchanged, scans every test file | AC-1 | — | no | no |
 
 Order (`/tdd`): T1 red, then `skipIf`; T7 red, then the condition; T6 red, then the text. T2–T5 are green as soon as T1 is, so each is shown to fail by a mutation. The committee asks for three wrong ways of writing the condition, each of which T4 or T4b must catch: the manifest read from the wrong place, the work tree answer hard-coded, and an added "skip where there is no `range.json`".
@@ -328,3 +332,12 @@ pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/glossary-range.
 
 **沒有涵蓋**：真正的靶場在 GitHub 上的 CI；Windows；Linux 只由 CI 跑上游的樹；G8 的其餘條件（改過的 `.gitignore`、skill 等）由 T-0097 收尾。
 
+### 2026-12-29 委員會第十一次會議對 Q4、Q5 的決議（由 master 轉述）
+
+決議與各委員原文：`.proj.specs/0012-links-names-and-consent/committee/session11/`。主席、opus、astra、sol 四位出席，neon 因配額用完缺席。
+
+- **Q4：A**（4：0），T2b、T3b 都補。
+- **Q5：A**（4：0），由 T-0094 補 TB1；這張票不改 spec。**候選事項：已交給 T-0094。**
+- 一併決定：T3b 限制 git 往上找的範圍；加 T8（兩種樹的案例全名相同）與 T9（在 git 工作目錄裡的靶場）；git 的設定要真的隔離，並評估 `NODE_OPTIONS`；變異表、coverage 與案例總數同步。
+
+計畫第 4 版已改在上面的 test plan。
