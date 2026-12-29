@@ -1,6 +1,6 @@
 # Tickets: 0012-links-names-and-consent
 
-Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; `review/check-matrix.py` compares the claims with the matrix (163 rows). Range, order and the point of
+Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; `review/check-matrix.py` compares the claims with the matrix (164 rows). Range, order and the point of
 release are the committee's (`committee/decision.md`, D1): six tickets, and the release after the epic closes.
 
 ## The breakdown
@@ -8,7 +8,7 @@ release are the committee's (`committee/decision.md`, D1): six tickets, and the 
 | Ticket | Title | Input | Blocked by | Rows |
 |---|---|---|---|---|
 | T-0093 | The glossary's corpus tests run only upstream | G3 | — | G1–G7 |
-| T-0094 | A challenge whose name cannot work is refused or reported | F2 | — | N1–N24, N26–N47 |
+| T-0094 | A challenge whose name cannot work is refused or reported | F2 | — | N1–N24, N26–N48 |
 | T-0095 | fork:init and the hook look before they write, and the preview says what it would do | F3 | T-0094 | L1–L32, P1–P12, X-1 |
 | T-0096 | A new flask challenge runs, and the gate and the hook give one answer | F6 | T-0093, T-0094 | V1–V25, X-2, X-3 |
 | T-0097 | What a tool prints from a file is escaped at every exit | F5 | T-0094, T-0095, T-0096 | E1–E20, N25, G8 |
@@ -58,7 +58,7 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 | AC-1 | T-0097 | T-0093: G1–G7; T-0096: X-3; T-0097: G8 |
 | AC-2 | T-0094 | T-0094: N1–N4 |
 | AC-3 | T-0094 | T-0094: N2, N5–N13, N40–N42, N47 |
-| AC-4 | T-0097 | T-0094: N14–N24, N43; T-0097: N25 |
+| AC-4 | T-0097 | T-0094: N14–N24, N43, N48; T-0097: N25 |
 | AC-5 | T-0094 | T-0094: N26, N36–N37 |
 | AC-6 | T-0094 | T-0094: N27–N35, N38–N39, N44–N46 |
 | AC-7 | T-0095 | T-0095: L1–L16, L20, L30 |

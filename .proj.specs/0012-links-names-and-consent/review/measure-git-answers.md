@@ -140,3 +140,244 @@ git version 2.54.0
 | `glob/` | `<tmp>/g.ignore:1`，結束碼 0 | `<tmp>/g.ignore:1`，結束碼 0（仍然忽略） |
 
 頂層之前是 `<tmp>/outer`，之後是 `<tmp>/outer/range`。
+
+## 規則來源的腳本與原始輸出（第七次會議的第 7 項）
+
+上面三段補量重新寫成一支腳本 [`measure-rule-source.sh`](measure-rule-source.sh)，連同第七次會議指出的反例一起量。它自己建暫存資料夾、不用本機的 git 設定，結束時清掉。三段表格的內容在第 1、2、4、5、13、14 節重現，結果相同。
+
+和推論對照：
+
+| 推論（第七次會議） | 實測 | 結果 |
+|---|---|---|
+| `core.excludesFile` 是指到靶場外的相對路徑，頂層就是靶場時仍會被判成上層 | 第 6 節：git 印 `../outside.ignore`，頂層是靶場 | **成立**，第 5 版原本的規則會說錯；已改 |
+| 靶場的 `.gitignore` 是連到外面的連結時，會被判成上層 | 第 7 節：git 不讀它，印 `Too many levels of symbolic links`，結束碼 1 | **不成立**：沒有規則，也就沒有歸屬可以說錯。頂層先判的規則仍然涵蓋它 |
+| 同一個檔案同時被上層與全域規則忽略，`git init` 之後仍被忽略 | 第 3 節 | 成立 |
+| 巢狀 submodule 和單層相同 | 第 5 節 | 成立 |
+| bare repository 走失敗的分支 | 第 10 節：`fatal: this operation must be run in a work tree`，結束碼 128 | 成立 |
+| 繼承的 `GIT_DIR` 讓 `git init` 沒有用 | 第 11 節 | 成立；`GIT_WORK_TREE` 沒有量 |
+| `.git` 是連到靶場外的連結時可能說錯 | 第 8 節，配合原型：判成靶場自己的 | 不會說錯 |
+| 用字串比較路徑會說錯 | 第 12 節：從 `case` 執行，頂層印 `Case`。另外量到 Node 的 `realpathSync.native` 會還原成 `Case`，`realpathSync` 不會 | 在 macOS 成立。Windows 沒有實機，只用 [`prototype-rule-source.mjs`](prototype-rule-source.mjs) 以 `path.win32` 測過寫法 |
+
+原始輸出：
+
+```text
+git version 2.54.0
+Darwin 27.2.0
+
+== 1 the range in another repository: every kind of source
+  $ check-ignore up/f   (in <tmp>/a/range)
+  .gitignore|1|up/|up/f|
+    exit 0
+  $ check-ignore info/f   (in <tmp>/a/range)
+  .git/info/exclude|7|info/|info/f|
+    exit 0
+  $ check-ignore own/f   (in <tmp>/a/range)
+  range/.gitignore|1|own/|own/f|
+    exit 0
+  $ check-ignore sub/nest/f   (in <tmp>/a/range)
+  range/sub/.gitignore|1|nest/|sub/nest/f|
+    exit 0
+  $ check-ignore glob/f   (in <tmp>/a/range)
+  <tmp>/g.ignore|1|glob/|glob/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/a
+  ../.git
+  exit 0
+
+== 2 the same after git init in the range
+  $ check-ignore up/f   (in <tmp>/a/range)
+  exit 1
+  $ check-ignore info/f   (in <tmp>/a/range)
+  exit 1
+  $ check-ignore own/f   (in <tmp>/a/range)
+  .gitignore|1|own/|own/f|
+    exit 0
+  $ check-ignore sub/nest/f   (in <tmp>/a/range)
+  sub/.gitignore|1|nest/|sub/nest/f|
+    exit 0
+  $ check-ignore glob/f   (in <tmp>/a/range)
+  <tmp>/g.ignore|1|glob/|glob/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/a/range
+  .git
+  exit 0
+
+== 3 one file, ignored by the repository above and by the global file; then git init
+  $ check-ignore both/f   (in <tmp>/b/range)
+  .gitignore|1|both/|both/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/b
+  ../.git
+  exit 0
+  -- after git init
+  $ check-ignore both/f   (in <tmp>/b/range)
+  <tmp>/g.ignore|2|both/|both/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/b/range
+  .git
+  exit 0
+
+== 4 info/exclude: ordinary, a folder below, linked worktree, a folder below it
+  $ check-ignore ex/f   (in <tmp>/c)
+  .git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/c
+  .git
+  exit 0
+  $ check-ignore ex/f   (in <tmp>/c/range)
+  .git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/c
+  ../.git
+  exit 0
+  $ check-ignore ex/f   (in <tmp>/cw)
+  <tmp>/c/.git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/cw
+  <tmp>/c/.git
+  exit 0
+  $ check-ignore ex/f   (in <tmp>/cw/range)
+  <tmp>/c/.git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/cw
+  <tmp>/c/.git
+  exit 0
+
+== 5 info/exclude: --separate-git-dir, submodule, nested submodule
+  $ check-ignore ex/f   (in <tmp>/sep)
+  <tmp>/sep.git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/sep
+  <tmp>/sep.git
+  exit 0
+  $ check-ignore ex/f   (in <tmp>/out/a)
+  <tmp>/out/.git/modules/a/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/out/a
+  <tmp>/out/.git/modules/a
+  exit 0
+  $ check-ignore ex/f   (in <tmp>/out/a/b)
+  <tmp>/out/.git/modules/a/modules/b/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/out/a/b
+  <tmp>/out/.git/modules/a/modules/b
+  exit 0
+
+== 6 counterexample: the range is the top, core.excludesFile is a relative path out of it
+  $ check-ignore rel/f   (in <tmp>/d)
+  ../outside.ignore|1|rel/|rel/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/d
+  .git
+  exit 0
+
+== 7 counterexample: the range is the top, its .gitignore is a link out of it
+  $ check-ignore lnk/f   (in <tmp>/e)
+  warning: unable to access '.gitignore': Too many levels of symbolic links
+  exit 1
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/e
+  .git
+  exit 0
+
+== 8 the range is the top, its .git is a link out of it
+  $ check-ignore ex/f   (in <tmp>/f)
+  .git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/f
+  .git
+  exit 0
+
+== 9 core.excludesFile set in the repository's own config, an absolute path into the range
+  $ check-ignore in/f   (in <tmp>/i)
+  <tmp>/i/my.ignore|1|in/|in/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/i
+  .git
+  exit 0
+
+== 10 a folder in a bare repository
+  $ check-ignore x/f   (in <tmp>/bare.git/range)
+  fatal: this operation must be run in a work tree
+  exit 128
+  $ rev-parse --show-toplevel --git-common-dir
+  fatal: this operation must be run in a work tree
+  exit 128
+
+== 11 GIT_DIR of a repository elsewhere, inherited; then git init
+  $ check-ignore ex/f   (in <tmp>/j)
+  <tmp>/c/.git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/j
+  <tmp>/c/.git
+  exit 0
+  -- after git init
+  $ check-ignore ex/f   (in <tmp>/j)
+  <tmp>/c/.git/info/exclude|7|ex/|ex/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/j
+  <tmp>/c/.git
+  exit 0
+
+== 12 the working folder given in another letter case
+  $ check-ignore k/f   (in <tmp>/case)
+  .gitignore|1|k/|k/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/Case
+  .git
+  exit 0
+
+== 13 core.excludesFile written with ~
+  $ check-ignore til/f   (in <tmp>/l)
+  <tmp>/home/g.ignore|1|til/|til/f|
+    exit 0
+  $ rev-parse --show-toplevel --git-common-dir
+  <tmp>/l
+  .git
+  exit 0
+
+== 14 inside the hook of a git commit in a linked worktree
+  GIT_DIR=<tmp>/c/.git/worktrees/cw
+  <tmp>/c/.git/info/exclude|7|ex/|ex/f|
+  <tmp>/cw
+  <tmp>/c/.git
+```
+
+原型的輸出：
+
+```text
+ok   1 up: outer
+ok   1 info: outer
+ok   1 own: own
+ok   1 glob: global
+ok   4 linked worktree: own
+ok   4 a folder below it: outer
+ok   5 nested submodule: own
+ok   6 relative core.excludesFile: own
+ok   8 .git is a link: own
+ok   a folder whose name only begins like the range: outer
+ok   win own .gitignore: own   (=== on the strings says: another top)
+ok   win own, in another repository: own   (=== on the strings says: another top)
+ok   win linked worktree: own   (=== on the strings says: another top)
+ok   win outer: outer   (=== on the strings says: another top)
+ok   win global on another drive: global   (=== on the strings says: another top)
+ok   win UNC: own   (=== on the strings says: another top)
+16 cases, all as wanted
+```

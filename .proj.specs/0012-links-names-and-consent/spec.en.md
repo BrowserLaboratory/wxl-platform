@@ -1,11 +1,11 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth and sixth resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
-`committee/questions-1.md` to `questions-5.md`, answered, and `committee/questions-6.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+`committee/questions-1.md` to `questions-6.md`, all answered. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
 
 ## Problem Statement
 
@@ -65,7 +65,7 @@ that the layout check and the page list share. It is asked by the two creating c
 reaches the build, the hook, `fork:init --primary-locale` and `npm create wxl`; a test runs all entries. No tool renames a challenge.
 
 **Asking git (D5–D7).** Before the first write the creating commands ask `git check-ignore` about the files they are about to write. Ignored files, or a git that
-fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: when git finds no repository at all and the range's own root holds a `.git`, it refuses, because whoever has it means to commit; with a sound repository above, git answers by that one's rules. git is never taken from inside the range, and gets ten seconds a call. The text says whose rule it is: the range's, that of a repository above it, or the teacher's own global file. A path that a later rule takes back is
+fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: when git finds no repository at all and the range's own root holds a `.git`, it refuses, because whoever has it means to commit; with a sound repository above, git answers by that one's rules. git is never taken from inside the range, and gets ten seconds a call. The text names the file that holds the rule, and proposes `git init` only for a rule of a repository above the range, the one kind it helps against (measured). A path that a later rule takes back is
 not ignored, although git reports the rule. `create:translation` asks about the one page it writes, as its last check. Validation asks the same about every source file of an existing challenge, those keygen packs and `.fsignore` included, and
 fails for an ignored one, saying what can be done. A link among the files keygen would pack is named and fails too, and is not followed: what a sound link points to is packed, and only the link is committed. The number of a challenge with a reserved name still counts where its declaration is a regular file that can be read, so that no new
 challenge takes it before the rename. The generator and the build do not ask.
@@ -106,7 +106,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-1** The two corpus tests run on upstream and are skipped, with their reason, in a range and a fork; the glossary's other tests run everywhere (G1–G8, X-3). No test this epic adds or changes fails in a range because of the range's own challenges or files (G8).
 - **AC-2** `dist` and names outside the grammar are refused by both creating commands with nothing written, and names that only resemble them are accepted (N1–N4).
 - **AC-3** Every entry of D3 refuses `dist`, all but `create:challenge` with the way to rename it; after the rename no entry refuses the name, the numbered links are intact, and its number, where its declaration could be read, was not given away (N2, N5–N13, N40–N42, N47).
-- **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no work tree; refuses where git fails (N14–N25, N43).
+- **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no repository; refuses where git fails (N14–N25, N43, N48).
 - **AC-5** `create:translation` does the same for its one file, after every check it has today (N26, N36, N37).
 - **AC-6** `challenge:validate`, L1 and the hook report ignored source files of existing challenges; the generator and the build do not (N27–N35, N38, N39, N44–N46).
 - **AC-7** For each fixed path and state, `fork:init` behaves as L1–L16, L20 and L30 state; on a refusal no byte in the range or behind a link changes.
