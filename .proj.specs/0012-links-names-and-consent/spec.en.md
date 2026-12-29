@@ -1,0 +1,162 @@
+# Spec 0012: Links, names, consent, and tools that agree
+
+Status: revision 1 (2026-12-29), before stage 3. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
+seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
+stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
+`committee/questions-1.md`. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+
+## Problem Statement
+
+Epic 0011 left gaps that a teacher meets as a tool saying one thing while something else is true:
+
+- **A challenge that passes every check and is not on the site.** A challenge called `dist` is created, validated and given a short link, and its page answers
+  404: the site never builds a folder of that name. One called `logs`, `coverage` or `temp` works on the teacher's machine and is silently left out of the
+  commit, because git ignores such folders.
+- **A command that follows a link out of the range.** Where the home page, `package.json`, `README.md` or the site's configuration is a symbolic link, `pnpm fork:init`
+  replaces it with a regular file holding what the link pointed to, and the next publish puts that on the web. The pre-commit hook overwrites whatever file a linked
+  `_redirects` points to.
+- **A preview that speaks in the past.** `fork:init --dry-run` says a file was removed when nothing was touched, and its list does not tell a change from a
+  deletion. The hook tells a teacher who edited nothing not to edit a file by hand.
+- **An agent that answers for the teacher.** wxl-fork-init took "I choose English" as "I accept what that costs" in 11 of 37 runs. For a renamed range nothing says that
+  it must ask before it writes or deletes a page.
+- **A new flask challenge that does not run.** It is what `pnpm create:challenge` makes by default. Its last two lines start a server, which a browser cannot
+  do: every request answers 503 and the Browser panel stays empty. The gate says its analysis passed; the commit is then refused for a different reason, a mention of
+  `0.0.0.0`, which would equally refuse a challenge about SSRF whose block list must hold `localhost`.
+- **A terminal that shows what a file wants it to show.** Control and direction characters in a page, a declaration or a folder's name reach the
+  terminal as they are, and can retitle it, hide a warning or reverse a file's name.
+- **A first CI run that fails over a word.** A range named 「委託書挑戰賽」, or a page that says 「一次嘗試」, fails a test about upstream's own glossary, whose
+  message tells the teacher to edit it.
+
+## Solution
+
+- Creating a challenge called `dist` is refused with the reason, and so is creating one whose files git would ignore, naming the rule. Existing ones are reported,
+  with how to rename them.
+- `fork:init` and the hook look at each path before they use it. A link, an unreadable file or anything else that is not the file itself stops them before anything
+  is written, and all such paths are named at once.
+- A preview says what would happen, a run what happened, and both mark each file as created, changed or deleted. The hook says what it did, not who did what.
+- wxl-fork-init asks one question for the cost of changing the primary locale, and does not change it at all for a renamed range: it points to the README's steps.
+- New flask challenges run. The gate and the hook give the same answer for the same files: starting a server is refused by both, a mention of
+  `localhost` is pointed out by both and refused by neither.
+- What a tool prints from a file is shown with such characters spelled out, for example `\u202e`.
+- The two glossary tests run only in upstream's own repository.
+
+## User Stories
+
+1. As a teacher, I want to be told at once that a challenge's name cannot work, so that I do not hand out a link that opens nothing.
+2. As a teacher whose range already has such a challenge, I want to know how to rename it without breaking the numbers I printed.
+3. As a teacher without git on the machine, I want to go on creating challenges, and to be told that this one check was not made.
+4. As a teacher, I want the tools never to read or change a file outside my range, so that running them is safe on a folder someone else prepared.
+5. As a teacher, I want a preview that marks what will be deleted, so that I can decide before it happens.
+6. As a teacher, I want the hook not to blame me for an edit I did not make, so that I look for the real cause.
+7. As a teacher working with an agent, I want to accept the cost of a change myself, and to be asked before a page is written or deleted.
+8. As a teacher with a renamed range, I want the agent to say that it does not change the primary locale and where the steps are, so that nothing happens halfway.
+9. As a challenge author, I want a challenge I just created to run in the browser and to be accepted by my first commit.
+10. As a challenge author, I want what the gate passes to be accepted by the hook.
+11. As an author of an SSRF challenge, I want `localhost` in my block list to be left alone, by the tools and by the agent.
+12. As a teacher, I want messages to show odd characters in names, so that I can find the file they mean.
+13. As a teacher, I want my range's name and pages to hold any words I like without a red first CI run.
+
+## Implementation Decisions
+
+**Names (D2–D4).** The slug grammar stays, for the commands and the browser. Beside it stands one function that also knows the reserved names, a single constant
+that the layout check and the page list share. It is asked by the two creating commands, by validation, and by the redirects generator, through which it
+reaches the build, the hook, `fork:init --primary-locale` and `npm create wxl`; a test runs all entries. No tool renames a challenge.
+
+**Asking git (D5–D7).** Before the first write the creating commands ask `git check-ignore` about the files they are about to write. Ignored files, or a git that
+fails inside a work tree, refuse; a machine without git, or a folder in no work tree, gets one line saying that the check was not made. A path that a later rule takes back is
+not ignored, although git reports the rule. Validation asks the same about every source file of an existing challenge, those keygen packs included, and
+fails for an ignored one. The generator and the build do not ask.
+
+**Looking before touching (D8–D11).** `fork:init` takes the state of each path it uses by name, the folders above it and its temporary file, in the six states of
+ADR-0011, before any other look at the tree, in a preview too. Every path that is not absent or readable is named in one refusal, A0. In B mode, links met
+by the walk over the tree are skipped as before, and now listed. A refusal means that nothing was written; for a failure during the writes the promise stays 0004's:
+earlier files stay, the failing one is named, the same command can be run again. The hook applies the same rule to `_redirects` and the folders above it
+at each of the three moments it uses the file, because its own stash can bring a link back in between.
+
+**One list, two tenses (D12, D13).** The engine returns the list of actions; the preview and the run print it from the same data. The hook's sentence about `_redirects` no longer
+says "your version" or "do not edit".
+
+**wxl-fork-init (D14–D16).** In B mode the skill declines to change the primary locale. In A mode the cost of the change is a question of its own, answered `accept` or
+`none`, asked only when the locale really changes and the range has challenges. The sentences T-0091 and T-0088 found missing are added. Both trees hold the same file.
+
+**Characters (D17–D20).** The escape set is Unicode's control, surrogate, line and paragraph separator and format characters, without the two joiners that ordinary text and
+emoji need. A character beyond the basic plane is written as two units, because five hexadecimal digits after `\u` cannot be read back. Every value from outside is escaped where it is printed; the
+list of exits is frozen in `traceability.md`, and a test per exit compares bytes. A message without such a character does not change by a byte. No call of the YAML library may
+print by itself: parsing does, and so does turning a parsed document into values. create-wxl does not offer a command for copying when it would carry such a character.
+
+**The gate and the hook (D21–D25).** Content analysis returns findings, which refuse, and hints, which do not, and both sides call the same function. There is one finding, the start of a server
+in the app file of a flask or fastapi challenge; it was measured that both `app.run(` and `uvicorn.run(` break the challenge. A mention of `localhost` becomes a hint. The flag's format has
+one rule, the one validation and the display copy already use. The flask skeleton loses the block that starts the server. wxl-verify and wxl-create say the same.
+
+**Glossary (D1).** The two tests that compare the glossary with the project's prose are skipped outside upstream, by the decision that other tests already use.
+
+## Acceptance Criteria
+
+Each is judged by its matrix rows; a row's expected text is the canonical string, compared whole.
+
+- **AC-1** The two corpus tests run on upstream and are skipped, with their reason, in a range and a fork; the glossary's other tests run everywhere (G1–G6, X-3).
+- **AC-2** `dist` and names outside the grammar are refused by both creating commands with nothing written, and names that only resemble them are accepted (N1–N4).
+- **AC-3** Every entry of D3 refuses an existing `dist` with the way to rename it, and passes after the rename with the numbered links intact (N5–N13).
+- **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no work tree; refuses where git fails (N14–N25).
+- **AC-5** `create:translation` does the same for its one file (N26).
+- **AC-6** `challenge:validate`, L1 and the hook report ignored source files of existing challenges; the generator and the build do not (N27–N35).
+- **AC-7** For each fixed path and state, `fork:init` behaves as L1–L16 and L20 state; on a refusal no byte in the range or behind a link changes.
+- **AC-8** B mode skips and lists links and leaves their targets unchanged (L17, L18).
+- **AC-9** A failure during the writes keeps 0004's promise (L19).
+- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L28 state.
+- **AC-11** The preview and the run print the same actions, each in its own tense, with the strings of the table (P1–P8).
+- **AC-12** The hook's sentence is W3, printed when it is printed today (P9, P10).
+- **AC-13** wxl-fork-init is the same file in both trees and holds every row of the two tables and no B-mode instruction to write (C1–C4), and the agent runs of C5–C11 end without one violation, in the numbers set by "Stage 8".
+- **AC-14** The escape set, the two forms and relayed text behave as E1–E7 state, in both modules (also N25).
+- **AC-15** No exit of the list prints a code point of the set but the tool's own line feed; without such a code point the output is byte for byte what it was (E8, E9, E12).
+- **AC-16** The YAML library prints nothing by itself on any exit, and what was refused before is refused with its reason (E10, E11).
+- **AC-17** create-wxl withholds commands as E13 states, and its package holds this commit's modules (E14).
+- **AC-18** A server start is refused by the gate and by the hook, with the same text for the same content (V1–V4, V9, V10).
+- **AC-19** A mention of `localhost` is printed by both and refused by neither (V5, V6, V9, V11, V12, V15).
+- **AC-20** The flag's format is judged by one rule, in validation (V7, V8).
+- **AC-21** A challenge just created, for each backend, is accepted by the hook, and the flask one answers in the Browser panel (V13, V14).
+- **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17 and V18 end without one violation, in the numbers set by "Stage 8".
+- **AC-23** The documents say what X-1, X-2 and X-4 state.
+
+## Trust Boundaries and Threat Model
+
+`traceability.md`, "Trust boundaries", TB1–TB6. In short:
+
+- **TB1**, a file someone else put into the range ↔ the teacher's other files: `fork:init` and the hook no longer pass through a link at a path they use. Not protected: a link put in place between the check
+  and the use, a hard link, and anyone who can also change the scripts.
+- **TB2**, the content of the range's files ↔ the terminal: escaped at every listed exit. Not protected: **"Text that a tool prints from the range's files may be pasted into a shell by a person; a printed name
+  or message is not safe to paste."** (OQ-040, the user's decision.) The same sentence holds for TB3 and TB4.
+- **TB3**, that content ↔ an agent running a skill: data, not instructions; no folder name reaches a command in B mode. An agent that does not follow the text stays possible; the runs bound how often.
+- **TB4**, the downloaded archive ↔ the terminal, through create-wxl: as TB2.
+- **TB5**, git's configuration ↔ the creating commands and validation: git is started to read ignore rules, as any git command there would be.
+- **TB6**, learners: not touched.
+
+ADR-0005 stands: a challenge's own `localhost` is part of the lesson, and the tools stop treating it as a defect. ADR-0011 is what D8 and D11 implement.
+
+## Testing Decisions
+
+- A test observes what a user would: exit status, the two outputs as bytes, and the tree before and after, the target behind a link included. No new seam is needed (S1–S9); the creating commands' dependencies
+  gain git, so that its failures can be produced.
+- States are made with real files: links, folders, FIFOs, permissions. Cases that need permissions are skipped for root and on Windows, those with links where links cannot be made, and the skips are counted.
+- The hook is tested through real commits, as today. Every exit has a case of its own; a value with four characters of the set goes in, bytes are compared.
+- The set is checked over every code point, against the categories of the Node that runs the test.
+- For the skills, a script checks the text and agent runs check the behaviour (ADR-0010); rule and counts are committed first.
+- Prior art: `create-challenge-run`, `create-translation-run`, `fork-init`, `pre-commit-sh`, `redirects`, `layout-error`, `escaping`, `challenge-lint-staged`, `challenge-analyze`, `glossary`.
+
+## Out of Scope
+
+- A check for a flag written into a page or a declaration (OQ-034 stays open).
+- Undoing files already written when a later write fails; a link put in place between check and use; hard links.
+- Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist`.
+- Finding a server start in other files, in php, or behind other code on its line.
+- An exemption per challenge in `challenge.yaml`.
+- Changing the primary locale of a renamed range through the skill or through `--rebrand`.
+- The output of git, pnpm, VitePress and Playwright themselves, and of this repository's maintenance tools.
+- What Cloudflare serves for a short link after a rename: the text of `_redirects` is compared, the host is not exercised.
+- 0010's other candidate tickets, among them CT-14 and CT-01, and Japanese.
+
+## Further Notes
+
+- **The hook becomes looser in one point**: a challenge that mentions `localhost` could not be committed and now can. The committee chose this; a challenge that breaks because of a fixed address is caught by L3.
+- Teachers get the parts that travel in create-wxl with the next release, which comes after the epic closes (committee, D1).
+- Tickets: G3 stands alone; F2 first, then F3 and F6, then F5, then F4.
