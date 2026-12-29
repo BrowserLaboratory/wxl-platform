@@ -389,3 +389,25 @@ master session 轉述。master 沒有照這個 session 列的 A、B、C，另外
 - **第 1～3 項**：在這張票修，只改 `ChallengeList.test.ts` 的三個輔助函式（S53 的 `rowOf`，以及「with an untranslated entry」的 `rowOf`、`cardOf`）。
 - **第 4 項**：不改測試。留給 epic 0012 第 1 階段決定：**老師填的網站名稱算不算專案的文字**（`stage-1-input.md` 的 G3）。master 在副本實測：`pnpm fork:init --author Ada --repo ada/r --host github-pages --site-name '委託書挑戰賽'` 之後，`glossary.test.ts` 是 1 失敗、336 通過。
 - **第 5～8 項**：只留上面的紀錄。
+
+### 2026-12-29 — 第 1～3 項的修正與證據
+
+改法：三個輔助函式在 `includes(title)` 之前，先從整列（整張卡片）的文字拿掉 `DISPLAY_ORIGIN`。沒有改用標題元素，因為只有列有 `data-row-title`，卡片沒有；拿掉網址則三處寫法相同，比對的方式和每個案例驗的事都不變。卡片現在不顯示網址，`cardOf` 的改動是照決定一起做，目前不影響結果。
+
+在 clone 只換 `SITE_ORIGIN` 與測試檔，跑整個 `ChallengeList.test.ts`（189 個案例）；改前是 `28d566d`：
+
+| 靶場網址 | 改前 | 改後 |
+|---|---|---|
+| 上游 `wxl.browserlab.online` | 0 失敗 | 0 失敗 |
+| `ada.github.io/Web-Security-101`（對照） | 0 | 0 |
+| `ada.github.io/Plain-CTF` | **4 失敗** | 0 |
+| `ada.github.io/Borrowed-Range` | **4 失敗** | 0 |
+| `ada.github.io/Unnumbered` | **1 失敗** | 0 |
+
+**行為被破壞時仍會紅**：讓 `ChallengeList.vue` 給未編號的列一個號碼（`:number="c.number ?? 9"`），那一列就帶出短連結。改後在上游、`Plain-CTF`、`Unnumbered` 三種網址都是 9 個失敗，包含 S53 的 4 個 mount 案例與 E10。
+
+**輔助函式找錯列時仍會紅**：把比對反過來（找第一個**不**含標題的），S53 的 `rowOf` 4 個失敗、另一個 `rowOf` 8 個、`cardOf` 5 個。
+
+上游網址下四個目標檔 `355 passed`；stderr 的警告和這次修正之前相同（7 種「has already been registered」各 232 則），`Cannot unmount` 0 則。
+
+依 M-5 的讀法補記：`tests/` 以外多改了 `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md`（加 G3），是規劃文件，不是程式或產品檔案。
