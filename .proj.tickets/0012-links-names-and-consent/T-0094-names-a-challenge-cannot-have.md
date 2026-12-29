@@ -11,7 +11,7 @@ blocked_by: []
 A challenge called `dist` passes every check and its page is a 404. One called `logs`, `coverage`, `temp` or eight other names is ignored by git and never reaches the commit. A challenge whose `src/` holds an ignored file or a link packs something locally that the published site does not have.
 Sources: C-03 of epic 0011's candidate list, `.proj.specs/_discovery/0012-follow-ups-of-0011/reproductions.md` section 1, and `review/measure-git-answers.md`.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 5. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 6. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
 
 ## Deliverable
 
@@ -19,10 +19,10 @@ Creating such a challenge is refused at once, with the reason. An existing one i
 
 ## Files
 
-- `.vitepress/challenge/` (the name function and the reserved names), `.vitepress/source-layout.ts`, `.vitepress/pageList.ts`; `scripts/create-challenge.ts`, `create-translation.ts`, `challenge-validate.ts`, `challenge-numbers.ts`, `challenge-utils.ts`, `generate-redirects.ts`, and a new module for asking git.
+- `.vitepress/challenge/` (the name function and the reserved names), `.vitepress/source-layout.ts`, `.vitepress/pageList.ts`; `scripts/create-challenge.ts`, `create-translation.ts`, `challenge-validate.ts`, `challenge-numbers.ts`, `challenge-utils.ts`, `challenge-lint-staged.ts`, `generate-redirects.ts`, and a new module for asking git.
 - `.vitepress/layout-error.ts`: the plain form and relayed text are added here **with today's escape set**, because GI1–GI4 and NM4 need them; T-0097 widens the set.
 - `create-wxl/src/git-runner.mjs`: a comment only.
-- Their tests; `.github/workflows/quality-gates.yml`, whose Windows job runs N14, N23's Windows cases and N48, with the tests that pin that workflow; `tests/pre-commit-sh.test.ts` (the S2 case that the spec overrides); `README.md`, `README.en.md` (this ticket's part of X-1).
+- Their tests; `.github/workflows/quality-gates.yml`, whose Windows job runs N14, N23's Windows cases and N48, with the tests that pin that workflow; `tests/pre-commit-sh.test.ts` (new cases; S2 stays); `README.md`, `README.en.md` (this ticket's part of X-1).
 
 ## Acceptance criteria
 
@@ -36,7 +36,7 @@ Creating such a challenge is refused at once, with the reason. An existing one i
 
 - `create-wxl/` ships copies of the generator and its modules: N42 and the packing are checked with a packed package.
 - The hashes and the copies change, so teachers get this with the next release.
-- N25 is closed by T-0097.
+- N25 is closed by T-0097. N45's "not looked at by D21" is built by T-0096.
 - `create-wxl/src/git-runner.mjs` keeps its looser rule for finding git (the committee's Q11, three to two; a candidate ticket). A comment in it and one in the new module say that the two differ, and how.
 - `create:challenge`'s header and the skills must not say that exit status 1 always means nothing was written (T-0040: a failure during the writes ends with 1 as well). The same holds for T-0096's skill texts.
 - Whose rule it is, is one pure function shared by GI1 and GI4 (the committee's Q14, `committee/session7/decision-7.md`; N16, N21, N32, N48). `review/prototype-rule-source.mjs` is a prototype of it, `review/measure-rule-source.sh` the measurement. On CI's Windows job N14 runs it with git's own paths.
@@ -45,17 +45,19 @@ Creating such a challenge is refused at once, with the reason. An existing one i
 
 ## Stage 8
 
-Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal; one local build in a browser: N1, N2, N5, N9, N12–N14, N16, N19–N22, N27–N29, N32, N41; on CI's Windows job N14, N23's Windows cases and N48; create-wxl's own tests, and its `upgrade` once from the packed package, because a comment in `git-runner.mjs` changes, with a check that nothing but the comment did; the page of a renamed challenge opens at its new address, its Browser panel open. **Not covered:** the numbered short link on Cloudflare itself; the text of `_redirects` is compared instead
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal; one local build in a browser: N1, N2, N5, N9, N12–N14, N16, N19–N22, N27–N29, N32, N34 (`pnpm build`), N41; on CI's Windows job N14, N23's Windows cases and N48; create-wxl's own tests, and its `upgrade` once from the packed package, because a comment in `git-runner.mjs` changes, with a check that nothing but the comment did; the page of a renamed challenge opens at its new address, its Browser panel open. **Not covered:** the numbered short link on Cloudflare itself; the text of `_redirects` is compared instead
 
 RP0 applies (`create-wxl/`, `.github/workflows/`, `scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Status: **draft for the master**, 2026-12-29. No test and no product code is written before it is settled. TQ1–TQ8 are the questions in `.proj.specs/0012-links-names-and-consent/review/T-0094-questions.md`; rows that rest on one are written as its recommendation says.
+Status: **settled by the committee's ninth resolution** (`committee/session9/decision-9.md`, 2026-12-29, relayed by the master session; neon was absent, four voted) and revised as it asks. The half on names may start; the half on git waits for the master's look at this revision and for TQ9 and TQ10 (`review/T-0094-questions-2.md`).
 
-**New rule**: ★ states something the spec does not (goes to the committee). **Existing tests**: what an existing assertion or fixture has to change; "(override)" when the spec's table already lists it. No row deletes a file. What this ticket adds to the commands only reads and refuses; `_redirects` is regenerated as today.
+**New rule**: ★ states something the spec did not say before revision 6. **Existing tests**: existing assertions that change are named; fixtures, shared helpers and the workflow's test also gain files, runners or assertions, which is not a rewrite. The refusals this ticket adds delete no file of a range or of this repository; packing goes on removing create-wxl's own `dist/` first, and `_redirects` is regenerated as today.
 
-**Red first.** Each group P1–G9 is one behaviour, seen red on its first case alone (the one in *italics*) and then green. The other cases of a group are shown to catch something by a mutation named in the ticket, or by failing on the code of `efd25c3`.
+**Red first.** Each group is one behaviour, seen red on its first case alone (the one in *italics*) and then green. The other cases of a group are shown to catch something by a mutation named in the ticket, or by failing on the code of `efd25c3`. A group marked **regression** is green from the start and names its mutation.
+
+**Real git** stands before a case that runs the real program; "child" before one that runs a real child process made by the test; the rest inject an answer.
 
 ### Interface that later tickets use
 
@@ -63,10 +65,10 @@ Status: **draft for the master**, 2026-12-29. No test and no product code is wri
 |---|---|
 | `.vitepress/challenge/challengeName.ts` (new, no `node:` import) | `RESERVED_NAMES`, `challengeNameFault(name)`: `'grammar' \| 'reserved' \| undefined`, `reservedNameText(name)` (NM1), `renameText(name)` (NM3) |
 | `.vitepress/layout-error.ts` | `plainForm(value)`, `relayedText(text)`, today's escape set; T-0097 widens it in one place |
-| `scripts/ask-git.ts` (new) | `findGit(look)`, `askGit(root, paths, runner?)` → `clear`, `ignored`, `not checked`, `failed`; `whoseRule(input, pathFunctions)`; the texts GI1–GI3 and the parts GI4 shares |
+| `scripts/ask-git.ts` (new) | `findGit(look)`, `askGit(root, paths, { env, platform, limit, run }?)` → `clear`, `ignored`, `not checked`, `failed`; `whoseRule(input, pathFunctions)`; the texts GI1–GI3 and the parts GI4 shares |
 | `scripts/challenge-utils.ts` | `scanSourceFiles(srcDir, isExcluded)` → files and links, by `lstat` |
 
-`RunDeps.git` (both creating commands) and a last optional parameter of `validateChallenge` take the runner (S1, S2).
+`RunDeps.git` (both creating commands) and a last optional parameter of `validateChallenge` replace what runs git (S1, S2).
 
 ### First half: names
 
@@ -75,29 +77,38 @@ Status: **draft for the master**, 2026-12-29. No test and no product code is wri
 | P1 | name function | The function tells the two faults apart; the constant is the one source of the layout check, the page list and the name rule | `tests/unit/challenge/challenge-name.test.ts` (new), `source-layout`, `page-list`, create-wxl `layout-move` | N3, N4, N11; AC-2, AC-3 | *`dist`*; `Dist`, `node_modules` (grammar comes first), `dist-1`, `a-dist`, `distx`, `build`, `out`, the empty name, a name with LF; a second reserved name put into the constant shows up in every text and is left out by all three places that spell the names today, `mdFilesBeneath` included (a folder named like a locale inside a locale folder) | | — |
 | P2 | S1 | `create:challenge` refuses `dist` | `create-challenge-run` | N1, N3, N4; AC-2 | *`dist`*: whole stderr NM2, exit 1, tree unchanged, the git runner not called; the accepted names of P1 are created | | — |
 | P3 | S1 | `create:translation` refuses `dist` and reads nothing | `create-translation-run` | N2; AC-2, AC-3 | *declaration there*; not there; the primary brief folder a link to a folder outside with a FIFO as `index.md` (own process, ended after 10 s) | | T15 (1), T15 (4) twice: from "cannot tell" to NM2 (override); T15's text gets a test with an injected error |
-| P4 | S2 | `challenge:validate`: check `name` first; for a reserved name the only one | `challenge-validate` | N5; AC-3 | *`dist` with a sound declaration*; only a brief; `platform/challenge/dist` a link to a folder with a FIFO as `challenge.yaml`; a dangling link; a locale's `dist` folder a link; a linked folder of another name is discovered as little as today; `Foo` (`name` fails, the rest runs); a valid name passes with its slug; the command's exit status 1 | ★ interpretation 5 | Y2, Y32: `name` before `declaration` (override) |
-| P5 | S3 | The generator refuses `dist` with NM5, before it reads a declaration | `redirects`, `redirects-generated` | N6, N40; AC-3 | *a declaration*; only a brief; together with a grammar fault and a number-equals-slug fault, sorted; `challenge.yaml` a link outside; the folder itself a link; a FIFO behind it | ★ interpretation 5 | — |
+| P4 | S2 | `challenge:validate`: check `name` first; for a reserved name the only one | `challenge-validate` | N5; AC-3 | *`dist` with a sound declaration*; only a brief; `platform/challenge/dist` a link to a folder with a FIFO as `challenge.yaml`; a dangling link; a locale's `dist` folder a link, whose `index.md` is not looked for; a linked folder of another name is discovered as little as today; `Foo` (`name` fails, the rest runs); a valid name passes with its slug; the command's exit status 1 | ★ interpretation 5 | Y2, Y32: `name` before `declaration` (override) |
+| P5 | S3 | The generator refuses `dist` with NM5, before it reads a declaration | `redirects`, `redirects-generated` | N6, N40; AC-3 | *a declaration*; only a brief; together with a grammar fault and a number-equals-slug fault, sorted; `challenge.yaml` a link outside; the folder itself a link; a FIFO behind it; a locale's folder a link | ★ interpretation 5 | — |
 | P6 | all entries | One test runs the entries of D3 with `dist` and `Foo` | `tests/unit/scripts/name-rule-entries.test.ts` (new) | N10, N9; AC-3 | *the six entries*, `--staged` in a real repository; `fork:init --primary-locale` prints A11 with NM5 and writes nothing | | the file lists of `localeCliFixture` and `preCommitRepo` gain the new modules |
 | P7 | S5 | The hook | `pre-commit-sh`, `challenge-lint-staged` | N7, N8; AC-3 | *forced into the index*; only in the working tree: the commit goes through; `dist` without `challenge.yaml` gets NM4, `Foo` without it today's text; a removed `dist` is `(removed)` | ★ interpretation 6 | — |
-| P8a | numbering | The number of `dist` still counts | `challenge-numbers`, `create-challenge-run`, `challenge-validate` | N41; AC-3 | *7 is the highest, `foo` gets 8*; both hold 7 and the numbering names both; readable without `number`: reported as today | ★ interpretation 3 | — |
+| P8a | numbering | **Regression**: the number of `dist` still counts. Mutation: leave reserved names out of the numbering | `challenge-numbers`, `create-challenge-run`, `challenge-validate` | N41; AC-3 | 7 is the highest, `foo` gets 8; both hold 7 and the numbering names both; `number: 7` beside an invalid `backend` still counts (mutation: validate the declaration first); readable without `number`: reported as today | ★ interpretation 3 | — |
 | P8b | numbering | A declaration of `dist` that is no readable regular file is left out | `challenge-numbers`, `create-challenge-run`, `challenge-validate` | N47; AC-3 | *`challenge.yaml` a link to a file with a number*: not counted, no `has no number`; a FIFO (own process, ended after 10 s), a folder, mode 000, not YAML, in a linked folder; the same states under another name are read and reported as today; `.archive/` as today | ★ interpretation 4 | — |
 | P9 | S3, whole tree | After the rename nothing refuses | `name-rule-entries` | N13 (its unit part); AC-3 | *renamed as NM3 says*: every entry accepts; the numbered rules are the same but for the target | | — |
 | P10 | create-wxl | An archive that holds `dist` | create-wxl `failures`, `publish` | N42; AC-3 | *`dist`, primary `en`*: CW-E16 with NM5 in quoted form, nothing left | | `publish.test.mjs`: the written-out list of packed modules gains `challengeName` and the imports of it in the modules that use it (interpretation 7); `publish-fixture.mjs` its file. **Not in the override table** |
+| P11 | whole half | The commits of this half pass every test by themselves | the full root suite, `fork-init.test.ts` and create-wxl's tests | TQ7 | run when P10 is done, before the first commit of the second half | | — |
+| W1 | S5 | **Waits for the committee, TQ9**: a challenge taken out of the index whose folder stays | `challenge-lint-staged`, `pre-commit-sh` | N8, N33 | `dist`, `logs`, an ordinary name, an ignored left-over. Until then the first half makes the hook refuse the first of them | ★ | open |
 
 ### Second half: asking git
 
 | # | Seam | Test intent | Test file | Rows, AC | Boundary conditions | New rule | Existing tests |
 |---|---|---|---|---|---|---|---|
 | G1 | S7 | Plain form and relayed text | `layout-error` | GI1–GI4's texts; AC-4 | *a path with LF*; `"` and `\` stay; C0, DEL, C1, a lone surrogate; relayed: one line, several, an empty line in the middle, one final LF dropped, CRLF | | — |
-| G2 | which git | The first sound `git` outside the range | `tests/unit/scripts/ask-git.test.ts` (new) | N23; AC-4 | *the range's root first on `PATH`*; `.`, empty, relative, a folder linked into the range, a `git` linked into the range, a folder called `git`, one without execute permission, `PATH` missing, `PATH` beside `Path`, the range's root itself reached through a link; `path.win32`: `git.exe` in the root, another letter case of the root, `\tools`, `C:tools`, quoted (skipped), `\\host\share`, `D:\git`, `D:/git` (taken), `Path`; a `core.fsmonitor` that leaves a trace | ★ TQ2, TQ5 | — |
+| G2 | which git | The first sound `git` outside the range | `tests/unit/scripts/ask-git.test.ts` (new) | N23; AC-4 | *the range's root first on `PATH`*; `.`, empty, relative, a folder linked into the range, a `git` linked into the range, a folder called `git`, one without execute permission, `PATH` missing, `PATH` beside `Path`, the range's root itself reached through a link; `path.win32`: `git.exe` in the root, another letter case of the root, `\tools`, `C:tools`, quoted (skipped), `\\host\share`, `D:\git`, `D:/git` (taken), `Path`; on Windows for real: Node's own program copied to the root as `git.exe`, the root first on `PATH`, and a junction into the range | ★ TQ2, TQ5 | — |
 | G3 | whose rule | The pure function | `ask-git` | N48; AC-4 | *row 2 of the table*; every row; `range-2` beside `range`; `path.win32` as N48 lists | | — |
-| G4 | git's answer | Each row of the table, by real repositories | `ask-git` | N16, N18, N20, N21, N22, N43; AC-4 | *a: no git*; b, also with `GIT_TRACE2=1` and an empty or damaged `.git` above; c: empty folder, damaged `HEAD`, dangling link; d; e: taken back by `!`, one of two taken back, a pattern `\!x`; f: untrusted owner in the root and above, broken `.git` file in the root (also inside a sound repository: DM, not the rules above) and above, invalid gitfile, bare, broken global configuration, a signal, no answer with and without text and with a child that ignores TERM, a start error, `rev-parse` that fails or hangs, no text at all, `EPIPE` with 128, 0 and 1; exit 1 from Apple's stand-in; `lstat` failing by injection | ★ TQ1, TQ3, TQ4 | — |
-| G5 | S1 | `create:challenge` acts on the answer | `create-challenge-run` | N14, N15, N16, N17, N18, N19, N20, N21, N22, N24, N43; AC-4 | *`logs` with a rule `logs/`*: whole GI1, tree unchanged; the four files in order; one file only; each last line (usual, outer, global, outer wins over global); GI2 with DM, SD, timeout, signal; GI3 on stderr before the first write; an earlier fault hides the later one and git is not started; one `check-ignore`, at most one `rev-parse`; after `git init` in N21 (c) the global rule is named | | the harness passes a runner that answers `clear`; no assertion changes |
-| G6 | S1 | `create:translation` acts on the answer | `create-translation-run` | N26, N36, N37; AC-5 | *ignored*; clear; not checked; failed; global; outer; each refusal of today together with an ignored target, git not started; the declaration ignored and the target not | | `attempt` passes the same runner; `commandCopy` becomes a repository, so that the two T11 (28) assertions keep `err` as it is |
-| G7 | scan | What keygen packs, by `lstat` | `challenge-utils` | N30, N38, N39, N44; AC-6 | *a link to a file*; to a folder, to nothing, inside and outside, excluded by the built-in list and by `.fsignore`; `src/a`, `src/b` both to `.` within 10 s; a folder that cannot be listed; for a tree without links the same files as `scanSrcDirectory`, which keygen goes on using unchanged (any link it would follow fails the check) | | — |
-| G8 | S2 | The check `git` | `challenge-validate` | N27–N32, N38, N39, N44–N46; AC-6 | *untracked `logs`*: whole GI4; `add -f`; `src/.env`, `src/debug.log`, an ignored `.fsignore`, app and flag; `__pycache__`, `runtime.wasm`; a translation; `src`, app, flag, `.fsignore` a link, the app below a linked folder; a FIFO behind a linked flag is not opened; links and ignored files together, and with no git; `app` or `flag` outside `src/`, or missing; the four counts of N46; the global, outer and usual sentences; SD on a line of its own after git's marked lines; the position after `structure` | ★ interpretations 1, 2; TQ6 | — |
-| G9 | S5, S6 | L1, the hook, the generator | `challenge-verify-L1`, `pre-commit-sh`, `redirects` | N33, N34, N35; AC-6 | *the hook with an ignored `src/.env`*; `add -f`; `src`, and a file below it, a link in the index: refused; a link that is only in the working tree: goes through, as today's S2 has it; `redirects:generate` goes on; upstream's four pass, by the command, on a clone | ★ TQ8 | none: S2 stays as it is, against the override table (measured) |
-| G10 | CI | The Windows job runs the three | `quality-gates.yml`, `upstream-only-jobs` | N14, N23, N48 | *a step of its own* that runs `ask-git.test.ts` and N14's file, so the pinned step keeps its text | | one assertion added, none changed |
+| G4a | git's answer | Rows a to e, and whose rule it is, from real repositories | `ask-git` | N16, N18, N20, N21, N43; AC-4 | *a: no git*; **real git**: b, also with `GIT_TRACE2=1` and an empty or damaged `.git` above; d, also with a warning on stderr that is not Apple's; e: taken back by `!`, one of two taken back, a pattern `\!x`; N16: global, `info/exclude`, the same in a linked worktree and in the innermost of two nested submodules, a nested `.gitignore`, a relative `core.excludesFile` out of the range; N21 (a)–(f), (b) also in a linked worktree, (d) with a global and with the range's own rule; N43: an empty `.git` folder and a damaged `HEAD` in the root of a range inside a sound repository → the rules above, source and owner compared; names with LF, `"` and non-ASCII; two indexes that differ, `GIT_INDEX_FILE` naming the second (mutation: drop the variable) | | — |
+| G4b | git's answer | Row f and the order | `ask-git` | N22, N43; AC-4 | *`EPIPE` with 128 is row b* (injected); **real git**: c: empty folder, damaged `HEAD`, dangling link; untrusted owner in the root and above, broken `.git` file above, in the root, and in the root of a range inside a sound repository, invalid gitfile, bare, broken global configuration; **child**: a signal, no answer with and without text, one that ignores SIGTERM, one whose own child holds the pipe, `rev-parse` that fails, hangs, exit 3 with no text, more than 1 MiB (read) and more than an injected limit (failed), a start error; injected: `EPIPE` with 0 and 1, `lstat` failing | ★ TQ3, TQ4 | — |
+| G4c | git's answer | Row g | `ask-git` | N19; AC-4 | *exit 1, no output, `xcrun: error: `*; `xcode-select: `; the same with `EPIPE`; the same on Linux: `clear`; exit 1 with another warning: `clear` | ★ TQ1 | — |
+| G5 | S1 | `create:challenge` acts on the answer | `create-challenge-run` | N16–N22, N24, N43; AC-4 | ***real git**, `logs` with a rule `logs/`*: whole GI1, the four files in the order asked, tree unchanged; **real git**: one file only (`flag.txt`), taken back by `!`, N21 (a) and, after `git init`, (c), a linked worktree, N43's folder; injected: each last line (usual, outer, global, outer wins over global), GI2 with DM, SD, timeout, signal, no text; GI3 with each of the three reasons, on stderr before the first write; an earlier fault hides the later one and git is not started; one `check-ignore`, at most one `rev-parse` | | the harness passes a runner that answers `clear`; no assertion changes |
+| G5u | S1 | Upstream's own `.gitignore` | `tests/unit/scripts/upstream-ignored-names.test.ts` (new) | N14, N15; AC-4 | ***real git**, `logs`: `.gitignore:26: logs/` and the four files*; each of N15's eleven names, written out | | — |
+| G6 | S1 | `create:translation` acts on the answer | `create-translation-run` | N26, N36, N37; AC-5 | ***real git**, a rule for the brief to write*: whole GI1 with its own last line, nothing written; clear; not checked; failed; global; outer; each refusal of today together with an ignored target, git not started; the declaration ignored and the target not | | `attempt` passes the same runner; `commandCopy` becomes a repository and `command` runs in the isolated environment, so that the two T11 (28) assertions keep `err` as it is |
+| G6t | TB5 | The commands themselves start git safely | `tests/unit/scripts/ask-git-commands.test.ts` (new) | N23; AC-4, AC-5, AC-6 | ***`create:challenge` as a command**, nothing injected*: the range's root holds a `git` that leaves a trace, `PATH` begins with the root, `core.fsmonitor` names a program that leaves another; no trace, and the answer is the sound git's; the same for `create:translation` and `challenge:validate`; both calls carry `-c core.fsmonitor=false` (a recording `git` outside the range that passes them on); control: `git` by its bare name and without the option leaves both traces in the same fixture | | — |
+| G7 | scan | The files keygen packs, by `lstat`, and the links in their place | `challenge-utils` | N30, N38, N39, N44; AC-6 | *a link to a file*; to a folder, to nothing, inside and outside, excluded by the built-in list and by `.fsignore`; `src` itself; `src/a`, `src/b` both to `.` within 10 s; a folder that cannot be listed; for a tree without links the same files as `scanSrcDirectory`. The wording of "source files" waits for the committee (TQ10 (b)) | | — |
+| G8a | S2 | No check reads through a link | `challenge-validate` | N38; AC-6 | *`src` a link, `flag.txt` behind it a FIFO* (own process, ended after 10 s); `src` a link and `.fsignore` behind it a FIFO; `src/.fsignore` a link to a FIFO; the flag a link to a FIFO; `flag: sub/flag.txt` with `src/sub` a link and a FIFO behind it, and the same for the app. The look at the links comes before the first check that reads `src/`; its result is printed after `structure` | ★ interpretation 1 | — |
+| G8b | S2 | The check `git` | `challenge-validate` | N27–N32, N38, N39, N44–N46; AC-6 | ***real git**, untracked `logs`*: whole GI4; **real git**: `add -f`; `src/.env` and `src/debug.log` in a tracked challenge; an ignored `.fsignore`, app, flag; `__pycache__`, `runtime.wasm`; twelve ignored files, ten named, in order; `.fsignore` that cannot be parsed together with an ignored file: both checks fail; injected: `not checked` with each of its three reasons (passes); DM, SD on a line of its own, signal, timeout, no text, `rev-parse` failed (each fails, whole text); the global, outer and usual sentences; a translation; links and ignored files together, links with no git; `app` or `flag` outside `src/`; missing, dangling, and one that cannot be looked at; the other counts of N46; the position after `structure` | ★ interpretation 2; TQ6 | the file's own calls get a default runner that answers `clear`; no further assertion changes |
+| G9 | S5, S6 | L1, the hook, the generator | `challenge-verify-L1`, `pre-commit-sh`, `redirects` | N33, N34; AC-6 | *the hook with an ignored `src/.env`*; `add -f`; `src`, and a file below it, a link in the index: refused; a link that is only in the working tree: goes through (today's S2); L1: `logs` untracked fails, `add -f` passes, a link fails, and its reason is `git` alone, without GI4's text; `redirects:generate` goes on. `pnpm build` goes on with an ignored challenge: stage 8 | ★ TQ8 | none |
+| G9u | command | Upstream's four challenges | `challenge-validate` | N35; AC-6 | the command on a clone; **regression**, mutation: a rule that ignores one of their files | | — |
+| W2 | S5 | **Waits for the committee, TQ10 (a)**: a tracked source file becomes a link | `pre-commit-sh` | N33 | only that change; with another; a brief stays as H24 has it | ★ | open |
+| G10 | CI | The Windows job runs the new files | `quality-gates.yml`, `upstream-only-jobs` | N14, N23, N48 | *a step of its own*, after the pinned ones, that runs `ask-git.test.ts` and `upstream-ignored-names.test.ts` and no existing file; the assertion on the step only upstream | | one assertion added, none changed |
 
 **ADR-0011's six states**, for each path the ticket's code opens or writes:
 
@@ -110,17 +121,21 @@ Status: **draft for the master**, 2026-12-29. No test and no product code is wri
 | `src/.fsignore` | defaults | read | today's check fails, defaults | a FIFO still waits, as today | GI4, not read, defaults | as unreadable |
 | the flag, for its length and shape | skipped | read | throws, as today | a FIFO still waits, as today | not read | as today |
 
-**Only upstream** (`upstreamOnlySkipReason`, `upstreamOnlyTitle`): N14 and N15 with the real `.gitignore`, N35. The same behaviour runs everywhere on a fixture's `.gitignore` in G5.
+**Only upstream** (`upstreamOnlySkipReason`, `upstreamOnlyTitle`): G5u, G9u, and G10's assertion. The same behaviour runs everywhere on a fixture's `.gitignore`.
 
-**Skipped where the machine cannot make the state**, and counted: links on Windows without the right, modes for root and on Windows, FIFOs on Windows.
+**The machine's own settings.** Every case that runs real git, or a command that does, uses `isolatedEnv` (no `GIT_*`, a fixed global file, no system file) and `GIT_CEILING_DIRECTORIES` at the fixture's parent, but for N21 and N43, which want a repository above and set it one level up. What depends on the version of git is probed first, and a state that cannot be made is skipped and counted. For FIFOs and permissions no whole English sentence of git's is written into a test.
 
-**Not by a unit test**: N12, and the parts of N13 that need a build or L3 (stage 8, by commands); that `git-runner.mjs` changes in a comment only (a diff without comments, `create-wxl`'s tests, one `upgrade` from the packed package).
+**Skipped where the machine cannot make the state**, and counted: links on Windows without the right; modes for root and on Windows; FIFOs on Windows; every "child" case on Windows, because a made-up git is a shell script and Windows takes only `git.exe`.
+
+**Not verified on Windows, and said so in the record**: that the command returns in time after SIGKILL when git's own child holds the pipe; what `realpathSync.native` gives there for letter case, UNC and junctions, beyond the one junction of G2; UNC shares, another drive, `subst`; `core.fsmonitor`. The real `git.exe` case shows that one in the range's root is not started, and no more.
+
+**Not by a unit test, but at stage 8**: N12; the parts of N13 that need a build or L3; the `pnpm build` of N34; one real wait of ten seconds; that `git-runner.mjs` changes in a comment only (a diff without comments, `create-wxl`'s tests, one `upgrade` from the packed package).
 
 **Documents**: README pair (this ticket's part of X-1): `dist` cannot be a challenge's name, git's rules are asked, `pnpm docs:build` alone does not refuse, validating one challenge skips the numbering. Headers of `create-challenge.ts` and `create-translation.ts` (exit status 1). The two comments on finding git.
 
 After the committee's answers, every string and row they change is read once more against the plan before the first test.
 
-**Order**: P1–P10, then G1–G10, one commit or more for each group; stage 6 reads the two halves separately (TQ7).
+**Order**: P1–P11, then G1–G10, one commit or more for each group; stage 6 reads the two halves separately (TQ7).
 
 ## 給使用者（zh-TW）
 
@@ -158,3 +173,16 @@ After the committee's answers, every string and row they change is read once mor
 | B7 三個差別要和 TQ2、TQ5 的結果一致 | 同意，實作註解時照定案的內容寫 |
 | C1 量測檔不存在、440／20 沒有來源 | 檢查當時還沒寫完，現在有了；數字的取得方式寫在量測檔第 2 節 |
 | 補充：定案後再自審一次 | 採納，寫進計畫 |
+
+**2026-12-29，委員會第九次會議（由 master 轉述）。** 主席、opus、astra、sol 四位出席，neon 因配額用完缺席。決議與原文在 `committee/session9/`。TQ1–TQ6 照建議並加修正，TQ7 不拆，TQ8 刪掉覆寫表的 S2；七個解讀都同意，各有附帶要求。計畫與 spec（第 6 版）已照決議修訂，自審在 `review/disposition-revision-6.md`。
+
+| 決議第三節的修正 | 落在哪幾列 |
+|---|---|
+| 1 掛名的矩陣列 | N43：G4a、G4b、G5；N34：G9，`pnpm build` 移到第 8 階段；N33：G9；N39：G8b；N15：G5u；N32：G8b；N16、N21：G4a、G5；P8a 改標回歸 |
+| 2 全過卻違規 | (a) G8a；(b) W1、W2，等委員會；(c) G6t；(d) P8a；(e) G4b、G4c |
+| 3 假 git 與真 git 的落差 | 標明「real git」與「child」的 G4a、G4b、G5、G6、G8b；`GIT_INDEX_FILE` 與負例在 G4a；時限由 `askGit` 的參數注入 |
+| 4 老師的機器 | 「The machine's own settings」一段；G6 的 `command`；G8b 的預設回答；G10 的斷言只在上游 |
+| 5 Windows | G2 的真 `git.exe` 與 junction；略過清單加上 child；未驗證清單；G5u 自成一檔 |
+| 6 兩句自述 | 計畫開頭的「Existing tests」 |
+
+N45 的後半（內容分析不看 `src/` 之外的 app、flag）交給 T-0096：D21 的內容分析由它改，這裡還沒有東西可以測。用 `tickets.md` 既有的「分段」表記錄，這張票仍然認領這一列，T-0096 認領的列不變，只在它的 Notes 加一句。

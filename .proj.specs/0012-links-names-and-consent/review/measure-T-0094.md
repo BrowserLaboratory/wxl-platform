@@ -163,3 +163,74 @@ ok   {"Path":"D:/git"} -> D:\git\git.exe
 ok   {"pAtH":"D:\\git"} -> D:\git\git.exe
 ok   {"Path":"C:\\range"} -> undefined
 ```
+
+## 7. hook：從 index 移除、型別變更（TQ9、TQ10 用）
+
+腳本是 [`measure-hook-T-0094.sh`](measure-hook-T-0094.sh)，每一種情境是真的 `git commit`。`plain` 是 `efd25c3`；`proto` 另外套用了粗略實作（沒有交付，差別只有名稱規則、問一次 git、`src` 本身是不是連結）。
+
+```text
+== plain
+- dist: out of the index, folder left on disk
+  exit 0
+    [pre-commit] ✓ dist
+- logs: out of the index, folder left on disk
+  exit 0
+    [pre-commit] ✓ logs
+- plain-one: out of the index, folder left on disk
+  exit 0
+    [pre-commit] ⊘ plain-one (removed)
+    [pre-commit] ✓ plain-one
+- git rm of an ordinary challenge, an ignored src/__pycache__/x.pyc stays
+src
+  exit 1
+    [pre-commit] ✗ plain-two
+      - incomplete challenge (missing challenge.yaml)
+- one source file becomes a link: only that
+T	platform/challenge/door-is-open/src/extra.txt
+  exit 0
+- the same, and another source file changed
+M	platform/challenge/door-is-open/src/app.py
+T	platform/challenge/door-is-open/src/extra.txt
+  exit 0
+    [pre-commit] ✓ door-is-open
+- a new link
+A	platform/challenge/door-is-open/src/new.txt
+  exit 0
+    [pre-commit] ✓ door-is-open
+- the brief becomes a link
+T	platform/zh-TW/challenge/door-is-open/index.md
+  exit 0
+== proto
+- dist: out of the index, folder left on disk
+  exit 1
+    [pre-commit] ✗ dist
+      - name: reserved
+- logs: out of the index, folder left on disk
+  exit 1
+    [pre-commit] ✗ logs
+      - git: ignored
+- plain-one: out of the index, folder left on disk
+  exit 0
+    [pre-commit] ⊘ plain-one (removed)
+    [pre-commit] ✓ plain-one
+- git rm of an ordinary challenge, an ignored src/__pycache__/x.pyc stays
+src
+  exit 1
+    [pre-commit] ✗ plain-two
+      - incomplete challenge (missing challenge.yaml)
+- one source file becomes a link: only that
+T	platform/challenge/door-is-open/src/extra.txt
+  exit 0
+- the same, and another source file changed
+M	platform/challenge/door-is-open/src/app.py
+T	platform/challenge/door-is-open/src/extra.txt
+  exit 0
+    [pre-commit] ✓ door-is-open
+- a new link
+A	platform/challenge/door-is-open/src/new.txt
+  exit 0
+    [pre-commit] ✓ door-is-open
+- the brief becomes a link
+T	platform/zh-TW/challenge/door-is-open/index.md
+  exit 0
+```
