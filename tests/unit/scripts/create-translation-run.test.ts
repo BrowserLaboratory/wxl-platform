@@ -24,6 +24,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { isolatedEnv } from '../../__helpers__/preCommitRepo'
+import { makeLab } from '../../__helpers__/rangeGit'
+import { askGit, type GitAnswer } from '../../../scripts/ask-git'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -136,7 +139,7 @@ interface Outcome { status: number; out: string; err: string }
 function attempt(root: string, argv: string[], injected: Injected = {}): Outcome {
   let out = ''
   let err = ''
-  const status = run(argv, { root, stdout: (s) => { out += s }, stderr: (s) => { err += s }, ...injected })
+  const status = run(argv, { root, git: () => ({ state: 'clear' }), stdout: (s) => { out += s }, stderr: (s) => { err += s }, ...injected })
   return { status, out, err }
 }
 
@@ -1313,7 +1316,16 @@ function commandCopy(tree: Tree = {}): string {
     filter: (src) => !['dist', 'cache'].includes(relative(join(REPO_ROOT, '.vitepress'), src).split(sep)[0]),
   })
   symlinkSync(join(REPO_ROOT, 'node_modules'), join(copy, 'node_modules'), 'junction')
+  // A repository, so that git has an answer and nothing is said of it.
+  const init = spawnSync('git', ['init', '-q'], { cwd: copy, env: commandEnv(), encoding: 'utf-8' })
+  expect(init.status, init.stderr).toBe(0)
   return copy
+}
+
+/** Nothing of the machine's git configuration, or of a hook that runs the tests, reaches the command. */
+const commandEnv = (): NodeJS.ProcessEnv => {
+  const env = isolatedEnv(tempDir())
+  return { ...env, XDG_CONFIG_HOME: env.HOME, NODE_NO_WARNINGS: '1' }
 }
 
 function command(copy: string, argv: string[], timeout?: number): Outcome {
@@ -1321,7 +1333,7 @@ function command(copy: string, argv: string[], timeout?: number): Outcome {
   const result = spawnSync(
     process.execPath,
     ['--experimental-strip-types', join(copy, 'scripts', 'create-translation.ts'), ...argv],
-    { cwd, encoding: 'utf-8', timeout, env: { ...process.env, NODE_NO_WARNINGS: '1' } },
+    { cwd, encoding: 'utf-8', timeout, env: commandEnv() },
   )
   expect(readdirSync(cwd)).toEqual([])
   return { status: result.status ?? -1, out: result.stdout, err: result.stderr }
@@ -1496,3 +1508,79 @@ it.skipIf(NO_LINKS || process.platform === 'win32')('N2: the primary brief folde
   // A command that opened the FIFO would wait for a writer, and be ended with status null (-1 here).
   expect(command(copy, argvFor('en', 'dist'), 10_000)).toEqual({ status: 1, out: '', err: RESERVED })
 }, 60_000)
+
+// ─── 0012 N26, N36, N37: what git ignores ────────────────────────────────────
+
+const TRANSLATION_GI1 = 'Error: git ignores files this command would write, so they would never be committed:\n'
+const TRANSLATION_LAST = "Change the rule, or rename the challenge: its declaration folder and every locale's brief folder together. Nothing was written.\n"
+
+it('N26: the real git ignores the brief to write: GI1 with its own last line, nothing written; N37: only that brief is asked about', () => {
+  const lab = makeLab()
+  try {
+    const root = makeRoot('zh-TW')
+    const git = (r: string, paths: readonly string[]): GitAnswer => askGit(r, paths, { env: lab.env })
+    expect(spawnSync('git', ['init', '-q'], { cwd: root, env: lab.env }).status).toBe(0)
+    writeFileSync(join(root, '.gitignore'), 'en/challenge/\n')
+    writeFileSync(join(root, 'platform/.gitignore'), '/en/challenge/sample/\n')
+    const before = snapshot(root)
+    expect(attempt(root, argvFor('en'), { git })).toEqual({
+      status: 1, out: '', err: `${TRANSLATION_GI1}  ${briefOf('en')} (platform/.gitignore:1: /en/challenge/sample/)\n${TRANSLATION_LAST}`,
+    })
+    expect(snapshot(root)).toEqual(before)
+    writeFileSync(join(root, 'platform/.gitignore'), '/challenge/\n')
+    expect(attempt(root, argvFor('en'), { git })).toEqual({ status: 0, out: created('en') + REGENERATED, err: '' })
+  } finally {
+    lab.remove()
+  }
+})
+
+const IGNORED = (owner: 'own' | 'outer' | 'global'): GitAnswer =>
+  ({ state: 'ignored', ignored: [{ path: briefOf('en'), source: '/g', line: '1', pattern: 'x', owner }] })
+
+it.each([
+  ['a global rule', IGNORED('global'), 1, `${TRANSLATION_GI1}  ${briefOf('en')} (/g:1: x)\nThe rule is in /g: change it there, or rename the challenge. Nothing was written.\n`],
+  ['a rule from above', IGNORED('outer'), 1, `${TRANSLATION_GI1}  ${briefOf('en')} (/g:1: x)\nThe rule belongs to the repository above this folder: change it there, or make this folder a repository of its own (git init). That settles only the rules from above: run the command again afterwards. Nothing was written.\n`],
+  ['a failure', { state: 'failed', text: 'EIO' }, 1, 'Error: git could not say whether it ignores the files this command would write: EIO\nNothing was written.\n'],
+  ['no git', { state: 'not checked', reason: 'git was not found' }, 0, "Did not check git's ignore rules: git was not found.\n"],
+] as Array<[string, GitAnswer, number, string]>)('N26: %s', (_name, answer, status, err) => {
+  const root = makeRoot('zh-TW')
+  const before = snapshot(root)
+  const asked: Array<readonly string[]> = []
+  const got = attempt(root, argvFor('en'), { git: (_r, paths) => { asked.push(paths); return answer } })
+  expect(got).toMatchObject({ status, err })
+  expect(asked).toEqual([[briefOf('en')]])
+  if (status === 1) expect(snapshot(root)).toEqual(before)
+})
+
+it.each([
+  ['the arguments', {}, ['--name', 'sample']],
+  ['the name', {}, argvFor('en', 'dist')],
+  ['range.json', { 'range.json': '{' }, argvFor('en')],
+  ['the layout', { 'platform/index.md': '# x\n' }, argvFor('en')],
+  ['the primary locale as target', {}, argvFor('zh-TW')],
+  ['no declaration', {}, argvFor('en', 'nowhere')],
+  ['no primary brief', { [briefOf('zh-TW')]: undefined }, argvFor('en')],
+  ['a translation that exists', { [briefOf('en')]: 'mine\n' }, argvFor('en')],
+  ['a brief that is faulty', { [briefOf('zh-TW')]: 'no frontmatter\n' }, argvFor('en')],
+  ['the end of the frontmatter', { [briefOf('zh-TW')]: '---\ntitle: T\nlayout: challenge\n--- \n\n---\n' }, argvFor('en')],
+] as Array<[string, Tree, string[]]>)("N36: today's refusal comes first, and git is not started: %s", (_name, tree, argv) => {
+  let calls = 0
+  const got = attempt(makeRoot('zh-TW', tree), argv, { git: () => { calls++; return IGNORED('own') } })
+  expect(got.status).toBe(1)
+  expect(got.err).not.toContain('git ignores')
+  expect(calls).toBe(0)
+})
+
+it.skipIf(NO_MODES)("N36: the same where a target cannot be looked at, and a brief cannot be read", () => {
+  for (const [tree, path, mode] of [[EMPTY_EN, 'platform/en/challenge', 0o444], [{}, briefOf('zh-TW'), 0o000]] as Array<[Tree, string, number]>) {
+    const root = makeRoot('zh-TW', tree)
+    let calls = 0
+    chmodSync(join(root, path), mode)
+    try {
+      expect(attempt(root, argvFor('en'), { git: () => { calls++; return IGNORED('own') } }).status).toBe(1)
+    } finally {
+      chmodSync(join(root, path), 0o755)
+    }
+    expect(calls).toBe(0)
+  }
+})

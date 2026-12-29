@@ -6,7 +6,7 @@
  * would rewrite the committed `_redirects` while the guard test
  * (`tests/unit/site/redirects-generated.test.ts`) runs in parallel.
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
 import {
   mkdtempSync,
   mkdirSync,
@@ -28,6 +28,8 @@ import { validateChallenge } from '../../../scripts/challenge-validate'
 import { nextChallengeNumber } from '../../../scripts/challenge-numbers'
 import { parse as parseYaml } from 'yaml'
 import { checkSourceLayout } from '../../../.vitepress/source-layout'
+import { askGit, type AskGit, type GitAnswer, type IgnoredPath, type RuleOwner } from '../../../scripts/ask-git'
+import { makeLab, type Lab } from '../../__helpers__/rangeGit'
 import type { Locale } from '../../../.vitepress/locales'
 
 const REPO_ROOT = resolve(__dirname, '..', '..', '..')
@@ -141,6 +143,7 @@ function harness(
     err: () => err,
     deps: {
       root,
+      git: () => ({ state: 'clear' }),
       runKeygen: (slug, r) => {
         calls.push([slug, r])
         return keygen(slug, r)
@@ -716,6 +719,147 @@ describe('run: a tree in the legacy layout (Y105, D82, D19)', () => {
     expect(h.err().split('\n').slice(0, 2)).toEqual(refusal.split('\n').slice(0, 2))
     expect(snapshot(root)).toEqual(before)
     expect(h.calls).toEqual([])
+  })
+})
+
+// ─── 0012, area N: what git ignores ─────────────────────────────────────────
+
+const GI1_HEAD = 'Error: git ignores files this command would write, so they would never be committed:\n'
+const LAST = {
+  own: 'Change the rule, or, if it is about the name, choose another. Nothing was written.\n',
+  outer: 'The rule belongs to the repository above this folder: change it there, or make this folder a repository of its own (git init). That settles only the rules from above: run the command again afterwards. Nothing was written.\n',
+  global: (source: string) => `The rule is in ${source}: change it there, or choose another name. Nothing was written.\n`,
+}
+/** What `create:challenge --name <slug>` writes, in the order it asks about it. */
+const written = (slug: string, app = 'app.py'): string[] => [
+  `platform/challenge/${slug}/challenge.yaml`,
+  `platform/challenge/${slug}/src/${app}`,
+  `platform/challenge/${slug}/src/flag.txt`,
+  `platform/zh-TW/challenge/${slug}/index.md`,
+]
+
+describe('run: the real git (0012 N16-N18, N20, N21, N43)', () => {
+  let lab: Lab
+  beforeEach(() => { lab = makeLab() })
+  afterEach(() => { lab.remove() })
+
+  /** Run in `folder`, which gets the default tree; what is said, and whether anything there changed. */
+  function create(folder: string, name: string): { status: number; err: string; changed: boolean } {
+    const root = join(lab.base, folder)
+    if (!existsSync(join(root, 'platform'))) {
+      lab.put(Object.fromEntries(Object.entries({ ...DEFAULT_TREE, 'platform/public/_redirects': SENTINEL }).map(([p, t]) => [`${folder}/${p}`, t])))
+    }
+    const before = snapshot(root)
+    const h = harness(root)
+    const status = run(['--name', name], { ...h.deps, git: (r, paths) => askGit(r, paths, { env: lab.env }) })
+    return { status, err: h.err(), changed: changedPaths(before, snapshot(root)).length > 0 }
+  }
+  const refusal = (paths: string[], rule: string, last: string) =>
+    ({ status: 1, err: GI1_HEAD + paths.map((p) => `  ${p} (${rule})\n`).join('') + last, changed: false })
+
+  it('N14: a name that a rule ignores: every file with the rule, nothing written', () => {
+    lab.repository('range')
+    lab.put({ 'range/.gitignore': '# logs\nlogs/\n' })
+    expect(create('range', 'logs')).toEqual(refusal(written('logs'), '.gitignore:2: logs/', LAST.own))
+  })
+
+  it('N17: a rule about one file', () => {
+    lab.repository('range')
+    lab.put({ 'range/.gitignore': 'flag.txt\n' })
+    expect(create('range', 'x')).toEqual(refusal([written('x')[2]], '.gitignore:1: flag.txt', LAST.own))
+  })
+
+  it('N18, N20: a rule taken back; no repository', () => {
+    lab.repository('range')
+    lab.put({ 'range/.gitignore': 'logs/\n!logs/\n' })
+    expect(create('range', 'logs')).toEqual({ status: 0, err: '', changed: true })
+    expect(create('plain', 'logs')).toEqual({ status: 0, err: "Did not check git's ignore rules: git says this folder is in no repository.\n", changed: true })
+  })
+
+  it('N16: a global rule names its file; info/exclude of a linked worktree is the range\'s own', () => {
+    lab.repository('main')
+    lab.git('main', 'commit', '-q', '--allow-empty', '-m', 'x')
+    lab.git('main', 'worktree', 'add', '-q', join(lab.base, 'range'))
+    lab.put({ 'global.ignore': 'glob/\n', 'main/.git/info/exclude': 'ex/\n' })
+    const global = join(lab.base, 'global.ignore')
+    expect(create('range', 'glob')).toEqual(refusal(written('glob'), `${global}:1: glob/`, LAST.global(global)))
+    expect(create('range', 'ex')).toEqual(refusal(written('ex'), `${join(lab.base, 'main/.git/info/exclude')}:1: ex/`, LAST.own))
+  })
+
+  it('N21, N43: a rule from the repository above; the same with an empty .git; after git init the global rule is left', () => {
+    lab.repository('up')
+    lab.put({ 'up/.gitignore': 'both/\n', 'global.ignore': 'both/\n' })
+    const outer = refusal(written('both'), `${join(lab.base, 'up/.gitignore')}:1: both/`, LAST.outer)
+    expect(create('up/range', 'both')).toEqual(outer)
+    mkdirSync(join(lab.base, 'up/range/.git'))
+    expect(create('up/range', 'both')).toEqual(outer)
+    lab.repository('up/range')
+    const global = join(lab.base, 'global.ignore')
+    expect(create('up/range', 'both')).toEqual(refusal(written('both'), `${global}:1: both/`, LAST.global(global)))
+  })
+})
+
+describe('run: what is said of git\'s answer (0012 GI1-GI3)', () => {
+  const rule = (path: string, owner: RuleOwner, source: string): IgnoredPath => ({ path, owner, source, line: '3', pattern: 'x/' })
+  function answered(answer: GitAnswer, argv = ['--name', 'new-chall', '--backend', 'php']) {
+    const root = makeRoot({ seed: SENTINEL })
+    const before = snapshot(root)
+    const h = harness(root)
+    const asked: string[][] = []
+    const git: AskGit = (r, paths) => {
+      expect(r).toBe(root)
+      // GI3 comes before the first write.
+      expect(snapshot(root)).toEqual(before)
+      asked.push([...paths])
+      return answer
+    }
+    const status = run(argv, { ...h.deps, git })
+    return { status, err: h.err(), asked, unchanged: changedPaths(before, snapshot(root)).length === 0 }
+  }
+
+  it.each([
+    ['outer wins over global and own', [rule('a', 'own', '.gitignore'), rule('b', 'global', '/g'), rule('c', 'outer', '/up/.gitignore')], LAST.outer],
+    ['global wins over own', [rule('a', 'own', '.gitignore'), rule('b', 'global', '/g')], LAST.global('/g')],
+    ['own', [rule('a', 'own', '.gitignore')], LAST.own],
+  ] as Array<[string, IgnoredPath[], string]>)('GI1, the last line once: %s', (_name, ignored, last) => {
+    const lines = ignored.map((x) => `  ${x.path} (${x.source}:3: x/)\n`).join('')
+    expect(answered({ state: 'ignored', ignored })).toEqual({ status: 1, err: GI1_HEAD + lines + last, asked: [written('new-chall', 'index.php')], unchanged: true })
+  })
+
+  it('names, sources and patterns are in plain form', () => {
+    const ignored = [{ path: 'a\nb', source: '/g\u001b', line: '1', pattern: '"\t"', owner: 'global' as const }]
+    expect(answered({ state: 'ignored', ignored }).err).toBe(`${GI1_HEAD}  a\\nb (/g\\u001b:1: "\\u0009")\n${LAST.global('/g\\u001b')}`)
+  })
+
+  const GI2 = 'Error: git could not say whether it ignores the files this command would write: '
+  it.each([
+    ['one line', { state: 'failed', text: 'git was ended by SIGTERM' }, `${GI2}git was ended by SIGTERM\nNothing was written.\n`],
+    ['several lines', { state: 'failed', text: 'fatal: a\n\n\tb', foreign: false }, `${GI2}fatal: a\n  | \n  | \\u0009b\nNothing was written.\n`],
+    ["another owner's repository above", { state: 'failed', text: 'fatal: dubious\n\tsafe.directory /up', foreign: true },
+      `${GI2}fatal: dubious\n  | \\u0009safe.directory /up\nThat repository is not this range's: do not mark it as safe for this. Make this folder a repository of its own (git init). Nothing was written.\n`],
+  ] as Array<[string, GitAnswer, string]>)('GI2: %s', (_name, answer, err) => {
+    expect(answered(answer)).toMatchObject({ status: 1, err, unchanged: true })
+  })
+
+  it.each(['git was not found', 'git says this folder is in no repository', 'git did not run, because macOS cannot use its developer tools'])(
+    'GI3: %s: one line on stderr, and the challenge is created', (reason) => {
+      expect(answered({ state: 'not checked', reason })).toMatchObject({ status: 0, err: `Did not check git's ignore rules: ${reason}.\n`, unchanged: false })
+    })
+
+  // N24: arguments and the name, range.json, layout, collision, git, number, writing
+  it.each([
+    ['an argument', ['--name', 'x', '--backend', 'cobol'], {}],
+    ['the name', ['--name', 'dist'], {}],
+    ['range.json', ['--name', 'x'], { 'range.json': '{' }],
+    ['the layout', ['--name', 'x'], { 'platform/index.md': home() }],
+    ['a collision', ['--name', 'door-is-open'], {}],
+  ] as Array<[string, string[], Record<string, string>]>)('N24: a fault in %s is the one reported, and git is not started', (_name, argv, extra) => {
+    const root = makeRoot({ seed: SENTINEL, tree: { ...DEFAULT_TREE, ...extra } })
+    const h = harness(root)
+    let calls = 0
+    expect(run(argv, { ...h.deps, git: () => { calls++; return { state: 'failed', text: 'GIT' } } })).toBe(1)
+    expect(calls).toBe(0)
+    expect(h.err()).not.toContain('GIT')
   })
 })
 

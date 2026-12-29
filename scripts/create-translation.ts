@@ -23,6 +23,7 @@ import { parseArgs } from 'node:util'
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { askGit, notCheckedText, refusalText, type AskGit } from './ask-git.ts'
 import { checkBrief, type CheckResult } from './challenge-validate.ts'
 import { writeRedirects } from './generate-redirects.ts'
 import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
@@ -118,6 +119,8 @@ export interface RunDeps {
   /** Output sinks; the CLI passes the process streams. */
   stdout?: (text: string) => void
   stderr?: (text: string) => void
+  /** Asks git which files it ignores; `askGit` unless a test replaces it. */
+  git?: AskGit
   /** Make the skeleton's folders and file; `node:fs`'s own unless a test replaces them. */
   mkdir?: (path: string, options?: { recursive?: boolean }) => unknown
   writeFile?: (path: string, data: Buffer, options?: { flag?: string }) => unknown
@@ -129,7 +132,7 @@ export interface RunDeps {
  * the file exclusively then settles the race that `isTaken` cannot (D17).
  */
 export function run(argv: string[], deps: RunDeps): number {
-  const { root, mkdir = mkdirSync, writeFile = writeFileSync } = deps
+  const { root, git = askGit, mkdir = mkdirSync, writeFile = writeFileSync } = deps
   const out = deps.stdout ?? ((s: string) => { process.stdout.write(s) })
   const err = deps.stderr ?? ((s: string) => { process.stderr.write(s) })
 
@@ -186,6 +189,14 @@ export function run(argv: string[], deps: RunDeps): number {
   if (!check.passed) return refuse(check.message)
   const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
   if (skeleton === undefined) return refuse(`${briefRel}: the line that ends the frontmatter must be exactly ---`)
+
+  // The last check (0012 D6), about the one file this command writes; `challenge:validate` looks at the rest.
+  const answer = git(root, [`${folderRel}/index.md`])
+  if (answer.state === 'ignored' || answer.state === 'failed') {
+    err(refusalText(answer, 'create:translation'))
+    return 1
+  }
+  if (answer.state === 'not checked') err(notCheckedText(answer.reason))
 
   const folder = join(root, folderRel)
   const failed = (e: unknown): number => {
