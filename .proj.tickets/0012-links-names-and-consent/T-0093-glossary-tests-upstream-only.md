@@ -272,3 +272,59 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 | Std M3、M4、M5、J4：措辭、斷行、命名 | **已修** |
 | Std J1：和 `range-collection.test.ts` 約 20 行相近 | 不改：委員會在 Q1 接受這個代價 |
 | Std J2、J3、J6 | 不改：J2 是 Q3 的決議；J3 照 `upstream-guard.test.ts` 的寫法釘住文字；J6 有總數檢查 |
+
+### 第 7 階段：安全審查
+
+報告與兩份原文：`.proj.specs/0012-links-names-and-consent/review/security-T-0093.md`。10 個候選經獨立過濾後，沒有一個是這次引入、可以利用的缺陷。順手做了兩項加固：清理時先拿掉 `node_modules` 的連結；變異腳本遇到未 commit 的變更就拒絕執行。加固後（`ce25d2e`）重跑 15 種變異，結果和上表相同。
+
+**Q5（待委員會決定）：`traceability.md` 的 TB1 要不要補一句？** TB1 的「不保護」寫的是 git「in the calls older than this epic」，沒有涵蓋「只在上游執行」的測試判斷也會在靶場根目錄啟動 `git`。在 base 就有 12 個測試檔這樣做，這張票多了兩個呼叫端，沒有新增風險。
+
+- A（建議）：由下一次修訂 spec 的票補一句，這張票不動 `traceability.md`。
+- B：不補。
+
+### 第 8 階段：在終端機實跑（macOS，Node 24.22.3）
+
+表面：根目錄測試，在上游的 checkout、靶場、fork 各跑一次（ADR-0010；`traceability.md`「Stage 8」的 G3 列）。靶場與 fork 是 `ae024ed` 的拋棄式 clone，建置產物從 checkout 複製，再各自跑 `pnpm challenge:keygen`。之後的 `ce25d2e` 只改了清理與變異腳本。
+
+```bash
+pnpm fork:init --author Ada --repo ada/r --host github-pages --site-name 委託書挑戰賽 --primary-locale zh-TW
+```
+
+fork 那棵少了 `--primary-locale`，所以沒有 `range.json`。兩棵的 `platform/zh-TW/index.md` 都有「委託書挑戰賽」，也都在 `platform/zh-TW/challenge/door-is-open/index.md` 加了「每一次嘗試都會留下紀錄。」
+
+```bash
+pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/glossary-range.test.ts --reporter=json --outputFile=<檔案>
+```
+
+`glossary.test.ts` 的 337 個案例：
+
+| 列 | 樹與環境 | 「已在用或宣告新造」53 個 | 「新造詞還沒在用」13 個 | 其他 271 個 | 結束碼 |
+|---|---|---|---|---|---|
+| G1 | 上游 checkout，沒有設 `GITHUB_REPOSITORY` | **53 通過、0 略過** | **13 通過、0 略過** | 通過 | 0 |
+| G1、G7 | 上游 checkout，`GITHUB_REPOSITORY` 設成上游 | **53 通過、0 略過** | **13 通過、0 略過** | 通過 | 0 |
+| G2、G3 | 靶場，有 `range.json` | 53 略過，range 的理由 | 13 略過，range 的理由 | 通過 | 0 |
+| G7 | 靶場，`GITHUB_REPOSITORY=ada/r` | 同上 | 同上 | 通過 | 0 |
+| G4 | fork，沒有 `range.json` | 53 略過，fork 的理由 | 13 略過，fork 的理由 | 通過 | 0 |
+
+`glossary-range.test.ts`：上游 10 個通過；靶場與 fork 8 個通過、T6 的 2 個略過並帶理由。G5 由 T5 與階段 1 的原型證明，G6 由 T6 與人工讀過 `glossary.test.ts` 的檔頭證明。
+
+**整套測試**
+
+| 樹 | 結果 |
+|---|---|
+| 上游 checkout（`e0059cf`） | 157 個檔案、7943 通過、1 略過、0 失敗 |
+| 靶場，`GITHUB_REPOSITORY=ada/r`（`ae024ed`） | 7672 通過、148 略過、**10 失敗，全部是逾時** |
+| fork，`GITHUB_REPOSITORY=ada/r`（`ae024ed`） | 7673 通過、148 略過、**9 失敗，全部是逾時** |
+
+指令是 `pnpm test --run`；靶場與 fork 兩棵同時跑，各加 `--maxWorkers=4`。**靶場與 fork 沒有一次跑完就全綠**：當時機器還有別的 session 在跑測試，load average 50～160（8 核心），一輪跑了 20 分鐘。失敗在 `page-list`、`config-base`、`redirects`、`challenge-keygen` 四個檔案，訊息是 `Test timed out in 5000ms` 與 `Hook timed out in 10000ms`；兩棵都沒有 `glossary` 的失敗。
+
+之後在同樣兩棵樹重跑：`page-list`、`config-base`、`redirects` 三個檔案各 323 通過、21 略過；`challenge-keygen` 失敗的那兩個案例（`-t "keygen aborts, names the slug"`）都通過。所以每一個失敗過的案例都另外通過一次，沒有一個和這張票改的測試有關。`ce25d2e` 的 `glossary-range.test.ts` 也在兩棵樹各跑一次，和 `glossary.test.ts` 合計 279 通過、68 略過。
+
+**RP0**（在 `create-wxl/`，先 `pnpm install --frozen-lockfile`）
+
+- (a) `npm pkg get repository`：`type` 是 `git`，網址是根目錄 manifest 的網址，`directory` 是 `create-wxl`。
+- (b) `node scripts/check-publish.mjs`：`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`，結束碼 1。沒有跑 `prepare-dist.mjs`。
+- (c) PR 的 CI：開 PR 後補。
+
+**沒有涵蓋**：真正的靶場在 GitHub 上的 CI；Windows；Linux 只由 CI 跑上游的樹；G8 的其餘條件（改過的 `.gitignore`、skill 等）由 T-0097 收尾。
+
