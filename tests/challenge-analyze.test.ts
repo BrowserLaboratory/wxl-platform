@@ -264,6 +264,75 @@ describe('validateChallenge', () => {
     rmSync(flagPath)
     expect(validateChallenge(ch)).toEqual([`Flag file not found: ${flagPath}`])
   })
+
+  // ── 0012 N49, N51: refused by the rule validation and keygen use, before anything is read ──
+  const INSIDE = (example: string) => `Name a file inside the challenge's own src/ folder, by its path from there, such as ${example}.`
+  const IR1 = (file: string) => `${file} is not, and does not lead to, a regular file. Put a regular file there.`
+  const srcOf = (ch: ChallengeFile) => join(dirname(ch.declarationPath), 'src')
+
+  it('N49: an app and a flag outside src/, files that are there, are refused in the words of the rule', () => {
+    const ch = createChallenge(tmpDir, 'out', { declaration: 'backend: flask\napp: ../../../outside.py\nflag: ../../../outside.txt\n' })
+    for (const name of ['outside.py', 'outside.txt']) writeFileSync(join(tmpDir, 'platform', name), 'x')
+    expect(validateChallenge(ch)).toEqual([
+      `app in challenge.yaml leads out of src/: "../../../outside.py". ${INSIDE('app.py')}`,
+      `flag in challenge.yaml leads out of src/: "../../../outside.txt". ${INSIDE('flag.txt')}`,
+    ])
+  })
+
+  it.skipIf(NO_LINKS)('N49: a linked app, and a linked flag.txt that no declaration names', () => {
+    const ch = createChallenge(tmpDir, 'linked', { declaration: 'backend: flask\napp: app.py\n' })
+    for (const name of ['app.py', 'flag.txt']) {
+      rmSync(join(srcOf(ch), name))
+      writeFileSync(join(tmpDir, name), 'x')
+      symlinkSync(join(tmpDir, name), join(srcOf(ch), name))
+    }
+    expect(validateChallenge(ch)).toEqual([
+      'app in challenge.yaml goes through a symbolic link: src/app.py. Put the file or folder itself there.',
+      'flag, which defaults to "flag.txt" when omitted from challenge.yaml, goes through a symbolic link: src/flag.txt. Put the file or folder itself there.',
+    ])
+  })
+
+  it('N51: a folder in the place of a file that the analysis opens', () => {
+    const ch = createChallenge(tmpDir, 'folders', { declaration: 'backend: flask\napp: app.py\n' })
+    mkdirSync(join(srcOf(ch), '.fsignore'))
+    expect(validateChallenge(ch)).toEqual([IR1('src/.fsignore')])
+    rmSync(ch.briefPath)
+    mkdirSync(ch.briefPath)
+    expect(validateChallenge(ch)).toEqual([IR1('platform/zh-TW/challenge/folders/index.md'), IR1('src/.fsignore')])
+    rmSync(ch.declarationPath)
+    mkdirSync(ch.declarationPath)
+    expect(validateChallenge(ch)).toEqual([IR1('challenge.yaml')])
+  })
+
+  it.skipIf(NO_LINKS)('N51: a linked .fsignore is used, or refused for what it leads to; a dangling one counts as absent', () => {
+    const files = { 'notes.txt': 'localhost' }
+    const declaration = 'backend: flask\napp: app.py\n'
+    const ch = createChallenge(tmpDir, 'ignore', { declaration, extraFiles: files })
+    const at = join(srcOf(ch), '.fsignore')
+    writeFileSync(join(tmpDir, 'rules'), 'notes.txt\n')
+    symlinkSync(join(tmpDir, 'rules'), at)
+    expect(validateChallenge(ch)).toEqual([])
+    expect(analyzeChallenge(ch).hints).toEqual([])
+    rmSync(at)
+    symlinkSync(join(tmpDir, 'nowhere'), at)
+    expect(validateChallenge(ch)).toEqual([])
+    expect(analyzeChallenge(ch).hints).toHaveLength(1)
+    rmSync(at)
+    symlinkSync(tmpDir, at)
+    expect(validateChallenge(ch)).toEqual([IR1('src/.fsignore')])
+    rmSync(at)
+    symlinkSync('.fsignore', at)
+    expect(validateChallenge(ch)).toEqual([
+      'src/.fsignore could not be checked: the system answered ELOOP. It was not read. Put that right, then run the command again.',
+    ])
+  })
+
+  it('N51: a primary brief that is not there is no fault: the slug is the title', () => {
+    const ch = createChallenge(tmpDir, 'nobrief', { declaration: 'backend: flask\napp: app.py\n' })
+    rmSync(ch.briefPath)
+    expect(validateChallenge(ch)).toEqual([])
+    expect(analyzeChallenge(ch).title).toBe('nobrief')
+  })
 })
 
 describe('analyzeChallenge', () => {
@@ -526,7 +595,7 @@ describe('analyzeChallenge', () => {
     expect(result.hints).toEqual([va2('notes.txt')])
   })
 
-  it('N45: an app that points outside src/ is not looked at', () => {
+  it('N49 (was N45): an app that points outside src/ is not looked at', () => {
     for (const app of ['../../../outside.py', '../src-old/app.py', join(tmpDir, 'platform', 'outside.py')]) {
       const ch = createChallenge(tmpDir, 'out', { declaration: declare('flask', JSON.stringify(app)), appContent: 'x = 1\n' })
       mkdirSync(join(tmpDir, 'platform/challenge/out/src-old'), { recursive: true })
@@ -534,6 +603,19 @@ describe('analyzeChallenge', () => {
       const result = analyzeChallenge(ch)
       expect([result.problems, result.hints, packed(result)]).toEqual([[], [], ['app.py', 'flag.txt']])
     }
+  })
+
+  it('N49: an app in the other Unicode form than on the disk is one file, under the name of the disk', () => {
+    const disk = 'cafe\u0301.py'
+    const ch = createChallenge(tmpDir, 'forms', { declaration: declare('flask', '"caf\\u00e9.py"'), extraFiles: { [disk]: 'app.run()\n' } })
+    expect(validateChallenge(ch)).toEqual([])
+    const result = analyzeChallenge(ch)
+    expect(packed(result)).toEqual(['app.py', disk, 'flag.txt'])
+    expect(result.problems).toEqual([va1('caf\u00e9.py', 1, 'app.run(')])
+  })
+
+  it.skipIf(process.platform === 'win32')('TQ19: a file whose name holds a backslash is listed by its name', () => {
+    expect(packed(analyzed('x = 1\n', declare('flask'), { 'a\\b.txt': '1', 'a/b.txt': '2' }))).toEqual(['a/b.txt', 'a\\b.txt', 'app.py', 'flag.txt'])
   })
 
   it('N45: an app that is inside src/ by a longer way is looked at; a folder is not read', () => {
@@ -841,11 +923,12 @@ describe('challenge-analyze CLI on a fixture tree (temp copy)', () => {
     expect(r.stdout.split('Problems:\n')[1]).toMatch(/^ {2}- a\\nb\\u001b\.py line 1 calls app\.run\(…\), .*\n\nHints:\n {2}- a\\nb\\u001b\.py mentions /)
   }, 60_000)
 
-  it.skipIf(platform() === 'win32')('N45: an app outside src/ is not even opened: one that is a FIFO keeps nothing waiting', () => {
+  it.skipIf(platform() === 'win32')('N49 (was N45): an app outside src/ is refused before it is opened: one that is a FIFO keeps nothing waiting', () => {
     createChallenge(root, 'door', { declaration: 'backend: flask\napp: ../../../pipe.py\ndifficulty: easy\n' })
     expect(spawnSync('mkfifo', [resolve(root, 'platform/pipe.py')]).status).toBe(0)
-    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 20_000 })
-    expect([r.signal, r.status]).toEqual([null, 0])
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 10_000 })
+    expect([r.signal, r.status, r.stdout]).toEqual([null, 1, ''])
+    expect(r.stderr).toContain('    - app in challenge.yaml leads out of src/: "../../../pipe.py". Name a file ')
   }, 60_000)
 
   it('V12: a validation error still ends with 1, whatever the analysis would say', () => {

@@ -1160,14 +1160,81 @@ describe('the check `git` (0012 D7), what is said', () => {
     expect(result.checks.map((c) => c.label)).not.toContain('flag-length')
   })
 
-  it.skipIf(NO_LINKS)('N45: an app and a flag outside src/ are not asked about, and the other checks run as today', () => {
-    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: ../../app.py\nflag: ../../flag.txt\n', src: {} })
+  // ── 0012 N49 (it takes the place of N45), N51 ─────────────────────────────
+  const INSIDE = (example: string) => `Name a file inside the challenge's own src/ folder, by its path from there, such as ${example}.`
+  const IR1 = (file: string) => `${file} is not, and does not lead to, a regular file. Put a regular file there.`
+  const of = (checks: Array<{ label: string; passed: boolean; message: string }>, ...labels: string[]) => checks.filter((c) => labels.includes(c.label))
+  const LINKED = (key: string, path: string) => `${key} goes through a symbolic link: ${path}. Put the file or folder itself there.`
+
+  it('N49: an app and a flag outside src/ fail in the words of the rule, are not read or asked about, and the other checks run', () => {
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: ../../app.py\nflag: ../../flag.txt\n', src: { 'other.txt': '' } })
     writeFileSync(join(root, 'platform/challenge/app.py'), '')
-    symlinkSync(join(root, 'platform/challenge/app.py'), join(root, 'platform/challenge/flag.txt'))
+    writeFileSync(join(root, 'platform/challenge/flag.txt'), 'short')
     const result = validated()
-    expect(asked).toEqual([['platform/challenge/x/challenge.yaml', 'platform/zh-TW/challenge/x/index.md']])
+    expect(asked).toEqual([['platform/challenge/x/challenge.yaml', 'platform/zh-TW/challenge/x/index.md', 'platform/challenge/x/src/other.txt']])
     expect(gitCheck(result)).toEqual(PASSED)
-    expect(result.checks.filter((c) => ['app', 'flag', 'flag-length'].includes(c.label)).map((c) => c.passed)).toEqual([true, true, false])
+    expect(of(result.checks, 'app', 'flag', 'flag-length', 'flag-shape')).toEqual([
+      { label: 'app', passed: false, message: `app in challenge.yaml leads out of src/: "../../app.py". ${INSIDE('app.py')}` },
+      { label: 'flag', passed: false, message: `flag in challenge.yaml leads out of src/: "../../flag.txt". ${INSIDE('flag.txt')}` },
+    ])
+    expect(result.checks.map((c) => c.label)).toEqual(['name', 'declaration', 'number', 'backend', 'app', 'flag', 'tools', '.fsignore', 'structure', 'git', 'brief (zh-TW)'])
+  })
+
+  it('N49: a folder as the app; a folder and an empty value as the flag, which used to throw', () => {
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: d.py\n', src: { 'd.py/x': '', 'flag.txt/x': '' } })
+    const regular = (example: string) => INSIDE(example).replace('a file', 'a regular file')
+    expect(of(validated().checks, 'app', 'flag', 'flag-length').map((c) => c.message)).toEqual([
+      `app in challenge.yaml names src/d.py, which is not a regular file. ${regular('app.py')}`,
+      `flag, which defaults to "flag.txt" when omitted from challenge.yaml, names src/flag.txt, which is not a regular file. ${regular('flag.txt')}`,
+    ])
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: app.py\nflag: ""\n', src: { 'app.py': '' } })
+    expect(of(validated().checks, 'flag', 'flag-length').map((c) => c.message)).toEqual([`flag in challenge.yaml does not end with a file name: "". ${INSIDE('flag.txt')}`])
+  })
+
+  it.skipIf(NO_LINKS)('N49, TQ23: a linked app is named by `app` and by `git`', () => {
+    writeTree(root, { src: { 'flag.txt': 'FLAG{long_enough}', 'real.py': '' } })
+    symlinkSync('real.py', src('app.py'))
+    const { checks } = validated()
+    expect(of(checks, 'app', 'git')).toEqual([
+      { label: 'app', passed: false, message: LINKED('app in challenge.yaml', 'src/app.py') },
+      { label: 'git', passed: false, message: `src/app.py${LINK}` },
+    ])
+  })
+
+  it('N49: an app and a flag in the other Unicode form than on the disk: read, and git is asked about the name on the disk alone', () => {
+    const [app, flag] = ['cafe\u0301.py', 'cafe\u0301.txt']
+    writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: "caf\\u00e9.py"\nflag: "caf\\u00e9.txt"\n', src: { [app]: '', [flag]: 'FLAG{long_enough}' } })
+    const result = validated()
+    expect(result.checks.filter((c) => !c.passed)).toEqual([])
+    expect(of(result.checks, 'flag-length')).toEqual([{ label: 'flag-length', passed: true, message: 'flag is 17 characters' }])
+    expect(asked[0].slice(2)).toEqual([`platform/challenge/x/src/${app}`, `platform/challenge/x/src/${flag}`])
+  })
+
+  it('N51: a folder in the place of a file that validation opens', () => {
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', '.fsignore/x': '' }, briefs: { 'zh-TW': brief() } })
+    mkdirSync(join(root, 'platform/en/challenge/x/index.md'), { recursive: true })
+    expect(validated().checks.filter((c) => !c.passed)).toEqual([
+      { label: '.fsignore', passed: false, message: IR1('src/.fsignore') },
+      { label: 'brief (en)', passed: false, message: IR1('platform/en/challenge/x/index.md') },
+    ])
+    rmSync(join(root, 'platform/challenge/x/challenge.yaml'))
+    mkdirSync(join(root, 'platform/challenge/x/challenge.yaml'))
+    expect(validated().checks.slice(1)).toEqual([{ label: 'declaration', passed: false, message: IR1('challenge.yaml') }])
+  })
+
+  it.skipIf(NO_LINKS)('N51: a brief that is a link to itself cannot be checked', () => {
+    writeTree(root, { briefs: {} })
+    mkdirSync(join(root, 'platform/zh-TW/challenge/x'), { recursive: true })
+    symlinkSync('index.md', join(root, 'platform/zh-TW/challenge/x/index.md'))
+    expect(of(validated().checks, 'brief (zh-TW)')[0].message).toBe(
+      'platform/zh-TW/challenge/x/index.md could not be checked: the system answered ELOOP. It was not read. Put that right, then run the command again.',
+    )
+  })
+
+  it.skipIf(NO_MODES)('N51: a .fsignore that cannot be read is said as before', () => {
+    writeTree(root, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}', '.fsignore': '' } })
+    chmodSync(src('.fsignore'), 0o000)
+    expect(of(validated().checks, '.fsignore')[0].message).toMatch(/^parse error: EACCES/)
   })
 
   it('an app that is not there is not asked about', () => {
@@ -1178,12 +1245,14 @@ describe('the check `git` (0012 D7), what is said', () => {
     expect(result.checks.find((c) => c.label === 'app')).toMatchObject({ passed: false })
   })
 
-  it.skipIf(NO_MODES)('one that cannot be looked at is asked about: that is not "not there"', () => {
+  it.skipIf(NO_MODES)('N49: one that cannot be looked at is refused as such, and not asked about: that is not "not there"', () => {
     writeTree(root, { declaration: 'number: 1\nbackend: fastapi\napp: closed/app.py\n', src: { 'closed/app.py': '', 'flag.txt': 'FLAG{long_enough}' } })
     chmodSync(src('closed'), 0o000)
     try {
-      validated()
-      expect(asked[0]).toContain('platform/challenge/x/src/closed/app.py')
+      expect(of(validated().checks, 'app')[0].message).toBe(
+        'app in challenge.yaml could not be checked: the system answered EACCES for src/closed. It was not read. Put that right, then run the command again.',
+      )
+      expect(asked[0]).not.toContain('platform/challenge/x/src/closed/app.py')
     } finally {
       chmodSync(src('closed'), 0o755)
     }
@@ -1242,6 +1311,46 @@ describe('the check `git` (0012 D7), what is said', () => {
     linkAway('platform/challenge/dist')
     linkAway('platform/zh-TW/challenge/dist')
     expect(validateWith(root, 'dist', 'zh-TW', () => { throw new Error('asked') }).checks).toEqual([{ label: 'name', passed: false, message: NM4_DIST }])
+  })
+
+  // ── N50: a folder above the challenge ─────────────────────────────────────
+  it.skipIf(NO_LINKS).each(['platform', 'platform/challenge'])('N50: %s a link: `name` and `git` only, with no git too, and git is not asked', (folder) => {
+    writeTree(root)
+    linkAway(folder)
+    expect(validated({ state: 'not checked', reason: 'git was not found' }).checks).toEqual([
+      { label: 'name', passed: true, message: 'x' },
+      { label: 'git', passed: false, message: `${folder}${LINK}` },
+    ])
+    expect(asked).toEqual([])
+  })
+
+  it.skipIf(NO_LINKS).each([
+    ['platform/zh-TW', 'zh-TW', 'en'], ['platform/zh-TW/challenge', 'zh-TW', 'en'], ['platform/en', 'en', 'zh-TW'], ['platform/en/challenge', 'en', 'zh-TW'],
+  ])('N50: %s a link: named, the briefs behind it neither read nor asked about', (folder, locale, other) => {
+    writeTree(root, { briefs: { 'zh-TW': 'no frontmatter', en: 'no frontmatter' } })
+    linkAway(folder)
+    const { checks } = validated({ state: 'not checked', reason: 'git was not found' })
+    expect(gitCheck({ checks })).toEqual({ label: 'git', passed: false, message: `${folder}${LINK}` })
+    expect(checks.map((c) => c.label).filter((l) => l.startsWith('brief'))).toEqual([`brief (${other})`])
+    expect(asked[0]).not.toContain(`platform/${locale}/challenge/x/index.md`)
+  })
+
+  it.skipIf(NO_LINKS)('N50: a link behind a link: the outer one alone is named; the challenge need not be there', () => {
+    writeTree(root)
+    linkAway('platform/challenge/x')
+    linkAway('platform/challenge')
+    expect(said()).toEqual({ label: 'git', passed: false, message: `platform/challenge${LINK}` })
+    expect(validateWith(root, 'nowhere', 'zh-TW', () => ({ state: 'clear' })).checks.at(-1)).toEqual({ label: 'git', passed: false, message: `platform/challenge${LINK}` })
+  })
+
+  it.skipIf(NO_LINKS)("N50: the range's own root, and a folder above it, may be links", () => {
+    const range = join(root, 'real/up/range')
+    writeTree(range, { src: { 'app.py': '', 'flag.txt': 'FLAG{long_enough}' } })
+    symlinkSync(join(root, 'real/up'), join(root, 'up'))
+    symlinkSync(join(root, 'up/range'), join(root, 'linked'))
+    for (const at of [join(root, 'up/range'), join(root, 'linked')]) {
+      expect(validateWith(at, 'x', 'zh-TW', () => ({ state: 'clear' })).checks.filter((c) => !c.passed)).toEqual([])
+    }
   })
 
   it('as today, nothing after a declaration that cannot be used: git is not asked', () => {
