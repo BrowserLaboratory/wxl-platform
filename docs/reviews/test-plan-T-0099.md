@@ -76,6 +76,7 @@ V、A、L、K 列的夾具都在 `src/` 外放一個**真的存在、可以讀**
 ## 不由測試涵蓋
 
 - 舊模組不重建（上一節）。
+- 已經被追蹤的檔案（`app`、`flag`、`challenge.yaml`）在磁碟上變成 FIFO 時，擋下 commit 的是 hook 裡的 `git stash`，印的是 git 的話；沒有新 commit，也不會等（第 8 階段實測）。
 - 上層連結的三個邊界（TQ21）：連結只在磁碟上時，擋下 commit 的是 git 的 stash；**只暫存一個新的上層連結的 commit 會成功**，由 T-0100 處理，`challenge:validate` 與 build 會以 PL-E07 停下；`core.symlinks` 是 false 時說的是 `challenge.yaml not found`。
 - 其他：檢查與讀取之間被換掉、硬連結（ADR-0011 已排除）；`src/` 的一般附檔是連結或 FIFO；兩個指回自己的連結；只跑 `docs:build`、不經過 keygen 時，頁面自己讀的 `challenge.yaml` 是 FIFO；讀不了的 `flag`（mode 000）在驗證時仍是未處理的錯誤，今天就是如此。
 
