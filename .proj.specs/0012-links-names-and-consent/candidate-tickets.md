@@ -31,6 +31,15 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 
 - **hook 沒有在 Windows 上驗證**（sol 的少數意見）。hook 是 bash，Windows 的老師用 Git Bash 執行；T-0095 加的檢查沒有一道在 Windows 跑過。至少要驗證基本的連結與 junction。
 
+## T-0099 的安全審查
+
+都在這張票之前就有，見 [`review/security-T-0099.md`](review/security-T-0099.md)。
+
+- **keygen 沿著連結把模組寫到靶場外（C2，中，實測）**。別人送來的 PR 把 `platform/public/challenge/<slug>`，或裡面的 `runtime.wasm`，做成連結，`pnpm build`、`pnpm dev` 就會把連結指到的檔案覆寫成 WASM。版面檢查不看 `public/`。做法：寫入前比照 ADR-0011 確認路徑上沒有連結。一併處理：名稱是 `dist`、`node_modules` 或以點開頭的題目，keygen 會經過連結寫回宣告（C1，讀碼）。
+- **`.fsignore` 指名的 `app` 或 `flag` 改了，keygen 仍然 `[skip]`（C17，讀碼）**：判斷新舊時沒有算進去，但會打包。
+- **`.fsignore` 的規則（C6，讀碼）**：很多個 `**` 或很長的空白會讓比對很慢；`[z-a]` 讓 keygen 丟出堆疊，而不是說明原因。
+- **`create:challenge` 讀 `.archive/<slug>/index.md` 時會等 FIFO（C12，讀碼）**。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
@@ -38,3 +47,5 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 - **`fork:init` 遇到連結會停下**（T-0095）：要讀寫的檔案、上層資料夾或暫存路徑是連結、讀不到或不是檔案時，以前會照樣執行，現在一次列出全部路徑、結束碼 1、什麼都不改。要先把檔案本身放回那裡再執行。
 - **hook 遇到連結會擋下 commit**（T-0095）：這次 commit 要重建 `_redirects`，而它或上層的 `platform`、`platform/public` 是連結時停下。hook 失敗時可能在暫存資料夾留下備份並印出位置，不會自動清掉；README 寫了怎麼取回。
 - **預覽的字樣變了**（T-0095）：`fork:init` 的預覽改成「會做什麼」的時態，並列出每個要建立、改寫、刪除的檔案。
+- **`app`、`flag` 必須是題目自己 `src/` 裡的一般檔案，寫法和磁碟上相同**（T-0099）：指到 `src/` 外、用絕對路徑、經過連結、含反斜線、以 `/` 結尾、以一個英文字母加 `:` 開頭（例如 `a:b.py`，在 macOS 與 Linux 上也是）、或大小寫和檔名不同時，驗證、commit 與 build 都會停下並說明要改什麼。完整清單在 `docs/reviews/test-plan-T-0099.md`「既有靶場會看到的改變」。
+- **用過連結的題目要重建一次模組**（T-0099）：`pnpm challenge:keygen <slug> --force`。用 `mv` 或 `cp -p` 把檔案放回來時，keygen 會以為模組還是新的而略過。
