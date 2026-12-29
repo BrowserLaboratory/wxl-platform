@@ -1,12 +1,12 @@
-# T-0095：test plan（第 5 階段，第 3 版，照第十五、十六次決議改）
+# T-0095：test plan（第 5 階段，第 4 版，照第十五到第十七次決議改）
 
 票：`.proj.tickets/0012-links-names-and-consent/T-0095-fork-init-and-hook-refuse-links.md`。規格第 10 版。
-證據：`review/measure-T-0095.md`。TQ1～TQ8 由 `committee/session15/decision-15.md` 回答，TQ9、TQ10 由 `committee/session16/decision-16.md` 回答（都在 `.proj.specs/0012-links-names-and-consent/`）。
+證據：`review/measure-T-0095.md`。TQ1～TQ8 由 `committee/session15/decision-15.md` 回答，TQ9、TQ10 由 `committee/session16/decision-16.md` 回答；訊息的定稿在 `committee/session17/decision-17.md`，「認不出自己的 stash entry」（HK9、L35）移到 T-0100（都在 `.proj.specs/0012-links-names-and-consent/`）。
 
 - **⚠ 刪改**：這一列的行為會刪除、改寫或放回既有的檔案，或逐字斷言這些動作的訊息。
 - **★ 新規則**：由這張票的問題或委員會第十五次會議帶進來的規則。
 - **先紅**：每組先看 *斜體* 的第一個案例失敗，再寫最小實作。其他案例寫明的 mutation 要讓它變紅；標「回歸」的一開始就是綠的。
-- 「條件 n」指第十五次決議的條件，「16-n」指第十六次的，方便核對。
+- 「條件 n」指第十五次決議的條件，「16-n」指第十六次的，「17」指第十七次補的案例，方便核對。
 - 假 `git` 的走法：**［P］** 直接執行 hook，假 `git` 放在 `PATH` 最前面；**［E］** 經由真的 `git commit`，放在 `GIT_EXEC_PATH`；**［C］** 經由真的 `git commit`，沒有假 `git`。沒有標的案例直接執行 hook，沒有假 `git`。
 
 ## 共用的測試工具（先做，條件 4、5、9）
@@ -18,7 +18,7 @@
 | 環境 | 逐字比對輸出的案例清掉 `BASH_ENV`、`POSIXLY_CORRECT`、`CDPATH`、`NODE_OPTIONS`、`LC_*`、`LANG`、`GIT_*`，明設 umask；`runCli` 與 hook 都一樣。保留 git 給 hook 的 `GIT_INDEX_FILE` | 一個案例把這些變數設成會干擾的值，經過隔離後結果不變 |
 | `TMPDIR` | 每個 hook 案例一個空的；結束後斷言是空的，或恰好一個備份資料夾 | — |
 | 假 `git`、假 `node` | 沒有攔截的操作交給真的；每個案例斷言它被呼叫的次數與那是哪一步。比對完整的參數，因為 `GIT_EXEC_PATH` 的那一個也會收到 git 自己的子指令 | 沒被呼叫就失敗 |
-| `refs/stash` | B 區每個案例都比對；老師原有的 entry 一定還在。只有這幾種允許多一個，而且要被印出來：stash 放不回去、index 不見、push 中途停下而改到 repository 自己的 index（既有的 H48）、`stash drop` 失敗（HK8）、找不到自己的 entry（HK9） | — |
+| `refs/stash` | B 區每個案例都比對；老師原有的 entry 一定還在。只有這幾種允許多一個，而且要被印出來：stash 放不回去、index 不見、push 中途停下而改到 repository 自己的 index（既有的 H48）、`stash drop` 失敗（HK8） | — |
 
 ## 介面
 
@@ -26,7 +26,7 @@
 |---|---|
 | `scripts/fork-init.ts` | `ForkInitResult` 加 `actions`、`skippedLinks`；匯出 `plainForm`（自己的一份，仍只 import `node:*` 與 `yaml`） |
 | `scripts/generate-redirects.ts` | 新入口 `--plain-form`：從 stdin 讀路徑，每個印一行 plain form；不讀 `range.json` 與 index |
-| `scripts/pre-commit.sh` | 三次檢查、兩版的保存與放回、HK1～HK3、HK5～HK9、W3、QUIT 與 PIPE。HK4 的跳脫與 X25 留給 T-0097 |
+| `scripts/pre-commit.sh` | 三次檢查、兩版的保存與放回、HK1～HK3、HK5～HK8、W3、QUIT 與 PIPE。HK4 的跳脫與 X25 留給 T-0097 |
 
 ## A. `fork:init`（`tests/unit/scripts/fork-init.test.ts`，seam S4）
 
@@ -57,12 +57,12 @@
 | B2 | 檢查 index（條件 10） | L26；AC-10 | *index 是連結，工作目錄是資料夾，裡面有沒 stage 的 `_redirects` 與被忽略的檔案*：HK1，兩個檔案都在；index 是檔案；`platform` 是連結、是檔案；工作目錄沒有資料夾；多筆 stage：檔案在前、連結在後，gitlink 在前、連結在後；`git ls-files -s` 失敗：非 0、沒有進 stash；`git commit -a` 時看的是 `index.lock`；資料夾裡有名稱開頭相同的檔案時不誤擋 | ★ |
 | B3 | 先後 | L21；AC-10 | *第一個 commit，`platform/public` 是連結，還有未追蹤的檔案*：HK1，不是 O6；`git commit <path>`：W8 | ★ |
 | B4 | 不該擋的 | L24, L25, L28；AC-10 | 回歸：`_redirects`、`platform/public` 不存在時照常建立；沒有觸發的 commit 帶著連結的 `_redirects` 通過，外面不變；`HEAD` 是連結、工作目錄是一般檔案時 commit 成一般檔案（mode 100644）。mutation：檢查移到觸發判斷之前；連 `_redirects` 在 index 裡的型別也擋 | ⚠ |
-| B5 | 第二次檢查（條件 1、8） | L29, HK2；AC-10 | ［P，由假 `node` 換］*不必 stash，驗證期間 `_redirects` 換成連到外面的連結*：HK2 加 HK3，備份與舊版相同，外面不變；每一層 {`platform`、`platform/public`、`_redirects`} × {必須 stash、不必 stash}；沒有搜尋權限；必須 stash 而且還原會把 `platform/public` 換回資料夾：HK2、沒有 HK3、舊版放回。mutation：放回移到還原 stash 之前（最後一例要變紅）；HK2 直接刪備份 | ⚠★ |
-| B6 | 放回舊版（條件 2～4、8） | L31；AC-10 | ［P］測試的 `git` 讓 stash 弄丟 `platform/public`，再加上：*驗證拒絕*（另以［E］跑一次）；產生器拒絕；驗證期間 SIGINT、SIGTERM、SIGHUP、SIGQUIT；push 期間、還沒登記時的訊號；`set -e` 底下的 git 失敗；push 沒留下 entry 就失敗；stash 放不回去（H51 的狀態）；index 不見；cached-only 的 `git rm`（空 patch）。［P，只在 push 之前換 index，push 是真的］**真的** `git stash push` 弄丟：HK2 加 HK3、備份留著，而且 `platform/public` 留下的是**連結**、它指到的資料夾沒變。不必 stash 時 `git add` 失敗，本來有、本來沒有。寫到一半：`cp` 只寫一部分就失敗。`_redirects` 先 `chmod 0600`、umask 0022：放回後仍是 0600（mutation：`cp -p` 改成 `cp`）；內容相同、但重建後權限不同：只補權限，內容不重寫（mtime 相同）；**補權限失敗**（假 `chmod`）：HK3 `could not be given its permissions back`，內容仍在、備份留著（16-3）。mutation：`WROTE` 設在 `cp` 之後；補權限的失敗當成成功；放回的條件只看有沒有 entry；拿掉 `STAGED` 的條件（H50、H52 要變紅） | ⚠ |
-| B7 | 還沒寫入時，別的程式存了新版（條件 1） | L33；AC-10 | ［P，由假 `node` 存新版］*不必 stash，驗證拒絕*：新版在原位，HK3 `was changed while the hook ran`，印出的絕對路徑上有舊版；必須 stash；stash 弄丟資料夾之後才建立新版；產生器拒絕；本來沒有 `_redirects`：新版留著、沒有訊息。**位元組相同而 `cmp` 失敗**（假 `cmp`）：HK3 說 `could not be compared with the hook's copy`，不說 `was changed`，全文比對（16-1）。mutation：`WROTE=false` 就當作沒事。回歸：`_redirects` 沒變而且唯讀時沒有 HK3、沒有寫入（mtime 相同） | ⚠★ |
-| B8 | 寫入前先另存新版（條件 1） | L33；AC-10 | ［P］*新版，驗證與產生都通過，`git add` 失敗*：舊版放回，HK6 `was changed`，印出的路徑上是新版；［E］同一例經由 `git commit`；［P］本來沒有時：移除，HK6 `appeared`；［P］另存失敗：HK7，還沒寫入，新版在原位，HK3 指出舊版；［P］位元組相同而 `cmp` 失敗：HK6、HK7 都說比不出來（16-1）；［P］另存之後、開始寫入之前停下：沒有 HK6；［E，push 之後存新版］都通過：commit 成立，沒有 HK6，暫存資料夾已刪；HK6 和 HK3 同時出現時兩個檔案都在。mutation：拿掉另存；另存失敗仍繼續 | ⚠★ |
-| B9 | 不能放回，與善後自己的失敗（條件 2、3） | L27, L29, L34；AC-10 | ［P］*`git add` 失敗前 `_redirects` 換成連結，本來有*：HK3 全文，外面不變；`platform/public`、`platform` 換成連結；本來沒有時是 HK5，不經連結刪除；檔案不在而且資料夾不可寫：`could not be written`；本來沒有而且刪不掉：`could not be removed`；看不到。**HK8**（16-2），每例斷言 `_redirects`、index、多出的 entry 就是印出的 id、結束碼：［E］`stash drop` 失敗、其他都成功：commit 成立，沒有 `✗`；［P］驗證拒絕時：結束碼是驗證的；［P］hook 的 entry 不在最上面：照訊息的兩步做，刪掉的是 hook 的那一個，老師的還在；［P］和 HK3 同時出現；［P］`git stash list` 失敗、或清單裡沒有它。**HK9**（16-4、16-5），push 是真的，之後 `refs/stash` 變成 {亂碼、沒有讀取權限、不見} × {之前有 entry、沒有}［P］：結束碼非 0，沒有寫入 `_redirects`、它照規則放回，index 是 push 留下的，`raw` 裡有每個一般檔案、內容相同，訊息的 `git fsck --no-reflogs` 真的列出那個 id；變動裡有連結與刪除時，訊息說它們不在內；只有連結時說沒有備份；假 `git` 讓讀 ref 回 128；push 回報成功但什麼都沒收：照常進行、沒有 HK9。mutation：用結束碼判斷有沒有 entry。［P］stash 放不回去又有 HK3：兩段都印。沒有人讀輸出 × {W3、W3 加 W4、HK2、stash 放不回去}：`_redirects`、index、stash、結束碼與有人讀時相同；［C］`git commit 2>&1 \| head -1`：commit 成立，stash 沒有多。`finish` 剛開始就收到 INT、TERM、HUP、QUIT 各一次：用插入 `kill` 的 hook 副本，結果與沒有訊號時相同；**副本裡找不到插入的那一行，案例就失敗**（16-9）。mutation：拿掉 `on_signal` 的那一行 | ⚠★ |
-| B10 | 印出的位置（16-7） | HK3, HK6, HK9；AC-10 | ［P］HK3、HK6、HK9 各跑：*`TMPDIR` 是相對路徑*：印絕對路徑，而且那裡真的有東西；`TMPDIR` 含空格、中文、ESC、U+202E：plain form；**Node 對那一次啟動不了**：同一句，路徑仍是絕對的，全是 ASCII、沒有控制字元，交給 bash 解讀後就是那個檔案；備份資料夾不可寫時仍印得出路徑；都不改變結束碼與還原。其餘是 T-0097 的 E16 | ⚠★ |
+| B5 | 第二次檢查（條件 1、8） | L29, HK2；AC-10 | ［P，由假 `node` 換］*不必 stash，驗證期間 `_redirects` 換成連到外面的連結*：HK2 加 HK3，備份與舊版相同，外面不變；每一層 {`platform`、`platform/public`、`_redirects`} × {必須 stash、不必 stash}；沒有搜尋權限；**另外三種狀態的全文**（17）：`platform/public` 變成檔案（`is not a folder`）、`_redirects` 變成資料夾（`is not a regular file`）、`_redirects` 讀不到（`could not be read`），有、無 stash 各一；本來沒有 `_redirects` 時只有 HK2；必須 stash 而且還原會把 `platform/public` 換回資料夾：HK2、沒有 HK3、舊版放回。mutation：放回移到還原 stash 之前（最後一例要變紅）；HK2 直接刪備份 | ⚠★ |
+| B6 | 放回舊版（條件 2～4、8） | L31；AC-10 | ［P］測試的 `git` 讓 stash 弄丟 `platform/public`，再加上：*驗證拒絕*（另以［E］跑一次）；產生器拒絕；驗證期間 SIGINT、SIGTERM、SIGHUP、SIGQUIT；push 期間、還沒登記時的訊號；`set -e` 底下的 git 失敗；push 沒留下 entry 就失敗；stash 放不回去（H51 的狀態）；index 不見；cached-only 的 `git rm`（空 patch）。［P，只在 push 之前換 index，push 是真的］**真的** `git stash push` 弄丟：HK2 加 HK3、備份留著，而且 `platform/public` 留下的是**連結**、它指到的資料夾沒變。不必 stash 時 `git add` 失敗，本來有、本來沒有。寫到一半：`cp` 只寫一部分就失敗。`_redirects` 先 `chmod 0600`、umask 0022：放回後仍是 0600（mutation：`cp -p` 改成 `cp`）；內容相同、但重建後權限不同：只補權限，內容不重寫（mtime 相同）；**補權限失敗**（假 `chmod`）：HK3 的權限那一句（`has the bytes it had before this commit, but …`），內容仍在、備份留著、備份的權限是原來的（16-3、17）。mutation：`WROTE` 設在 `cp` 之後；補權限的失敗當成成功；放回的條件只看有沒有 entry；拿掉 `STAGED` 的條件（H50、H52 要變紅） | ⚠ |
+| B7 | 還沒寫入時，別的程式存了新版（條件 1） | L33；AC-10 | ［P，由假 `node` 存新版］*不必 stash，驗證拒絕*：新版在原位，HK3 `was changed while the hook ran`，印出的絕對路徑上有舊版；必須 stash；stash 弄丟資料夾之後才建立新版；產生器拒絕；本來沒有 `_redirects`：新版留著、沒有訊息。**位元組相同而 `cmp` 失敗**（假 `cmp`）：HK3 的「比不出來」那一句，不說 `was changed`、也不說沒有放回，全文比對（16-1、17）。mutation：`WROTE=false` 就當作沒事。回歸：`_redirects` 沒變而且唯讀時沒有 HK3、沒有寫入（mtime 相同） | ⚠★ |
+| B8 | 寫入前先另存新版（條件 1） | L33；AC-10 | ［P］*新版，驗證與產生都通過，`git add` 失敗*：舊版放回，HK6 `was changed`，印出的路徑上是新版；［E］同一例經由 `git commit`；［P］本來沒有時：移除，HK6 `appeared`；［P］另存失敗：HK7，還沒寫入，新版在原位，HK3 指出舊版；**本來沒有而另存失敗**：HK7 `appeared`，沒有 HK3（17）；**第一次比較失敗而另存失敗、善後比較成功且相同**：只有 HK7，沒有 HK3（17）；**HK6 接在 HK5 之後**：本來沒有、出現新版、寫入後刪不掉（17）；［P］位元組相同而 `cmp` 失敗：HK6、HK7 都說比不出來（16-1）；［P］另存之後、開始寫入之前停下：沒有 HK6；［E，push 之後存新版］都通過：commit 成立，沒有 HK6，暫存資料夾已刪；HK6 和 HK3 同時出現時兩個檔案都在。mutation：拿掉另存；另存失敗仍繼續 | ⚠★ |
+| B9 | 不能放回，與善後自己的失敗（條件 2、3） | L27, L29, L34；AC-10 | ［P］*`git add` 失敗前 `_redirects` 換成連結，本來有*：HK3 全文，外面不變；`platform/public`、`platform` 換成連結；本來沒有時是 HK5，不經連結刪除；檔案不在而且資料夾不可寫：`could not be written`；本來沒有而且刪不掉：`could not be removed`；**第三次檢查的其他狀態**（17）：`is not a folder`、`is not a regular file`、`could not be read`、`could not be checked`，本來有的是 HK3、本來沒有的是 HK5，全文；照 L29 標明有、無 stash。**HK8**（16-2），每例斷言 `_redirects`、index、多出的 entry 就是印出的 id、結束碼：［E］`stash drop` 失敗、其他都成功：commit 成立，沒有 `✗`；［P］驗證拒絕時：結束碼是驗證的；［P］hook 的 entry 不在最上面：照訊息的兩步做，刪掉的是 hook 的那一個，老師的還在；［P］和 HK3 同時出現；［P］`git stash list` 失敗；［P］清單裡沒有它（刪掉 reflog，用 `git rev-parse refs/stash` 斷言 entry 還在，17）；［E］`git commit -a` 的 `index.lock` 被 push 改過、接著 drop 失敗：HK8 加上非 0 的結束碼（17）。［P］stash 放不回去又有 HK3：兩段都印。沒有人讀輸出 × {W3、W3 加 W4、HK2、stash 放不回去}：`_redirects`、index、stash、結束碼與有人讀時相同；［C］`git commit 2>&1 \| head -1`：commit 成立，stash 沒有多。`finish` 剛開始就收到 INT、TERM、HUP、QUIT 各一次：用插入 `kill` 的 hook 副本，結果與沒有訊號時相同；**副本裡找不到插入的那一行，案例就失敗**（16-9）。mutation：拿掉 `on_signal` 的那一行 | ⚠★ |
+| B10 | 印出的位置（16-7） | HK3, HK6；AC-10 | ［P］HK3、HK6 各跑：*`TMPDIR` 是相對路徑*：印絕對路徑，而且那裡真的有東西；`TMPDIR` 含空格、中文、ESC、引號、反斜線、U+202E：plain form；**Node 對那一次啟動不了**：同一句，路徑仍是絕對的，全是 ASCII、沒有控制字元，後面有 ` (bash-quoted; paste it whole into bash or zsh)`，貼回 bash 後逐位元組是那個檔案；`LC_ALL` 是 UTF-8 時再跑一次（17）；備份資料夾不可寫時仍印得出路徑；都不改變結束碼與還原。其餘是 T-0097 的 E16 | ⚠★ |
 | B11 | `git add` 之後停下 | L32；AC-10 | 回歸：既有的 H50、H52 不改；另加［P］「stash 弄丟資料夾之後，在 `git add` 之後停下」：留著產生的內容。［P］**`git add` 寫進 index 之後才失敗**：index 是產生的版本，工作目錄是舊版（TQ8-2）；［E］同一例用 `git commit -a`：`index.lock` 由 git 丟掉，index 和 commit 之前相同。mutation：拿掉 `STAGED` 的條件 | ⚠ |
 | B12 | W3 | P9, P10；AC-12 | *手改 `_redirects`*：W3 逐字、沒有 W4；`create:challenge` 之後有未追蹤的題目：W3 再 W4；被忽略的題目：只有 W3；內容和 `HEAD` 或產生的相同時不印 | ⚠ |
 
@@ -80,7 +80,7 @@
 
 ## D. 文件（X-1，AC-23 由 T-0098 結案）
 
-README 兩份：`fork:init` 遇到連結或讀不到的檔案會停下（改寫現有講 `range.json`、`_redirects`、首頁讀不到的三句）；hook 遇到連結的 `_redirects` 會停下；HK3、HK6、HK8、HK9 之後怎麼取回它們指出的東西（HK9 用 `git fsck --no-reflogs` 找 entry、用 `git stash apply <id>` 取回）、之後怎麼刪掉。`dist`、忽略規則、`docs:build`、單題驗證四項 T-0094 已寫，只核對。`pre-commit.sh` 的檔頭第 5～7 點，`fork-init.ts` 覆寫表列的兩則註解。
+README 兩份：`fork:init` 遇到連結或讀不到的檔案會停下（改寫現有講 `range.json`、`_redirects`、首頁讀不到的三句）；hook 遇到連結的 `_redirects` 會停下；HK3、HK6、HK8 之後怎麼取回它們指出的東西、之後怎麼刪掉。`dist`、忽略規則、`docs:build`、單題驗證四項 T-0094 已寫，只核對。`pre-commit.sh` 的檔頭第 5～7 點，`fork-init.ts` 覆寫表列的兩則註解。
 
 ## 既有測試
 
@@ -110,7 +110,7 @@ hook 的既有案例都不改；0012 動過的那些（S40、Y89、型別變更�
 - 打包後的 create-wxl：L20、L30。RP0 (a)–(c)。
 - 直接執行 hook 的紀錄寫「hook 回傳 0」，不寫「commit 成立」。
 
-沒有涵蓋：Windows 的 hook；檢查與使用之間才放上的連結（TB1）；另存之後到 `git add` 結束之間又存的內容；SIGKILL 與斷電。
+沒有涵蓋：hook 認不出自己的 stash entry（T-0100；和今天的 hook 相同，會無聲）；Windows 的 hook；檢查與使用之間才放上的連結（TB1）；另存之後到 `git add` 結束之間又存的內容；SIGKILL 與斷電。
 
 ## 順序
 

@@ -2,7 +2,7 @@
 id: T-0095
 title: "fork:init and the hook look before they write, and the preview says what it would do"
 epic: 0012-links-names-and-consent
-status: review
+status: processing
 blocked_by: [T-0094]
 ---
 
@@ -28,7 +28,7 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - [x] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
 - [x] AC-8: L17–L18 as `traceability.md` states (closed here)
 - [x] AC-9: L19 as `traceability.md` states (closed here)
-- [x] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
+- [ ] AC-10: L21–L29, L31–L34 as `traceability.md` states (closed here)
 - [x] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
 - [x] AC-12: P9–P10 as `traceability.md` states (closed here)
 - [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
@@ -39,7 +39,7 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
 - L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own. L33, L34 and the changes of revision 10 come from the fifteenth meeting and were self-checked only (`review/disposition-revision-10.md`).
-- D11's rule for the two versions of `_redirects` (committee, fifteenth meeting, TQ1): before the hook writes, what another program saved there stays and the old version is kept and named; before writing, the hook saves such a version; after a later failure the old one is put back and the saved one named. Putting back comes after the stash is restored, runs even when that failed, with or without a stash, looks at all three levels first, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). New canonical strings are shown to the committee before they are settled (sixteenth meeting).
+- D11's rule for the two versions of `_redirects` (committee, fifteenth meeting, TQ1): before the hook writes, what another program saved there stays and the old version is kept and named; before writing, the hook saves such a version; after a later failure the old one is put back and the saved one named. Putting back comes after the stash is restored, runs even when that failed, with or without a stash, looks at all three levels first, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). A stash entry the hook does not recognise is T-0100's (seventeenth meeting, F7). New canonical strings are shown to the committee before they are settled (sixteenth meeting).
 
 ## Stage 8
 
@@ -49,7 +49,7 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Settled on 2026-12-29: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), third version, after the committee's fifteenth and sixteenth resolutions (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`); the go-ahead came in this ticket's session.
+Settled on 2026-12-29: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), fourth version, after the committee's fifteenth to seventeenth resolutions (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`, `committee/session17/decision-17.md`); waits for the master session's check. Code and tests on this branch up to `8bdd899` follow the third version: a go-ahead was given in this ticket's session before the seventeenth resolution came. They are brought into line, HK9 taken out, once the fourth version is settled.
 
 ## Coverage report (stage 5)
 

@@ -1,0 +1,60 @@
+---
+id: T-0100
+title: "The hook says when it cannot find its own stash entry"
+epic: 0012-links-names-and-consent
+status: todo
+blocked_by: [T-0095]
+---
+
+## Context
+
+The pre-commit hook puts the teacher's unstaged changes into a stash entry and takes them back at the end. When it does not recognise that entry after its push, because `refs/stash` is broken, cannot be read or is gone, git answers exactly as when there is no stash (measured: exit status 1 and an empty list, `review/measure-T-0095.md`, section 6). Today's hook then goes on: the commit may go through, the changes are not in the working tree, and nothing is said. T-0095 found it, did not cause it, and leaves it as it is.
+
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, D28, HK9; the committee's seventeenth resolution, F4, F5 and F7 (`committee/session17/decision-17.md`). Rows: L35.
+
+## Deliverable
+
+When the hook finds no entry of its own after its push and the changes it was to take are not all where they were, the commit stops and the message says where to look. A push that took nothing lets the commit go on.
+
+## Files
+
+- `scripts/pre-commit.sh`, `tests/pre-commit-sh.test.ts`; `README.md`, `README.en.md` (what to do after HK9).
+- `traceability.md` and both spec files: D11's "Not covered", R10, X21, E16 and X-1 gain HK9.
+
+## Acceptance criteria
+
+- [ ] AC-25: L35 as `traceability.md` states (closed here)
+
+## Notes
+
+- **The words of HK9 are settled** (F4) and are not taken to the committee again.
+- **How to tell** (F5): one record before the push and one after it of the working tree's whole difference from the index (deletions, permissions, links' targets), the list of untracked files and the index's entries. No entry of the hook's, and the two differ or cannot be compared: the changes count as taken. A member measured `git diff --no-ext-diff --no-textconv --binary` with the untracked list; the part about the index was measured by nobody, so **measure it first**.
+- Compare the index by content, as `git ls-files -s` gives it, never the bytes of the index file, which change when git refreshes its stat data (by reading).
+- Write the first record completely before the hook notes that the push has started; otherwise a signal compares with half of it (by reading).
+- `git commit -a`: when git has removed its `index.lock`, the two always differ and HK9 is printed although nothing was taken. That is a safe false alarm; a case says so.
+- Before an id counts as the hook's own entry, check that the object exists and has the shape of a stash (astra). Before a copy is compared, check that the path is still a regular file, so that no link is followed and no FIFO waited for (neon).
+- `refs/stash` naming an object that does not exist is not this state: the hook takes the id for its entry, the restore fails and W9 is printed (opus, by reading).
+- **T-0095's third prototype is not enough.** Its check, any change left plus the copies' bytes, misses what the push took as soon as one change stays: a deletion beside a file that git always calls changed (CRLF in the blob, `text eol=lf`), a deletion or a mode and a link beside an untracked nested repository, a deletion beside a file that another program adds after the push (opus, measured: exit status 0, no message).
+- Cases to have besides those three: each ending of HK9, with only a deletion and with only a mode; an older dropped entry with the same subject, from which the message's advice tells this commit's apart; the push itself failing, or a signal during it, with `refs/stash` unreadable, whose exit status stays the earlier one; HK9 together with HK3; the temporary folder gone where there are no copies and no HK3.
+- `git fsck --no-reflogs` lists every stash ever dropped, and the hook drops one at each commit; in another language git does not print the word `dangling` (measured).
+- Changes `scripts/pre-commit.sh`: not side by side with T-0095 or T-0097. Lands before the epic closes.
+
+## Stage 8
+
+Commands in a terminal with a real `git commit`, `refs/stash` broken and unreadable after the hook's push (through `GIT_EXEC_PATH`), and the message's advice followed until the changes are back. RP0 applies (`scripts/`, `tests/`).
+
+## Test plan (stage 5)
+
+To be written.
+
+## 給使用者（zh-TW）
+
+**現在會遇到什麼**：commit 時，hook 會先把你還沒 stage 的變更收進 git 的 stash，最後再放回來。git 的 stash 紀錄（`refs/stash`）如果剛好壞掉或讀不到，hook 會以為沒有東西要放回：commit 照樣成立，那些變更從工作目錄消失，也沒有任何訊息。這種情況很少見，而且一直都有，不是這個 epic 造成的。
+
+**做完之後**：hook 會停下來，說明變更可能在哪裡、怎麼找回來。
+
+**排程**：在 T-0095 之後、epic 結案之前。
+
+## Comments
+
+**2026-12-29**：由委員會第十七次會議決定從 T-0095 移出另開（F7，3：1；sol 主張留在 T-0095），master 轉述。
