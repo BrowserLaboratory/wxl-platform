@@ -54,12 +54,14 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import {
+  challengeFolderNames,
   collectChallengeNumbers,
   checkChallengeNumbers,
   padChallengeNumber,
   isChallengeNumber,
 } from './challenge-numbers.ts'
 import { challengePagePath, SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
+import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
 import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
@@ -279,11 +281,15 @@ function briefSlugs(root: string, locale: Locale): string[] {
     .sort()
 }
 
-/** D150: the slug lines (outside the grammar, or equal to another challenge's padded number), UTF-16 sorted. */
+/** D150 and 0012 D3: the slug lines (outside the grammar, reserved, or equal to another challenge's padded number), UTF-16 sorted. */
 function slugFaults(names: ReadonlySet<string>, numbers: ReadonlyMap<string, number>): string[] {
   const faults: string[] = []
   for (const name of names) {
-    if (!SLUG_GRAMMAR.test(name)) {
+    const fault = challengeNameFault(name)
+    if (fault === 'reserved') {
+      faults.push(`redirects: challenge slug "${name}" is refused: ${reservedNameText(name)}${renameText(name)}`)
+    }
+    if (fault === 'grammar') {
       faults.push(`redirects: challenge slug ${jsonStringifyEscaped(name)} is outside ${SLUG_GRAMMAR.source}`)
     }
   }
@@ -297,6 +303,21 @@ function slugFaults(names: ReadonlySet<string>, numbers: ReadonlyMap<string, num
     }
   }
   return faults.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+/**
+ * The reserved names challenges have (0012 D4), taken from the folders before and apart from any
+ * declaration: `collectChallengeNumbers` and `briefSlugs` leave links out, and a link called `dist`
+ * is refused like a folder.
+ */
+function reservedNames(root: string, include: (slug: string, tree: IncludeTree) => boolean): string[] {
+  const trees: Array<[IncludeTree, string, string]> = [
+    ['declaration', join(root, 'platform', 'challenge'), 'challenge.yaml'],
+    ...LOCALES.map((locale): [IncludeTree, string, string] => [locale, join(root, 'platform', locale, 'challenge'), 'index.md']),
+  ]
+  return trees.flatMap(([tree, dir, file]) =>
+    challengeFolderNames(dir, file).filter((name) => challengeNameFault(name) === 'reserved' && include(name, tree)),
+  )
 }
 
 /**
@@ -323,6 +344,7 @@ function numericRules(root: string, primary: Locale, options: GenerateOptions = 
   // D150, after the primary locale and before any number fault.
   const names = new Set<string>(entries.map((e) => e.slug))
   for (const set of briefs.values()) for (const slug of set) names.add(slug)
+  for (const name of reservedNames(root, include)) names.add(name)
   const numbers = new Map<string, number>()
   for (const e of entries) if (isChallengeNumber(e.value)) numbers.set(e.slug, e.value)
   const slugLines = slugFaults(names, numbers)
