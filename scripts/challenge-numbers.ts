@@ -23,6 +23,7 @@ import {
   isChallengeNumber,
   padChallengeNumber,
 } from '../.vitepress/challenge/shortLink.ts'
+import { openedFileFault } from './challenge-utils.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 
 // Re-exported so callers walking the tree get the number helpers from one
@@ -76,6 +77,8 @@ export function indexLinks(root: string): string[] {
 export function readChallengeNumber(yamlPath: string): unknown {
   let doc: unknown
   try {
+    // Asked first, because reading a FIFO waits (0012 N51).
+    if (openedFileFault(yamlPath, 'challenge.yaml') !== undefined) return undefined
     doc = parseYaml(readFileSync(yamlPath, 'utf-8'))
   } catch {
     // An unreadable or malformed declaration carries no number; the number fault names the file.

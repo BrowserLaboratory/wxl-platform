@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { parseDocument } from 'yaml'
-import { scanSrcDirectory } from './challenge-utils.ts'
+import { openedFileFault, scanSrcDirectory, sourceRef, type SourceRef } from './challenge-utils.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import { buildDisplayBundle, SOURCE_DISPLAY_KEY } from './challenge-source-display.ts'
 import { APP_KEY } from '../.vitepress/challenge/reserved-keys.ts'
@@ -595,7 +595,25 @@ export function keygenSlugs(root: string, target?: string): string[] {
     .sort()
 }
 
+/** What the declaration must name before anything of `src/` is read, or the reasons why not (0012 N49, N51). */
+function sourceFiles(fm: Record<string, unknown>, srcDir: string): { app: SourceRef; flag: SourceRef; faults: string[] } {
+  const app = sourceRef(srcDir, 'app', String(fm.app ?? 'app.py'), fm.app === undefined || fm.app === null)
+  const flag = sourceRef(srcDir, 'flag', String(fm.flag ?? 'flag.txt'), fm.flag === undefined || fm.flag === null)
+  const faults = [app, flag].flatMap((ref) => (ref.state === 'refused' ? [ref.reason] : []))
+  const ignoreFault = openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore')
+  return { app, flag, faults: ignoreFault === undefined ? faults : [...faults, ignoreFault] }
+}
+
+/** As D152 for a declaration that is rejected: the challenges before this one are done, none after it is touched. */
+function refuseChallenge(slug: string, faults: readonly string[]): never {
+  for (const fault of faults) console.error(`[${slug}] ${fault}`)
+  process.exit(1)
+}
+
 async function processChallenge(root: string, slug: string, templateWasmPath: string, force: boolean): Promise<void> {
+  const declarationPath = resolve(root, 'platform', 'challenge', slug, 'challenge.yaml')
+  const declarationFault = openedFileFault(declarationPath, 'challenge.yaml')
+  if (declarationFault !== undefined) refuseChallenge(slug, [declarationFault])
   const declaration = readChallengeDeclaration(root, slug)
   if (!declaration.ok) {
     if (declaration.reason === 'absent') {
@@ -607,10 +625,14 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     console.error(`[${slug}] ${declarationReadError('', slug, declaration.reason).message}`)
     process.exit(1)
   }
-  const declarationPath = resolve(root, 'platform', 'challenge', slug, 'challenge.yaml')
   const fm = declaration.value
   const raw = readFileSync(declarationPath, 'utf-8')
   const doc = parseDocument(raw)
+
+  // Before the look at an earlier module: that one may hold what is refused now.
+  const srcDir = resolve(dirname(declarationPath), 'src')
+  const { app, flag, faults } = sourceFiles(fm, srcDir)
+  if (faults.length > 0) refuseChallenge(slug, faults)
 
   // Check if already processed: wasmModule field present AND output file exists AND inputs are fresh
   const hasWasmModule = typeof fm.wasmModule === 'string' && fm.wasmModule !== ''
@@ -625,19 +647,16 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   }
 
   // ─── Resolve app source and FS entries: auto-scan src/ ─────────────────────
-  const srcDir = resolve(dirname(declarationPath), 'src')
   let appContent: string
   let fsFiles: Array<{ virtualPath: string; data: Uint8Array }>
   let flagContent: string
 
   {
-    const appRef = String(fm.app ?? 'app.py')
-    const appPath = resolve(srcDir, appRef)
-    if (!existsSync(appPath)) {
-      console.warn(`[skip] ${slug}: app file not found: ${appPath}`)
+    if (app.state !== 'file') {
+      console.warn(`[skip] ${slug}: app file not found: ${resolve(srcDir, String(fm.app ?? 'app.py'))}`)
       return
     }
-    appContent = readFileSync(appPath, 'utf-8')
+    appContent = readFileSync(app.path, 'utf-8')
 
     // Load .fsignore if present
     const fsIgnorePath = resolve(srcDir, '.fsignore')
@@ -650,20 +669,18 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     // Auto-scan src/ for FS entries — read as raw bytes to preserve binary assets
     const scanned = scanSrcDirectory(srcDir, isExcluded)
     fsFiles = scanned
-      .filter((f) => resolve(srcDir, f.virtualPath.slice(1)) !== appPath) // exclude app entry (stored as __app__)
+      .filter((f) => f.virtualPath !== `/${app.name}`) // exclude app entry (stored as __app__)
       .map((f) => ({
         virtualPath: f.virtualPath,
         data: new Uint8Array(readFileSync(f.absolutePath)),
       }))
 
     // Resolve flag file
-    const flagRef = String(fm.flag ?? 'flag.txt')
-    const flagPath = resolve(srcDir, flagRef)
-    if (!existsSync(flagPath)) {
-      console.warn(`[skip] ${slug}: flag file not found: ${flagPath}`)
+    if (flag.state !== 'file') {
+      console.warn(`[skip] ${slug}: flag file not found: ${resolve(srcDir, String(fm.flag ?? 'flag.txt'))}`)
       return
     }
-    flagContent = readFileSync(flagPath, 'utf-8')
+    flagContent = readFileSync(flag.path, 'utf-8')
   }
 
   const verifier = await deriveFlagVerifier(flagContent, slug)
@@ -832,6 +849,8 @@ async function main(): Promise<void> {
 
   // Warn about legacy fields in any challenge
   for (const slug of slugs) {
+    // One that must not be opened is refused when its turn comes.
+    if (openedFileFault(resolve(root, 'platform', 'challenge', slug, 'challenge.yaml'), 'challenge.yaml') !== undefined) continue
     const declaration = readChallengeDeclaration(root, slug)
     if (!declaration.ok) continue
     for (const field of LEGACY_FIELDS) {

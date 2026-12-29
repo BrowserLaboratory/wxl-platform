@@ -88,6 +88,19 @@ describe('L2 layer (task 4.3)', () => {
     rmSync(projectRoot, { recursive: true, force: true })
   })
 
+  it('0012 N49: an app outside src/, a file that is there: the words of the rule, keygen never spawned', async () => {
+    writeFileSync(join(projectRoot, 'platform/outside.py'), 'x = 1\n')
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/challenge.yaml'), DECLARATION.replace('app: app.py', 'app: ../../../outside.py'))
+    const { spawn, calls } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.results[0]).toEqual({
+      layer: 'L2',
+      status: 'fail',
+      reason: "analyze errors: app in challenge.yaml leads out of src/: \"../../../outside.py\". Name a file inside the challenge's own src/ folder, by its path from there, such as app.py.",
+    })
+    expect(calls).toEqual([])
+  })
+
   it('Y87: challenge.yaml absent → VF1, keygen never spawned', async () => {
     rmSync(join(projectRoot, 'platform', 'challenge', 'door-is-open', 'challenge.yaml'))
     const { spawn, calls } = makeFakeSpawn({})

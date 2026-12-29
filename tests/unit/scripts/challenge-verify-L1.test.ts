@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, renameSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -171,6 +171,21 @@ describe('L1 and what git ignores (0012 N33)', () => {
     rmSync(folder, { recursive: true })
     symlinkSync(join(lab.base, 'empty'), folder)
     expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+  })
+
+  it.skipIf(NO_LINKS).each(['platform', 'platform/challenge', 'platform/zh-TW', 'platform/zh-TW/challenge'])('N50: %s a link fails it, with git and where none is found', async (folder) => {
+    lab.git('range', 'add', '-f', '.')
+    const away = join(lab.base, 'away')
+    renameSync(join(projectRoot, folder), away)
+    symlinkSync(away, join(projectRoot, folder))
+    expect(await l1()).toEqual({ status: 'fail', reason: 'validate failed: git' })
+    const none = makeDefaultRunners({ projectRoot, git: () => ({ state: 'not checked', reason: 'git was not found' }) })
+    expect(await none.L1('logs')).toEqual({ layer: 'L1', status: 'fail', reason: 'validate failed: git' })
+    // The challenge need not be behind it.
+    if (!folder.includes('zh-TW')) {
+      rmSync(away, { recursive: true })
+      expect(await none.L1('logs')).toEqual({ layer: 'L1', status: 'fail', reason: 'validate failed: git' })
+    }
   })
 
   it.skipIf(NO_LINKS)('a link fails it', async () => {
