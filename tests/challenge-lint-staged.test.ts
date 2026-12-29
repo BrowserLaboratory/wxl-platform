@@ -65,9 +65,11 @@ function writeChallenge(root: string, c: Chall = {}): void {
   }
 }
 
+/** A repository whose index holds the challenge: the hook goes by the index (0012, TQ9). */
 function makeRepo(root: string, c: Chall = {}): void {
   git(root, 'init', '-q')
   writeChallenge(root, c)
+  git(root, 'add', '-A', '-f', '.')
 }
 
 // Y88 (D122, D127): which staged paths name a challenge. Every input is tried relative, absolute
@@ -216,6 +218,44 @@ describe('runLintStaged', () => {
       expect(runLintStaged(tmpDir, ['s'])).toEqual({
         hasErrors: true,
         errors: [{ slug: 's', messages: [LS1] }],
+      })
+    })
+
+    // 0012 TQ9: the index says whether a challenge is still there.
+    describe('a challenge the index holds, or does not', () => {
+      const removed = (slugs: string[], paths?: string[]): { errors: unknown[]; said: unknown[] } => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+          return { errors: runLintStaged(tmpDir, slugs, paths).errors, said: spy.mock.calls.flat() }
+        } finally {
+          spy.mockRestore()
+        }
+      }
+
+      it.each(['dist', 's'])('%s, whole on disk and gone from the index, is removed', (slug) => {
+        makeRepo(tmpDir, { slug })
+        git(tmpDir, 'rm', '-r', '-q', '--cached', '.')
+        expect(removed([slug])).toEqual({ errors: [], said: [`[pre-commit] ⊘ ${slug} (removed)`] })
+      })
+
+      it('what a retired challenge, an unlisted locale or a longer name holds does not count', () => {
+        makeRepo(tmpDir)
+        const others = ['.archive/challenge/s/challenge.yaml', 'platform/ja/challenge/s/index.md', 'platform/challenge/s-2/challenge.yaml', 'platform/en/challenge/s/hints.md']
+        expect(removed(['s'], others)).toEqual({ errors: [], said: ['[pre-commit] ⊘ s (removed)'] })
+      })
+
+      it.each([
+        ['one file under src/', 'platform/challenge/s/src/app.py'],
+        ['the declaration folder itself, a link', 'platform/challenge/s'],
+        ['a translation', 'platform/en/challenge/s/index.md'],
+        ["a locale's folder itself, a link", 'platform/zh-TW/challenge/s'],
+      ])('held in the index and missing on disk, it is refused: %s', (_name, path) => {
+        makeRepo(tmpDir, { directory: false, briefs: {} })
+        const { errors, said } = removed(['s'], [path])
+        expect(errors).toEqual([{ slug: 's', messages: [
+          'declaration: platform/challenge/s/challenge.yaml not found',
+        ] }])
+        expect(said).toEqual([])
       })
     })
 

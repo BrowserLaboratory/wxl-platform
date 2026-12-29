@@ -11,6 +11,7 @@
  */
 
 import { readFileSync, readdirSync, existsSync, lstatSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import {
@@ -46,6 +47,16 @@ export interface NumberCheckResult {
   label: string
   passed: boolean
   message: string
+}
+
+/**
+ * Every path `git ls-files -z -- platform/` lists in `root`'s repository, read once. git runs in
+ * `root` with the caller's environment, so inside a hook it reads the index git handed it.
+ * Here, not in the generator, because the hook's validation asks it too (0012, TQ9).
+ */
+export function indexPaths(root: string): string[] {
+  const out = execFileSync('git', ['ls-files', '-z', '--', 'platform/'], { cwd: root, encoding: 'utf8' })
+  return out.split('\0').filter((p) => p !== '')
 }
 
 /** The `number` of one challenge declaration (`challenge.yaml`), unvalidated. */

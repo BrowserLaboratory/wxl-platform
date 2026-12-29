@@ -51,12 +51,12 @@
 import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import {
   challengeFolderNames,
   collectChallengeNumbers,
   checkChallengeNumbers,
+  indexPaths,
   padChallengeNumber,
   isChallengeNumber,
 } from './challenge-numbers.ts'
@@ -490,6 +490,8 @@ export function writeRedirects(root: string, options: GenerateOptions = {}): str
   return target
 }
 
+export { indexPaths }
+
 export type Slug = string
 
 /** What the index holds, sorted into the trees the brief check reads (S-§4.7). */
@@ -526,15 +528,6 @@ export function indexTrees(paths: readonly string[]): IndexTrees {
   }
   legacyPaths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   return { slugs, legacyPaths }
-}
-
-/**
- * Every path `git ls-files -z -- platform/` lists in `root`'s repository, read once. git runs in
- * `root` with the caller's environment, so inside a hook it reads the index git handed it.
- */
-export function indexPaths(root: string): string[] {
-  const out = execFileSync('git', ['ls-files', '-z', '--', 'platform/'], { cwd: root, encoding: 'utf8' })
-  return out.split('\0').filter((p) => p !== '')
 }
 
 /**

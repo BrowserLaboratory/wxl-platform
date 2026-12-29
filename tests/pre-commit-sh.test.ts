@@ -2097,6 +2097,51 @@ describe.each(['en', 'zh-TW'] as const)('pre-commit.sh: slug names the generator
     expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
+  it.each([['dist', 'dist/'], ['logs', 'logs/']])('0012 TQ9: %s, taken out of the index while its ignored folder stays, can be committed', (slug, rule) => {
+    useFixture(P)
+    write(repo, '.gitignore', `${rule}\n`)
+    writeChallenge(repo, 'platform/challenge', slug, 4)
+    git(repo, ['add', '-f', '--', '.gitignore', 'platform/'])
+    commitFault()
+    git(repo, ['rm', '-r', '-q', '--cached', '--', `platform/challenge/${slug}`, `platform/${P}/challenge/${slug}`])
+
+    const run = runHook(repo)
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stderr).toContain(`[pre-commit] ⊘ ${slug} (removed)`)
+    expect(stagedRedirects(repo)).not.toContain(`/challenge/${slug}/`)
+    expect(existsSync(join(repo.dir, `platform/challenge/${slug}/challenge.yaml`))).toBe(true)
+  }, TIMEOUT)
+
+  it('0012 TQ9: a deleted challenge that leaves an ignored file behind can be committed', () => {
+    useFixture(P)
+    write(repo, '.gitignore', '__pycache__/\n')
+    writeChallenge(repo, 'platform/challenge', 'gone', 4)
+    git(repo, ['add', '--', '.gitignore', 'platform/'])
+    commitFault()
+    write(repo, 'platform/challenge/gone/src/__pycache__/x.pyc', 'x')
+    git(repo, ['rm', '-r', '-q', '--', 'platform/challenge/gone', `platform/${P}/challenge/gone`])
+
+    const run = runHook(repo)
+
+    expect(run.status, run.stderr).toBe(0)
+    expect(run.stderr).toContain('[pre-commit] ⊘ gone (removed)')
+  }, TIMEOUT)
+
+  it.skipIf(process.platform === 'win32')('0012 TQ9: a challenge whose two folders became links is not taken for a removed one', () => {
+    useFixture(P)
+    writeChallenge(repo, 'platform/challenge', 'linked', 4)
+    git(repo, ['add', '--', 'platform/'])
+    commitFault()
+    for (const dir of ['platform/challenge/linked', `platform/${P}/challenge/linked`]) {
+      const outside = join(repo.base, dir.replaceAll('/', '-'))
+      renameSync(join(repo.dir, dir), outside)
+      symlinkSync(outside, join(repo.dir, dir))
+      git(repo, ['add', '--', dir])
+    }
+    expect(runHook(repo).stderr).not.toContain('(removed)')
+  }, TIMEOUT)
+
   it('0012 N8: dist, ignored and in the working tree only: O2, without it', () => {
     useFixture(P)
     write(repo, '.gitignore', 'dist/\n')

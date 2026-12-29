@@ -81,7 +81,7 @@ pnpm dev
 | `pnpm wasm:tools` | 嘗試把 `wasm-tools` 裝進 Rust 工具鏈；失敗也不會報錯、一律以 0 結束，請用 `wasm-tools --version` 確認 |
 | `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）；帶 `--primary-locale <語系代號>` 時記下主語系，並重新產生短連結，不能和 `--rebrand` 一起用。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
 | `pnpm challenge:keygen` | 為每一題產生加密的 WASM 模組 |
-| `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束。題目不能叫 `dist`：網站不會替這個名稱的資料夾建立頁面 |
+| `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束。題目不能叫 `dist`：網站不會替這個名稱的資料夾建立頁面。已經有這種題目時，照訊息改名；只把它移出版控（`git rm -r --cached`）可以 commit，但資料夾還在時，本機的 `pnpm build` 仍然會停下來 |
 | `pnpm create:translation` | 替既有題目建立翻譯骨架：把主語系說明頁複製到另一個語系，加上一段說明這一頁還沒翻譯的提示段落，並重新產生短連結；必須帶 `--name <slug>` 和 `--locale <語系代號>`，已經有翻譯時會拒絕，不會覆寫 |
 | `pnpm challenge:validate` | 檢查每一題的名稱、題目宣告、每一份說明頁與檔案結構。後面加上 slug 只檢查那一題，這時不會檢查整個靶場的編號有沒有重複 |
 | `pnpm challenge:analyze` | 列出一題的內容與設定 |

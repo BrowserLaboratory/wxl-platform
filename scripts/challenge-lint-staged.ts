@@ -20,10 +20,8 @@ import {
   validateChallenge as analyzeValidate,
   analyzeChallenge,
 } from './challenge-analyze.ts'
-import {
-  validateChallenge as fullValidate,
-  discoverChallenges as fullDiscover,
-} from './challenge-validate.ts'
+import { validateChallenge as fullValidate } from './challenge-validate.ts'
+import { indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
@@ -64,13 +62,25 @@ export interface LintStagedResult {
 }
 
 /**
+ * Whether `paths`, the index's, hold anything of the challenge (0012, TQ9): its folder or a brief, or a
+ * link in the place of either folder, which the index lists as one path. The disk is not asked: a file git
+ * ignores stays there after the challenge is gone. A retired copy and an unlisted locale do not count.
+ */
+function isInIndex(slug: string, paths: readonly string[]): boolean {
+  const folder = `platform/challenge/${slug}`
+  const briefs = LOCALES.flatMap((l) => [`platform/${l}/challenge/${slug}`, `platform/${l}/challenge/${slug}/index.md`])
+  return paths.some((path) => path === folder || path.startsWith(`${folder}/`) || briefs.includes(path))
+}
+
+/**
  * Run full validation + analysis on a list of challenge slugs.
  *
  * @param root          The repository root (the directory holding `platform/`)
  * @param slugs          Challenge slugs to validate
+ * @param paths          The index's paths under `platform/`; read from git unless a test gives them
  * @returns              Result with hasErrors flag and per-slug error details
  */
-export function runLintStaged(root: string, slugs: string[]): LintStagedResult {
+export function runLintStaged(root: string, slugs: string[], paths: readonly string[] = indexPaths(root)): LintStagedResult {
   const challengesDir = join(root, 'platform', 'challenge')
   // D122/D123: P is read once, from the index, before any slug is looked at
   const primary = readIndexPrimaryLocale(root)
@@ -79,6 +89,11 @@ export function runLintStaged(root: string, slugs: string[]): LintStagedResult {
   for (const slug of slugs) {
     // ── Step 1: Full validation (challenge-validate.ts — 8 checks) ────
     const slugDir = join(challengesDir, slug)
+    if (!isInIndex(slug, paths)) {
+      // The index holds nothing of it any more: the whole challenge is removed, skip validation
+      console.error(`[pre-commit] ⊘ ${slug} (removed)`)
+      continue
+    }
     // A reserved name goes to validation whatever its folder holds, a missing challenge.yaml included (0012 D4).
     if (existsSync(slugDir) && challengeNameFault(slug) !== 'reserved') {
       // LS1: the directory exists but holds no challenge.yaml
@@ -87,10 +102,6 @@ export function runLintStaged(root: string, slugs: string[]): LintStagedResult {
         result.errors.push({ slug, messages: ['incomplete challenge (missing challenge.yaml)'] })
         continue
       }
-    } else if (fullDiscover(root, slug).length === 0) {
-      // No directory and no brief — whole challenge removed, skip validation
-      console.error(`[pre-commit] ⊘ ${slug} (removed)`)
-      continue
     }
     // (A brief without a directory goes to validation, which reports it as VM1.)
 
