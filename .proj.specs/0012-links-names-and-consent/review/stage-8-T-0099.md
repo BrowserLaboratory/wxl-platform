@@ -2,6 +2,8 @@
 
 日期：2026-12-29。macOS（APFS，不分大小寫）、git 2.54、Node 24。程式是 `998580e`（rebase 之後的 commit 編號不同，`scripts/` 的內容相同）。在丟棄式 clone 上執行真的指令，不讀執行機器的 git 設定；腳本是 [`stage-8-T-0099.py`](stage-8-T-0099.py)，每個指令時限 20 秒，每次執行前還原 clone 並確認工作樹乾淨。
 
+**第二十一次決議的修正之後**（`2febd1a`，在 `4619321` 的 clone 上）：第 1 節的 96 次全部重跑，輸出和第 4 節逐字相同；四題的 payload 大小與筆數也相同。第 2 節的 `pnpm build` 與第 3 節的頁面沒有重跑，因為修正沒有動 keygen 與頁面。
+
 **涵蓋的介面**：終端機的指令、真的 `git commit`、建置後的網站。
 
 ## 1. N49–N51：16 個狀態，各跑 6 種指令
@@ -15,7 +17,7 @@
 
 `git commit` 失敗的 16 次，index 與 stash 清單都不變。要分清楚是誰擋的：
 
-- `app`、`flag`、`challenge.yaml` 這種已經被追蹤的檔案變成 FIFO 時，擋下 commit 的是 hook 裡的 `git stash`，印的是 git 的話（`cannot hash …`），還沒走到驗證；加上 `--no-verify` 時 commit 會成功（實測），因為暫存的內容裡沒有 FIFO。`.fsignore` 沒有被追蹤，走得到驗證，由它指名。
+- **所以這三種在真的 commit 裡沒有驗證到 AF6、IR1 的字樣**；字樣由其他五種指令驗證。`app`、`flag`、`challenge.yaml` 這種已經被追蹤的檔案變成 FIFO 時，擋下 commit 的是 hook 裡的 `git stash`，印的是 git 的話（`cannot hash …`），還沒走到驗證；加上 `--no-verify` 時 commit 會成功（實測），因為暫存的內容裡沒有 FIFO。`.fsignore` 沒有被追蹤，走得到驗證，由它指名。
 - `platform` 是連結時，擋下的是 T-0095 的 HK1。
 - 上層連結的其他兩種，由這張票的驗證指名。
 
