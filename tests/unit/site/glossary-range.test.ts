@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -61,7 +61,11 @@ const UPSTREAM: Tree = { repository: FIXTURE_UPSTREAM, rangeJson: false, workTre
 
 const roots: string[] = []
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  for (const root of roots.splice(0)) {
+    // The link first, so that no platform's recursive delete can reach the real node_modules.
+    unlinkSync(join(root, 'node_modules'))
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 /** This process's environment without what decides a run or points git elsewhere: each case sets its
@@ -76,6 +80,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
 
 function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<string, string> = {}): string {
   const root = mkdtempSync(join(tmpdir(), 'wxl-glossary-range-'))
+  symlinkSync(resolve(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'junction')
   roots.push(root)
   const files: Record<string, string> = {
     'vitest.config.ts': `export default { test: { include: ['tests/**/*.test.ts'] } }\n`,
@@ -95,7 +100,6 @@ function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<stri
     mkdirSync(dirname(join(root, path)), { recursive: true })
     copyFileSync(resolve(REPO_ROOT, path), join(root, path))
   }
-  symlinkSync(resolve(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'junction')
   if (workTree) {
     const git = spawnSync('git', ['init', '-q'], { cwd: root, env: cleanEnv(), encoding: 'utf8' })
     expect(git.status, `git init failed: ${git.error?.message ?? git.stderr}`).toBe(0)

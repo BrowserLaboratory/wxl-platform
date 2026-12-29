@@ -1,7 +1,12 @@
 """T-0093: change one place of glossary.test.ts, run glossary-range.test.ts, restore, print the red rows.
 Run from the repository root, on a clean tree: python3 -I .proj.specs/0012-links-names-and-consent/review/mutate-T-0093.py"""
 import subprocess,re
-P='tests/unit/site/glossary.test.ts'; o=open(P).read()
+P='tests/unit/site/glossary.test.ts'
+if subprocess.run(['git','diff','--quiet','HEAD','--',P]).returncode: raise SystemExit(P+' has changes: commit them first')
+read=lambda: open(P,encoding='utf-8',newline='').read()
+def write(s):
+  with open(P,'w',encoding='utf-8',newline='') as f: f.write(s)
+o=read()
 COND="upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(ROOT), isGitWorkTree(ROOT), hasRootRangeJson(ROOT))"
 D="describe.skipIf(CORPUS_SKIP !== undefined)(upstreamOnlyTitle('Chinese terms are backed by the corpus or declared as coined', CORPUS_SKIP), () => {"
 M=[
@@ -26,8 +31,8 @@ try:
     s=o
     for a,b in rs:
       assert s.count(a)==1,(n,s.count(a),a); s=s.replace(a,b)
-    open(P,'w').write(s)
+    write(s)
     r=subprocess.run("pnpm vitest run tests/unit/site/glossary-range.test.ts --reporter=verbose",shell=True,capture_output=True,text=True).stdout
     red=sorted(set(re.findall(r"^\s*× .*? > (T\w+) \(",r,re.M))); half=[('range' if 'in a range' in l else 'upstream') for l in re.findall(r"^\s*× .*> T7 .*",r,re.M)]
     print(f"{n}: red {red} {half or ''} | {re.search(r'Tests .*',r).group(0)}",flush=True)
-finally: open(P,'w').write(o)
+finally: write(o)
