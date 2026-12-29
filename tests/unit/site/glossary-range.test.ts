@@ -68,14 +68,16 @@ afterEach(() => {
   }
 })
 
-/** This process's environment without what decides a run or points git elsewhere: each case sets its
- *  own GITHUB_REPOSITORY. */
-function cleanEnv(): NodeJS.ProcessEnv {
+/** This process's environment without what decides a run or changes how git and Node start, so that
+ *  the machine cannot change a result. Git gets the tree's own configuration, as in
+ *  `preCommitRepo.ts`'s `isolatedEnv`, and does not look for a repository above the tree. */
+function childEnv(root: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const key of Object.keys(env)) {
-    if (key.startsWith('VITEST') || key.startsWith('GIT_') || key === 'GITHUB_REPOSITORY' || key === 'WXL_EXPECT_UPSTREAM') delete env[key]
+    if (key.startsWith('VITEST') || key.startsWith('GIT_') || ['GITHUB_REPOSITORY', 'WXL_EXPECT_UPSTREAM', 'NODE_OPTIONS'].includes(key)) delete env[key]
   }
-  return env
+  const home = join(root, 'home')
+  return { ...env, HOME: home, GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: dirname(root) }
 }
 
 function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<string, string> = {}): string {
@@ -89,6 +91,7 @@ function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<stri
     '.vitepress/theme/i18n/messages/zh-TW.json': '{}\n',
     'platform/zh-TW/index.md': '# 甲詞挑戰賽\n\n這一頁寫到甲詞，也寫到丙詞。\n',
     'GLOSSARY.md': FIXTURE_GLOSSARY,
+    'home/gitconfig': '[init]\n\tdefaultBranch = main\n',
     ...(rangeJson ? { 'range.json': '{"primaryLocale":"zh-TW"}\n' } : {}),
     ...extra,
   }
@@ -101,7 +104,7 @@ function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<stri
     copyFileSync(resolve(REPO_ROOT, path), join(root, path))
   }
   if (workTree) {
-    const git = spawnSync('git', ['init', '-q'], { cwd: root, env: cleanEnv(), encoding: 'utf8' })
+    const git = spawnSync('git', ['init', '-q'], { cwd: root, env: childEnv(root), encoding: 'utf8' })
     expect(git.status, `git init failed: ${git.error?.message ?? git.stderr}`).toBe(0)
   }
   return root
@@ -125,7 +128,7 @@ function runGlossaryTest(root: string, env: Record<string, string> = {}): Result
   const res = spawnSync(
     process.execPath,
     [resolve(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run', '--no-cache', '--reporter=json', `--outputFile=${outputFile}`],
-    { cwd: root, env: { ...cleanEnv(), ...env }, encoding: 'utf8', timeout: 50_000 },
+    { cwd: root, env: { ...childEnv(root), ...env }, encoding: 'utf8', timeout: 50_000 },
   )
   let report: { testResults: Array<{ message: string; assertionResults: Array<{ fullName: string; status: string }> }> }
   try {
@@ -175,6 +178,19 @@ describe('0012 D1: the glossary tests in a range', () => {
     expectOnlyCorpusSkipped(runGlossaryTest(buildTree(FORK)), FORK_REASON)
   }, 60_000)
 
+  it('T9 (G2, G3): a range that is a git work tree, with the reason of a range', () => {
+    expectOnlyCorpusSkipped(runGlossaryTest(buildTree({ ...RANGE, workTree: true })), RANGE_REASON)
+  }, 60_000)
+
+  it('T8 (D1): a range registers the same cases as upstream', () => {
+    // A case that is not registered is in no list of the report. One that returns early is not seen.
+    const names = (tree: Tree): string[] => {
+      const { passed, failed, skipped } = runGlossaryTest(buildTree(tree))
+      return [...passed, ...failed, ...skipped].map((name) => name.replace(RANGE_REASON, '')).sort()
+    }
+    expect(names(RANGE)).toEqual(names(UPSTREAM))
+  }, 120_000)
+
   it('T5 (G5): a digit in a definition and a repeated term still fail', () => {
     const broken = FIXTURE_GLOSSARY.replace('第三個詞。', '第 3 個詞。') + '\n**gamma（丙詞）**:\n重複的詞。\n'
     const result = runGlossaryTest(buildTree(RANGE, { 'GLOSSARY.md': broken }))
@@ -191,6 +207,16 @@ describe('0012 D1: the glossary tests in a range', () => {
     const root = buildTree(RANGE)
     addUnreadablePage(root)
     expectOnlyCorpusSkipped(runGlossaryTest(root), RANGE_REASON)
+  }, 60_000)
+})
+
+describe('0012 D1: the glossary tests in a copy of upstream that nobody has set up', () => {
+  it("T2b (G4, G7): GITHUB_REPOSITORY names the teacher's repository, as in its first CI run", () => {
+    expectOnlyCorpusSkipped(runGlossaryTest(buildTree(UPSTREAM), { GITHUB_REPOSITORY: TEACHER_REPO }), FORK_REASON)
+  }, 60_000)
+
+  it('T3b (G4): not a git work tree, as in a downloaded ZIP', () => {
+    expectOnlyCorpusSkipped(runGlossaryTest(buildTree({ ...UPSTREAM, workTree: false })), FORK_REASON)
   }, 60_000)
 })
 
