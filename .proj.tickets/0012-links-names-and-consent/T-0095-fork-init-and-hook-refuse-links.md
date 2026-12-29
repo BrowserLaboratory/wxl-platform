@@ -1,0 +1,61 @@
+---
+id: T-0095
+title: "fork:init and the hook look before they write, and the preview says what it would do"
+epic: 0012-links-names-and-consent
+status: todo
+blocked_by: [T-0094]
+---
+
+## Context
+
+Where the home page, `package.json`, `README.md` or the site's configuration is a link, `fork:init` copies what it points to into the range; the hook writes through a linked `_redirects`. A preview says `removed` before anything happened. The hook tells teachers who edited nothing not to edit by hand.
+Sources: C-04, C-08, C-09 and C-10; `reproductions.md` section 2; and, measured during the review, the hook's own stash deletes an unstaged `_redirects` when a folder is replaced by a staged link (`review/disposition.md`, R-2).
+
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 4. This is the stage 1 input's F3. Rows: L1–L31, P1–P12, X-1.
+
+## Deliverable
+
+`fork:init` names every path it cannot use and changes nothing; the hook refuses the same way and never loses `_redirects`. The preview lists what would be created, changed or deleted, in words that fit a preview.
+
+## Files
+
+- `scripts/fork-init.ts`, `scripts/pre-commit.sh`; the generator's new entry that prints a path for the hook (HK3), in `scripts/generate-redirects.ts`.
+- `scripts/fork-init.ts` gets its copy of the plain form here, for FL1, with the test that compares it (part of E17).
+- `tests/unit/scripts/fork-init.test.ts`, `tests/pre-commit-sh.test.ts`; `README.md`, `README.en.md` (closes X-1).
+
+## Acceptance criteria
+
+- [ ] AC-7: L1–L16, L20, L30 as `traceability.md` states (closed here)
+- [ ] AC-8: L17–L18 as `traceability.md` states (closed here)
+- [ ] AC-9: L19 as `traceability.md` states (closed here)
+- [ ] AC-10: L21–L29, L31 as `traceability.md` states (closed here)
+- [ ] AC-11: P1–P8, P11–P12 as `traceability.md` states (closed here)
+- [ ] AC-12: P9–P10 as `traceability.md` states (closed here)
+- [ ] AC-23: X-1 as `traceability.md` states (closed by T-0098)
+
+## Notes
+
+- **Rows that delete or change existing files**: L9, L17, L19, L26, L27, L31, P1–P3, P11.
+- The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
+- create-wxl loads this engine: L20 and L30 run with a packed package.
+- L26 and L31 are revision 4's and were not reviewed adversarially.
+
+## Stage 8
+
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
+
+RP0 applies (`scripts/`, `tests/`).
+
+## Test plan (stage 5)
+
+To be written. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+
+## 給使用者（zh-TW）
+
+**老師現在會遇到什麼**：首頁、`package.json`、README 或設定檔是連結時，`fork:init` 會把靶場外的內容抄進靶場，之後就發布出去；commit 時的 hook 也會覆寫連結指到的檔案。預覽還沒動手就說「已移除」。審查時另外實測到：某種情況下，hook 會弄丟老師還沒 stage 的 `_redirects`。
+
+**做完之後**：遇到連結或讀不到的檔案就停下，一次列出是哪些路徑，什麼都不改。預覽會標出哪些檔案會建立、改寫、刪除。hook 不再叫沒改過檔案的老師「不要手改」，也不會弄丟檔案。學生看不到差別。
+
+**排程**：等 T-0094 落地。這張會改到覆寫與刪除檔案的程式，test plan 裡那些列已經標出來。
+
+## Comments
