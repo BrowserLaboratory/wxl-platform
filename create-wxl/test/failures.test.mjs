@@ -471,6 +471,10 @@ describe('the short links cannot be generated or written (spec 0011 L4, L5, L8)'
       'platform/challenge/four/challenge.yaml': 'title: Four\nnumber: 1\n',
       'platform/en/challenge/four/index.md': '# Four\n',
     }),
+    'a challenge called dist': withFiles(REDIRECTS_FIXTURE, {
+      'platform/challenge/dist/challenge.yaml': 'title: Dist\nnumber: 44\n',
+      'platform/en/challenge/dist/index.md': '# Dist\n',
+    }),
     'no English home page': without((path) => path === 'platform/en/index.md'),
     'the old layout': withFiles(without((path) => path.startsWith('platform/en/')), {
       'platform/index.md': '# Home\n',
@@ -512,6 +516,13 @@ describe('the short links cannot be generated or written (spec 0011 L4, L5, L8)'
     const fixture = FIXTURES['a number held twice']
     const message = await refusalOf(fixture)
     const result = await createRun(CHOOSE_EN, { fixture, prepare: withSentinel })
+    expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
+    await expectNothingLeft(result)
+  })
+
+  it('0012 N42: a challenge called dist -> CW-E16, with the rename', async () => {
+    const result = await createRun(CHOOSE_EN, { fixture: FIXTURES['a challenge called dist'], prepare: withSentinel })
+    const message = 'redirects: challenge slug "dist" is refused: "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
     expect(result.stderr).toBe(`CW-E16: the short links could not be generated for the primary locale "en": ${JSON.stringify(message)}.\n`)
     await expectNothingLeft(result)
   })

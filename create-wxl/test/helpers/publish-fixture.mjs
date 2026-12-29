@@ -23,6 +23,7 @@ const REAL_CREATE_WXL_NODE_MODULES = fileURLToPath(new URL('../../node_modules',
 
 /** The redirects generator and every module it reaches (spec 0011 L6), as repository paths. */
 export const GENERATOR_SOURCES = [
+  '.vitepress/challenge/challengeName.ts',
   '.vitepress/challenge/shortLink.ts',
   '.vitepress/layout-error.ts',
   '.vitepress/locales.ts',

@@ -189,15 +189,17 @@ async function filesUnder(dir) {
 describe('prepareDist: the redirects generator (spec 0011 L6)', () => {
   // The packed files, and each source's relative imports, written out: the walk must find them.
   const COPIES = {
+    '.vitepress/challenge/challengeName.mjs': ['./shortLink'],
     '.vitepress/challenge/shortLink.mjs': [],
     '.vitepress/layout-error.mjs': [],
     '.vitepress/locales.mjs': [],
     '.vitepress/primary-locale.mjs': ['./locales', './layout-error'],
-    '.vitepress/source-layout.mjs': ['./locales', './layout-error'],
-    'scripts/challenge-numbers.mjs': ['../.vitepress/challenge/shortLink'],
+    '.vitepress/source-layout.mjs': ['./locales', './layout-error', './challenge/challengeName'],
+    'scripts/challenge-numbers.mjs': ['../.vitepress/challenge/shortLink', '../.vitepress/challenge/challengeName'],
     'scripts/generate-redirects.mjs': [
       './challenge-numbers',
       '../.vitepress/challenge/shortLink',
+      '../.vitepress/challenge/challengeName',
       '../.vitepress/locales',
       '../.vitepress/primary-locale',
       '../.vitepress/source-layout',
