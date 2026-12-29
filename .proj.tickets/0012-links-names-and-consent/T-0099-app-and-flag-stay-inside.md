@@ -10,7 +10,7 @@ blocked_by: [T-0094, T-0096]
 
 A declaration's `app` and `flag` may point anywhere: `app: ../../../secret.py`, or an absolute path. Validation only looks whether the file is there, and keygen packs it into the challenge's public WASM, so a pull request could publish a file of the machine that builds it. L1 and the hook follow a link at `platform/challenge`, because they have no layout check, and validation waits for ever where `.fsignore` or the flag is a FIFO. None of the three is new; T-0094's security review and the committee's review of its pull request found them.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 9; the committee's thirteenth resolution, V4, V11 and V12 (`committee/session13/decision-13.md`, condition 7). Rows: N49–N51.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 12; the committee's thirteenth resolution, V4, V11 and V12 (`committee/session13/decision-13.md`, condition 7), and its twentieth (`committee/session20/decision-20.md`: TQ17–TQ24, the texts and twelve conditions). Rows: N49–N51.
 
 ## Deliverable
 
@@ -35,13 +35,16 @@ A challenge whose app or flag is not a regular file under its own `src/` is refu
 - From the same: one path has one spelling. On a file system that ignores letter case, `app: App.py` for `app.py` is analysed and packed twice; so is an `app` whose name holds a backslash (measured). An ordinary file `a\b.txt` is counted once and printed as `a/b.txt`, which does not exist (measured); beside a real `a/b.txt` the sets of the analysis and of keygen differ (astra, by reading).
 - Shares files with T-0097: not side by side. Whichever comes second prints the other's texts escaped.
 
+- `tests/pre-commit-sh.test.ts` has one case to rewrite (the twentieth resolution, condition 12). A commit that stages only a new link above the challenges is T-0100's (condition 11).
+- For the release notes: the list in the test plan, `challenge:keygen <slug> --force` for a challenge that used a link among it.
+
 ## Stage 8
 
 Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:verify`, `challenge:keygen`, `pnpm build` and a real `git commit` on N49–N51, every FIFO case with a time limit; one built page of an ordinary challenge with its Browser panel open. RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-[`docs/reviews/test-plan-T-0099.md`](../../docs/reviews/test-plan-T-0099.md), a draft until the committee settles TQ17–TQ24 ([`review/T-0099-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0099-questions.md)). Measurements: [`review/measure-T-0099.md`](../../.proj.specs/0012-links-names-and-consent/review/measure-T-0099.md).
+[`docs/reviews/test-plan-T-0099.md`](../../docs/reviews/test-plan-T-0099.md), second version, after the committee's twentieth resolution on TQ17–TQ24 ([`review/T-0099-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0099-questions.md)); settled once the master session has compared the texts. Measurements: [`review/measure-T-0099.md`](../../.proj.specs/0012-links-names-and-consent/review/measure-T-0099.md).
 
 ## 給使用者（zh-TW）
 

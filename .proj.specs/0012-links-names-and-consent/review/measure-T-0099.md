@@ -82,6 +82,17 @@ L1 的驗證，git 的答案固定為「找不到 git」：`platform`、`platfor
 
 另外五個測試檔依序各跑一次：`challenge-keygen`（118）、`create-challenge`（42）、`create-challenge-run`（80）、`create-translation-run`（186）全過；`pre-commit-sh` 286 個案例有 1 個失敗：「challenge.yaml, and src itself, as links in the index」期望 `✗ door` 的下一行就是 `git: src is …`，現在前面多了 `app`、`flag` 兩行（TQ23）。沒有跑全套測試。
 
-## 6. 沒有量
+## 6. 第二十次決議採用前的實測
 
-Windows 的一切；Linux；硬連結；檢查與讀取之間被換掉。
+| 委員的主張 | 結果 |
+|---|---|
+| NFC 的宣告在 Linux 上打不開 NFD 的檔案（推論） | 成立。本機 Docker 的 Linux 容器，overlayfs：`lstat` 是 `ENOENT`，反過來也是；**兩種寫法可以是兩個並存的檔案** |
+| `straße.py` 用 `STRASSE.py` 打得開，`toLowerCase()` 卻不相等 | macOS 成立；`ſ`、`ς`、`ﬁ` 也一樣。同一個容器裡是 `ENOENT` |
+| mode 311 的資料夾 | 成立：裡面的檔案讀得到，`readdir` 是 `EACCES` |
+| 含 NUL 的路徑 | 成立：`lstat` 丟的是 `ERR_INVALID_ARG_VALUE` |
+| `core.precomposeunicode` 改變 `check-ignore` 的答案 | 成立：規則寫 NFC、設定是 false 時，NFC 的名稱被忽略、NFD 的沒有；設定是 true 時都被忽略 |
+| 用 `mv` 把檔案放回來，keygen 留著舊模組（推論） | 成立：`app` 是連結時建一次，換回自己的檔案後，結束碼 0、`[skip] x: already processed` |
+
+## 7. 沒有量
+
+Windows 的一切；keygen、分析與 hook 在 Linux 上的行為（容器裡只量了檔案系統）；硬連結；檢查與讀取之間被換掉。

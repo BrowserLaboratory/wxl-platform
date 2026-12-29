@@ -1,5 +1,7 @@
 # T-0099 送委員會的問題
 
+> **已由委員會第二十次會議決定**（[`committee/session20/decision-20.md`](../committee/session20/decision-20.md)）。下面是送審時的原稿；字樣以規格的「Canonical strings」為準，不要用這裡的。
+
 日期：2026-12-29。事實的出處是 [`measure-T-0099.md`](measure-T-0099.md)，test plan 是 [`docs/reviews/test-plan-T-0099.md`](../../../docs/reviews/test-plan-T-0099.md)。編號接在 T-0096 的 TQ16 之後。反方檢查的摘錄與處置在 [`docs/reviews/test-plan-T-0099-challenge.md`](../../../docs/reviews/test-plan-T-0099-challenge.md)。
 
 ## TQ17：哪些寫法算「在 `src/` 底下」

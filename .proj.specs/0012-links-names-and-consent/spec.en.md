@@ -90,7 +90,7 @@ quotes a line of the file as it is, and that line could read like a success mess
 print by itself: parsing does, and so does turning a parsed document into values. create-wxl does not offer a command for copying when it would carry such a character, and says that the value holds control or invisible formatting characters. `fork-init.ts` ships as one file, so it holds a copy of the
 escaping functions it uses, and a test over every code point keeps it equal.
 
-**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. What is analysed is what keygen packs from `src/`: the files that the exclusions leave, and the app itself; an `app` or `flag` outside `src/` is packed too, until T-0099 refuses it, and is not analysed. A file that cannot be read is passed over: that the analysis says nothing of it does not mean that the gate passes, because keygen may still fail, and the hook does not run keygen. There is one problem, a line that starts a server
+**The gate and the hook (D21–D25).** Content analysis returns problems, which refuse, and hints, which do not, and both sides call the same function. What is analysed is what keygen packs from `src/`: the files that the exclusions leave, and the app itself. An `app` or `flag` that is not a regular file under `src/`, spelled as on the disk, is refused by validation, analysis and keygen, by one rule, before it is read (N49). A file that cannot be read is passed over: that the analysis says nothing of it does not mean that the gate passes, because keygen may still fail, and the hook does not run keygen. There is one problem, a line that starts a server
 in the app file of a flask or fastapi challenge, also behind the `__main__` guard on the same line. It was measured that such a line breaks the challenge, and that `import uvicorn` does so by itself while the package is not declared; the text says to remove both. The rule reads text, so the
 message says what happens if the line runs. A mention of `localhost` becomes a hint. The flag's format has
 one rule, the one validation and the display copy already use. The flask skeleton loses the block that starts the server. wxl-verify and wxl-create say the same: exit status 0 is clean, hints or not, and
@@ -126,7 +126,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-21** A challenge just created, for each backend, is accepted by the hook, and the flask one answers in the Browser panel (V13, V14, V23).
 - **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21, V22 and V25 end without one violation, in the numbers set by "Stage 8".
 - **AC-23** The documents say what X-1 to X-4 state.
-- **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed, and validation neither reads behind a linked folder above a challenge nor waits for a FIFO (N49–N51).
+- **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed; validation reads nothing behind a linked folder above a challenge; and validation, content analysis and keygen do not wait for a FIFO at a file they open by its name (N49–N51).
 - **AC-25** When the hook does not find its own stash entry after its push and the teacher's unstaged changes are not all in the working tree, it stops and says so (L35).
 
 ## Trust Boundaries and Threat Model
