@@ -39,11 +39,11 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
 - L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own.
-- Putting `_redirects` back comes after the stash is restored, runs even when that failed, looks at all three levels first, and does not happen once the generated file is staged (0007 H50–H52 stand).
+- Putting `_redirects` back comes after the stash is restored, runs even when that failed, looks at all three levels first, leaves a file that already has its bytes alone, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). It applies also to a commit that needed no stash.
 
 ## Stage 8
 
-Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, L31 (validation refuses; SIGINT; a failing `git add` with nothing to stash), L32, P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
 
 RP0 applies (`scripts/`, `tests/`).
 

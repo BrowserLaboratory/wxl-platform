@@ -1,11 +1,11 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth resolution (`committee/session5/decision-5.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 5 applies the committee's fifth and sixth resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
-`committee/questions-1.md` to `questions-4.md`, answered, and `committee/questions-5.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+`committee/questions-1.md` to `questions-5.md`, all answered. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
 
 ## Problem Statement
 

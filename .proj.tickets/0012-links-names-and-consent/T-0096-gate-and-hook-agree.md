@@ -37,7 +37,8 @@ A challenge just created runs in the browser and is accepted by the first commit
 - **This loosens the hook**: a challenge that mentions `localhost` can be committed afterwards (the committee's decision).
 - T-0093 blocks this ticket only because both edit `GLOSSARY.md` (the committee's Q12, which amends its D1).
 - The flask skeleton is broken in released versions too. The user was asked whether to fix it before the epic; if so, V13, V14 and V23 leave this ticket.
-- The two glossary entries are declared 新造詞, because `CONTRIBUTE.md` is in English and the skills are outside the corpus. This waits for the committee (`committee/questions-5.md`, Q13).
+- The two glossary entries are declared `_新造詞_` (the committee's Q13, five to none, `committee/session6/decision-6.md`): neither Chinese word is in the corpus. The mark says where they were before (X-3).
+- A small risk, known: the corpus test compares strings, and 分析問題 is also an ordinary phrase. When any document of the corpus comes to hold it, the test for the other direction turns red and asks for the mark to go, although it is still true. Unlikely, and cheap to put right.
 
 ## Stage 8
 

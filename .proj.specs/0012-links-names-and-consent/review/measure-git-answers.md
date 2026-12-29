@@ -109,5 +109,22 @@ git version 2.54.0
 | 自己是 repository | `<tmp>/g.ignore`、`.gitignore`、`sub/.gitignore` |
 | 自己是 repository，`core.excludesFile` 寫成 `~/g.ignore` | 同上，`~` 已經展開 |
 
-- 全域忽略檔一律是絕對路徑；repository 自己的規則一律相對於 git 找到的那個頂層。
+- 全域忽略檔一律是絕對路徑；repository 自己的規則在這幾種情況都相對於 git 找到的那個頂層。**例外見下一節**，所以絕對路徑不等於全域忽略檔。
 - 所以「頂層不是靶場根目錄」還不夠：靶場自己的規則在上層的 repository 裡會寫成 `range/.gitignore`，要換算之後看它在不在靶場裡。
+
+### 再補：git 的資料夾不在工作目錄裡時
+
+同一台機器，git 2.54.0，`GIT_CONFIG_GLOBAL=/dev/null`。`bb/` 都寫在 repository 自己的 `info/exclude`，在該列的資料夾裡執行 `git check-ignore -v -z --stdin` 與 `git rev-parse --show-toplevel --git-common-dir`。
+
+| 在哪裡執行 | git 印的來源 | 頂層 | 共用的 git 資料夾 |
+|---|---|---|---|
+| 一般的 repository | `.git/info/exclude` | `<tmp>/main` | `.git` |
+| 它底下的一層資料夾 | `.git/info/exclude` | `<tmp>/main` | `../.git` |
+| linked worktree | `<tmp>/main/.git/info/exclude` | `<tmp>/wt` | `<tmp>/main/.git` |
+| linked worktree 底下的一層資料夾 | `<tmp>/main/.git/info/exclude` | `<tmp>/wt` | `<tmp>/main/.git` |
+| `git init --separate-git-dir` | `<tmp>/sep.git/info/exclude` | `<tmp>/sepr` | `<tmp>/sep.git` |
+| submodule | `<tmp>/main/.git/modules/sm/info/exclude` | `<tmp>/main/sm` | `<tmp>/main/.git/modules/sm` |
+
+- 由 linked worktree 的 `git commit` 啟動的 hook 裡，結果與第三列相同。
+- 所以要拿共用的 git 資料夾來認 `info/exclude`；只看是不是絕對路徑，會把它說成老師自己的全域忽略檔。
+- `core.excludesFile` 寫成相對路徑時，git 印的也是相對路徑，會被當成 repository 的規則。那是少見的寫法，訊息仍指出正確的檔案。

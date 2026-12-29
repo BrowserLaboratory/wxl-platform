@@ -1,6 +1,6 @@
 # Tickets: 0012-links-names-and-consent
 
-Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; a script compared the claims with the matrix (163 rows). Range, order and the point of
+Stage 4's breakdown of spec 0012 revision 5 (2026-12-29). Every row of `traceability.md` is claimed by exactly one ticket; `review/check-matrix.py` compares the claims with the matrix (163 rows). Range, order and the point of
 release are the committee's (`committee/decision.md`, D1): six tickets, and the release after the epic closes.
 
 ## The breakdown
@@ -82,6 +82,10 @@ The claiming ticket closes the row; the others ship the part their behaviour nee
 ## RP0 and stage 8
 
 RP0 applies to T-0093 to T-0097, and to T-0098 only if the test that pins a sentence of the skill changes. Stage 8 per ticket: `traceability.md`, "Stage 8".
+
+## Candidate tickets for the close-out
+
+Collected in `review/disposition-round-2.md`, "列為候選票". create-wxl's rule for finding git is listed to the user when the epic closes, with the minority's reason (the committee's Q11).
 
 ## Pending tickets looked at
 
