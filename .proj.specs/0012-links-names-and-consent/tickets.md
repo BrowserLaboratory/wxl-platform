@@ -27,7 +27,7 @@ T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by sid
 | `GLOSSARY.md` | T-0093, T-0096 |
 | `README.md`, `README.en.md` | T-0094, T-0095, T-0100 |
 | `scripts/create-challenge.ts` | T-0094, T-0096, T-0097 |
-| `scripts/generate-redirects.ts` | T-0094, T-0095, T-0097 |
+| `scripts/generate-redirects.ts` | T-0094, T-0095, then T-0097 and T-0100 |
 | `scripts/challenge-validate.ts` | T-0094, T-0097, T-0099 |
 | `scripts/create-translation.ts`, `challenge-numbers.ts` | T-0094, T-0097 |
 | `scripts/challenge-keygen.ts` | T-0097, T-0099 |

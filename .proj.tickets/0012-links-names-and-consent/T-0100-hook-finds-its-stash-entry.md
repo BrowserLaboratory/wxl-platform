@@ -18,7 +18,7 @@ When the hook finds no entry of its own after its push and the changes it was to
 
 ## Files
 
-- `scripts/pre-commit.sh`, `tests/pre-commit-sh.test.ts`; `README.md`, `README.en.md` (what to do after HK9).
+- `scripts/pre-commit.sh`, `tests/pre-commit-sh.test.ts`; `scripts/generate-redirects.ts` (`--plain-form`, K3); `README.md`, `README.en.md` (what to do after HK9).
 - `traceability.md` and both spec files: D11's "Not covered", R10, X21, E16 and X-1 gain HK9.
 
 ## Acceptance criteria
@@ -37,6 +37,10 @@ When the hook finds no entry of its own after its push and the changes it was to
 - **T-0095's third prototype is not enough.** Its check, any change left plus the copies' bytes, misses what the push took as soon as one change stays: a deletion beside a file that git always calls changed (CRLF in the blob, `text eol=lf`), a deletion or a mode and a link beside an untracked nested repository, a deletion beside a file that another program adds after the push (opus, measured: exit status 0, no message).
 - Cases to have besides those three: each ending of HK9, with only a deletion and with only a mode; an older dropped entry with the same subject, from which the message's advice tells this commit's apart; the push itself failing, or a signal during it, with `refs/stash` unreadable, whose exit status stays the earlier one; HK9 together with HK3; the temporary folder gone where there are no copies and no HK3.
 - `git fsck --no-reflogs` lists every stash ever dropped, and the hook drops one at each commit; in another language git does not print the word `dangling` (measured).
+- **Also handed to this ticket by the committee's nineteenth resolution** (`committee/session19/decision-19.md`), all there before it:
+  - *K3, a path that is not UTF-8.* `--plain-form` prints U+FFFD for such input and ends with 0 (opus, measured), so the hook never falls back to `printf %q`, and with a `TMPDIR` like that HK3 and HK6 name a place that does not exist. The way to mend it (opus, inferred, not built): fail where the input cannot be decoded, and the fallback takes over by itself.
+  - *Failures nobody sees while the stash is put back.* No case fails without: `|| return 1` after the `cp -p` that puts a file's own bytes back (opus, measured, 133 cases; by reading, the restore then counts as done, the entry is dropped, the commit goes through and the file stays as git converted it); `|| exit 1` after the loop over the index (10 cases); the line of `restore_mode` that does not follow a link (28 cases); `trap ''` at the start of `finish` (opus, measured). A failure to open `$WORK/deleted` or `$WORK/copied` may be hidden by the `return` that follows (astra, inferred). Add the checks and the cases with the change to that part.
+  - *The instant before the drop.* `git stash drop` takes a name, not an id, so between the hook's last look and the drop another program's entry can go in place of the hook's (TB1). Look for a way that does not go by name; where there is none, the limit stays.
 - Changes `scripts/pre-commit.sh`: not side by side with T-0095 or T-0097. Lands before the epic closes.
 
 ## Stage 8

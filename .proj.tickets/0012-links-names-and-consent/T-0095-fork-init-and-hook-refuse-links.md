@@ -53,7 +53,7 @@ Settled on 2026-12-29: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/t
 
 ## Coverage report (stage 5)
 
-No coverage tool measures bash, and none is installed for the scripts: **not measured**. In its place, the tests were made to fail. "Old hook" is `scripts/pre-commit.sh` of `8e93f13` under this ticket's tests as they stood at `4d9968b`: 119 of the 127 cases picked fail there, and the 8 that pass are the regressions of L24, L25, L28, the order after W8, two of L26 and one older case. Mutations were applied one at a time in throwaway copies; those of the texts were run again after the fourth version. On `f218dcb` 435 hook cases, 2283 of `fork-init` (one runs on CI's Linux only), 5953 others of the root and 1464 of create-wxl pass.
+No coverage tool measures bash, and none is installed for the scripts: **not measured**. In its place, the tests were made to fail. "Old hook" is `scripts/pre-commit.sh` of `8e93f13` under this ticket's tests as they stood at `4d9968b`: 119 of the 127 cases picked fail there, and the 8 that pass are the regressions of L24, L25, L28, the order after W8, two of L26 and one older case. Mutations were applied one at a time in throwaway copies; those of the texts were run again after the fourth version. After the nineteenth resolution's changes 438 hook cases, 2285 of `fork-init` (one runs on CI's Linux only), 5953 others of the root pass, and 1464 of create-wxl on `f218dcb`.
 
 | Seam | Tests | Measured coverage | Rows, AC | Evidence that the tests can fail | Uncovered, and why |
 |---|---|---|---|---|---|
@@ -86,3 +86,5 @@ Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit
 **2026-12-29，第 6～8 階段。** 審查：[`code-review-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/code-review-T-0095.md)、[`security-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/security-T-0095.md)（沒有成立的弱點）。實際操作：[`stage-8-T-0095.md`](../../.proj.specs/0012-links-names-and-consent/review/stage-8-T-0095.md)，RP0 也在裡面。CI 的 `test` 約 4 分鐘。
 
 既有案例 H48（「SIGINT while git's own `git checkout --no-overlay` blocks」）在本機六份平行跑時出現過一次 `kill EPERM`，單獨重跑兩次、之後兩輪全跑都通過；沒有追查。
+
+**2026-12-29，委員會第十九次會議（PR 的獨立審查），由 master 轉述。** K1、K2、K4 接受為已知限制，K3 交給 T-0100；合併前六項的前五項做完，第六項（規格改成第 11 版）等 T-0096 合併。sol 推論的兩個 `fork:init` mutation 都存活，各補一例後都變紅：`renameSync` 改成直接寫入原檔，由「a file is replaced whole, never written into」抓到；拿掉 `chmodSync`，由「a file that is replaced keeps its permissions」抓到。
