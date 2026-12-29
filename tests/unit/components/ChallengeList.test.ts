@@ -435,7 +435,8 @@ describe.each(['en', 'zh-TW'] as const)('ChallengeList short-mode controls by li
       Object.defineProperty(globalThis.navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
       const wrapper = mount(ChallengeList, { props: { lists: listsOf(list) } })
       const rows = wrapper.findAll('a.ch-list-row')
-      const rowOf = (title: string) => rows.find((r) => r.text().includes(title))!
+      // The row's text holds the range's address, which can hold a title: a repository named `Plain-CTF` (T-0092).
+      const rowOf = (title: string) => rows.find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
       for (const [title, n] of [['Translated', '001'], ['Borrowed', '007']]) {
         const row = rowOf(title)
         expect(row.findAll('[data-short-link]')).toHaveLength(1)
@@ -995,10 +996,11 @@ describe('ChallengeList while the shared-machine choice is unanswered', () => {
 // list's short link or that page's URL. The runtime locale is set apart from the page's, so only
 // the page's locale can explain the mark.
 describe('ChallengeList with an untranslated entry', () => {
+  // Without the range's address, which can hold a title: a repository named `Unnumbered` (T-0092).
   const rowOf = (wrapper: ReturnType<typeof mount>, title: string) =>
-    wrapper.findAll('a.ch-list-row').find((r) => r.text().includes(title))!
+    wrapper.findAll('a.ch-list-row').find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
   const cardOf = (wrapper: ReturnType<typeof mount>, title: string) =>
-    wrapper.findAll('[data-challenge-card]').find((r) => r.text().includes(title))!
+    wrapper.findAll('[data-challenge-card]').find((r) => r.text().replaceAll(DISPLAY_ORIGIN, '').includes(title))!
   async function toGrid(wrapper: ReturnType<typeof mount>) {
     // The button's title follows the page's locale (CS8), which these cases set apart from the runtime's;
     // either table's value finds it.
