@@ -1,6 +1,6 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 8 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 8 apply the committee's ninth to twelfth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-8.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+Status: revision 9 (2026-12-29), after stage 3, whose two rounds found no P0. Revisions 6 to 9 apply the committee's ninth to thirteenth resolutions (`committee/session9/decision-9.md`, `committee/session10/decision-10.md`, `committee/session12/decision-12.md`, `committee/session13/decision-13.md`) to what T-0094 measured; they were self-checked, not reviewed again (`review/disposition-revision-6.md` to `disposition-revision-9.md`). Revision 5 applies the committee's fifth to seventh resolutions (`committee/session5/decision-5.md`, `committee/session6/decision-6.md`, `committee/session7/decision-7.md`); revision 4 applied the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
 (`committee/session4/decision-4.md`); both were self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
@@ -126,6 +126,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-21** A challenge just created, for each backend, is accepted by the hook, and the flask one answers in the Browser panel (V13, V14, V23).
 - **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21, V22 and V25 end without one violation, in the numbers set by "Stage 8".
 - **AC-23** The documents say what X-1 to X-4 state.
+- **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed, and validation neither reads behind a linked folder above a challenge nor waits for a FIFO (N49–N51).
 
 ## Trust Boundaries and Threat Model
 
@@ -159,7 +160,7 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
 - Noticing a server start in other files, in php, or behind other code on its line, or an `import uvicorn` without a call. The hook lets such a challenge through; `challenge:verify` catches it when the exploit spec sends a request.
-- Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Limiting `app` and `flag` to `src/`. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
+- Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
 - Reading every file before the first write in B mode; asking git about `platform/public/_redirects` when a challenge is created.
 - A real range's CI: running one would need a repository made for it.
 - An exemption per challenge in `challenge.yaml`.

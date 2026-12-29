@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: 2470a6a48ef2e67675e9ec62da4f617c2485aeef
+synced_from_sha: 5f1d45eb34d33e439ac99d6208a0a4532d11f067
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
 
-狀態：第 8 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 8 版把委員會的第九次到第十二次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-8.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
+狀態：第 9 版（2026-12-29），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D27、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
 
 ## 問題陳述
 
@@ -90,6 +90,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - **AC-21** 每種後端剛建好的題目都能通過 hook，flask 那一題在 Browser 面板有回應（V13、V14、V23）。
 - **AC-22** wxl-verify 與 wxl-create 的內容如 V16、V19；V17、V18、V21、V22、V25 的 agent 執行沒有任何違反，次數照「第 8 階段」。
 - **AC-23** 文件寫著 X-1 到 X-4 所說的內容。
+- **AC-24** `app` 或 `flag` 不是 `src/` 底下的一般檔案時，在讀取與打包之前拒絕；驗證不會讀題目上層的連結資料夾後面的東西，也不會停下來等 FIFO（N49–N51）。
 
 ## 信任邊界與威脅模型
 
@@ -120,7 +121,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - 後面的寫入失敗時，復原前面已經寫好的檔案；檢查與使用之間才換上的連結；hard link。
 - 自動替題目改名；因為名稱等於別題的編號而拒絕（0010 的 D150 會擋，只在產生器）；讓單獨執行的 `pnpm docs:build` 也拒絕 `dist`（委員會三比二決定不做，README 會寫明）。
 - 發現寫在其他檔案、php，或同一行別的程式碼後面的啟動伺服器寫法，或只有 `import uvicorn` 而沒有呼叫的情況。hook 會放行這種題目；攻擊測試真的送出請求時，`challenge:verify` 會抓到。
-- 不讓連結指到的檔案被打包：`pnpm dev` 與 `pnpm build` 執行 keygen 時不做檢查。把 `app` 與 `flag` 限制在 `src/` 底下。讓 keygen 不打包編輯器與系統留下的檔案：GI4 會指出它們並說明做法。
+- 不讓連結指到的檔案被打包：`pnpm dev` 與 `pnpm build` 執行 keygen 時不做檢查。讓 keygen 不打包編輯器與系統留下的檔案：GI4 會指出它們並說明做法。
 - B 模式在第一次寫入之前先讀完所有檔案；建立題目時詢問 git 會不會忽略 `platform/public/_redirects`。
 - 真的靶場的 CI：要另外建一個 repository 才能跑。
 - 在 `challenge.yaml` 逐題豁免。

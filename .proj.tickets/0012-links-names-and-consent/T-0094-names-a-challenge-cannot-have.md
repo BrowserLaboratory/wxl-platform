@@ -11,7 +11,7 @@ blocked_by: []
 A challenge called `dist` passes every check and its page is a 404. One called `logs`, `coverage`, `temp` or eight other names is ignored by git and never reaches the commit. A challenge whose `src/` holds an ignored file or a link packs something locally that the published site does not have.
 Sources: C-03 of epic 0011's candidate list, `.proj.specs/_discovery/0012-follow-ups-of-0011/reproductions.md` section 1, and `review/measure-git-answers.md`.
 
-Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 8. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
+Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, revision 9. This is the stage 1 input's F2. Rows: N1–N24, N26–N48.
 
 ## Deliverable
 
@@ -243,3 +243,17 @@ TQ9 的條件：1、2 在 `isInIndex` 與 W1；3 沿用 `indexPaths()`，TB5 已
 - 問 git：`scripts/ask-git.ts` 的 `askGit`、`findGit`、`whoseRule`、`refusalText`（GI1、GI2）、`notCheckedText`（GI3）、`ignoredText`、`NOT_THIS_RANGES`（SD）；GI4 在 `challenge-validate.ts` 的 `gitCheck`、`linkText`。
 - 來源檔與連結：`scripts/challenge-utils.ts` 的 `scanSourceFiles`；`scripts/challenge-numbers.ts` 的 `challengeFolderNames`、`indexPaths`、`indexLinks`。
 - `runLintStaged(root, slugs, paths?, git?, linkFolders?)`、`validateChallenge(root, slug, primary?, git?)`、`makeDefaultRunners({ git })`。
+
+**2026-12-29，委員會第十三次會議（PR 的獨立審查），由 master 轉述。** 第一輪四位、第二輪五位出席；原文在 `committee/session13/`，spec 升為第 9 版，自審 `review/disposition-revision-9.md`，採用前的量測 `review/measure-T-0094-session-13.md`。
+
+| 項 | 落點 |
+|---|---|
+| TQ12 | 追認；規格拿掉「等追認」 |
+| V5 隱藏的連結 | `validateChallenge` 的 `indexLinks`；三個案例先紅。V6 的情況也跟著一起處理 |
+| V7 `.git` 的說法 | `UNUSABLE` 與「看不到」兩句，先紅 |
+| V8 `GIT_DIR` | 先紅；hook 情境量過，沒有衝突 |
+| V9 pathspec 變數 | 四個案例先紅 |
+| V10 預設的上限 | 本來就是綠的回歸測試；主席的改壞方式與 `maxBuffer` 的同類改法都會變紅 |
+| V13 | `review/stage-8-T-0094.md` 最後一節 |
+| K1、K3 | `candidate-tickets.md` |
+| K4、V11、V12 | T-0099 |
