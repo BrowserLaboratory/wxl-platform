@@ -1,6 +1,6 @@
 # T-0099 test plan（第 5 階段）
 
-狀態：**第 2 版，照委員會第二十次決議改寫，等 master 核對字樣後定案**。2026-12-29。由委員會定案（使用者 2026-12-29：「委員會核准即可」，OQ-041）。定案之前不寫測試與產品程式。
+狀態：**定案（第 2 版）**，2026-12-29 由 master 依委員會第二十次決議核對（`b01eff0`）。由委員會定案（使用者 2026-12-29：「委員會核准即可」，OQ-041）。
 決議：`committee/session20/decision-20.md`（TQ17–TQ24、字樣定稿、條件 1–12）。訊息全文只寫在規格的「Canonical strings」，下面用代號。
 票：`.proj.tickets/0012-links-names-and-consent/T-0099-app-and-flag-stay-inside.md`；規格第 12 版；量測：`.proj.specs/0012-links-names-and-consent/review/measure-T-0099.md`；問題與訊息全文：`review/T-0099-questions.md`；反方檢查：`test-plan-T-0099-challenge.md`。
 
@@ -70,6 +70,7 @@ V、A、L、K 列的夾具都在 `src/` 外放一個**真的存在、可以讀**
 ## 發布說明要寫的事項
 
 - 上面標 ⛔ 的項目，與各自的改法。
+- 以一個英文字母加 `:` 開頭的 `app`、`flag`（例如 `a:b.py`）在 macOS 與 Linux 上也會被拒絕，請把檔案改名。
 - **用過連結的題目，請跑一次 `pnpm challenge:keygen <slug> --force`。** 把檔案本身用 `mv` 或 `cp -p` 放回來時，修改時間早於模組，keygen 會印 `[skip]`，留著舊的、含外部內容的模組（實測）。這張票不改判斷新舊的方式。
 
 ## 不由測試涵蓋
