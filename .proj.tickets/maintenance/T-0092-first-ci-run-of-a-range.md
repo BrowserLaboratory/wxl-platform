@@ -2,7 +2,7 @@
 id: T-0092
 title: A new range's first CI run does not fail for a reason the teacher did not cause
 epic: maintenance
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -445,3 +445,16 @@ master session 轉述。master 沒有照這個 session 列的 A、B、C，另外
 根目錄全套（`4704c40`，clone，分兩個 shard）：`5452 passed`、`2481 passed | 1 skipped`，合計 7933 passed，兩個都 exit 0，沒有未處理的錯誤。之後只改了兩處註解與文件。
 
 **第 4 項的歸屬**：使用者 2026-12-29 在這個 session 按了「開票處理 4 項」。那個按鈕是 master 轉述決定之前列的，而前 3 項當時已經修好，所以沒有開票；已向使用者說明，並問第 4 項要留在 epic 0012 還是另開維護票，使用者沒有直接回答那個問題。master 回覆：留在 G3，不另開票；依據是使用者同意的建議原文「第 4 項的規則問題記進 epic 0012 的第 1 階段一起決定」（原句「照你的建議」）。master 並轉述，使用者之後指示 epic 0012 的問題交給一個委員會審查決議，G3 是其中一題。
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #136](https://github.com/BrowserLaboratory/wxl-platform/pull/136) 以 squash 合併到 `main`，commit `c05071cf4377dfe544d6b24a6d082774c96337dd`，時間 2026-12-29T01:35:17Z。master session 轉述：由 master 代為合併，依據是使用者 2026-12-28 同意合併照舊由 master 代做、CI 全綠，以及 master 讀過 PR 描述，「待使用者決定」是「無」。**使用者沒有親自看過 PR**。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `e06f9a270a588752a0732eb2228b52d23b0350bb`，它與 `c05071c` 的 tree 都是 `b67de1e7b2bb9db2932f9e3e66929963d8f7ed1d`（`git rev-parse <commit>^{tree}`）。
+- **CI**：`e06f9a2` 的 10 項檢查全部通過（Quality Gates 是 run 52425440470）。
+- **master 的獨立核對**（master session 轉述，在 `e06f9a2` 的副本跑的，不是這個 session 看到的）：
+  - 四個測試檔在上游網址下 355 通過，Vue 警告 0 則。這個 session 用 `--reporter=default` 量到的是 7 種既有警告各 232 則，`Cannot unmount` 0 則；兩個數字不同，沒有查明原因。這個環境的預設輸出會隱藏通過案例的 console，可能是量法不同。
+  - 把 `SITE_ORIGIN` 設成 `https://ada.github.io/` 加上 `Plain-CTF`、`Borrowed-Range`、`Unnumbered`、`CTF-Solved`、`my-range` 各跑一次，都是 355 通過。
+  - 把 S53 區塊的 `rowOf` 改成一律回第一列，`ChallengeList.test.ts` 紅 4 個。
+  - 沒有核對的：補充審查的原文、真靶場的全套。
+- **仍然存在的缺口**：老師寫的中文用到詞彙表的新造詞時，靶場的 CI 仍會紅（epic 0012 的 G3）；掃描清單第 5～8 項只留紀錄；沒有自動檢查防止以後的測試留下計時器。
+- 票改為 `done`。M1～M4 都有證據，見上面各節。
