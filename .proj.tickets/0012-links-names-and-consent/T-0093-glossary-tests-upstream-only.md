@@ -2,7 +2,7 @@
 id: T-0093
 title: "The glossary's corpus tests run only upstream"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -362,3 +362,16 @@ pnpm vitest run tests/unit/site/glossary.test.ts tests/unit/site/glossary-range.
 **重跑第 8 階段的定向測試**（`966c8e2`，新的拋棄式 clone，同樣的 `fork:init`；`glossary`、`glossary-range`、`upstream-guard` 三個檔案）：靶場與 fork 各在沒有設 `GITHUB_REPOSITORY` 與 `GITHUB_REPOSITORY=ada/r` 下跑，四次都是 0 失敗；語料 53＋13 個略過並帶各自的理由，其他 271 個通過，`glossary-range` 12 個通過、T6 的 2 個略過。上游 checkout 473 通過、1 略過（`WXL_EXPECT_UPSTREAM` 沒有設）。靶場的整套測試沒有重跑，因為之後只改了 `glossary-range.test.ts` 與審查工具。
 
 第 6、7 階段的審查對象是 `a1e3521` 與 `ae024ed`；`966c8e2` 的測試改動沒有再派審查者，由 master 的獨立核對涵蓋。
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #139](https://github.com/BrowserLaboratory/wxl-platform/pull/139) 以 squash 合併到 `main`，commit `ee9d5ef7797b8e721c97fb31dc7484217ed6349c`，時間 2026-12-29T05:30:45Z。master session 轉述：由 master 代為合併，依據是使用者 2026-12-28 同意合併照舊由 master 代做、CI 全綠，以及 master 讀過 PR 描述，「待委員會決定」是「無」。**使用者沒有親自看過 PR**。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `d3d2338a824559b17660d60a7866ac487feecd76`，它與 `ee9d5ef` 的 tree 都是 `bb38e657df48ceaf557243867da083a706c239f7`（`git rev-parse <commit>^{tree}`）。
+- **CI，也是最後一次的 RP0 (c)**：`d3d2338` 的 10 項檢查全部通過（Quality Gates 是 run 52456033374）。`test` 是 157 個檔案、7940 通過、8 略過、0 失敗；log 裡 `glossary.test.ts (337 tests)` 與 `glossary-range.test.ts (14 tests)` 都沒有略過數，所以兩個語料測試在上游的 CI 有執行。合併後 `main` 的那次 CI（run 52456995518）寫這段時還在跑。
+- **master 的獨立核對**（master session 轉述，在 `d3d2338` 的副本跑的，不是這個 session 看到的）：
+  - 以上游的身分跑 `glossary.test.ts`、`glossary-range.test.ts`、`upstream-guard.test.ts`：473 通過、1 略過；略過的是 `WXL_EXPECT_UPSTREAM` 那一個，語料測試有執行。
+  - 對 `glossary.test.ts` 自寫六種 mutation，`glossary-range.test.ts` 變紅的案例數：略過條件寫反 10、被略過時仍讀語料 1、`isWorkTree` 寫死 `true` 1、一律略過 2、`hasRangeJson` 寫死 `false` 6、另一組測試只在上游註冊 2。還原後 14 個全過。
+  - 沒有核對的：真正的靶場整套測試；最後一輪測試改動（`966c8e2`）的 code review 與安全審查，這個 session 也沒有再派審查者。
+- **AC-1 保持未勾**：G1–G7 都有證據，見上面各節；同一條 AC 還包含 G8，由 T-0097 收尾時一起勾。
+- **仍然存在的缺口**：測試內容裡提早 `return`、縮小語料來源這兩種改壞的寫法抓不到；真正的靶場在 GitHub 上的 CI 與 Windows 沒有跑過 `glossary-range.test.ts`；上游改名而常數沒有同步的安靜略過是候選事項；TB1 的補句已交給 T-0094。
+- 票改為 `done`。
