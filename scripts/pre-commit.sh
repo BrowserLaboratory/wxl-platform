@@ -48,28 +48,37 @@
 #    its locale's rules; it never adds or removes a rule.
 # 5. Writes and stages _redirects only after validation and generation
 #    succeeded. Afterwards the working tree's _redirects equals the staged one,
-#    even if it held an unstaged change before (D3).
+#    even if it held an unstaged change before (D3). It never reads or writes
+#    _redirects through a link: the file, platform/public and platform are
+#    looked at before each use, the first time in the index too, and a bad one
+#    stops the commit (0012 D11).
 # 6. On every exit, restores the stashed files byte for byte, unless the
 #    restore fails or the entry is kept as point 7 says, and drops the hook's
 #    own entry only after that restore completed and the index under
 #    platform/ is still the one the entry recorded, or the run is on
 #    index.lock (point 7). git stores a stashed
 #    file through the repository's attributes (`eol=lf` turns CRLF into LF), so
-#    each stashed regular file is put back from a raw copy taken before. On every
-#    exit other than O2 where the index's _redirects did not change, the working
-#    tree's _redirects keeps the bytes it had before, unless an O5 or an O7 came
-#    during step 5's git add or later: it then holds those bytes or the expected
-#    content, also on index.lock, where git discards the staged one. The
+#    each stashed regular file is put back from a raw copy taken before. Until
+#    the git add of step 5 succeeded, every other end puts _redirects back as it
+#    was, bytes and permissions, after the stash was put back and also when that
+#    failed. Two versions are looked after (0012 D11): the one from before the
+#    commit, and one that another program writes while the hook runs. Before
+#    the hook writes, the latter stays where it is; and whichever version is
+#    not in the working tree at the end has a copy, whose place is printed. The
+#    hook's temporary folder then stays. An O5 or an O7 during that git add can
+#    leave the expected content in the index, and one after it leaves it in the
+#    working tree too, also on index.lock, where git discards the staged one. The
 #    restore neither removes nor writes a path with a symbolically linked
 #    directory above it: it skips and names it on stderr.
 # 7. Every way the run ends goes through that restore (O5). A failed git
 #    command ends the run under `set -e`; each git listing is written to a file
-#    first, since a failure inside `< <( )` would go unseen. SIGINT, SIGTERM
-#    and SIGHUP end it with 128 + the signal's number once the foreground
+#    first, since a failure inside `< <( )` would go unseen. SIGINT, SIGTERM,
+#    SIGHUP and SIGQUIT end it with 128 + the signal's number once the foreground
 #    command, which got the same signal, has ended. A run that ends once the
 #    stash push has started, before the hook recorded its entry, reads
 #    refs/stash again at the end and claims the entry it gained. While
-#    restoring, the hook ignores INT, TERM and HUP. When the restore fails, or
+#    restoring, the hook ignores them. An output that nobody reads any more
+#    changes nothing but that its messages are lost. When the restore fails, or
 #    stops partway, the entry stays and the hook prints its id, `git stash
 #    apply <id>`, and the `git restore` commands that put the files back
 #    without touching the index, for when apply refuses because some files
@@ -207,6 +216,75 @@ EOF
   exit 1
 fi
 
+# Print one message. In a subshell, and whatever becomes of it: when nobody reads the output any more
+# (`git commit 2>&1 | head -1`), bash would otherwise end here, or keep the unwritten text and hand it
+# to a later `$( )` (bash 3.2), and what comes after the message would not run or go wrong.
+say() { ( printf '%s\n' "$1" >&2 ) || :; }
+
+# ── Looking before touching (0012 D11) ──────────────────────────────────────
+# _redirects and the two folders above it are looked at before each of the three times the hook uses the
+# file, because its own stash changes the tree in between: before it saves a copy, before it writes the
+# generated file, and before it puts the copy back or removes the file. A link, or anything else that is
+# not the file or folder itself, is not read or written through; nor is a state that cannot be told.
+
+# look_at <path> file|folder: LOOK_STATE says what is wrong with it, or is empty; LOOK_ABSENT is true
+# when nothing is there. A path below a folder that cannot be entered is not absent: `[ -e ]` alone
+# would say so. Only a regular file is opened.
+look_at() {
+  local parent=${1%/*}
+  [ "$parent" != "$1" ] || parent=.
+  LOOK_STATE='' LOOK_ABSENT=false
+  if [ -L "$1" ]; then
+    LOOK_STATE='is a symbolic link'
+  elif [ ! -e "$1" ]; then
+    if ( CDPATH= cd -- "$parent" ) 2>/dev/null; then LOOK_ABSENT=true; else LOOK_STATE='could not be checked'; fi
+  elif [ "$2" = folder ]; then
+    [ -d "$1" ] || LOOK_STATE='is not a folder'
+  elif [ ! -f "$1" ]; then
+    LOOK_STATE='is not a regular file'
+  elif ! { : < "$1"; } 2>/dev/null; then
+    LOOK_STATE='could not be read'
+  fi
+}
+
+# All three levels, from the top. Fails at the first bad one, with LOOK_PATH and LOOK_STATE; below an
+# absent folder there is nothing to look at, and LOOK_ABSENT is then true for the file.
+look_at_target() {
+  for LOOK_PATH in platform platform/public "$REDIRECTS"; do
+    if [ "$LOOK_PATH" = "$REDIRECTS" ]; then look_at "$LOOK_PATH" file; else look_at "$LOOK_PATH" folder; fi
+    [ -z "$LOOK_STATE" ] || return 1
+    [ "$LOOK_ABSENT" = false ] || return 0
+  done
+}
+
+# The two folders in the index. Where one is a link or a file there, the stash below would put that in the
+# place of the folder and delete what git ignores in it, and _redirects (measured). At any stage: an index
+# with a conflict lists several.
+look_at_index() {
+  local entries line
+  for LOOK_PATH in platform platform/public; do
+    entries=$(git ls-files -s -- "$LOOK_PATH") || exit
+    while IFS= read -r line; do
+      case $line in
+        "120000 "*$'\t'"$LOOK_PATH") LOOK_STATE='is a symbolic link in what is staged'; return 1 ;;
+        100*" "*$'\t'"$LOOK_PATH") LOOK_STATE='is a file in what is staged' ;;
+      esac
+    done <<< "$entries"
+    [ -z "$LOOK_STATE" ] || return 1
+  done
+}
+
+# HK1, and HK2 without its last sentence.
+refuse_target() {
+  say "[pre-commit] ✗ $LOOK_PATH $LOOK_STATE, so the hook will not read or write through it. Put the file or folder itself there and commit again.$1"
+  exit 1
+}
+
+# After the refusal of a commit that names its files, and before a first commit's, whose advice to stage
+# everything under platform/ would stage a link as well.
+look_at_target || refuse_target ' Nothing was changed.'
+look_at_index || refuse_target ' Nothing was changed.'
+
 # True when something under platform/ other than _redirects is unstaged or
 # untracked: what the hook stashes. A git failure ends the run (O5).
 rest_dirty() {
@@ -237,6 +315,7 @@ fi
 
 TOP=$(git rev-parse --show-toplevel)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/wxl-pre-commit.XXXXXX")
+WORK=$(CDPATH= cd -- "$WORK" && pwd -P)
 OWN_ENTRY=""
 # Set once the stash push may have started, with refs/stash as it was before.
 PUSH_STARTED=false
@@ -244,6 +323,14 @@ before=""
 WROTE=false
 STAGED=false
 WT_EXISTED=false
+# The copy of _redirects from before the commit is made, or there was none to copy.
+SAVED=false
+# Something else than that was there just before the hook wrote, and has a copy of its own; FOUND is what
+# the hook knows of it.
+REPLACED=false
+FOUND=''
+# The hook's folder stays, because a message names something in it.
+KEEP_WORK=false
 
 # True when a directory above the path, up to and including platform/, is a
 # symbolic link: removing or writing the path could then reach outside
@@ -274,7 +361,7 @@ restore_entry() {
   : > "$WORK/remove"
   while IFS= read -r -d '' path; do
     if behind_link "$path"; then
-      echo "[pre-commit] $path: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/." >&2
+      say "[pre-commit] $path: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/."
     else
       printf '%s\0' "$path" >> "$WORK/remove"
     fi
@@ -287,7 +374,7 @@ restore_entry() {
   fi
   while IFS= read -r -d '' path; do
     if behind_link "$path"; then
-      echo "[pre-commit] $path: not put back, because a directory above it is a symbolic link. The hook writes nothing outside platform/." >&2
+      say "[pre-commit] $path: not put back, because a directory above it is a symbolic link. The hook writes nothing outside platform/."
       result=1
       continue
     fi
@@ -296,16 +383,20 @@ restore_entry() {
   return "$result"
 }
 
-# Drop the hook's own entry, found by its commit id; never any other entry.
+# Drop the hook's own entry, found by its commit id; never any other entry. Fails when git's list cannot be
+# read or does not hold it.
 drop_entry() {
-  local n=0 id
-  while id=$(git rev-parse -q --verify "refs/stash@{$n}"); do
-    if [ "$id" = "$OWN_ENTRY" ]; then
-      git stash drop --quiet "stash@{$n}"
-      return
-    fi
+  local n=0 id ids
+  ids=$(git stash list --format=%H 2>/dev/null) || return 1
+  while IFS= read -r id; do
+    if [ "$id" = "$OWN_ENTRY" ]; then git stash drop --quiet "stash@{$n}"; return; fi
     n=$((n + 1))
-  done
+  done <<< "$ids"
+  return 1
+}
+# HK8. The files are back, so the exit status stays as it is.
+dropped() {
+  drop_entry || say "[pre-commit] The hook could not remove stash entry $OWN_ENTRY, which it made for your unstaged changes under platform/ other than $REDIRECTS. Those are back in the working tree, so you do not need the entry. To remove it, find the name beside that id with git stash list --format='%gd %H', then run git stash drop with that name; without a name, git removes the newest entry. If that id is not listed, there is nothing to do."
 }
 
 # The pathspecs of the commands W9 prints: everything under platform/ except
@@ -329,13 +420,13 @@ restore_commands() {
 # refuses ("would be overwritten", "already exists"), so the commands that put
 # the files back without the index are printed too.
 keep_entry() {
-  echo "[pre-commit] ✗ Could not put your unstaged changes under platform/ back: $1. They are kept in stash entry $OWN_ENTRY; once the cause is fixed, run: git stash apply $OWN_ENTRY. If it refuses because some of those files are already back, use the commands below instead. They overwrite the files under platform/ with the entry's, so run them before you change anything there; to put them back without touching the index, run: $(restore_commands)" >&2
+  say "[pre-commit] ✗ Could not put your unstaged changes under platform/ back: $1. They are kept in stash entry $OWN_ENTRY; once the cause is fixed, run: git stash apply $OWN_ENTRY. If it refuses because some of those files are already back, use the commands below instead. They overwrite the files under platform/ with the entry's, so run them before you change anything there; to put them back without touching the index, run: $(restore_commands)"
 }
 
 # W9 for a missing index. The files git commit had staged still hold those
 # changes, so `git stash apply` can refuse ("would be overwritten").
 keep_entry_without_index() {
-  echo "[pre-commit] ✗ Could not put your unstaged changes under platform/ back: the index this commit ran on is gone (git removes it when an interrupted commit ends). They are kept in stash entry $OWN_ENTRY. git stash apply $OWN_ENTRY can refuse here, since the files the commit had staged still hold those changes. The commands below overwrite the files under platform/ with the entry's, so run them before you change anything there; to put them back without touching the index, run: $(restore_commands)" >&2
+  say "[pre-commit] ✗ Could not put your unstaged changes under platform/ back: the index this commit ran on is gone (git removes it when an interrupted commit ends). They are kept in stash entry $OWN_ENTRY. git stash apply $OWN_ENTRY can refuse here, since the files the commit had staged still hold those changes. The commands below overwrite the files under platform/ with the entry's, so run them before you change anything there; to put them back without touching the index, run: $(restore_commands)"
 }
 
 # True when the index under platform/ is the one the entry recorded (its index
@@ -351,7 +442,7 @@ index_as_stashed() {
 # own index: once the files are back, the entry's index commit gives back what
 # was staged. The line ends with its command, as the first form's does.
 keep_index_too() {
-  echo "[pre-commit]   The stash push also stopped partway and changed the index: stash entry $OWN_ENTRY keeps what was staged. Once the files are back, the command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST" >&2
+  say "[pre-commit]   The stash push also stopped partway and changed the index: stash entry $OWN_ENTRY keeps what was staged. Once the files are back, the command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST"
 }
 
 # True when the file GIT_INDEX_FILE names is gone: git removes its index.lock
@@ -363,25 +454,123 @@ index_gone() {
 # W9 when the files are back but the index is not: the entry's index commit
 # holds what was staged.
 keep_entry_for_index() {
-  echo "[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway and changed the index. Your unstaged changes and untracked files are back in the working tree, so git stash apply $OWN_ENTRY is not needed; stash entry $OWN_ENTRY keeps what was staged. The command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST" >&2
+  say "[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway and changed the index. Your unstaged changes and untracked files are back in the working tree, so git stash apply $OWN_ENTRY is not needed; stash entry $OWN_ENTRY keeps what was staged. The command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST"
+}
+
+# The absolute path of something in the hook's folder, which then stays, in SHOWN: in plain form, through
+# Node; when Node cannot run, as a shell would read it, in ASCII alone.
+keep_and_show() {
+  KEEP_WORK=true
+  SHOWN=$(printf '%s\0' "$WORK/$1" | node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null) || SHOWN=''
+  [ -n "$SHOWN" ] || SHOWN=$(LC_ALL=C; printf '%q' "$WORK/$1")
+}
+
+# HK3.
+keep_saved() {
+  keep_and_show saved
+  say "[pre-commit] ✗ $1 $2, so the version of _redirects from before this commit was not put back; it is kept at $SHOWN."
+}
+
+# HK9: the push may have taken the teacher's changes, and its entry is not to be found.
+keep_copies() {
+  local copies='The hook has no copies of them: there was no regular file among them.'
+  KEEP_WORK=true
+  if [ -s "$WORK/copied" ]; then
+    keep_and_show raw
+    copies="The hook's copies of the regular files among those changes are in $SHOWN; links and deletions are not among them."
+  fi
+  say "[pre-commit] ✗ The hook ran git stash push for your unstaged changes under platform/ other than $REDIRECTS and then could not find the entry, so it did not put them back; what was staged there may have changed too. Before you change anything under platform/, look for the entry with git stash list; if it is not there, among the commits that git fsck --no-reflogs calls dangling. $copies"
+}
+
+# After a push whose entry is not to be found: true when the changes it was to take are not in the working
+# tree any more. git's own answer does not tell: for a refs/stash it cannot read it is that for none, exit
+# status 1 and an empty list (measured, git 2.54.0).
+taken() {
+  ( rest_dirty ) || return 0
+  local path
+  while IFS= read -r -d '' path; do
+    cmp -s -- "$WORK/raw/$path" "$path" || return 0
+  done < "$WORK/copied"
+  return 1
+}
+
+# How _redirects compares with the version from before the commit, in SEEN: `same`, or what to say of it.
+# A comparison that failed is not a difference, and is not called one.
+compare_with_saved() {
+  local result=0
+  cmp -s -- "$WORK/saved" "$REDIRECTS" || result=$?
+  case $result in
+    0) SEEN=same ;;
+    1) SEEN='was changed while the hook ran' ;;
+    *) SEEN="could not be compared with the hook's copy" ;;
+  esac
+}
+
+# Give _redirects the permissions of its saved copy, and touch nothing else of it.
+restore_mode() {
+  local want have
+  want=$(ls -ld -- "$WORK/saved") && have=$(ls -ld -- "$REDIRECTS") || return 1
+  want=${want:1:9}
+  [ "$want" != "${have:1:9}" ] || return 0
+  want="u=${want:0:3},g=${want:3:3},o=${want:6:3}"
+  chmod "${want//-/}" "$REDIRECTS" 2>/dev/null
+}
+
+# Before `git add` succeeded, leave the version from before the commit in the working tree, or, where
+# another program's stands there and the hook has not written, that one. Fails, having said so, when the
+# version from before the commit is then not in the working tree: its copy stays.
+put_back() {
+  if [ "$WT_EXISTED" = false ]; then
+    [ "$WROTE" = true ] || return 0
+    if look_at_target; then
+      if [ "$LOOK_ABSENT" = true ] || rm -f -- "$REDIRECTS" 2>/dev/null; then return 0; fi
+      LOOK_STATE='could not be removed'
+    fi
+    say "[pre-commit] ✗ $LOOK_PATH $LOOK_STATE, so the generated _redirects was not removed."
+    return 1
+  fi
+  if ! look_at_target; then
+    keep_saved "$LOOK_PATH" "$LOOK_STATE"
+    return 1
+  fi
+  if [ "$LOOK_ABSENT" = false ]; then
+    compare_with_saved
+    if [ "$SEEN" = same ]; then
+      # The bytes are there, and are not written again.
+      if [ "$WROTE" = false ] || restore_mode; then return 0; fi
+      keep_saved "$REDIRECTS" 'could not be given its permissions back'
+      return 1
+    fi
+    if [ "$WROTE" = false ]; then
+      keep_saved "$REDIRECTS" "$SEEN"
+      return 1
+    fi
+  fi
+  if mkdir -p platform/public 2>/dev/null && cp -p -- "$WORK/saved" "$REDIRECTS" 2>/dev/null; then return 0; fi
+  keep_saved "$REDIRECTS" 'could not be written'
+  return 1
 }
 
 finish() {
   local status=$?
-  # Nothing interrupts the restore: INT, TERM and HUP are ignored from here
-  # on, and the processes the restore starts inherit that.
-  trap '' INT TERM HUP
+  # Nothing interrupts the restore: signals are ignored from here on, and the
+  # processes the restore starts inherit that. Under `set +e` each step looks
+  # at its own failure.
+  trap '' INT TERM HUP QUIT PIPE
   set +e
   # A signal, or a failed read of refs/stash, can end the run after the push
   # started and before the entry was recorded. The entry refs/stash gained
-  # across the push is still the hook's own; refs/stash unread leaves none.
+  # across the push is still the hook's own. When there is none to be seen, the
+  # working tree says whether the push took anything.
   if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
     local top
     top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
-    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
-  fi
-  if [ "$WROTE" = true ] && [ "$STAGED" = false ]; then
-    if [ "$WT_EXISTED" = true ]; then cp "$WORK/saved" "$REDIRECTS"; else rm -f "$REDIRECTS"; fi
+    if [ -n "$top" ] && [ "$top" != "$before" ]; then
+      OWN_ENTRY=$top
+    elif taken; then
+      keep_copies
+      [ "$status" -ne 0 ] || status=1
+    fi
   fi
   if [ -n "$OWN_ENTRY" ]; then
     # The hook never drops its entry when the index is missing: git removes its
@@ -410,29 +599,43 @@ finish() {
         # changed, so the entry is not needed and W9 is not printed. The status
         # stays non-zero, so git does discard the lock.
         [ "$status" -ne 0 ] || status=1
-        drop_entry
+        dropped
       else
         # The entry's index commit is then the only record of what was staged.
         keep_entry_for_index
         [ "$status" -ne 0 ] || status=1
       fi
     else
-      drop_entry
+      dropped
     fi
   fi
-  rm -rf "$WORK"
+  # Only now: putting the stash back can turn a link above _redirects into the folder again. Also when
+  # that failed. Once the generated file is staged, it stays (0007 O5, O7).
+  if [ "$STAGED" = false ] && [ "$SAVED" = true ]; then
+    put_back || [ "$status" -ne 0 ] || status=1
+    # HK6. Before the hook began to write, what it found is still in its place.
+    if [ "$REPLACED" = true ] && [ "$WROTE" = true ]; then
+      keep_and_show replaced
+      say "[pre-commit] ✗ $REDIRECTS $FOUND; the hook saved what it found there, and that copy is kept at $SHOWN."
+    fi
+  fi
+  [ "$KEEP_WORK" = true ] || rm -rf "$WORK"
   exit "$status"
 }
 # A signal ends the run through finish with 128 + its number, the same under
 # bash 3.2 and bash 5. bash runs the trap once the foreground command (the
 # generator, or git), which got the same signal, has ended.
 on_signal() {
-  trap '' INT TERM HUP
+  # Between the start of finish and its own `trap`: let it go on.
+  case " ${FUNCNAME[*]} " in *' finish '*) return 0 ;; esac
+  trap '' INT TERM HUP QUIT PIPE
   exit "$1"
 }
 trap finish EXIT
+trap '' PIPE
 trap 'on_signal 129' HUP
 trap 'on_signal 130' INT
+trap 'on_signal 131' QUIT
 trap 'on_signal 143' TERM
 
 # The commit id refs/stash names, or nothing when there is no stash. Any other
@@ -455,11 +658,13 @@ blob_of() { git rev-parse -q --verify "$1" 2>/dev/null || echo none; }
 HEAD_BLOB=$(blob_of "HEAD:$REDIRECTS")
 INDEX_BLOB=$(blob_of ":$REDIRECTS")
 WT_BLOB=none
-if [ -e "$REDIRECTS" ] || [ -L "$REDIRECTS" ]; then
-  cp "$REDIRECTS" "$WORK/saved"
+# The first look has seen that it is a regular file, or absent.
+if [ -e "$REDIRECTS" ]; then
+  cp -p -- "$REDIRECTS" "$WORK/saved"
   WT_EXISTED=true
   WT_BLOB=$(git hash-object -- "$REDIRECTS")
 fi
+SAVED=true
 
 # Untracked brief and declaration folders directly under a challenge tree, for W4. Ignored
 # directories are not listed. The list is written, NUL separated, before the stash takes the
@@ -574,6 +779,8 @@ if rest_dirty; then
     git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
     pushed=0
   fi
+  # The push says it went through, but the entry it made cannot be found: stop, and let finish say so.
+  if [ "$pushed" -eq 0 ] && [ -z "$OWN_ENTRY" ] && taken; then exit 1; fi
   if [ "$pushed" -ne 0 ]; then
     if [ "$EMPTY_PATCH" = true ]; then cat "$WORK/push-err" >&2; fi
     exit "$pushed"
@@ -606,7 +813,23 @@ fi
 
 # ── Generate, then write and stage ──────────────────────────────────────────
 node --experimental-strip-types scripts/generate-redirects.ts --staged --root "$TOP" > "$WORK/expected" || exit 1
+# The second look (HK2): validation and generation took their time, and the stash may have changed the tree.
+look_at_target || refuse_target ''
+# Another program may have written _redirects meanwhile. That version gets a copy of its own before the
+# hook writes over it; without one the hook does not write (HK7).
+if [ "$LOOK_ABSENT" = false ]; then
+  if [ "$WT_EXISTED" = true ]; then compare_with_saved; else SEEN='appeared while the hook ran'; fi
+  if [ "$SEEN" != same ]; then
+    if ! cp -p -- "$REDIRECTS" "$WORK/replaced" 2>/dev/null; then
+      say "[pre-commit] ✗ $REDIRECTS $SEEN, and the hook could not save what it found there, so it stopped before writing."
+      exit 1
+    fi
+    FOUND=$SEEN
+    REPLACED=true
+  fi
+fi
 mkdir -p platform/public
+# Before the copy, not after it: a copy that stops partway has written.
 WROTE=true
 cp "$WORK/expected" "$REDIRECTS"
 git add -- "$REDIRECTS"
@@ -614,13 +837,15 @@ STAGED=true
 
 # ── W3, W4 ──────────────────────────────────────────────────────────────────
 # W3 when the hook replaced a version, in the index or in the working tree,
-# that was neither HEAD's nor the expected one: a version the teacher made.
+# that was neither HEAD's nor the expected one. It says what was done, not who
+# made that version: the hook does not know (0012 D12). A W4 that cannot be
+# printed is no reason to stop a commit.
 EXPECTED_BLOB=$(blob_of ":$REDIRECTS")
 teachers() { [ "$1" != "$HEAD_BLOB" ] && [ "$1" != "$EXPECTED_BLOB" ]; }
 if teachers "$INDEX_BLOB" || teachers "$WT_BLOB"; then
-  echo "[pre-commit] platform/public/_redirects: replaced your version with the one generated from the staged challenges. It is generated; do not edit it by hand." >&2
+  say "[pre-commit] platform/public/_redirects: replaced with the version generated from the staged challenges. This file is generated: to change it, change the challenges."
   if [ -s "$WORK/untracked-list" ]; then
-    node --experimental-strip-types scripts/generate-redirects.ts --describe-untracked "$WORK/untracked-list" --root "$TOP" >&2
+    node --experimental-strip-types scripts/generate-redirects.ts --describe-untracked "$WORK/untracked-list" --root "$TOP" >&2 || :
   fi
 fi
 

@@ -120,6 +120,8 @@ export function isolatedEnv(home: string): NodeJS.ProcessEnv {
   for (const [key, value] of Object.entries(process.env)) {
     if (!FROM_THE_MACHINE.test(key)) env[key] = value
   }
+  // git's and bash's own words, whatever language the machine speaks.
+  env.LC_MESSAGES = 'C'
   env.HOME = home
   // git reads `$XDG_CONFIG_HOME/git/ignore`, and the hook asks git what it ignores.
   env.XDG_CONFIG_HOME = join(home, 'xdg')
@@ -821,4 +823,56 @@ exec ${shQuote(realGit)} "$@"
     blocked: join(marks, 'blocked'),
     matched: () => existsSync(join(marks, 'matched')),
   }
+}
+
+// ─── A tool of the test's own in the middle of a run (spec 0012, S5) ────────
+
+export interface Rule {
+  /** The whole argument list, joined with spaces. With `prefix`, its beginning. */
+  args: string
+  prefix?: boolean
+  /** Shell that runs before the real tool, */
+  before?: string
+  /** and after it, which may set `status`. */
+  after?: string
+  /** Shell that runs in its place. */
+  instead?: string
+}
+
+export interface FakeTool {
+  env: NodeJS.ProcessEnv
+  /** The argument lists the rules matched, in order. A case with a fake tool asserts them. */
+  calls(): string[]
+}
+
+/** git's own argument list for the hook's push, and for its last `git add`. */
+export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
+export const GIT_ADD = `add -- ${REDIRECTS}`
+
+/**
+ * A script called `name` that acts where a rule matches, and is the real tool everywhere else. It stands
+ * first on `PATH`; under a real `git commit`, where git puts its own folder in front of `PATH`, a `git` goes
+ * into a folder that `GIT_EXEC_PATH` names and that holds links to everything else of git's.
+ */
+export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook' | 'commit' = 'hook'): FakeTool {
+  const bin = join(repo.base, `假 ${name}`)
+  const log = join(repo.base, `${name}.calls`)
+  mkdirSync(bin)
+  writeFileSync(log, '')
+  let real = spawnSync('sh', ['-c', `command -v ${name}`], { env: repo.env, encoding: 'utf8' }).stdout.trim()
+  if (name === 'git' && under === 'commit') {
+    const execPath = spawnSync('git', ['--exec-path'], { env: repo.env, encoding: 'utf8' }).stdout.trim()
+    for (const entry of readdirSync(execPath)) if (entry !== 'git') symlinkSync(join(execPath, entry), join(bin, entry))
+    if (existsSync(join(execPath, 'git'))) real = join(execPath, 'git')
+  }
+  const cases = rules.map(({ args, prefix, before = ':', after = ':', instead }) => `
+  ${shQuote(args)}${prefix ? '*' : ''})
+    printf '%s\\n' "$*" >> ${shQuote(log)}
+    ${instead ?? `${before}
+    status=0; ${shQuote(real)} "$@" || status=$?
+    ${after}
+    exit "$status"`} ;;`)
+  writeFileSync(join(bin, name), `#!/bin/bash\ncase "$*" in${cases.join('')}\nesac\nexec ${shQuote(real)} "$@"\n`, { mode: 0o755 })
+  const env = name === 'git' && under === 'commit' ? { GIT_EXEC_PATH: bin } : { PATH: `${bin}:${repo.env.PATH ?? ''}` }
+  return { env, calls: () => lines(readFileSync(log, 'utf8')) }
 }
