@@ -2,9 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { entryForRelativePath } from './theme/i18n/pages'
 import { LOCALES, type Locale } from './locales.ts'
-
-/** Directories VitePress never builds pages from, at any depth (its own glob ignores them too). */
-const NEVER_PAGES = new Set(['node_modules', 'dist'])
+import { RESERVED_NAMES } from './challenge/challengeName.ts'
 
 /**
  * Top-level directories of the source directory that hold no pages: `public/` is copied
@@ -61,7 +59,7 @@ export function pageListFromDir(srcDir: string, primary?: Locale, options?: { sm
       if (item.name.startsWith('.')) continue
       const childRel = rel ? `${rel}/${item.name}` : item.name
       if (item.isDirectory()) {
-        if (NEVER_PAGES.has(item.name)) continue
+        if (RESERVED_NAMES.includes(item.name)) continue
         if (top && NOT_PAGES_AT_TOP.has(item.name)) continue
         if (CHALLENGE_SRC_RE.test(childRel)) continue
         walk(join(dir, item.name), false, childRel)

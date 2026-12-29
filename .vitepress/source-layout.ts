@@ -6,6 +6,7 @@ import { readdirSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { LOCALES, type Locale } from './locales.ts'
 import { SiteLayoutError, jsonStringifyEscaped } from './layout-error.ts'
+import { RESERVED_NAMES } from './challenge/challengeName.ts'
 
 const LOCALE_FOLDER_PREFIXES = LOCALES.map((code) => `${code}/`)
 
@@ -14,7 +15,7 @@ function isExcluded(sourcePath: string): boolean {
   if (/^challenge\/[^/]+\/src\//.test(sourcePath)) return true
   for (const segment of sourcePath.split('/')) {
     if (segment.startsWith('.')) return true
-    if (segment === 'node_modules' || segment === 'dist') return true
+    if (RESERVED_NAMES.includes(segment)) return true
   }
   return false
 }
@@ -60,7 +61,7 @@ function mdFilesBeneath(dir: string, rel: string, v: Violations): string[] {
   const found: string[] = []
   for (const item of readdirSync(dir, { withFileTypes: true })) {
     const childRel = `${rel}/${item.name}`
-    if (item.name.startsWith('.') || item.name === 'node_modules' || item.name === 'dist') continue
+    if (item.name.startsWith('.') || RESERVED_NAMES.includes(item.name)) continue
     if (item.isSymbolicLink()) {
       v.e07.push(childRel)
       continue
