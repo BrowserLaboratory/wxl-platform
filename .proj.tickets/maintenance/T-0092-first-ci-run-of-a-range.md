@@ -381,3 +381,11 @@ master session 轉述：master 把上面三個選項列給使用者，問「`Sol
 **不可能相撞的**：找的字含空白、中文、`#`、`[`、`>` 或多段路徑，而被搜尋的只有靶場網址（`ChallengeList.test.ts:151`、`:174-176`、`:206`、`:461-463`、`:571`、`:773-815`、`:1138`、`:1166`、`:1380`、`:1394` 等）。`challenge-data-loaders.test.ts:163`、`:172` 與 `config-base.test.ts:430` 找的是程式碼片段，網站名稱要剛好寫成那段程式碼才會撞。
 
 **沒有掃到的**：在靶場裡被略過的 80 個案例；直接用正規表示式 `.test()`、`.exec()`、`.match()` 或 `split()` 的寫法；Playwright 的 `tests/site-smoke/` 與 `tests/challenges/`（只用 `git grep` 讀過「不包含」的斷言，沒有看到對象含靶場網址的，沒有實跑）；作者名稱只在這四個值的掃描裡沒有命中。
+
+### 2026-12-29 — 決定：掃描清單怎麼處理
+
+master session 轉述。master 沒有照這個 session 列的 A、B、C，另外提了第四種做法並附證據，問「要照我的建議做嗎？」，使用者原句：「照你的建議」（2026-12-29）。master 的建議原文：「前 3 項在這個 PR 一起修，第 4 項另外決定，後 4 項只留紀錄」；第 4 項是「規則問題記進 epic 0012 的第 1 階段一起決定」。master 說明的代價：PR 要再改一輪，T-0092 晚一點落地。
+
+- **第 1～3 項**：在這張票修，只改 `ChallengeList.test.ts` 的三個輔助函式（S53 的 `rowOf`，以及「with an untranslated entry」的 `rowOf`、`cardOf`）。
+- **第 4 項**：不改測試。留給 epic 0012 第 1 階段決定：**老師填的網站名稱算不算專案的文字**（`stage-1-input.md` 的 G3）。master 在副本實測：`pnpm fork:init --author Ada --repo ada/r --host github-pages --site-name '委託書挑戰賽'` 之後，`glossary.test.ts` 是 1 失敗、336 通過。
+- **第 5～8 項**：只留上面的紀錄。
