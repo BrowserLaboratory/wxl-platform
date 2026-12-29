@@ -72,7 +72,7 @@ The dev server starts at `http://localhost:5173` by default.
 | `pnpm dev` | Build the WASM modules and start the dev server |
 | `pnpm build` | Build the WASM modules and emit the static site |
 | `pnpm docs:dev` | Start the VitePress dev server only (skips the WASM build) |
-| `pnpm docs:build` | Build the VitePress static site only |
+| `pnpm docs:build` | Build the VitePress static site only; it does not check the challenges, so one called `dist` gets no page and no warning (`pnpm build` stops and says so) |
 | `pnpm docs:preview` | Preview the built static site |
 | `pnpm test` | Run the TypeScript / JavaScript unit tests (Vitest). Bare, it stays in watch mode — use `pnpm test --run` for a single pass. Build first (`pnpm build`, or at least `pnpm wasm:build`): a fresh clone has no WASM template, and the tests that need it fail with `Template WASM not found`. The cases that check `platform/public/_redirects` read the challenges, the pages and `range.json` from git's index, so stage or commit your changes (`git add -A`) before testing, after `pnpm range:upgrade` too |
 | `pnpm test:smoke` | Run the Playwright smoke tests against the built site; build it first with `WXL_SMOKE_PAGES=1 pnpm build` |
@@ -81,9 +81,9 @@ The dev server starts at `http://localhost:5173` by default.
 | `pnpm wasm:tools` | Attempt to install `wasm-tools` into the Rust toolchain; it silences failures and always exits 0, so confirm with `wasm-tools --version` |
 | `pnpm fork:init` | Rewrite the project identity after forking (author, GitHub URLs, range address, site name, and the deploy setup `--host` decides); with `--primary-locale <locale code>`, also record the primary locale and regenerate the short links (not together with `--rebrand`). Requires `--author` and `--repo`; pass every argument on every run, `--host` and `--base` are mutually exclusive, and the package name changes only with `--name` or `--rebrand` |
 | `pnpm challenge:keygen` | Generate the encrypted WASM module for every challenge |
-| `pnpm create:challenge` | Scaffold a new challenge from flags; `--name <slug>` is required and a bare run exits 1 with its usage line |
+| `pnpm create:challenge` | Scaffold a new challenge from flags; `--name <slug>` is required and a bare run exits 1 with its usage line. A challenge cannot be called `dist`: the site builds no page from a folder with that name |
 | `pnpm create:translation` | Start a translation of an existing challenge: copy the primary-locale brief to another locale, add the paragraph that says the page is not translated yet, and regenerate the short links; `--name <slug>` and `--locale <code>` are required, and an existing translation is refused, never overwritten |
-| `pnpm challenge:validate` | Validate every challenge's declaration, every brief and the file layout |
+| `pnpm challenge:validate` | Validate every challenge's name and declaration, every brief and the file layout. With a slug it looks at that challenge only, and does not check the whole range for a number used twice |
 | `pnpm challenge:analyze` | Report the content and configuration of a challenge |
 | `pnpm challenge:retype` | Mutate an existing challenge's backend / difficulty / tags / category |
 | `pnpm challenge:verify` | Run the layered verify gate (L1 lint, L2 build, L3 Playwright e2e) on a challenge |

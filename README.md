@@ -72,7 +72,7 @@ pnpm dev
 | `pnpm dev` | 建置 WASM 模組並啟動開發伺服器 |
 | `pnpm build` | 建置 WASM 模組並輸出靜態網站 |
 | `pnpm docs:dev` | 只啟動 VitePress 開發伺服器（跳過 WASM 建置） |
-| `pnpm docs:build` | 只建置 VitePress 靜態網站 |
+| `pnpm docs:build` | 只建置 VitePress 靜態網站；不檢查題目，叫 `dist` 的題目不會有頁面，也不會有警告（`pnpm build` 會停下來說明） |
 | `pnpm docs:preview` | 預覽建置好的靜態網站 |
 | `pnpm test` | 執行 TypeScript／JavaScript 單元測試（Vitest）。直接執行會停在 watch 模式，跑一次就結束請用 `pnpm test --run`。先建置（`pnpm build`，或至少 `pnpm wasm:build`）：剛 clone 下來的專案沒有 WASM 範本，需要它的測試會以 `Template WASM not found` 失敗。檢查 `platform/public/_redirects` 的測試讀的是 git index 裡的題目、頁面與 `range.json`，所以要先 stage 或 commit 你的變更（`git add -A`）再測，`pnpm range:upgrade` 之後也一樣 |
 | `pnpm test:smoke` | 對建置好的網站執行 Playwright smoke 測試；要先用 `WXL_SMOKE_PAGES=1 pnpm build` 建置 |
@@ -81,9 +81,9 @@ pnpm dev
 | `pnpm wasm:tools` | 嘗試把 `wasm-tools` 裝進 Rust 工具鏈；失敗也不會報錯、一律以 0 結束，請用 `wasm-tools --version` 確認 |
 | `pnpm fork:init` | fork 之後改寫專案身分（作者、GitHub 網址、靶場網址、網站名稱，以及依 `--host` 決定的部署設定）；帶 `--primary-locale <語系代號>` 時記下主語系，並重新產生短連結，不能和 `--rebrand` 一起用。必須帶 `--author` 和 `--repo`；每次執行都要帶齊參數，`--host` 與 `--base` 互斥；套件名稱只在帶 `--name` 或 `--rebrand` 時才會改 |
 | `pnpm challenge:keygen` | 為每一題產生加密的 WASM 模組 |
-| `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束 |
+| `pnpm create:challenge` | 依參數建立新題目的骨架；必須帶 `--name <slug>`，不帶參數會印出用法並以 1 結束。題目不能叫 `dist`：網站不會替這個名稱的資料夾建立頁面 |
 | `pnpm create:translation` | 替既有題目建立翻譯骨架：把主語系說明頁複製到另一個語系，加上一段說明這一頁還沒翻譯的提示段落，並重新產生短連結；必須帶 `--name <slug>` 和 `--locale <語系代號>`，已經有翻譯時會拒絕，不會覆寫 |
-| `pnpm challenge:validate` | 檢查每一題的題目宣告、每一份說明頁與檔案結構 |
+| `pnpm challenge:validate` | 檢查每一題的名稱、題目宣告、每一份說明頁與檔案結構。後面加上 slug 只檢查那一題，這時不會檢查整個靶場的編號有沒有重複 |
 | `pnpm challenge:analyze` | 列出一題的內容與設定 |
 | `pnpm challenge:retype` | 修改既有題目的 backend／難度／tags／分類 |
 | `pnpm challenge:verify` | 對一題執行分層驗證閘門（L1 lint、L2 build、L3 Playwright e2e） |
