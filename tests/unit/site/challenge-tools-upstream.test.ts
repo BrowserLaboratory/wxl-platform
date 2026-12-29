@@ -54,7 +54,7 @@ describe.skipIf(SKIP !== undefined)(upstreamOnlyTitle('V16, V19 (0012): the skil
     expect(flat(text)).not.toMatch(/warning/i)
     expect(text).not.toContain('no / warnings')
     const loop = section(text, '### Step 2')
-    holds(loop, 'app.run(', 'uvicorn.run(', 'the import of uvicorn', 'Please reply `apply` / `skip`.', 'Any other reply', 'change no ignore rule, rename nothing, and do not run `git add -f`', 'and do not offer to do any of it', 'Leave host names elsewhere in the app alone', 'Exit 0 → finish as Step 1 does')
+    holds(loop, 'app.run(', 'uvicorn.run(', 'the import of uvicorn', 'Please reply `apply` / `skip`.', 'Any other reply', 'change no ignore rule, rename nothing, and do not run `git add -f`', 'Recommend none of those ways, write out no new rule and no new name, and do not offer to do any of it', 'Leave host names elsewhere in the app alone', 'Exit 0 → finish as Step 1 does')
     expect(loop).not.toContain(flat('→ remove/replace'))
   })
 
@@ -65,7 +65,22 @@ describe.skipIf(SKIP !== undefined)(upstreamOnlyTitle('V16, V19 (0012): the skil
     holds(section(text, heading(2)), 'git ignores files', 'git could not say', "Did not check git's ignore rules")
     const generate = section(text, heading(3))
     holds(generate, '**Verification**', 'app.run(', 'uvicorn.run(', isEnglish ? 'that belongs to the challenge, such as an entry in the block list of an SSRF challenge, stays' : '屬於題目的 `localhost` 或其他主機名稱留著')
-    holds(section(text, heading(2)), isEnglish ? 'change none of your own accord' : '不要主動改任何一條', isEnglish ? 'Do not ask for another name' : '不要請使用者換名稱')
+    holds(section(text, heading(2)), isEnglish ? 'Do not ask for another name' : '不要請使用者換名稱',
+      ...(isEnglish ? [
+        // An answer that is none of those offered is no consent (the committee's eighteenth resolution, Q2) ...
+        'With `change` alone, ask for the value; a reply that gives the new value itself, or asks for a certain ignore rule to be changed, is valid too.',
+        'Any other reply, `confirm` included, is no consent, not even to a name you suggested: change nothing, create nothing and ask again.',
+        // ... and a rule outside the range is the user's to change (Q4).
+        'change none of your own accord, and run no `git init` either',
+        'When the user, having seen the message, asks for a certain rule to be changed, change that one only when it is in a `.gitignore` inside this range',
+        "A rule anywhere else (the user's global file, `.git/info/exclude`, a repository above): show where it is and leave the change to the user.",
+      ] : [
+        '只回 `change` 時，再問新的值；回覆直接給了新的值，或要求改某一條忽略規則，也算有效。',
+        '其他回覆，包括 `confirm`，都不算同意，也不算同意你建議的名稱：什麼都不改、什麼都不建立，再問一次。',
+        '不要主動改任何一條，也不要主動執行 `git init`',
+        '使用者看過訊息之後要求改某一條時，只有那一條在這個靶場裡的 `.gitignore` 時才改，然後重跑',
+        '規則在其他地方時（使用者的全域檔、`.git/info/exclude`、上層的 repository），指出它在哪裡，留給使用者自己改。',
+      ]))
     const handoff = section(text, heading(7))
     expect(handoff).not.toMatch(/exitstatus|warning|警告/i)
     const translate = section(text, heading(8))

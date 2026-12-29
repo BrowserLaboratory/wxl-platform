@@ -158,6 +158,16 @@ describe('L2 layer (task 4.3)', () => {
     expect(formatHuman(result)[0]).toBe(`✗ L2 failed: analyze: ${va1('app.py', 6, 'uvicorn.run(')}`)
   })
 
+  it('V1 (0012): L2 by itself goes by the declaration, not by the extension: flask with server.txt', async () => {
+    const dir = join(projectRoot, 'platform/challenge/door-is-open')
+    writeFileSync(join(dir, 'challenge.yaml'), DECLARATION.replace('backend: fastapi', 'backend: flask').replace('app: app.py', 'app: server.txt'))
+    writeFileSync(join(dir, 'src/server.txt'), 'app.run()\n')
+    const { spawn, calls } = makeFakeSpawn({})
+    const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), makeDefaultRunners({ projectRoot, spawn }))
+    expect(result.results).toEqual([{ layer: 'L2', status: 'fail', reason: `analyze: ${va1('server.txt', 1, 'app.run(')}` }])
+    expect(calls).toEqual([])
+  })
+
   it('V5 (0012): a hint is printed after the layer and L2 passes', async () => {
     writeFileSync(app(), `${FASTAPI_APP}\nBLOCK = ['localhost']\n`)
     wasm()

@@ -57,6 +57,7 @@
 - **測試檔的位置**：U1 與 S1 合成 `tests/unit/site/challenge-tools-upstream.test.ts`，R1 是 `tests/unit/site/challenge-tools-range.test.ts`。合起來之後那個檔沒有通用的案例，所以 R1 只驗「全部具名略過、一例不少、沒有失敗」。
 - **`LintStagedResult` 的字串是可以直接印的**，不是原值：同一個陣列裡還有驗證的訊息，那些本來就可能有好幾行，印出時不能一律套 plain form。gate 的 `LayerOutcome` 照計畫保留原值，因為 `--json` 需要。
 - **讀不了的檔案略過**，和以前一樣（code review 發現實作一度會丟例外）。
+- **第十八次會議之後補的測試**：flask 配 `server.txt` 直接跑 L2；三個存活的 mutation（IP 的點不跳脫、只看檔案前 64 KiB、guard 的引號不成對）；`app` 是 `src/` 外的 FIFO 時不會等，證明沒有開它；S1 固定 skill 的關鍵句。
 - **已知的邊界**：`app: App.py` 而磁碟上是 `app.py`（不分大小寫的檔案系統），或檔名含反斜線時，同一個檔會算兩次。keygen 也會打包兩次，所以沒有另外處理。
 
 ## 既有靶場會看到的改變

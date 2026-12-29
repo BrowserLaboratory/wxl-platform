@@ -440,6 +440,7 @@ describe('analyzeChallenge', () => {
     ['a # in a string before the call', "if __name__ == '__main__': print('#'); app.run()"],
     ['on the line after the guard, behind an import', "if __name__ == '__main__':\n    import uvicorn; uvicorn.run(app)"],
     ['after U+2028 in a comment', '# x\u2028app.run()'],
+    ['quotes that do not pair', `if __name__ == '__main__": app.run()`],
   ])('V3, V4: no problem: %s', (_label, line) => {
     expect(analyzed(`x = 1\n${line}\n`).problems).toEqual([])
   })
@@ -467,6 +468,11 @@ describe('analyzeChallenge', () => {
     const result = analyzed(`BLOCK = ['${host}']\n`)
     expect(result.hints).toEqual([va2('app.py')])
     expect(result.problems).toEqual([])
+  })
+
+  it('V5: only the addresses themselves, anywhere in the file', () => {
+    expect(analyzed("A = '127x0y0z1 0x0y0z0'\n").hints).toEqual([])
+    expect(analyzed(`${'#'.repeat(70_000)}\n${'x = 1\n'.repeat(20_000)}H = 'localhost'\n`).hints).toEqual([va2('app.py')])
   })
 
   it('V5: one hint per file, sorted by UTF-16 code unit, also in a folder and in a file that is not text', () => {
@@ -833,6 +839,13 @@ describe('challenge-analyze CLI on a fixture tree (temp copy)', () => {
     const r = run(['door'])
     expect(r.status).toBe(0)
     expect(r.stdout.split('Problems:\n')[1]).toMatch(/^ {2}- a\\nb\\u001b\.py line 1 calls app\.run\(…\), .*\n\nHints:\n {2}- a\\nb\\u001b\.py mentions /)
+  }, 60_000)
+
+  it.skipIf(platform() === 'win32')('N45: an app outside src/ is not even opened: one that is a FIFO keeps nothing waiting', () => {
+    createChallenge(root, 'door', { declaration: 'backend: flask\napp: ../../../pipe.py\ndifficulty: easy\n' })
+    expect(spawnSync('mkfifo', [resolve(root, 'platform/pipe.py')]).status).toBe(0)
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/challenge-analyze.ts', 'door'], { cwd: root, encoding: 'utf-8', timeout: 20_000 })
+    expect([r.signal, r.status]).toEqual([null, 0])
   }, 60_000)
 
   it('V12: a validation error still ends with 1, whatever the analysis would say', () => {

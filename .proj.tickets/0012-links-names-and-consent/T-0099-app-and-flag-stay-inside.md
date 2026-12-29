@@ -31,6 +31,8 @@ A challenge whose app or flag is not a regular file under its own `src/` is refu
 - N45 is T-0094's row and says that such a file is left alone; its other half ("not looked at by D21") is T-0096's. This ticket rewrites the row. T-0094's sentence `git ignores none of its files` is then no longer too wide for such a challenge.
 - For the folders above a challenge: calling `checkSourceLayout` from L1 would make today's L1 tests meet PL-E10, because their fixtures have no home page (neon, by reading).
 - With git, L1 fails today at such a link with git's own words; without git it passes (opus, measured). A FIFO at `src/.fsignore` or at the flag blocks `readFileSync` on the merge base `efd25c3` too (opus, measured).
+- From T-0096 (the committee's eighteenth resolution, `committee/session18/decision-18.md`, Q5a and Q5c): N51 has to cover `challenge:analyze` and `--layers L2` run by itself, which do not pass through L1 and now read `src/.fsignore`; one that is a FIFO keeps them waiting.
+- From the same: one path has one spelling. On a file system that ignores letter case, `app: App.py` for `app.py` is analysed and packed twice; so is an `app` whose name holds a backslash (measured). An ordinary file `a\b.txt` is counted once and printed as `a/b.txt`, which does not exist (measured); beside a real `a/b.txt` the sets of the analysis and of keygen differ (astra, by reading).
 - Shares files with T-0097: not side by side. Whichever comes second prints the other's texts escaped.
 
 ## Stage 8
