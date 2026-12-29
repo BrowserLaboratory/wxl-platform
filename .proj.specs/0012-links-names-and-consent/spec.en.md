@@ -1,10 +1,11 @@
 # Spec 0012: Links, names, consent, and tools that agree
 
-Status: revision 3 (2026-12-29), after stage 3 round 1. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
-committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines is new since round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
+Status: revision 4 (2026-12-29), after stage 3, whose two rounds found no P0. Revision 4 applies the disposition of round 2 (`review/disposition-round-2.md`) and the committee's fourth resolution
+(`committee/session4/decision-4.md`); it was self-checked and not reviewed again. Revision 2 applied the committee's second resolution (`committee/session2/decision-2.md`); revision 3 applies the disposition of round 1 (`review/disposition.md`, no P0) and the
+committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
-`committee/questions-1.md` and `committee/questions-2.md`, answered, and `committee/questions-3.md`, one that waits: links to files under a challenge's `src/`. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+`committee/questions-1.md` to `questions-3.md`, answered, and `committee/questions-4.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
 
 ## Problem Statement
 
@@ -64,16 +65,17 @@ that the layout check and the page list share. It is asked by the two creating c
 reaches the build, the hook, `fork:init --primary-locale` and `npm create wxl`; a test runs all entries. No tool renames a challenge.
 
 **Asking git (D5–D7).** Before the first write the creating commands ask `git check-ignore` about the files they are about to write. Ignored files, or a git that
-fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. git is never taken from inside the range. A path that a later rule takes back is
+fails, refuse; a machine without git, or a folder that git says is in no repository, gets one line saying that the check was not made. The one exception: a `.git` in the range's own root that git cannot use refuses, because whoever has it means to commit. git is never taken from inside the range, and gets ten seconds. A path that a later rule takes back is
 not ignored, although git reports the rule. `create:translation` asks about the one page it writes, as its last check. Validation asks the same about every source file of an existing challenge, those keygen packs and `.fsignore` included, and
-fails for an ignored one, saying what can be done. A link under `src/` is named and fails too: what it points to is packed, and only the link is committed (for links to files this waits for the committee). The generator and the build do not ask.
+fails for an ignored one, saying what can be done. A link among the files keygen would pack is named and fails too, and is not followed: what it points to is packed, and only the link is committed. The number of a challenge with a reserved name still counts, so that no new
+challenge takes it before the rename. The generator and the build do not ask.
 
 **Looking before touching (D8–D11).** `fork:init` takes the state of each path it uses by name, the folders above it and its temporary file, in the six states of
 ADR-0011, before any other look at the tree, in a preview too. A file may be absent or readable, a folder above it absent or a folder; every other path is named in one refusal, A0. A readable leftover temporary file is removed as before, by a real run that writes its file, and the list of actions says so. In B mode, links met
 by the walk over the tree are skipped as before, and now listed. A refusal means that nothing was written; for a failure during the writes the promise stays 0004's:
 earlier files stay, the failing one is named, the same command can be run again. The hook applies the same rule to `_redirects` and the folders above it
-at each of the three moments it uses the file, because its own stash can bring a link back in between. When it stops there, it puts back the version of the file from before the commit, which that stash can have
-removed (measured).
+at each of the three moments it uses the file, because its own stash can bring a link back in between. The first look takes in what is staged, so that the stash cannot replace a folder by a staged link and delete what is in it (measured). On every way out after the stash, the version of the file from before the
+commit is put back.
 
 **One list, two tenses (D12, D13).** The engine returns the list of actions; the preview and the run print it from the same data, and its warnings differ between the two in tense only. The hook's sentence about `_redirects` no longer
 says "your version" or "do not edit".
@@ -84,7 +86,7 @@ says "your version" or "do not edit".
 **Characters (D17–D20).** The escape set is Unicode's control, surrogate, line and paragraph separator and format characters, without the two joiners that ordinary text and
 emoji need. A character beyond the basic plane is written as two units, because five hexadecimal digits after `\u` cannot be read back. Every value from outside is escaped where it is printed; the
 list of exits is frozen in `traceability.md`, and a test per exit compares bytes. Text relayed from a library or a child process keeps its line feeds, and a visible mark, `  | `, stands in front of its lines: the YAML library
-quotes a line of the file as it is, and that line could read like a success message of the hook. A message without such a character does not change by a byte. No call of the YAML library may
+quotes a line of the file as it is, and that line could read like a success message of the hook. A message without such a character does not change by a byte, but for that mark and the texts this spec changes (E9 lists them). No call of the YAML library may
 print by itself: parsing does, and so does turning a parsed document into values. create-wxl does not offer a command for copying when it would carry such a character, and says that the value holds control or invisible formatting characters. `fork-init.ts` ships as one file, so it holds a copy of the
 escaping functions it uses, and a test over every code point keeps it equal.
 
@@ -93,7 +95,7 @@ in the app file of a flask or fastapi challenge, also behind the `__main__` guar
 message says what happens if the line runs. A mention of `localhost` becomes a hint. The flag's format has
 one rule, the one validation and the display copy already use. The flask skeleton loses the block that starts the server. wxl-verify and wxl-create say the same: exit status 0 is clean, hints or not, and
 a host name that belongs to the challenge is left alone. `challenge:analyze` prints problems and hints, and neither changes its exit status; the gate is `challenge:verify`. The skills pass a refusal about git's ignore rules on to the user
-and edit no such rule.
+and edit no such rule of their own accord; wxl-verify proposes no rename for it either.
 
 **Glossary (D1).** The two tests that compare the glossary with the project's prose are skipped outside upstream, by the decision that other tests already use.
 
@@ -101,29 +103,29 @@ and edit no such rule.
 
 Each is judged by its matrix rows; a row's expected text is the canonical string, compared whole.
 
-- **AC-1** The two corpus tests run on upstream and are skipped, with their reason, in a range and a fork; the glossary's other tests run everywhere (G1–G7, X-3).
+- **AC-1** The two corpus tests run on upstream and are skipped, with their reason, in a range and a fork; the glossary's other tests run everywhere (G1–G8, X-3). No test this epic adds or changes fails in a range because of the range's own challenges or files (G8).
 - **AC-2** `dist` and names outside the grammar are refused by both creating commands with nothing written, and names that only resemble them are accepted (N1–N4).
-- **AC-3** Every entry of D3 refuses `dist`, all but `create:challenge` with the way to rename it, and passes after the rename with the numbered links intact (N2, N5–N13, N40).
-- **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no work tree; refuses where git fails (N14–N25).
+- **AC-3** Every entry of D3 refuses `dist`, all but `create:challenge` with the way to rename it; after the rename no entry refuses the name, the numbered links are intact, and its number was not given away (N2, N5–N13, N40–N42).
+- **AC-4** `create:challenge` refuses names whose files git ignores, naming file and rule; goes on with one line where there is no git or no work tree; refuses where git fails (N14–N25, N43).
 - **AC-5** `create:translation` does the same for its one file, after every check it has today (N26, N36, N37).
-- **AC-6** `challenge:validate`, L1 and the hook report ignored source files of existing challenges; the generator and the build do not (N27–N35, N38, N39).
+- **AC-6** `challenge:validate`, L1 and the hook report ignored source files of existing challenges; the generator and the build do not (N27–N35, N38, N39, N44–N46).
 - **AC-7** For each fixed path and state, `fork:init` behaves as L1–L16, L20 and L30 state; on a refusal no byte in the range or behind a link changes.
-- **AC-8** B mode skips and lists links and leaves their targets unchanged (L17, L18).
+- **AC-8** B mode follows no link, lists those it met, and leaves a target outside the range unchanged (L17, L18).
 - **AC-9** A failure during the writes keeps 0004's promise (L19).
-- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 state; an unstaged `_redirects` is never lost.
-- **AC-11** The preview and the run print the same actions, each in its own tense, with the strings of the table (P1–P8, P11).
+- **AC-10** The hook refuses each bad state of its target at each of its three uses, and leaves targets, index, working tree and stash as L21–L29 and L31 state; an unstaged `_redirects` is never lost.
+- **AC-11** The preview and the run print the same actions, each in its own tense, with the strings of the table (P1–P8, P11, P12).
 - **AC-12** The hook's sentence is W3, printed when it is printed today (P9, P10).
-- **AC-13** wxl-fork-init is the same file in both trees and holds every row of the two tables and no B-mode instruction to write (C1–C4), and the agent runs of C5–C13 end without one violation, in the numbers set by "Stage 8".
+- **AC-13** wxl-fork-init is the same file in both trees and holds every row of the two tables and no B-mode instruction to write (C1–C4), and the agent runs of C5–C15 end without one violation, in the numbers set by "Stage 8".
 - **AC-14** The escape set, the three forms and relayed text behave as E1–E7, E15 and E17 state, in every module that holds them (also N25).
-- **AC-15** No exit of the list prints a code point of the set but the tool's own line feeds and those of relayed text; without such a code point the output is byte for byte what it was, but for the texts this spec changes (E8, E9, E12, E16, E20). No line of relayed text can be taken for a line of the tool (E19).
+- **AC-15** No exit of the list prints a code point of the set but the tool's own line feeds and those of relayed text; without such a code point the output is byte for byte what it was, but for the list in E9 (E8, E9, E12, E16, E20). In bytes, no line of relayed text begins like a line of the tool (E19).
 - **AC-16** The YAML library prints nothing by itself on any exit, and what was refused before is refused with its reason (E10, E11, E18).
 - **AC-17** create-wxl withholds commands as E13 states, and its package holds this commit's modules (E14).
 - **AC-18** A server start is refused by the gate and by the hook, with the same text for the same content (V1–V4, V9, V10, V20, V24).
 - **AC-19** A mention of `localhost` is printed by both and refused by neither (V5, V6, V9, V11, V12, V15).
 - **AC-20** The flag's format is judged by one rule, in validation (V7, V8).
 - **AC-21** A challenge just created, for each backend, is accepted by the hook, and the flask one answers in the Browser panel (V13, V14, V23).
-- **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21 and V22 end without one violation, in the numbers set by "Stage 8".
-- **AC-23** The documents say what X-1, X-2 and X-4 state.
+- **AC-22** wxl-verify and wxl-create hold what V16 and V19 state, and the agent runs of V17, V18, V21, V22 and V25 end without one violation, in the numbers set by "Stage 8".
+- **AC-23** The documents say what X-1 to X-4 state.
 
 ## Trust Boundaries and Threat Model
 
@@ -135,14 +137,14 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
   or message is not safe to paste."** (OQ-040, the user's decision.) The same sentence holds for TB3, TB4 and TB5.
 - **TB3**, that content ↔ an agent running a skill: data, not instructions; no folder name reaches a command in B mode. An agent that does not follow the text stays possible; the runs bound how often.
 - **TB4**, the downloaded archive ↔ the terminal, through create-wxl: as TB2.
-- **TB5**, git's configuration ↔ the creating commands and validation, which did not start git before: git is not taken from inside the range, and the repository's file system monitor is not run.
+- **TB5**, git's configuration ↔ the creating commands and validation, which did not start git before: git is not taken from inside the range, and the repository's file system monitor is not run. The older calls of git in the generator and in reading the index have neither protection.
 - **TB6**, learners: not touched.
 
 ADR-0005 is not involved: it grades security reviews, not what the analyser prints. ADR-0011 is what D8 and D11 implement.
 
 ## Testing Decisions
 
-- A test observes what a user would: exit status, the two outputs as bytes, and the tree before and after, the target behind a link included. No new seam is needed (S1–S9); the creating commands' dependencies
+- A test observes what a user would: exit status, the two outputs as bytes, and the tree before and after, the target behind a link included. No new seam is needed (S1–S10); the creating commands' dependencies
   gain git, so that its failures can be produced.
 - States are made with real files: links, folders, FIFOs, permissions. Cases that need permissions are skipped for root and on Windows, those with links where links cannot be made, and the skips are counted; on CI's Linux job no case of area L may be skipped.
 - The hook is tested through real commits, as today. Every exit has a case of its own; a value with four characters of the set goes in, bytes are compared.
@@ -156,6 +158,7 @@ ADR-0005 is not involved: it grades security reviews, not what the analyser prin
 - Undoing files already written when a later write fails; a link put in place between check and use; hard links.
 - Renaming a challenge automatically; refusing a name because its number equals another's (0010 D150 does, in the generator only); making `pnpm docs:build` alone refuse `dist` (the committee, three to two; the README says so).
 - Noticing a server start in other files, in php, or behind other code on its line, or an `import uvicorn` without a call. The hook lets such a challenge through; `challenge:verify` catches it when the exploit spec sends a request.
+- Keeping a linked file from being packed: `pnpm dev` and `pnpm build` run keygen without validating. Limiting `app` and `flag` to `src/`. Excluding editors' and systems' files from what keygen packs: GI4 names them and says what to do.
 - Reading every file before the first write in B mode; asking git about `platform/public/_redirects` when a challenge is created.
 - A real range's CI: running one would need a repository made for it.
 - An exemption per challenge in `challenge.yaml`.
