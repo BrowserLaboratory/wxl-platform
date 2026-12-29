@@ -2,7 +2,7 @@
 id: T-0095
 title: "fork:init and the hook look before they write, and the preview says what it would do"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0094]
 ---
 
@@ -92,3 +92,20 @@ Reproduce: `npx vitest run tests/unit/scripts/fork-init.test.ts tests/pre-commit
 **2026-12-29，使用者對 test plan 核准方式的答覆，由 master 轉述：「委員會核准即可」。** 問題全文與答覆記在 `.proj.specs/OPEN-QUESTIONS.md` 的 OQ-041。這張票的 test plan 第 4 版由委員會核准，因此算數。
 
 **2026-12-29，rebase 到 `ed9b1f1`（T-0096 與它的落地紀錄合併之後）。** T-0096 用掉了規格第 10 版，這張票的修訂改成第 11 版，自審檔改名為 `review/disposition-revision-11.md`。第十五到第十九次會議的紀錄與更早的問題檔裡寫的「第 10 版」與 `disposition-revision-10.md`，指的是這張票現在的第 11 版，紀錄照原樣保留。這張票、第 8 階段紀錄與量測裡的 commit 編號都是 rebase 之前的；這張票的程式、測試與 README 的差異在 rebase 前後相同（`git patch-id` 比對）。
+
+### 2026-12-29 — 落地
+
+- **合併**：[PR #145](https://github.com/BrowserLaboratory/wxl-platform/pull/145) 以 squash 合併到 `main`，commit `9e012dc7aafcbd0e05f50d33a80ecb077a3c8f4e`，時間 2026-12-29T12:16:05Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `2ce44c096dd6bdfa233687379495b2aac5ab16af`，它的 tree 與 `9e012dc` 的 tree 都是 `1d383d5ca0f7d67fa1ef8e95dc81d80f6bedde61`（`git rev-parse 2ce44c0^{tree} 9e012dc^{tree}`）。
+- **CI**：`2ce44c0` 的 10 項檢查全部通過（Quality Gates 是 run 52509491097）。`test` 是 166 個檔案、8782 通過、9 略過、0 失敗。Windows job 跑了 `fork-init.test.ts`（2285 項，略過 88 項）與 create-wxl 的測試（1414 通過、51 略過），沒有跑 hook 的測試。合併後 `main` 的那次 CI（run 52518575804）寫這段時還在跑。
+- **第 8 階段**在 `2ce44c0` 重跑：`fork:init` 54 項、hook 50 項，0 失敗。create-wxl 的腳本沒有重跑，上次通過是在 `f218dcb`。
+- **master 的獨立核對**（master session 轉述）：在 `2ce44c0` 跑整份 hook 測試，438 過；名稱含 0012 的 hook 與 `fork-init` 案例各 212 過；八種自寫的 mutation 全部變紅（drop 前不再確認 id、拿掉 QUIT 的 trap、寫入前不另存、WROTE 移到 `cp` 之後、兩處 remove 清單的檢查、A0 改用 `stat`、A0 關掉）；定稿字樣在 hook 裡逐句找得到；rebase 後 T-0096 的列都在。第 8 階段沒有重跑。
+- **AC-23 保持未勾**：這張票的部分（X-1）已完成，同一條由 T-0098 收尾。
+- **接下去的事**：T-0100 不再被擋住，接手認不出 stash entry、刪 entry 的瞬間，以及第十九次會議交給它的案例。T-0097 三張前置票都已落地。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- **回顧時要帶的事**（結案用；整理自會議紀錄與 git 歷史，由 master 指定）：
+  - test plan 改到第 4 版才定案：第十五次會議之前一版，第十五、十六、十七次之後各改一版。
+  - 規格在實作完成前後修訂了三次（第十五、十六、十七次會議），第十九次又把已知限制寫準；都併成第 11 版，沒有經過對抗式審查。
+  - 範圍在第十五次決議被放大：原本是「先看再寫」，條件 1～3 加上兩版 `_redirects` 都不得無聲消失、訊號與輸出端關閉時善後照做、善後每一步自己的失敗。其中認不出 stash entry 的部分在第十七次又移出去，成為 T-0100。
+  - 訊息字樣先由作者擬定就寫進規格，說了 hook 不知道的事；第十六、十七次會議都花在改這些句子。後來的規則是：新擬的 canonical string 先給委員會看過再定案。
+  - 程式先於定稿寫完（見上面「實作先於第十七次決議的經過」），定稿後要重新對齊。
+- 票改為 `done`。

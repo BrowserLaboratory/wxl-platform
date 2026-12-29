@@ -27,7 +27,14 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 - **L2 的成功測試預寫了產物，也只檢查指令的名稱**。把 keygen 的 slug 換成別題，或讓 `wasm-tools validate` 指向別的 WASM，測試可能照樣通過（sol，推論；既有測試的缺口）。
 - **CI 的 Windows job 加上這張票可攜的測試**：`tests/challenge-analyze.test.ts` 與 L2 的測試。`gate-hook-agree` 與 `create-commit` 在 Windows 本來就整組略過。
 
+## 第十五次會議
+
+- **hook 沒有在 Windows 上驗證**（sol 的少數意見）。hook 是 bash，Windows 的老師用 Git Bash 執行；T-0095 加的檢查沒有一道在 Windows 跑過。至少要驗證基本的連結與 junction。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
 - **hook 變寬鬆**（T-0096）：提到 `localhost` 的題目，以及 flag 用小寫或大小寫混合寫成 `flag{…}` 的題目，之後可以 commit。小寫的 flag 還過不了盲解（L4）。
+- **`fork:init` 遇到連結會停下**（T-0095）：要讀寫的檔案、上層資料夾或暫存路徑是連結、讀不到或不是檔案時，以前會照樣執行，現在一次列出全部路徑、結束碼 1、什麼都不改。要先把檔案本身放回那裡再執行。
+- **hook 遇到連結會擋下 commit**（T-0095）：這次 commit 要重建 `_redirects`，而它或上層的 `platform`、`platform/public` 是連結時停下。hook 失敗時可能在暫存資料夾留下備份並印出位置，不會自動清掉；README 寫了怎麼取回。
+- **預覽的字樣變了**（T-0095）：`fork:init` 的預覽改成「會做什麼」的時態，並列出每個要建立、改寫、刪除的檔案。
