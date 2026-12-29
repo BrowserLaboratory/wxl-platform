@@ -14,8 +14,9 @@
  *
  * Exit status:
  *   0  created, keygen ran, _redirects regenerated
- *   1  invalid argument, unusable range.json, legacy-layout tree or name collision;
- *      nothing was written
+ *   1  refused: invalid argument (a name the site cannot build included), unusable range.json,
+ *      legacy-layout tree or name collision; nothing was written. A failure during the writes ends
+ *      with 1 too, with Node's own error text, and may leave some of the files behind
  *   2  created and keygen ran, but _redirects was not regenerated (W1)
  *   3  the scaffold was written but keygen failed (W2)
  */
@@ -28,7 +29,7 @@ import { spawnSync } from 'node:child_process'
 import { stringify as yamlStringify } from 'yaml'
 import { nextChallengeNumber } from './challenge-numbers.ts'
 import { writeRedirects } from './generate-redirects.ts'
-import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
+import { challengeNameFault, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
@@ -118,7 +119,9 @@ export function validateArgs(args: RawArgs): ScaffoldArgs {
   }
 
   const slug = args.name
-  if (!SLUG_GRAMMAR.test(slug)) {
+  const fault = challengeNameFault(slug)
+  if (fault === 'reserved') throw new Error(`Invalid --name "${slug}". ${reservedNameText(slug)}`)
+  if (fault === 'grammar') {
     throw new Error(
       `Invalid --name "${slug}". Must be kebab-case (lowercase alphanumeric and hyphens only).`,
     )

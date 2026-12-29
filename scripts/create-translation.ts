@@ -25,7 +25,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkBrief, type CheckResult } from './challenge-validate.ts'
 import { writeRedirects } from './generate-redirects.ts'
-import { SLUG_GRAMMAR } from '../.vitepress/challenge/shortLink.ts'
+import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
 import { SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
@@ -48,7 +48,11 @@ interface Args { slug: string; locale: Locale }
 function readArgs(argv: string[]): Args {
   const { values } = parseArgs({ args: argv, options: { name: { type: 'string' }, locale: { type: 'string' } } })
   if (!values.name) throw new Error('Missing required argument: --name <slug>')
-  if (!SLUG_GRAMMAR.test(values.name)) {
+  const fault = challengeNameFault(values.name)
+  if (fault === 'reserved') {
+    throw new Error(`Invalid --name "${values.name}". ${reservedNameText(values.name)}${renameText(values.name)}`)
+  }
+  if (fault === 'grammar') {
     throw new Error(`Invalid --name ${JSON.stringify(values.name)}. Must be kebab-case (lowercase alphanumeric and hyphens only).`)
   }
   if (!values.locale) throw new Error('Missing required argument: --locale <code>')

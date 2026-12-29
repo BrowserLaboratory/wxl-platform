@@ -718,3 +718,49 @@ describe('run: a tree in the legacy layout (Y105, D82, D19)', () => {
     expect(h.calls).toEqual([])
   })
 })
+
+// ─── 0012 N1, N3, N4: the name rule ─────────────────────────────────────────
+
+const USAGE_LINE =
+  'Usage: pnpm create:challenge --name <slug> [--title <title>] ' +
+  '[--backend flask|fastapi|php] [--difficulty easy|medium|hard] [--flag <flag>]\n'
+
+describe('run: a name the challenge cannot have (0012 D2)', () => {
+  it('N1: dist is refused with NM2, nothing is written and keygen does not run', () => {
+    const root = makeRoot({ seed: SENTINEL })
+    const before = snapshot(root)
+    const h = harness(root)
+    expect(run(['--name', 'dist'], h.deps)).toBe(1)
+    expect(h.err()).toBe(
+      `Error: Invalid --name "dist". "dist" is reserved: the site never builds a page from a folder with that name.\n${USAGE_LINE}`,
+    )
+    expect(h.out()).toBe('')
+    expect(h.calls).toEqual([])
+    expect(snapshot(root)).toEqual(before)
+  })
+
+  it('N1: before a range.json that cannot be used', () => {
+    const root = makeRoot({ seed: SENTINEL, tree: { ...DEFAULT_TREE, 'range.json': '{' } })
+    const h = harness(root)
+    expect(run(['--name', 'dist'], h.deps)).toBe(1)
+    expect(h.err()).toMatch(/^Error: Invalid --name "dist"\. "dist" is reserved/)
+  })
+
+  it.each(['Dist', 'node_modules'])('N3, N4: %s keeps the message of the grammar', (name) => {
+    const root = makeRoot({ seed: SENTINEL })
+    const before = snapshot(root)
+    const h = harness(root)
+    expect(run(['--name', name], h.deps)).toBe(1)
+    expect(h.err()).toBe(
+      `Error: Invalid --name "${name}". Must be kebab-case (lowercase alphanumeric and hyphens only).\n${USAGE_LINE}`,
+    )
+    expect(snapshot(root)).toEqual(before)
+  })
+
+  it.each(['dist-1', 'a-dist', 'distx', 'build', 'out'])('N3: %s is created', (name) => {
+    const root = makeRoot()
+    const h = harness(root)
+    expect(run(['--name', name], h.deps)).toBe(0)
+    expect(existsSync(join(root, 'platform/challenge', name, 'challenge.yaml'))).toBe(true)
+  })
+})

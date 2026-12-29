@@ -23,7 +23,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -1316,12 +1316,12 @@ function commandCopy(tree: Tree = {}): string {
   return copy
 }
 
-function command(copy: string, argv: string[]): Outcome {
+function command(copy: string, argv: string[], timeout?: number): Outcome {
   const cwd = tempDir()
   const result = spawnSync(
     process.execPath,
     ['--experimental-strip-types', join(copy, 'scripts', 'create-translation.ts'), ...argv],
-    { cwd, encoding: 'utf-8', env: { ...process.env, NODE_NO_WARNINGS: '1' } },
+    { cwd, encoding: 'utf-8', timeout, env: { ...process.env, NODE_NO_WARNINGS: '1' } },
   )
   expect(readdirSync(cwd)).toEqual([])
   return { status: result.status ?? -1, out: result.stdout, err: result.stderr }
@@ -1370,7 +1370,9 @@ const unclear = (locale: Locale, slug = 'sample', code = 'EACCES'): string =>
   `Error: Could not check for an existing translation (${code}): platform/${locale}/challenge/${slug}. Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.\n`
 /** `other`'s translation would stop the layout check first (reason 4), so these trees leave it out. */
 const EMPTY_EN: Tree = { [briefOf('en', 'other')]: undefined, 'platform/en/challenge': null }
-/** The layout check skips a folder named `dist`, so only there does a translation or a link get this far. */
+/** 0012 NM2 with NM3: `dist` is refused by its name, before anything is looked at. */
+const RESERVED = `Error: Invalid --name "dist". "dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.\nUsage: pnpm create:translation --name <slug> --locale en|zh-TW\n`
+/** The layout check skips a folder named `dist`, so a translation or a link there got as far as T15 until 0012. */
 const DIST: Tree = {
   ...EMPTY_EN,
   'platform/challenge/dist/challenge.yaml': declaration(3),
@@ -1381,7 +1383,7 @@ refuses('T15 (1): an existing translation in a folder that can be listed and not
   tree: { ...DIST, [briefOf('en', 'dist')]: 'mine\n' },
   argv: argvFor('en', 'dist'),
   mode: ['platform/en/challenge', 0o444],
-  err: unclear('en', 'dist'),
+  err: RESERVED,
 })
 
 refuses('T15 (2): P = zh-TW: a file at the target', {
@@ -1408,7 +1410,7 @@ refuses('T15 (4): a link at the target', {
   argv: argvFor('en', 'dist'),
   link: [folderOf('en', 'dist'), 'folder'],
   mode: ['platform/en/challenge', 0o444],
-  err: unclear('en', 'dist'),
+  err: RESERVED,
 })
 
 refuses('T15 (4): a dangling link at the target', {
@@ -1417,7 +1419,7 @@ refuses('T15 (4): a dangling link at the target', {
   argv: argvFor('en', 'dist'),
   prepare: (root) => symlinkSync(join(root, 'nowhere'), join(root, folderOf('en', 'dist'))),
   mode: ['platform/en/challenge', 0o444],
-  err: unclear('en', 'dist'),
+  err: RESERVED,
 })
 
 refuses('T15 (5): the folder of the locale is the closed one, and has no challenge/', {
@@ -1479,3 +1481,18 @@ it.skipIf(NO_MODES)('T9 (mode 0555): a folder that can be entered and not writte
   expect(outcome).toEqual({ status: 3, out: '', err: notWritten('en', 'EACCES') })
   expect(snapshot(root)).toEqual(before)
 })
+
+// ─── 0012 N2: a name the challenge cannot have ───────────────────────────────
+
+refuses('N2: dist, its declaration there', { tree: DIST, argv: argvFor('en', 'dist'), err: RESERVED })
+refuses('N2: dist, no declaration', { argv: argvFor('en', 'dist'), err: RESERVED })
+refuses('N2: dist comes before an unusable range.json', { tree: { 'range.json': '{' }, argv: argvFor('en', 'dist'), err: RESERVED })
+
+it.skipIf(NO_LINKS || process.platform === 'win32')('N2: the primary brief folder is a link to a folder outside: its FIFO is not opened', () => {
+  const copy = commandCopy({ 'platform/challenge/dist/challenge.yaml': declaration(3) })
+  const outside = tempDir()
+  execFileSync('mkfifo', [join(outside, 'index.md')])
+  symlinkSync(outside, join(copy, folderOf('zh-TW', 'dist')))
+  // A command that opened the FIFO would wait for a writer, and be ended with status null (-1 here).
+  expect(command(copy, argvFor('en', 'dist'), 10_000)).toEqual({ status: 1, out: '', err: RESERVED })
+}, 60_000)
