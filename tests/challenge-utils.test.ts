@@ -142,7 +142,7 @@ describe('scanSrcDirectory', () => {
 
 // ─── 0012 D7, G7: the source files, by lstat ─────────────────────────────────
 
-describe.skipIf(NO_LINKS)('scanSourceFiles', () => {
+describe('scanSourceFiles', () => {
   let src: string
   let outside: string
   beforeEach(() => {
@@ -157,12 +157,12 @@ describe.skipIf(NO_LINKS)('scanSourceFiles', () => {
   })
   const folder = (...names: string[]): void => { for (const n of names) mkdirSync(join(src, n), { recursive: true }) }
 
-  it('names a link to a file and does not list it as one', () => {
+  it.skipIf(NO_LINKS)('names a link to a file and does not list it as one', () => {
     symlinkSync(join(outside, 'secret.txt'), join(src, 'notes.txt'))
     expect(scanSourceFiles(src)).toEqual({ files: ['app.py'], links: ['notes.txt'] })
   })
 
-  it('a link to a folder, to nothing, inside and outside, and one below a folder; none is entered', () => {
+  it.skipIf(NO_LINKS)('a link to a folder, to nothing, inside and outside, and one below a folder; none is entered', () => {
     folder('real/deep')
     writeFileSync(join(src, 'real/x.txt'), '')
     symlinkSync(outside, join(src, 'out'))
@@ -175,7 +175,7 @@ describe.skipIf(NO_LINKS)('scanSourceFiles', () => {
   })
 
   // N44: a pattern for folders only looks at what the link points to.
-  it('N44: links that the exclusions leave out', () => {
+  it.skipIf(NO_LINKS)('N44: links that the exclusions leave out', () => {
     folder('.venv/bin')
     symlinkSync(outside, join(src, 'venv'))
     symlinkSync(join(outside, 'secret.txt'), join(src, '.venv/bin/python'))
@@ -185,13 +185,13 @@ describe.skipIf(NO_LINKS)('scanSourceFiles', () => {
     expect(scanSourceFiles(src, isExcluded)).toEqual({ files: ['app.py'], links: [] })
   })
 
-  it('a link called venv that points to a file, or to nothing, is not a folder', () => {
+  it.skipIf(NO_LINKS)('a link called venv that points to a file, or to nothing, is not a folder', () => {
     symlinkSync(join(outside, 'secret.txt'), join(src, 'venv'))
     symlinkSync('nowhere', join(src, '__pycache__'))
     expect(scanSourceFiles(src).links.sort()).toEqual(['__pycache__', 'venv'])
   })
 
-  it('N38: two links to the folder itself: named, at once', () => {
+  it.skipIf(NO_LINKS)('N38: two links to the folder itself: named, at once', () => {
     symlinkSync('.', join(src, 'a'))
     symlinkSync('.', join(src, 'b'))
     const start = performance.now()

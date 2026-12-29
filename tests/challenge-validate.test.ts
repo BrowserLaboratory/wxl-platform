@@ -1071,7 +1071,6 @@ describe('the check `git` (0012 D7), what is said', () => {
     ['nothing said', { state: 'failed', text: 'git ended with exit status 3' }],
     ['too much output', { state: 'failed', text: "git's answer is longer than 64 MiB" }],
     ['EPIPE', { state: 'failed', text: 'EPIPE' }],
-    ['a rev-parse that failed', { state: 'failed', text: 'git ended with exit status 1' }],
     ['an answer that could not be read', { state: 'failed', text: "git's answer could not be read" }],
     ['a bare repository', { state: 'failed', text: 'fatal: this operation must be run in a work tree' }],
   ] as Array<[string, Extract<GitAnswer, { state: 'failed' }>]>)('N32: a failure fails the check: %s', (_name, answer) => {
@@ -1335,6 +1334,37 @@ describe('challenge:validate CLI (temp copy)', () => {
     }
   })
 
+  describe('0012 N41, N47: the numbering over the whole tree', () => {
+    const DIST_YAML = () => join(copy, 'platform/challenge/dist/challenge.yaml')
+    beforeEach(() => {
+      validFixture()
+      writeTree(copy, { slug: 'dist' })
+    })
+
+    it('N41: two challenges with one number are both named, dist one of them', () => {
+      expect(run().stdout).toContain('\u2717 number-unique: number 1 is held by more than one challenge: dist, door-is-open')
+    })
+
+    const states: Array<[string, boolean, () => void]> = [
+      ['a link', !NO_LINKS, () => { rmSync(DIST_YAML()); symlinkSync(join(copy, 'platform/challenge/door-is-open/challenge.yaml'), DIST_YAML()) }],
+      ['in a linked folder', !NO_LINKS, () => {
+        rmSync(join(copy, 'platform/challenge/dist'), { recursive: true })
+        symlinkSync(join(copy, 'platform/challenge/door-is-open'), join(copy, 'platform/challenge/dist'))
+      }],
+      ['unreadable', !NO_MODES, () => { chmodSync(DIST_YAML(), 0o000) }],
+      ['not YAML', true, () => { writeFileSync(DIST_YAML(), 'number: 1\nx: [') }],
+    ]
+    for (const [name, possible, put] of states) {
+      it.skipIf(!possible)(`N47: ${name}: left out, and not reported as without a number`, () => {
+        put()
+        const res = run()
+        expect(res.status).toBe(1)
+        expect(res.stdout).toContain('\u2713 number: 1 declaration(s) carry an integer number')
+        expect(res.stdout).toContain('\u2713 number-unique')
+      })
+    }
+  })
+
   // 0012 G8a: no check opens what is behind a link. The FIFO makes a reader wait; the command is then ended after
   // ten seconds with status null, which fails the case whatever it printed before.
   describe.skipIf(WINDOWS)('N38: a FIFO behind a link is not opened', () => {
@@ -1377,20 +1407,6 @@ describe('challenge:validate CLI (temp copy)', () => {
       expect(res.status).toBe(1)
       expect(res.stdout).toContain(`  \u2717 git: ${message}\n`)
     }, 20_000)
-
-    it('0012 N41, N47: the numbering over the whole tree', () => {
-      validFixture()
-      writeTree(copy, { slug: 'dist' })
-      const both = run()
-      expect(both.stdout).toContain('\u2717 number-unique: number 1 is held by more than one challenge: dist, door-is-open')
-      rmSync(join(copy, 'platform/challenge/dist/challenge.yaml'))
-      lab.fifo('fifo-7')
-      symlinkSync(join(lab.base, 'fifo-7'), join(copy, 'platform/challenge/dist/challenge.yaml'))
-      const left = run()
-      expect(left.status).toBe(1)
-      expect(left.stdout).toContain('\u2713 number: 1 declaration(s) carry an integer number')
-      expect(left.stdout).not.toContain('has no `number`')
-    }, 30_000)
 
     // The command's layout check stops at such a link first (PL-E07); L1 and the hook have no layout check.
     it('challenge.yaml a link: `name` and `git` only', () => {

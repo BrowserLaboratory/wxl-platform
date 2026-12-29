@@ -10,7 +10,8 @@
  * down in the challenge's declaration, `challenge.yaml` (D62), never derived from an ordering, and never reused.
  *
  * Beside it stand the two ways of asking which challenges there are, which the generator, validation and the
- * hook share: by the folders on disk (`challengeFolderNames`) and by git's index (`indexPaths`).
+ * hook share: by the folders on disk (`challengeFolderNames`) and by git's index (`indexPaths`,
+ * and `indexLinks` for the links in it).
  */
 
 import { readFileSync, readdirSync, existsSync, lstatSync } from 'node:fs'

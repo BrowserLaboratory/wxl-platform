@@ -29,7 +29,7 @@ import { nextChallengeNumber } from '../../../scripts/challenge-numbers'
 import { parse as parseYaml } from 'yaml'
 import { checkSourceLayout } from '../../../.vitepress/source-layout'
 import { askGit, type AskGit, type GitAnswer, type IgnoredPath, type RuleOwner } from '../../../scripts/ask-git'
-import { makeLab, type Lab } from '../../__helpers__/rangeGit'
+import { NO_LINKS, makeLab, type Lab } from '../../__helpers__/rangeGit'
 import type { Locale } from '../../../.vitepress/locales'
 
 const REPO_ROOT = resolve(__dirname, '..', '..', '..')
@@ -881,12 +881,23 @@ describe('run: the number of a challenge called dist (0012 N41, N47)', () => {
   it('N41: 7, the highest: foo gets 8', () => {
     expect(numberOf((root) => put(root, 'platform/challenge/dist/challenge.yaml', declaration(7)))).toBe(8)
   })
-  it.skipIf(process.platform === 'win32')('N47: behind a link it does not count: foo gets one more than the highest that was read', () => {
+  const YAML = 'platform/challenge/dist/challenge.yaml'
+  it.skipIf(NO_LINKS)('N47: a link, or in a linked folder: foo gets one more than the highest that was read', () => {
     expect(numberOf((root) => {
-      put(root, 'elsewhere.yaml', declaration(7))
+      put(root, 'elsewhere/challenge.yaml', declaration(7))
       mkdirSync(join(root, 'platform/challenge/dist'), { recursive: true })
-      symlinkSync(join(root, 'elsewhere.yaml'), join(root, 'platform/challenge/dist/challenge.yaml'))
+      symlinkSync(join(root, 'elsewhere/challenge.yaml'), join(root, YAML))
     })).toBe(3)
+    expect(numberOf((root) => {
+      put(root, 'elsewhere/challenge.yaml', declaration(7))
+      symlinkSync(join(root, 'elsewhere'), join(root, 'platform/challenge/dist'))
+    })).toBe(3)
+  })
+  it.skipIf(platform() === 'win32' || process.getuid?.() === 0)('N47: the same for one that may not be read', () => {
+    expect(numberOf((root) => { put(root, YAML, declaration(7)); chmodSync(join(root, YAML), 0o000) })).toBe(3)
+  })
+  it('N47: the same for one that is not YAML', () => {
+    expect(numberOf((root) => put(root, YAML, `${declaration(7)}x: [`))).toBe(3)
   })
 })
 

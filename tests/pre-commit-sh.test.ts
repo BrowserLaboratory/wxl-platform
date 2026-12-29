@@ -2847,9 +2847,8 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     expect(run.stderr).toContain(`[pre-commit] ✗ ${slug}\n  - ${text}`)
     expectNothingChanged(before, snapshot(repo))
   }
-  const LINKS = !NO_LINKS
 
-  it.skipIf(!LINKS)('0012 TQ11: a new challenge, its declaration folder a link, then both folders', () => {
+  it.skipIf(NO_LINKS)('0012 TQ11: a new challenge, its declaration folder a link, then both folders', () => {
     writeChallenge(repo, 'platform/challenge', 'fresh', 9)
     linkAway('platform/challenge/fresh')
     git(repo, ['add', 'platform/'])
@@ -2859,7 +2858,7 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     said('fresh', `git: platform/challenge/fresh${LINKED}; platform/en/challenge/fresh${LINKED}`)
   }, TIMEOUT)
 
-  it.skipIf(!LINKS)('0012 TQ11: dist, both folders links', () => {
+  it.skipIf(NO_LINKS)('0012 TQ11: dist, both folders links', () => {
     writeChallenge(repo, 'platform/challenge', 'dist', 9)
     linkAway('platform/challenge/dist')
     linkAway('platform/en/challenge/dist')
@@ -2867,7 +2866,7 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     said('dist', 'name: "dist" is reserved: the site never builds')
   }, TIMEOUT)
 
-  it.skipIf(!LINKS)('0012 TQ11: a challenge there is gets one linked translation folder; its target changes; its deletion goes through', () => {
+  it.skipIf(NO_LINKS)('0012 TQ11: a challenge there is gets one linked translation folder; its target changes; its deletion goes through', () => {
     const folder = 'platform/zh-TW/challenge/test-chall'
     mkdirSync(join(repo.base, 'one'))
     write(repo, `${folder}/index.md`, '---\ntitle: T\nlayout: challenge\n---\n')
@@ -2887,7 +2886,7 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     expect(run.status, run.stderr).toBe(0)
   }, TIMEOUT)
 
-  it.skipIf(!LINKS || process.platform === 'win32')('0012 TQ11: a FIFO behind the linked folders does not hold the hook up', () => {
+  it.skipIf(NO_LINKS || process.platform === 'win32')('0012 TQ11: a FIFO behind the linked folders does not hold the hook up', () => {
     for (const [name, file] of [['decl', 'challenge.yaml'], ['brief', 'index.md']]) {
       mkdirSync(join(repo.base, name))
       expect(spawnSync('mkfifo', [join(repo.base, name, file)]).status).toBe(0)
@@ -2901,7 +2900,7 @@ describe('pre-commit.sh: links, and files git ignores (0012 N33)', () => {
     expect(res.stderr).toContain(`git: platform/challenge/fifo${LINKED}; platform/en/challenge/fifo${LINKED}`)
   }, TIMEOUT)
 
-  it.skipIf(!LINKS)('0012 TQ11: with core.symlinks false the disk has a regular file; the index still says link', () => {
+  it.skipIf(NO_LINKS)('0012 TQ11: with core.symlinks false the disk has a regular file; the index still says link', () => {
     writeChallenge(repo, 'platform/challenge', 'plain', 9)
     git(repo, ['add', 'platform/'])
     settle()

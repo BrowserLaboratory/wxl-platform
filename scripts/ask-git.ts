@@ -6,7 +6,7 @@
  *
  * git is started by an absolute name found on `PATH` outside the range, and never runs the
  * repository's file system monitor (TB5). `create-wxl/src/git-runner.mjs` finds git by a rule of its
- * own, because a range has no `create-wxl/`. That rule is looser in three points: it takes a Windows
+ * own, because a range has no `create-wxl/`. That rule differs in at least three points: it takes a Windows
  * entry without a drive letter or a UNC start; it does not look at the real path of the program it
  * chose; and it takes `PATH` in another letter case on Windows only, where it does not prefer the exact name. It does not turn the file system
  * monitor off either. A change to one of the two should look at the other.

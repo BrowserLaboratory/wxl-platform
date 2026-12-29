@@ -13,14 +13,16 @@
  *     [--flag <flag>]
  *
  * Exit status:
- *   0  created, keygen ran, _redirects regenerated; one line on stderr when git's ignore rules
- *      could not be asked
+ *   0  created, keygen ran, _redirects regenerated
  *   1  refused: invalid argument (a name the site cannot build included), unusable range.json,
  *      legacy-layout tree, name collision, or files that git ignores or cannot answer for;
  *      nothing was written. A failure during the writes ends
  *      with 1 too, with Node's own error text, and may leave some of the files behind
  *   2  created and keygen ran, but _redirects was not regenerated (W1)
  *   3  the scaffold was written but keygen failed (W2)
+ *
+ * Before the first write it asks git whether it would ignore the files. Where there is no git to ask, one
+ * line on stderr says so and the challenge is created; the exit status does not change.
  */
 
 import { parseArgs } from 'node:util'

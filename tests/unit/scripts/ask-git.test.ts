@@ -227,6 +227,15 @@ describe('askGit, the real git', () => {
     expect(told(ask('range', ['a/logs/x', 'a/logs/y']))).toEqual(['a/logs/y <- .gitignore:1 own'])
   })
 
+  // A known limit, held here so that a git that answers otherwise is noticed: names are patterns to `check-ignore`.
+  it.skipIf(WINDOWS)('a name that reads as a pattern for a tracked file is taken for tracked', () => {
+    lab.repository('range')
+    lab.put({ 'range/.gitignore': '*.log\n', 'range/s/app.log': '', 'range/s/*.log': '' })
+    lab.git('range', 'add', '-f', 's/app.log')
+    expect(told(ask('range', ['s/b.log']))).toEqual(['s/b.log <- .gitignore:1 own'])
+    expect(ask('range', ['s/*.log'])).toEqual(CLEAR)
+  })
+
   it('a tracked file is not ignored, and the index is the one the environment names', () => {
     lab.repository('range')
     lab.put({ 'range/logs/x': '', 'range/.gitignore': 'logs/\n' })
@@ -386,6 +395,9 @@ describe('askGit, the real git', () => {
     try {
       inner.repository('range')
       expect(askGit(join(inner.base, 'range'), ['logs/x'], { env: inner.env })).toEqual(CLEAR)
+      // Nor with both folders pointed at them: the empty `core.excludesFile` is enough as well.
+      const mine = join(lab.base, 'mine')
+      expect(askGit(join(inner.base, 'range'), ['logs/x'], { env: { ...inner.env, HOME: mine, XDG_CONFIG_HOME: mine } })).toEqual(CLEAR)
       // Without the file that names an empty `core.excludesFile`, the home folder of its own is enough.
       expect(askGit(join(inner.base, 'range'), ['logs/x'], { env: { ...inner.env, GIT_CONFIG_GLOBAL: join(inner.base, 'no-such-file') } })).toEqual(CLEAR)
     } finally {

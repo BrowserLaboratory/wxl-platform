@@ -286,8 +286,25 @@ describe('runLintStaged', () => {
         expect(runLintStaged(tmpDir, [], [link, 'platform/challenge/s/challenge.yaml'], [link])).toEqual({
           hasErrors: true, errors: [{ slug: 's', messages: [`git: ${link}${LINK}`] }],
         })
+        // The declaration folder: said to be a link, not to lack a declaration.
         writeFileSync(join(tmpDir, 'platform/challenge/t'), '/outside')
-        expect(runLintStaged(tmpDir, [], ['platform/challenge/t'], ['platform/challenge/t']).hasErrors).toBe(true)
+        expect(runLintStaged(tmpDir, [], ['platform/challenge/t'], ['platform/challenge/t']).errors).toEqual([
+          { slug: 't', messages: [`git: platform/challenge/t${LINK}`] },
+        ])
+      })
+
+      it('there, one check `git`, the link first; and nothing of it where the declaration cannot be used', () => {
+        makeRepo(tmpDir)
+        mkdirSync(join(tmpDir, 'platform/en/challenge'), { recursive: true })
+        const link = 'platform/en/challenge/s'
+        writeFileSync(join(tmpDir, link), '/outside')
+        const ignoring = () => ({ state: 'ignored' as const, ignored: [{ path: 'p', source: '.gitignore', line: '1', pattern: 'p', owner: 'own' as const }] })
+        const paths = [link, 'platform/challenge/s/challenge.yaml']
+        const { errors } = lintWith(tmpDir, [], paths, ignoring, [link])
+        expect(errors[0].messages).toHaveLength(1)
+        expect(errors[0].messages[0]).toMatch(/^git: platform\/en\/challenge\/s is a symbolic link, .* itself there; git ignores p \(\.gitignore:1: p\)\./)
+        writeFileSync(join(tmpDir, 'platform/challenge/s/challenge.yaml'), 'x: [')
+        expect(runLintStaged(tmpDir, [], paths, [link]).errors[0].messages.map((m) => m.split(':')[0])).toEqual(['declaration'])
       })
     })
 

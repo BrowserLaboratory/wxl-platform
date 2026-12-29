@@ -8,7 +8,8 @@
  * `platform/<locale>/challenge/<slug>/index.md`. The command reads range.json, then checks the
  * source layout (PL-E07..PL-E10), then validates the declaration once and every brief that exists
  * in a listed locale; the primary locale's brief is required (VM10). Of a challenge with a reserved name only the
- * name is checked. No check reads through a symbolic link; the check `git` names it.
+ * name is checked. No check reads through a symbolic link, which
+ * the check `git` names; only a brief's `index.md` that is itself one is read as it always was (0007 H24).
  *
  * Usage:
  *   pnpm challenge:validate              # validate all challenges
@@ -238,6 +239,7 @@ function linkedFolders(root: string, slug: string): string[] {
   return ['platform/challenge', ...LOCALES.map((locale) => `platform/${locale}/challenge`)]
     .map((tree) => `${tree}/${slug}`)
     .filter((folder) => stateOf(join(root, folder)) === 'link')
+    .sort(byCodeUnit)
 }
 
 /**
