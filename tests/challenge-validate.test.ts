@@ -1,7 +1,7 @@
 import {
   mkdtempSync, writeFileSync, mkdirSync, rmSync, cpSync, realpathSync, symlinkSync, chmodSync, readdirSync, readFileSync,
 } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -395,6 +395,7 @@ describe('validateChallenge: declaration, brief and structure checks', () => {
       writeTree(tmpDir, { rangeJson, declaration: null, briefs: { [locale]: brief() } })
       const result = validateChallenge(tmpDir, 'x')
       expect(result.checks).toEqual([
+        { label: 'name', passed: true, message: 'x' },
         { label: 'declaration', passed: false, message: 'platform/challenge/x/challenge.yaml not found' },
       ])
       expect(result.allPassed).toBe(false)
@@ -822,6 +823,7 @@ describe('discoverChallenges', () => {
       for (const locale of locales) writeBriefFile(locale, 'x')
       expect(discoverChallenges(tmpDir)).toContain('x')
       expect(validateChallenge(tmpDir, 'x').checks).toEqual([
+        { label: 'name', passed: true, message: 'x' },
         { label: 'declaration', passed: false, message: 'platform/challenge/x/challenge.yaml not found' },
       ])
     })
@@ -848,6 +850,91 @@ describe('discoverChallenges', () => {
       writeBriefFile('ja', 'x')
       expect(discoverChallenges(tmpDir)).toEqual([])
     })
+  })
+})
+
+// ─── 0012 N5: the name of a challenge ────────────────────────────────────────
+
+const NM4_DIST =
+  '"dist" is reserved: the site never builds a page from a folder with that name. Rename platform/challenge/dist/, every platform/<locale>/challenge/dist/ and tests/challenges/dist.spec.ts, if there is one, together, change the old name inside that spec, and keep the number: numbered short links keep pointing at the challenge, links that carry the old name do not.'
+const NM4_GRAMMAR = ' is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end'
+
+describe('the check `name` (0012 D3, D4)', () => {
+  let root: string
+  let outside: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'challenge-name-'))
+    outside = mkdtempSync(join(tmpdir(), 'challenge-name-out-'))
+  })
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+
+  const DIST_ONLY = { slug: 'dist', checks: [{ label: 'name', passed: false, message: NM4_DIST }], allPassed: false }
+
+  it('dist with a sound declaration: `name` fails and no other check runs', () => {
+    writeTree(root, { slug: 'dist' })
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it('dist named only by a brief', () => {
+    writeTree(root, { slug: 'dist' })
+    rmSync(join(root, 'platform/challenge'), { recursive: true })
+    expect(discoverChallenges(root)).toEqual(['dist'])
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it('a valid name passes first, with its slug as the message', () => {
+    writeTree(root)
+    expect(validateChallenge(root, 'x').checks.slice(0, 2).map((c) => [c.label, c.passed, c.message])).toEqual([
+      ['name', true, 'x'],
+      ['declaration', true, 'valid challenge.yaml with required keys'],
+    ])
+  })
+
+  it('Foo fails `name`, and the other checks run as today', () => {
+    writeTree(root, { slug: 'Foo' })
+    const { checks, allPassed } = validateChallenge(root, 'Foo')
+    expect(checks[0]).toEqual({ label: 'name', passed: false, message: `"Foo"${NM4_GRAMMAR}` })
+    expect(checks.map((c) => c.label)).toEqual(expect.arrayContaining(['declaration', 'number', 'app', 'flag', 'structure', 'brief (zh-TW)']))
+    expect(checks.slice(1).every((c) => c.passed)).toBe(true)
+    expect(allPassed).toBe(false)
+  })
+
+  it('a name with a line feed is quoted', () => {
+    writeTree(root, { slug: 'a\nb' })
+    expect(validateChallenge(root, 'a\nb').checks[0].message).toBe(`"a\\nb"${NM4_GRAMMAR}`)
+  })
+
+  it.each([
+    ['a link to a folder', 'platform/challenge/dist', true],
+    ['a dangling link', 'platform/challenge/dist', false],
+    ["a locale's folder, a link", 'platform/en/challenge/dist', true],
+    ["a locale's folder, a dangling link", 'platform/en/challenge/dist', false],
+  ])('%s called dist is discovered, whatever is behind it', (_name, rel, there) => {
+    writeTree(root)
+    mkdirSync(dirname(join(root, rel)), { recursive: true })
+    symlinkSync(there ? outside : join(outside, 'nowhere'), join(root, rel))
+    expect(discoverChallenges(root)).toEqual(['dist', 'x'])
+    expect(validateChallenge(root, 'dist')).toEqual(DIST_ONLY)
+  })
+
+  it('a folder of a locale called dist is a challenge only with an index.md (D127), a dangling one included', () => {
+    writeTree(root)
+    const folder = join(root, 'platform/en/challenge/dist')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'notes.md'), 'notes')
+    expect(discoverChallenges(root)).toEqual(['x'])
+    symlinkSync(join(outside, 'nowhere'), join(folder, 'index.md'))
+    expect(discoverChallenges(root)).toEqual(['dist', 'x'])
+  })
+
+  it('a linked folder of another name is as little a challenge as before', () => {
+    writeTree(root)
+    for (const name of ['logs', 'node_modules']) symlinkSync(outside, join(root, 'platform/challenge', name))
+    expect(discoverChallenges(root)).toEqual(['x'])
   })
 })
 
@@ -886,6 +973,7 @@ describe('challenge:validate CLI (temp copy)', () => {
     const res = spawnSync(process.execPath, ['--experimental-strip-types', join(copy, 'scripts', 'challenge-validate.ts'), ...args], {
       cwd: copy,
       encoding: 'utf8',
+      timeout: 30_000,
       env: { ...process.env, NODE_NO_WARNINGS: '1' },
     })
     return { status: res.status, stdout: res.stdout, stderr: res.stderr, firstErrLine: res.stderr.split('\n')[0] }
@@ -912,6 +1000,22 @@ describe('challenge:validate CLI (temp copy)', () => {
     walk(dir)
     return out
   }
+
+  // 0012 N5
+  it.skipIf(process.platform === 'win32')('N5: dist, a link to a folder outside whose challenge.yaml is a FIFO: exit 1 with NM4, and it does not wait', () => {
+    validFixture()
+    const outside = mkdtempSync(join(tmpdir(), 'challenge-name-fifo-'))
+    try {
+      execFileSync('mkfifo', [join(outside, 'challenge.yaml')])
+      symlinkSync(outside, join(copy, 'platform/challenge/dist'))
+      const res = run()
+      expect(res.stdout).toContain(`Validating: dist\n  \u2717 name: ${NM4_DIST}\n  Some checks FAILED.\n`)
+      expect(res.stdout).toContain('Validating: door-is-open\n  \u2713 name: door-is-open\n')
+      expect(res.status).toBe(1)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
 
   // Y35
   describe('Y35', () => {

@@ -10,7 +10,7 @@
  * down in the challenge's declaration, `challenge.yaml` (D62), never derived from an ordering, and never reused.
  */
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import {
@@ -18,6 +18,7 @@ import {
   isChallengeNumber,
   padChallengeNumber,
 } from '../.vitepress/challenge/shortLink.ts'
+import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 
 // Re-exported so callers walking the tree get the number helpers from one
 // import. The definitions live in `.vitepress/challenge/` because the site
@@ -77,6 +78,36 @@ function readLegacyRetiredNumber(mdPath: string): unknown {
   }
   if (typeof fm !== 'object' || fm === null) return undefined
   return (fm as Record<string, unknown>).number
+}
+
+/**
+ * The names of the challenge folders directly under `dir`, those that hold `file` when it is given.
+ * A link to a folder is no challenge folder, except under a reserved name (0012 D4): the layout check
+ * does not look at such a name, so a link there counts, whatever is behind it, and the name is refused.
+ */
+export function challengeFolderNames(dir: string, file?: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => {
+      const reserved = isReserved(d.name)
+      if (reserved && d.isSymbolicLink()) return true
+      if (!d.isDirectory()) return false
+      if (file === undefined) return true
+      const path = join(dir, d.name, file)
+      return reserved ? isThere(path) : existsSync(path)
+    })
+    .map((d) => d.name)
+}
+
+const isReserved = (name: string): boolean => challengeNameFault(name) === 'reserved'
+
+/** Whether anything is at `path`, a dangling link and what cannot be looked at included. */
+function isThere(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined
+  } catch {
+    return true
+  }
 }
 
 /** The challenge directories under one tree that hold `file`, in directory order. */

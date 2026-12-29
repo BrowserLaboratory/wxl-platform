@@ -27,13 +27,15 @@ import {
   validateChallengeBrief,
   type BackendType,
 } from '../.vitepress/challenge/config.ts'
+import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { LOCALES, type Locale } from '../.vitepress/locales.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, jsonStringifyEscaped } from '../.vitepress/layout-error.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import {
   isChallengeNumber,
+  challengeFolderNames,
   collectChallengeNumbers,
   checkChallengeNumbers,
 } from './challenge-numbers.ts'
@@ -163,6 +165,23 @@ export function checkBrief(briefPath: string, locale: string, slug: string): Che
 export function validateChallenge(root: string, slug: string, primaryLocale?: Locale): ValidationResult {
   const baseDir = join(root, 'platform', 'challenge', slug)
   const checks: CheckResult[] = []
+
+  // ── Check 0: the name (0012 D3) ─────────────────────────────────────────
+  // A reserved name ends it here (D4): nothing of such a challenge is read, a link in its place included.
+  const nameFault = challengeNameFault(slug)
+  if (nameFault === 'reserved') {
+    checks.push({ label: 'name', passed: false, message: reservedNameText(slug) + renameText(slug) })
+    return { slug, checks, allPassed: false }
+  }
+  checks.push(
+    nameFault === undefined
+      ? { label: 'name', passed: true, message: slug }
+      : {
+          label: 'name',
+          passed: false,
+          message: `${jsonStringifyEscaped(slug)} is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end`,
+        },
+  )
 
   // ── Check 1: the declaration is read ────────────────────────────────────
   const declaration = readChallengeDeclaration(root, slug)
@@ -353,29 +372,21 @@ export function validateChallenge(root: string, slug: string, primaryLocale?: Lo
 
 // ─── Discovery ──────────────────────────────────────────────────────────────
 
-function directoryNames(dir: string): string[] {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
-}
-
 /**
  * Discover every challenge slug: each directory under `platform/challenge/` together with each
  * directory under a listed locale's `platform/<locale>/challenge/` (D86), so a brief without a
- * declaration and a declaration without a brief are both reported.
+ * declaration and a declaration without a brief are both reported. A link counts under a reserved
+ * name only (0012 D4), and is not followed.
  *
  * @param root    The repository root
  * @param target  Optional slug to filter to a single challenge
  * @returns       Sorted, de-duplicated slugs
  */
 export function discoverChallenges(root: string, target?: string): string[] {
-  const slugs = new Set<string>(directoryNames(join(root, 'platform', 'challenge')))
+  const slugs = new Set<string>(challengeFolderNames(join(root, 'platform', 'challenge')))
   for (const locale of LOCALES) {
     // D127: a brief is a folder's index.md; any other entry there makes no slug.
-    for (const name of directoryNames(join(root, 'platform', locale, 'challenge'))) {
-      if (existsSync(join(root, 'platform', locale, 'challenge', name, 'index.md'))) slugs.add(name)
-    }
+    for (const name of challengeFolderNames(join(root, 'platform', locale, 'challenge'), 'index.md')) slugs.add(name)
   }
   return [...slugs].filter((slug) => !target || slug === target).sort()
 }
