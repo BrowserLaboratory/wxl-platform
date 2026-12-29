@@ -11,7 +11,7 @@
  * chose; and it takes `PATH` in another letter case on Windows only, where it does not prefer the exact name. It does not turn the file system
  * monitor off either. A change to one of the two should look at the other.
  *
- * git's messages are compared in English (`LC_ALL=C`), as git 2.54 words them.
+ * git's messages are compared in English (`LC_ALL=C`), as git 2.54 and 2.56 word them.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -49,6 +49,8 @@ const NOT_FOUND = 'git was not found'
 const NO_REPOSITORY = 'git says this folder is in no repository'
 const NO_DEVELOPER_TOOLS = 'git did not run, because macOS cannot use its developer tools'
 const UNREADABLE = "git's answer could not be read"
+/** What git says of a `.git` file it cannot use; the last is git 2.56's wording of the first. */
+const DAMAGED_FILE = ['fatal: not a git repository: ', 'fatal: invalid gitfile format: ', 'fatal: gitfile does not point to a valid repository: ']
 const DAMAGED = 'the .git in this folder is not a repository git can use; repair or remove it'
 
 type PathFunctions = Pick<typeof nodePath, 'delimiter' | 'isAbsolute' | 'join' | 'relative' | 'sep'>
@@ -231,7 +233,7 @@ function failure(ended: Ended, dotGit: 'absent' | 'file' | 'other'): GitAnswer {
   const { status, stderr } = ended
   const damaged =
     dotGit !== 'absent' && saysNoRepository(ended) ||
-    dotGit === 'file' && status === 128 && hasLine(stderr, ['fatal: not a git repository: ', 'fatal: invalid gitfile format: '])
+    dotGit === 'file' && status === 128 && hasLine(stderr, DAMAGED_FILE)
   if (damaged) return { state: 'failed', text: DAMAGED }
   const text = stderr.replace(/\r?\n$/, '')
   if (text.trim() === '') return { state: 'failed', text: `git ended with exit status ${status}` }

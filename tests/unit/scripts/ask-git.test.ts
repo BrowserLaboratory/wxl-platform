@@ -357,7 +357,7 @@ describe('askGit, the real git', () => {
     lab.put({ 'up/.git': 'gitdir: /nonexistent/x\n', 'up/range/x': '' })
     const answer = ask('up/range', ['x'])
     expect(answer).toMatchObject({ state: 'failed', foreign: false })
-    expect(answer.state === 'failed' && answer.text).toMatch(/^fatal: not a git repository: /)
+    expect(answer.state === 'failed' && answer.text).toMatch(/^fatal: (not a git repository|gitfile does not point to a valid repository): /)
   })
 
   it('row f: a folder in a bare repository, and a global configuration that cannot be read', () => {
@@ -466,9 +466,10 @@ describe.skipIf(WINDOWS)('askGit, a made-up git', () => {
 
   it('exit status 3 without a word, and one that cannot be started', () => {
     expect(made('exit 3')).toEqual({ state: 'failed', text: 'git ended with exit status 3' })
-    writeFileSync(join(lab.base, 'bin/git'), 'junk')
+    // An interpreter that is not there: every system refuses to start it, where some run a file without `#!` by a shell.
+    writeFileSync(join(lab.base, 'bin/git'), '#!/nonexistent/interpreter\n')
     const env = { ...lab.env, PATH: join(lab.base, 'bin') }
-    expect(ask('range', ['x'], { env })).toEqual({ state: 'failed', text: 'ENOEXEC' })
+    expect(ask('range', ['x'], { env })).toEqual({ state: 'failed', text: 'ENOENT' })
   })
 
   /** Records for `count` paths of about 60 bytes, as `check-ignore -v -z` writes them. */
@@ -481,6 +482,16 @@ i=0; while [ $i -lt ${count} ]; do printf '.gitignore\\0001\\000node_modules/\\0
     expect(answer.state === 'ignored' && answer.ignored.length).toBe(16_000)
     expect(made(LONG(16_000), { maxOutput: 1024 * 1024 })).toEqual({ state: 'failed', text: "git's answer is longer than 64 MiB" })
   }, 30_000)
+
+  // git 2.54 says the first two, git 2.56 the third for the first one's state (seen on CI, all three systems).
+  it.each(['not a git repository: (null)', 'invalid gitfile format: /r/.git', 'gitfile does not point to a valid repository: /r/.git'])(
+    'a damaged .git file in the root, in the words "%s": DM; the same words without such a file are passed on', (words) => {
+      const script = `cat >/dev/null; echo "fatal: ${words}" >&2; exit 128`
+      expect(made(script)).toEqual({ state: 'failed', text: `fatal: ${words}`, foreign: false })
+      rmSync(join(lab.base, 'range/.git'), { recursive: true })
+      lab.put({ 'range/.git': 'gitdir: /nonexistent/x\n' })
+      expect(made(script)).toEqual(DM)
+    })
 
   it.each([
     ['hangs', 'exec sleep 30', TIMEOUT_TEXT.text],
