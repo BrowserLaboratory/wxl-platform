@@ -2,7 +2,7 @@
 id: T-0099
 title: "An app or a flag stays inside the challenge"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: [T-0094, T-0096]
 ---
 
@@ -41,7 +41,7 @@ Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:v
 
 ## Test plan (stage 5)
 
-To be written.
+[`docs/reviews/test-plan-T-0099.md`](../../docs/reviews/test-plan-T-0099.md), a draft until the committee settles TQ17–TQ24 ([`review/T-0099-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0099-questions.md)). Measurements: [`review/measure-T-0099.md`](../../.proj.specs/0012-links-names-and-consent/review/measure-T-0099.md).
 
 ## 給使用者（zh-TW）
 
