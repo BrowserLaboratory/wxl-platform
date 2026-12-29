@@ -39,17 +39,17 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 - The tests that the spec overrides are named in "Overridden contracts" (0004 T46, T48, T51, T56, T58; 0011 H2, H5).
 - create-wxl loads this engine: L20 and L30 run with a packed package.
 - L26, L31 and L32 had no adversarial review. The committee's fifth meeting read the first two and corrected L31; L32 is its own. L33, L34 and the changes of revision 10 come from the fifteenth meeting and were self-checked only (`review/disposition-revision-10.md`).
-- Putting `_redirects` back comes after the stash is restored, runs even when that failed, looks at all three levels first, leaves a file that already has its bytes alone, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). It applies also to a commit that needed no stash.
+- D11's rule for the two versions of `_redirects` (committee, fifteenth meeting, TQ1): before the hook writes, what another program saved there stays and the old version is kept and named; before writing, the hook saves such a version; after a later failure the old one is put back and the saved one named. Putting back comes after the stash is restored, runs even when that failed, with or without a stash, looks at all three levels first, and does not happen once the generated file is staged (0007 H50 and H52 stand; H51 stops before that, in the stash push). New canonical strings are shown to the committee before they are settled (sixteenth meeting).
 
 ## Stage 8
 
-Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, L31 (validation refuses; SIGINT; a failing `git add` with nothing to stash), L32, L33 (validation refuses; `git add` fails), L34 (`git commit 2>&1 | head -1`), P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L may be skipped
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal, with a real `git commit`: L3–L5, L8, L10, L16, L17, L21, L22, L26, L31 (validation refuses; SIGINT; a failing `git add` with nothing to stash), L32, L33 (validation refuses; `git add` fails), L34 (`git commit 2>&1 | head -1`), P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux, where no case of area L, the hook's included, may be skipped. Under a real `git commit` the test's `git` goes through `GIT_EXEC_PATH`; a record of the hook started by itself says that the hook returned 0, not that a commit went through
 
 RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Revised as the committee's fifteenth resolution asks (`committee/session15/decision-15.md`); waits for the master session's check and for TQ9 and TQ10 ([`T-0095-questions-2.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions-2.md)): [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before that. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
+Revised as the committee's fifteenth and sixteenth resolutions ask (`committee/session15/decision-15.md`, `committee/session16/decision-16.md`); waits for the master session's check: [`docs/reviews/test-plan-T-0095.md`](../../docs/reviews/test-plan-T-0095.md), with TQ1–TQ8 in [`T-0095-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0095-questions.md). No test and no product code is written before that. Rows that delete or change existing files, and rows that state a new rule, are marked there (OQ-041).
 
 ## 給使用者（zh-TW）
 

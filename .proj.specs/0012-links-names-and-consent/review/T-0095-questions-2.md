@@ -1,5 +1,7 @@
 # T-0095：第十五次決議沒有回答的兩個選擇
 
+**已由第十六次會議回答**（[`decision-16.md`](../committee/session16/decision-16.md)）：兩題都是 A，5：0。
+
 日期：2026-12-29。都是照決議改原型時實測出來的，證據在 [`measure-T-0095.md`](measure-T-0095.md) 第 5 節。規格第 10 版與 test plan 先照「建議」寫，標「等委員會」。
 
 ## TQ9 其他都成功，只有 `git stash drop` 失敗時，commit 要不要成立

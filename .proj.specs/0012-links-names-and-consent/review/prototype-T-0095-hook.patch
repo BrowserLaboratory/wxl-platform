@@ -31,7 +31,7 @@ index a35df99..bbc4a75 100644
        const primary = readIndexPrimaryLocale(root)
        const paths = indexPaths(root)
 diff --git a/scripts/pre-commit.sh b/scripts/pre-commit.sh
-index 3c110d4..1814849 100755
+index 3c110d4..32d7080 100755
 --- a/scripts/pre-commit.sh
 +++ b/scripts/pre-commit.sh
 @@ -207,6 +207,44 @@ EOF
@@ -105,7 +105,7 @@ index 3c110d4..1814849 100755
        result=1
        continue
      fi
-@@ -298,14 +337,17 @@ restore_entry() {
+@@ -298,14 +337,16 @@ restore_entry() {
  
  # Drop the hook's own entry, found by its commit id; never any other entry.
  drop_entry() {
@@ -122,15 +122,14 @@ index 3c110d4..1814849 100755
      n=$((n + 1))
 -  done
 +  done <<< "$ids"
++  return 1
 +}
 +dropped() {
-+  drop_entry && return 0
-+  say "[pre-commit] ✗ Your unstaged changes under platform/ are back, but the hook could not remove its stash entry $OWN_ENTRY. You do not need it: find it with git stash list and remove it with git stash drop."
-+  return 1
++  drop_entry || say "[pre-commit] The hook could not remove stash entry $OWN_ENTRY, which it made for your unstaged changes under platform/ other than $REDIRECTS. Those are back in the working tree, so you do not need the entry. To remove it, find the name beside that id with git stash list --format='%gd %H', then run git stash drop with that name; without a name, git removes the newest entry. If that id is not listed, there is nothing to do."
  }
  
  # The pathspecs of the commands W9 prints: everything under platform/ except
-@@ -329,13 +371,13 @@ restore_commands() {
+@@ -329,13 +370,13 @@ restore_commands() {
  # refuses ("would be overwritten", "already exists"), so the commands that put
  # the files back without the index are printed too.
  keep_entry() {
@@ -146,7 +145,7 @@ index 3c110d4..1814849 100755
  }
  
  # True when the index under platform/ is the one the entry recorded (its index
-@@ -351,7 +393,7 @@ index_as_stashed() {
+@@ -351,7 +392,7 @@ index_as_stashed() {
  # own index: once the files are back, the entry's index commit gives back what
  # was staged. The line ends with its command, as the first form's does.
  keep_index_too() {
@@ -155,7 +154,7 @@ index 3c110d4..1814849 100755
  }
  
  # True when the file GIT_INDEX_FILE names is gone: git removes its index.lock
-@@ -363,25 +405,64 @@ index_gone() {
+@@ -363,14 +404,79 @@ index_gone() {
  # W9 when the files are back but the index is not: the entry's index commit
  # holds what was staged.
  keep_entry_for_index() {
@@ -163,26 +162,44 @@ index 3c110d4..1814849 100755
 +  say "[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway and changed the index. Your unstaged changes and untracked files are back in the working tree, so git stash apply $OWN_ENTRY is not needed; stash entry $OWN_ENTRY keeps what was staged. The command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST"
  }
  
-+kept_at() { # name in $WORK or nothing, the text before the place, the fixed text for a Node that does not run
-+  local shown folder="in the folder ${WORK##*/} of your temporary folder (TMPDIR, or /tmp)."
++# The absolute path of $1 in the hook's folder, which then stays: in plain form through Node, else as a shell reads it.
++kept_at() {
 +  KEEP_WORK=true
-+  if shown=$(printf '%s\0' "$WORK${1:+/$1}" | node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null) && [ -n "$shown" ]; then
-+    say "[pre-commit] ✗ $2 $shown."
-+  else
-+    say "[pre-commit] ✗ $3 $folder"
-+  fi
++  SHOWN=$(printf '%s\0' "$WORK/$1" | node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null) || SHOWN=''
++  [ -n "$SHOWN" ] || SHOWN=$(LC_ALL=C; printf '%q' "$WORK/$1")
 +}
-+keep_saved() { kept_at saved "$1 $2, so the version of _redirects from before this commit was not put back; it is kept at" 'The version of _redirects from before this commit was not put back; it is kept as "saved"'; }
-+mode_of() { ls -ld -- "$1" | cut -c1-10; }
++keep_saved() {
++  kept_at saved
++  say "[pre-commit] ✗ $1 $2, so the version of _redirects from before this commit was not put back; it is kept at $SHOWN."
++}
++# same, changed, or unknown: a comparison that fails is not a difference.
++compare() {
++  local result=0
++  cmp -s "$WORK/saved" "$REDIRECTS" || result=$?
++  case $result in 0) SEEN=same ;; 1) SEEN='was changed while the hook ran' ;; *) SEEN="could not be compared with the hook's copy" ;; esac
++}
++mode_of() { ls -ld -- "$1" | cut -c2-10; }
++# Give _redirects the saved copy's permissions, and touch nothing else.
++same_mode() {
++  local mode
++  mode=$(mode_of "$WORK/saved")
++  [ "$mode" != "$(mode_of "$REDIRECTS")" ] || return 0
++  mode="u=${mode:0:3},g=${mode:3:3},o=${mode:6:3}"
++  mode=${mode//-/}
++  chmod "$mode" "$REDIRECTS" 2>/dev/null
++}
 +put_back() {
 +  if [ "$WT_EXISTED" = true ]; then
 +    if ! look_at_target; then keep_saved "$LOOK_PATH" "$LOOK_STATE"; return 1; fi
 +    if [ "$LOOK_ABSENT" = false ]; then
-+      if cmp -s "$WORK/saved" "$REDIRECTS"; then
-+        if [ "$WROTE" = true ] && [ "$(mode_of "$WORK/saved")" != "$(mode_of "$REDIRECTS")" ]; then cp -p "$WORK/saved" "$REDIRECTS" 2>/dev/null || :; fi
-+        return 0
++      compare
++      if [ "$SEEN" = same ]; then
++        [ "$WROTE" = true ] || return 0
++        same_mode && return 0
++        keep_saved "$REDIRECTS" 'could not be given its permissions back'
++        return 1
 +      fi
-+      if [ "$WROTE" = false ]; then keep_saved "$REDIRECTS" 'was changed while the hook ran'; return 1; fi
++      if [ "$WROTE" = false ]; then keep_saved "$REDIRECTS" "$SEEN"; return 1; fi
 +    fi
 +    if mkdir -p platform/public 2>/dev/null && cp -p "$WORK/saved" "$REDIRECTS" 2>/dev/null; then return 0; fi
 +    keep_saved "$REDIRECTS" 'could not be written'
@@ -197,8 +214,17 @@ index 3c110d4..1814849 100755
 +  return 1
 +}
 +KEEP_WORK=true
-+UNREAD='refs/stash could not be read, so the hook cannot tell whether git stash holds your unstaged changes under platform/: look at git stash list. The hook'"'"'s copies of those files are'
-+AGAIN="$REDIRECTS was changed while the hook ran; the hook saved the changed version before writing its own, and"
++FOUND=''
++# After a push without an entry of the hook's to be found: did it take anything? git's exit status does not
++# tell a refs/stash it cannot read from none (measured), so the working tree does.
++taken() {
++  ( rest_dirty ) || return 0
++  local path
++  while IFS= read -r -d '' path; do
++    cmp -s -- "$WORK/raw/$path" "$path" || return 0
++  done < "$WORK/copied"
++  return 1
++}
 +SAVED=false
 +REPLACED=false
  finish() {
@@ -211,30 +237,35 @@ index 3c110d4..1814849 100755
    set +e
    # A signal, or a failed read of refs/stash, can end the run after the push
    # started and before the entry was recorded. The entry refs/stash gained
-   # across the push is still the hook's own; refs/stash unread leaves none.
+@@ -378,10 +484,18 @@ finish() {
    if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
--    local top
--    top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
+     local top
+     top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
 -    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
 -  fi
 -  if [ "$WROTE" = true ] && [ "$STAGED" = false ]; then
 -    if [ "$WT_EXISTED" = true ]; then cp "$WORK/saved" "$REDIRECTS"; else rm -f "$REDIRECTS"; fi
-+    local top read=0
-+    top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || read=$?
-+    if [ "$read" -gt 1 ]; then
++    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top
++    elif taken; then
 +      lost=true
-+      kept_at '' "$UNREAD kept in" "$UNREAD kept"
++      if [ -s "$WORK/copied" ]; then
++        kept_at raw
++        SHOWN="The hook's copies of the regular files among those changes are in $SHOWN; links and deletions are not among them."
++      else
++        SHOWN='The hook has no copies of them: there was no regular file among them.'
++      fi
++      say "[pre-commit] ✗ The hook ran git stash push for your unstaged changes under platform/ other than $REDIRECTS and then could not find the entry, so it did not put them back; what was staged there may have changed too. Before you change anything under platform/, look for the entry with git stash list; if it is not there, among the commits that git fsck --no-reflogs calls dangling. $SHOWN"
 +      [ "$status" -ne 0 ] || status=1
-+    elif [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
++    fi
    fi
    if [ -n "$OWN_ENTRY" ]; then
      # The hook never drops its entry when the index is missing: git removes its
-@@ -410,28 +491,39 @@ finish() {
+@@ -410,28 +524,40 @@ finish() {
          # changed, so the entry is not needed and W9 is not printed. The status
          # stays non-zero, so git does discard the lock.
          [ "$status" -ne 0 ] || status=1
 -        drop_entry
-+        dropped || :
++        dropped
        else
          # The entry's index commit is then the only record of what was staged.
          keep_entry_for_index
@@ -242,17 +273,18 @@ index 3c110d4..1814849 100755
        fi
      else
 -      drop_entry
-+      dropped || :
-+    fi
-+  fi
-+  KEEP_WORK=$lost
-+  if [ "$STAGED" = false ] && [ "$SAVED" = true ]; then
-+    put_back || [ "$status" -ne 0 ] || status=1
-+    if [ "$REPLACED" = true ]; then
-+      kept_at replaced "$AGAIN it is kept at" "$AGAIN it is kept as \"replaced\""
++      dropped
      fi
    fi
 -  rm -rf "$WORK"
++  KEEP_WORK=$lost
++  if [ "$STAGED" = false ] && [ "$SAVED" = true ]; then
++    put_back || [ "$status" -ne 0 ] || status=1
++    if [ "$REPLACED" = true ] && [ "$WROTE" = true ]; then
++      kept_at replaced
++      say "[pre-commit] ✗ $REDIRECTS $FOUND; the hook saved what it found there, and that copy is kept at $SHOWN."
++    fi
++  fi
 +  [ "$KEEP_WORK" = true ] || rm -rf "$WORK"
    exit "$status"
  }
@@ -273,7 +305,7 @@ index 3c110d4..1814849 100755
  trap 'on_signal 130' INT
  trap 'on_signal 143' TERM
  
-@@ -455,11 +547,12 @@ blob_of() { git rev-parse -q --verify "$1" 2>/dev/null || echo none; }
+@@ -455,11 +581,12 @@ blob_of() { git rev-parse -q --verify "$1" 2>/dev/null || echo none; }
  HEAD_BLOB=$(blob_of "HEAD:$REDIRECTS")
  INDEX_BLOB=$(blob_of ":$REDIRECTS")
  WT_BLOB=none
@@ -288,22 +320,35 @@ index 3c110d4..1814849 100755
  
  # Untracked brief and declaration folders directly under a challenge tree, for W4. Ignored
  # directories are not listed. The list is written, NUL separated, before the stash takes the
-@@ -606,6 +699,14 @@ fi
+@@ -574,6 +701,8 @@ if rest_dirty; then
+     git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
+     pushed=0
+   fi
++  # The push says it went through, but the entry it made cannot be found: stop, and let finish say so.
++  if [ "$pushed" -eq 0 ] && [ -z "$OWN_ENTRY" ] && taken; then exit 1; fi
+   if [ "$pushed" -ne 0 ]; then
+     if [ "$EMPTY_PATCH" = true ]; then cat "$WORK/push-err" >&2; fi
+     exit "$pushed"
+@@ -606,6 +735,18 @@ fi
  
  # ── Generate, then write and stage ──────────────────────────────────────────
  node --experimental-strip-types scripts/generate-redirects.ts --staged --root "$TOP" > "$WORK/expected" || exit 1
 +look_at_target || refuse_target ''
-+if [ "$LOOK_ABSENT" = false ] && { [ "$WT_EXISTED" = false ] || ! cmp -s "$WORK/saved" "$REDIRECTS"; }; then
-+  if ! cp -p "$REDIRECTS" "$WORK/replaced" 2>/dev/null; then
-+    say "[pre-commit] ✗ $REDIRECTS was changed while the hook ran, and the hook could not save that version, so it stopped before writing."
-+    exit 1
++if [ "$LOOK_ABSENT" = false ]; then
++  if [ "$WT_EXISTED" = true ]; then compare; else SEEN='appeared while the hook ran'; fi
++  if [ "$SEEN" != same ]; then
++    if ! cp -p "$REDIRECTS" "$WORK/replaced" 2>/dev/null; then
++      say "[pre-commit] ✗ $REDIRECTS $SEEN, and the hook could not save what it found there, so it stopped before writing."
++      exit 1
++    fi
++    FOUND=$SEEN
++    REPLACED=true
 +  fi
-+  REPLACED=true
 +fi
  mkdir -p platform/public
  WROTE=true
  cp "$WORK/expected" "$REDIRECTS"
-@@ -618,9 +719,9 @@ STAGED=true
+@@ -618,9 +759,9 @@ STAGED=true
  EXPECTED_BLOB=$(blob_of ":$REDIRECTS")
  teachers() { [ "$1" != "$HEAD_BLOB" ] && [ "$1" != "$EXPECTED_BLOB" ]; }
  if teachers "$INDEX_BLOB" || teachers "$WT_BLOB"; then

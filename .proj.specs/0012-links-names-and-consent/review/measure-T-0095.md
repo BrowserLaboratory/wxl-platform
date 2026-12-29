@@ -1,7 +1,7 @@
 # T-0095：第 5 階段的量測
 
 日期：2026-12-29，基準 `0c064f3`，macOS，git 2.54.0，bash 3.2.57。CI 的 git 是 2.56.1，沒有在那裡量過。
-重跑：`bash measure-T-0095.sh`（只用 git）；`measure-T-0095-hook.ts` 的檔頭寫了用法（真的 hook）。第 1～4 節是第一次的量測，用的是第一版原型（`3e02fc4` 的 patch）；`prototype-T-0095-hook.patch` 現在是照第十五次決議改過的第二版，結果在第 5 節。原型只套在拋棄式的 clone，沒有進產品。
+重跑：`bash measure-T-0095.sh`（只用 git）；`measure-T-0095-hook.ts` 的檔頭寫了用法（真的 hook）。第 1～4 節是第一次的量測，用的是第一版原型（`3e02fc4` 的 patch）；`prototype-T-0095-hook.patch` 現在是照第十五、十六次決議改過的第三版；第二版的結果在第 5 節，第三版改變的部分在第 6 節。原型只套在拋棄式的 clone，沒有進產品。
 
 ## 1. hook 用的那一句 `git stash push`
 
@@ -80,3 +80,38 @@
 `tests/pre-commit-sh.test.ts` 的 286 個案例在第二版原型上全部通過；之後只改了訊息字樣、HK8 的結束碼與 TQ10 那一行，再跑一次也全部通過。
 
 沒有量：bash 5、git 2.56.1、Linux、Windows。
+
+## 6. 第十六次決議的條件
+
+**`refs/stash` 壞掉時，真的 git 回什麼**（條件 4；`bash measure-T-0095-stash-ref.sh`）：
+
+| 狀態（實際上有兩個 entry） | `rev-parse -q --verify refs/stash` | `git stash list` |
+|---|---|---|
+| 正常 | 0，有 id | 0，兩行 |
+| **沒有 stash（對照）** | **1，空白** | **0，空白** |
+| 亂碼、空檔案 | **1，空白**（stderr 有警告） | **0，空白** |
+| 沒有讀取權限 | **1，空白，stderr 也空白** | **0，空白** |
+| 檔案不見 | **1，空白，stderr 也空白** | **0，空白** |
+| 指到不存在的物件 | 0，有 id | 1 |
+| `refs` 資料夾沒有搜尋權限 | 128 | 128 |
+| reflog 不見、讀不到、亂碼 | 0，有 id | **0，空白** |
+
+- opus 的推論成立，而且沒有例外可用：結束碼、stdout 都和「沒有 stash」相同，讀不到與不見時連 stderr 都相同。
+- 第二版原型因此有一條更糟的路：`git stash push` 成功、之後認不出 entry 時，hook 照常進行並回傳成功，老師沒 stage 的變更不見，沒有訊息（讀碼；第二版沒有跑這個狀態）。
+- **採用的作法**：不看 git 怎麼回答。push 之後找不到自己的 entry 時，看沒 stage 的變更還在不在工作目錄（`rest_dirty`，加上逐一比對備份）；不在就停下，印 HK9。決議列的兩種情況都包含在內，「之前也沒有 entry」也包含在內；push 真的什麼都沒收時照常進行。
+- `git fsck --no-reflogs` 在亂碼、讀不到、不見三種狀態都列出那個 id，`git stash apply <id>` 取得回內容；不帶選項的 `git fsck` 找不到。HK9 因此指這一個。
+
+**第三版原型**，真的 hook，63 個狀態：
+
+| 狀態 | 結果 |
+|---|---|
+| push 之後 `refs/stash` 是亂碼、讀不到、不見 | HK9，結束碼 1，`_redirects` 放回，`raw` 留著 |
+| 同上，之前沒有 stash，變更裡只有連結 | HK9，說沒有備份 |
+| push 回報成功但什麼都沒收 | 照常進行，回傳 0 |
+| 位元組相同而 `cmp` 失敗 | HK3、HK6 說 `could not be compared with the hook's copy` |
+| 本來沒有、執行期間出現 | HK6 說 `appeared while the hook ran` |
+| 內容相同、權限不同 | 只補權限；補不回去時 HK3，內容與備份都在 |
+| `stash drop` 失敗；entry 不在最上面，又有 HK3 | HK8 沒有 `✗`，結束碼不變；兩段都印 |
+| Node 不能啟動 | 同一句，路徑是絕對的，由 `printf %q` 寫成 ASCII |
+
+`tests/pre-commit-sh.test.ts` 的 286 個案例在第三版原型上全部通過。沒有跑：HK7 比不出來的那一句、TQ10 的 TERM、HUP、QUIT（只量過 INT）、bash 5、Linux、Windows、git 2.56.1。

@@ -8,7 +8,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSy
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { it } from 'vitest'
-import { HOOK, REDIRECTS, buildFixture, git, markerDir, removeRepo, stashList, write, read, type Fixture } from './__helpers__/preCommitRepo'
+import { HOOK, REDIRECTS, buildFixture, git, markerDir, removeRepo, stashList, write, type Fixture } from './__helpers__/preCommitRepo'
 
 const OUT = process.env.MEASURE_OUT as string
 const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
@@ -52,6 +52,14 @@ function fakeNode(r: Fixture, when: string, before: string, env: NodeJS.ProcessE
   const bin = join(markerDir(r), 'bin')
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, 'node'), `#!/bin/bash\ncase "$*" in ${when}) ${before} ;; esac\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 })
+  return { ...env, PATH: `${bin}:${r.env.PATH}` }
+}
+/** 一個放在 PATH 最前面、名叫 `name` 的 script：先執行 `body`，再執行真的那一個。 */
+function fakeTool(r: Fixture, name: string, body: string, env: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const bin = join(markerDir(r), 'bin')
+  mkdirSync(bin, { recursive: true })
+  const real = spawnSync('sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim()
+  writeFileSync(join(bin, name), `#!/bin/bash\n${body}\nexec "${real}" "$@"\n`, { mode: 0o755 })
   return { ...env, PATH: `${bin}:${r.env.PATH}` }
 }
 const LINT = '*challenge-lint-staged*'
@@ -127,6 +135,15 @@ const CASES: Array<[string, Setup]> = [
     delete env.PATH
     return { GIT_EXEC_PATH: bin, [RUN]: 'commit' }
   }],
+  ['比較失敗而位元組相同，驗證拒絕', (r) => { invalid(r); mine(r); return fakeTool(r, 'cmp', 'exit 2') }],
+  ['比較失敗而位元組相同，git add 失敗', (r) => { stageChange(r); mine(r); return fakeTool(r, 'cmp', '[ -e "$(dirname "$0")/adding" ] || exit 2', fakeGit(r, ADD, { before: ': > "$(dirname "$0")/adding"', fail: true })) }],
+  ['內容相同、權限不同，chmod 失敗', (r) => { stageChange(r); chmodSync(join(r.dir, REDIRECTS), 0o600); dirty(r); return fakeTool(r, 'chmod', 'exit 1', fakeGit(r, `${ADD}) exit 1 ;;\n  ${PUSH}`, { after: `rm ${REDIRECTS}` })) }],
+  ['內容相同、權限不同，可以補回', (r) => { stageChange(r); chmodSync(join(r.dir, REDIRECTS), 0o600); dirty(r); return fakeGit(r, `${ADD}) exit 1 ;;\n  ${PUSH}`, { after: `rm ${REDIRECTS}` }) }],
+  ...['echo garbage > .git/refs/stash', 'chmod 000 .git/refs/stash', 'rm .git/refs/stash'].map((breakIt): [string, Setup] => [`真的 git，push 之後：${breakIt}`, (r) => { stageChange(r); mine(r); dirty(r); return fakeGit(r, PUSH, { after: breakIt }) }]),
+  ['真的 git，push 之後 refs/stash 壞掉，之前沒有 stash，只有連結沒 stage', (r) => { stageChange(r); git(r, ['stash', 'clear']); unlinkSync(join(r.dir, NOTE)); symlinkSync('x', join(r.dir, NOTE)); return fakeGit(r, PUSH, { after: 'echo garbage > .git/refs/stash' }) }],
+  ['push 說成功而什麼都沒收', (r) => { stageChange(r); dirty(r); return fakeGit(r, PUSH, { before: 'exit 0' }) }],
+  ['hook 的 entry 不在最上面，drop 失敗，又有 HK3', (r, o) => { invalid(r); mine(r); dirty(r); return fakeGit(r, `"stash drop"*) exit 1 ;;\n  "restore --source="*`, { before: `"${realGit}" stash store -m other $("${realGit}" rev-parse refs/stash^2) 2>/dev/null; echo newer > ${REDIRECTS}` }) }],
+  ['refs/stash 好的而 reflog 不見：drop 找不到', (r) => { stageChange(r); dirty(r); return fakeGit(r, '"stash list"*', { before: 'rm .git/logs/refs/stash' }) }],
   ['HK3，Node 對那一次呼叫啟動不了', (r, o) => { stageChange(r); mine(r); const env = fakeGit(r, ADD, { before: `rm ${REDIRECTS}; ln -s "${o}/file" ${REDIRECTS}`, fail: true }); writeFileSync(join(markerDir(r), 'bin/node'), `#!/bin/bash\ncase "$*" in *--plain-form*) exit 1 ;; esac\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 }); return env }],
 ]
 
@@ -142,7 +159,7 @@ it.each(CASES.filter((_, i) => i % parts === part))('%s', (name, setup) => {
     const tmp = join(markerDir(r), 'tmp')
     mkdirSync(tmp)
     const env = { ...r.env, TMPDIR: tmp, ...setup(r, outside) }
-    const note = read(r, NOTE)
+    const note = kind(join(r.dir, NOTE))
     const stash = stashList(r).length
     const how = (env as NodeJS.ProcessEnv)[RUN]
     delete (env as NodeJS.ProcessEnv)[RUN]
@@ -158,8 +175,8 @@ it.each(CASES.filter((_, i) => i % parts === part))('%s', (name, setup) => {
     const kept = readdirSync(tmp).map((d) => ['saved', 'replaced', 'raw'].filter((f) => existsSync(join(tmp, d, f))).map((f) => (f === 'raw' ? 'raw/' : `${f} ${JSON.stringify(readFileSync(join(tmp, d, f), 'utf8').slice(0, 12))}`)).join('，'))
     appendFileSync(OUT, [`## ${name}`,
       `- 結束：${how ? readFileSync(status, 'utf8').trim() : run.status ?? run.signal}${how === 'commit' ? (git(r, ['rev-parse', 'HEAD']) === head ? '（沒有 commit）' : '（有 commit）') : ''}；index 的 _redirects：${JSON.stringify((spawnSync('git', ['show', `:${REDIRECTS}`], { cwd: r.dir, env: r.env, encoding: 'utf8' }).stdout ?? '').slice(0, 10))}；mode ${modeOf(join(r.dir, REDIRECTS))}；platform/public：${at(PUBLIC)}；_redirects：${below || '（在連結後）'}`,
-      `- 外面：file ${kind(join(outside, 'file'))}，_redirects ${kind(join(outside, '_redirects'))}；其他未 stage 的檔案${read(r, NOTE) === note ? '沒變' : '變了'}；stash 多了 ${stashList(r).length - stash}；留下的備份：${kept.join('、') || '無'}`,
-      ...run.stderr.split('\n').filter((l) => l !== '' && !/ExperimentalWarning|trace-warnings/.test(l)).slice(0, 6).map((l) => `  > ${l.split(markerDir(r)).join('<暫存>').slice(0, 260)}`), ''].join('\n') + '\n')
+      `- 外面：file ${kind(join(outside, 'file'))}，_redirects ${kind(join(outside, '_redirects'))}；其他未 stage 的檔案${kind(join(r.dir, NOTE)) === note ? '沒變' : '變了'}；stash 多了 ${stashList(r).length - stash}；留下的備份：${kept.join('、') || '無'}`,
+      ...run.stderr.split('\n').filter((l) => l !== '' && !/ExperimentalWarning|trace-warnings/.test(l)).slice(0, 6).map((l) => `  > ${l.split(markerDir(r)).join('<暫存>').slice(0, 900)}`), ''].join('\n') + '\n')
   } finally {
     spawnSync('chmod', ['-R', 'u+rwx', markerDir(r)])
     removeRepo(r)
