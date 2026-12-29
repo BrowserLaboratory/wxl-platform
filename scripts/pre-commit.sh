@@ -396,7 +396,7 @@ drop_entry() {
 }
 # HK8. The files are back, so the exit status stays as it is.
 dropped() {
-  drop_entry || say "[pre-commit] The hook could not remove stash entry $OWN_ENTRY, which it made for your unstaged changes under platform/ other than $REDIRECTS. Those are back in the working tree, so you do not need the entry. To remove it, find the name beside that id with git stash list --format='%gd %H', then run git stash drop with that name; without a name, git removes the newest entry. If that id is not listed, there is nothing to do."
+  drop_entry || say "[pre-commit] The hook could not remove stash entry $OWN_ENTRY, which it made for your unstaged changes under platform/ other than $REDIRECTS. Those are back in the working tree, so you do not need the entry. To remove it, find the name beside that id with git stash list --format='%gd %H', then run git stash drop with that name right away: without a name git removes the newest entry, and the names shift when an entry is added. If the listing fails or does not show that id, leave it; nothing needs to be done."
 }
 
 # The pathspecs of the commands W9 prints: everything under platform/ except
@@ -458,51 +458,29 @@ keep_entry_for_index() {
 }
 
 # The absolute path of something in the hook's folder, which then stays, in SHOWN: in plain form, through
-# Node; when Node cannot run, as a shell would read it, in ASCII alone.
+# Node; when Node cannot run, as bash or zsh would read it, in ASCII alone, and saying so.
 keep_and_show() {
   KEEP_WORK=true
   SHOWN=$(printf '%s\0' "$WORK/$1" | node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null) || SHOWN=''
-  [ -n "$SHOWN" ] || SHOWN=$(LC_ALL=C; printf '%q' "$WORK/$1")
+  [ -n "$SHOWN" ] || SHOWN="$(LC_ALL=C; printf '%q' "$WORK/$1") (bash-quoted; paste it whole into bash or zsh)"
 }
 
-# HK3.
+# HK3: the version from before the commit is not in the working tree.
 keep_saved() {
   keep_and_show saved
   say "[pre-commit] ✗ $1 $2, so the version of _redirects from before this commit was not put back; it is kept at $SHOWN."
 }
 
-# HK9: the push may have taken the teacher's changes, and its entry is not to be found.
-keep_copies() {
-  local copies='The hook has no copies of them: there was no regular file among them.'
-  KEEP_WORK=true
-  if [ -s "$WORK/copied" ]; then
-    keep_and_show raw
-    copies="The hook's copies of the regular files among those changes are in $SHOWN; links and deletions are not among them."
-  fi
-  say "[pre-commit] ✗ The hook ran git stash push for your unstaged changes under platform/ other than $REDIRECTS and then could not find the entry, so it did not put them back; what was staged there may have changed too. Before you change anything under platform/, look for the entry with git stash list; if it is not there, among the commits that git fsck --no-reflogs calls dangling. $copies"
-}
-
-# After a push whose entry is not to be found: true when the changes it was to take are not in the working
-# tree any more. git's own answer does not tell: for a refs/stash it cannot read it is that for none, exit
-# status 1 and an empty list (measured, git 2.54.0).
-taken() {
-  ( rest_dirty ) || return 0
-  local path
-  while IFS= read -r -d '' path; do
-    cmp -s -- "$WORK/raw/$path" "$path" || return 0
-  done < "$WORK/copied"
-  return 1
-}
-
 # How _redirects compares with the version from before the commit, in SEEN: `same`, or what to say of it.
 # A comparison that failed is not a difference, and is not called one.
+NOT_COMPARED="could not be compared with the hook's copy"
 compare_with_saved() {
   local result=0
   cmp -s -- "$WORK/saved" "$REDIRECTS" || result=$?
   case $result in
     0) SEEN=same ;;
     1) SEEN='was changed while the hook ran' ;;
-    *) SEEN="could not be compared with the hook's copy" ;;
+    *) SEEN=$NOT_COMPARED ;;
   esac
 }
 
@@ -518,7 +496,7 @@ restore_mode() {
 
 # Before `git add` succeeded, leave the version from before the commit in the working tree, or, where
 # another program's stands there and the hook has not written, that one. Fails, having said so, when the
-# version from before the commit is then not in the working tree: its copy stays.
+# version from before the commit is then not there as it was, or the hook cannot tell: its copy stays.
 put_back() {
   if [ "$WT_EXISTED" = false ]; then
     [ "$WROTE" = true ] || return 0
@@ -538,11 +516,17 @@ put_back() {
     if [ "$SEEN" = same ]; then
       # The bytes are there, and are not written again.
       if [ "$WROTE" = false ] || restore_mode; then return 0; fi
-      keep_saved "$REDIRECTS" 'could not be given its permissions back'
+      keep_and_show saved
+      say "[pre-commit] ✗ $REDIRECTS has the bytes it had before this commit, but could not be given its permissions back; a copy that has them is kept at $SHOWN."
       return 1
     fi
     if [ "$WROTE" = false ]; then
-      keep_saved "$REDIRECTS" "$SEEN"
+      if [ "$SEEN" = "$NOT_COMPARED" ]; then
+        keep_and_show saved
+        say "[pre-commit] ✗ $REDIRECTS $SEEN, so the hook could not confirm that the version from before this commit is in place; its copy is kept at $SHOWN."
+      else
+        keep_saved "$REDIRECTS" "$SEEN"
+      fi
       return 1
     fi
   fi
@@ -560,17 +544,12 @@ finish() {
   set +e
   # A signal, or a failed read of refs/stash, can end the run after the push
   # started and before the entry was recorded. The entry refs/stash gained
-  # across the push is still the hook's own. When there is none to be seen, the
-  # working tree says whether the push took anything.
+  # across the push is still the hook's own; refs/stash unread leaves none,
+  # and then the hook does not know of it and says nothing (T-0100).
   if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
     local top
     top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
-    if [ -n "$top" ] && [ "$top" != "$before" ]; then
-      OWN_ENTRY=$top
-    elif taken; then
-      keep_copies
-      [ "$status" -ne 0 ] || status=1
-    fi
+    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
   fi
   if [ -n "$OWN_ENTRY" ]; then
     # The hook never drops its entry when the index is missing: git removes its
@@ -779,8 +758,6 @@ if rest_dirty; then
     git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
     pushed=0
   fi
-  # The push says it went through, but the entry it made cannot be found: stop, and let finish say so.
-  if [ "$pushed" -eq 0 ] && [ -z "$OWN_ENTRY" ] && taken; then exit 1; fi
   if [ "$pushed" -ne 0 ]; then
     if [ "$EMPTY_PATCH" = true ]; then cat "$WORK/push-err" >&2; fi
     exit "$pushed"
@@ -821,7 +798,7 @@ if [ "$LOOK_ABSENT" = false ]; then
   if [ "$WT_EXISTED" = true ]; then compare_with_saved; else SEEN='appeared while the hook ran'; fi
   if [ "$SEEN" != same ]; then
     if ! cp -p -- "$REDIRECTS" "$WORK/replaced" 2>/dev/null; then
-      say "[pre-commit] ✗ $REDIRECTS $SEEN, and the hook could not save what it found there, so it stopped before writing."
+      say "[pre-commit] ✗ $REDIRECTS $SEEN, and the hook could not save what it found there, so it stopped before writing the generated _redirects."
       exit 1
     fi
     FOUND=$SEEN
