@@ -128,3 +128,15 @@ git version 2.54.0
 - 由 linked worktree 的 `git commit` 啟動的 hook 裡，結果與第三列相同。
 - 所以要拿共用的 git 資料夾來認 `info/exclude`；只看是不是絕對路徑，會把它說成老師自己的全域忽略檔。
 - `core.excludesFile` 寫成相對路徑時，git 印的也是相對路徑，會被當成 repository 的規則。那是少見的寫法，訊息仍指出正確的檔案。
+
+### 再補：`git init` 對哪一種規則有用（Q14）
+
+靶場在別人的 repository 裡，沒有自己的 `.git`；`up/` 寫在上層的 `.gitignore`，`own/` 在靶場的 `.gitignore`，`glob/` 在 `core.excludesFile`。先問一次，在靶場裡 `git init` 之後再問一次。
+
+| 規則 | `git init` 之前 | `git init` 之後 |
+|---|---|---|
+| `up/` | `.gitignore:1`，結束碼 0 | 沒有輸出，結束碼 1（不再忽略） |
+| `own/` | `range/.gitignore:1`，結束碼 0 | `.gitignore:1`，結束碼 0（仍然忽略） |
+| `glob/` | `<tmp>/g.ignore:1`，結束碼 0 | `<tmp>/g.ignore:1`，結束碼 0（仍然忽略） |
+
+頂層之前是 `<tmp>/outer`，之後是 `<tmp>/outer/range`。

@@ -39,14 +39,15 @@ Creating such a challenge is refused at once, with the reason. An existing one i
 - N25 is closed by T-0097.
 - `create-wxl/src/git-runner.mjs` keeps its looser rule for finding git (the committee's Q11, three to two; a candidate ticket). A comment in it and one in the new module say that the two differ, and how.
 - `create:challenge`'s header and the skills must not say that exit status 1 always means nothing was written (T-0040: a failure during the writes ends with 1 as well). The same holds for T-0096's skill texts.
+- Whose rule it is (N16, N21, N32) waits for the committee (`committee/questions-6.md`, Q14).
 - D4's exception reads the number of a reserved name: `slugsUnder` and `readChallengeNumber` follow links today and both change (N41, N47). The generator goes on collecting folder names without that filter, so that a linked `dist` is still refused.
 - Rows that the committee's fifth resolution added or changed, without an adversarial review: N16, N21–N24, N32, N41, N46, N47. git prints `info/exclude` as an absolute path in a linked worktree, so an absolute source alone does not make a rule the teacher's global one (`review/measure-git-answers.md`).
 
 ## Stage 8
 
-Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal; one local build in a browser: N1, N2, N5, N9, N12–N14, N16, N19–N22, N27–N29, N32, N41; on CI's Windows job N14 and N23's Windows cases; the page of a renamed challenge opens at its new address, its Browser panel open. **Not covered:** the numbered short link on Cloudflare itself; the text of `_redirects` is compared instead
+Surface and runs (`traceability.md`, "Stage 8"): commands in a terminal; one local build in a browser: N1, N2, N5, N9, N12–N14, N16, N19–N22, N27–N29, N32, N41; on CI's Windows job N14 and N23's Windows cases; create-wxl's own tests, and its `upgrade` once from the packed package, because a comment in `git-runner.mjs` changes, with a check that nothing but the comment did; the page of a renamed challenge opens at its new address, its Browser panel open. **Not covered:** the numbered short link on Cloudflare itself; the text of `_redirects` is compared instead
 
-RP0 applies (`scripts/`, `tests/`).
+RP0 applies (`create-wxl/`, `.github/workflows/`, `scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 

@@ -5,7 +5,7 @@ Status: revision 5 (2026-12-29), after stage 3, whose two rounds found no P0. Re
 committee's third resolution (`committee/session3/decision-3.md`), whose mark in front of relayed lines was new after round 1. Derived from `traceability.md`, which holds the decisions D1–D27, the vocabulary, the
 seams, the canonical strings, the schemas, the frozen list of exits, the overridden contracts, the matrix rows (areas G, N, L, P, C, E, V, X) and the
 stage 8 plan. Stage 1 was settled by a committee of five on 2026-12-29 (`committee/decision.md`); questions sent to it since are in
-`committee/questions-1.md` to `questions-5.md`, all answered. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
+`committee/questions-1.md` to `questions-5.md`, answered, and `committee/questions-6.md`, which waits. The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/`.
 
 ## Problem Statement
 
