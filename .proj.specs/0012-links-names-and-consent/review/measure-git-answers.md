@@ -98,3 +98,16 @@ git version 2.54.0
   stdout: 
   沒有執行
 ```
+
+## 補量：git 怎麼標示規則的來源（第 5 版用）
+
+同一台機器。`aa/` 在上層的 `.gitignore`，`bb/` 在上層的 `.git/info/exclude`，`cc/` 在 `core.excludesFile`，`dd/` 在靶場自己的 `.gitignore`，`ee/` 在靶場裡一層資料夾的 `.gitignore`。
+
+| 靶場 | git 印的來源 |
+|---|---|
+| 在上層的 repository 裡 | `.gitignore`、`.git/info/exclude`、`<tmp>/g.ignore`、`range/.gitignore`、`range/sub/.gitignore` |
+| 自己是 repository | `<tmp>/g.ignore`、`.gitignore`、`sub/.gitignore` |
+| 自己是 repository，`core.excludesFile` 寫成 `~/g.ignore` | 同上，`~` 已經展開 |
+
+- 全域忽略檔一律是絕對路徑；repository 自己的規則一律相對於 git 找到的那個頂層。
+- 所以「頂層不是靶場根目錄」還不夠：靶場自己的規則在上層的 repository 裡會寫成 `range/.gitignore`，要換算之後看它在不在靶場裡。

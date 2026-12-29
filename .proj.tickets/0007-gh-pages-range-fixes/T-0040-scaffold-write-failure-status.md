@@ -43,3 +43,11 @@ A failing scaffold write ends with a documented status and message, and the teac
 ### 2026-12-26 — epic 0011 看過，不收
 
 spec 0011 的 D21：`create:translation` 有自己的單一寫入，不共用 `create:challenge` 的寫入路徑，也不修改 `create-challenge.ts`。`revisit_when` 不變。
+
+### 2026-12-29 — epic 0012 看過，維持 `pending`
+
+`revisit_when` 的條件成立：T-0094 與 T-0096 都會改 `create:challenge`。委員會第五次會議決定維持 `pending`（四票，一位缺席；`.proj.specs/0012-links-names-and-consent/committee/session5/decision-5.md`，master session 轉述）。
+
+- epic 0012 的檢查都排在第一次寫入之前，T-0096 只刪掉 flask 樣板的啟動區塊。**寫入的那一段沒有動**，缺口不變大也不變小。
+- `create:challenge` 的結束碼 3 已經有別的意思，不能照搬 `create:translation` 的 3；要另訂結束碼、訊息與「哪些檔案可以刪」的規則，還要改四份 skill。新的結束碼需要自己的矩陣列。
+- `revisit_when` 是使用者訂的，沒有改。委員 opus 建議收窄它，只是給使用者的建議。
