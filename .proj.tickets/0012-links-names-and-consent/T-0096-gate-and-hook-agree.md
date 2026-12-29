@@ -2,7 +2,7 @@
 id: T-0096
 title: "A new flask challenge runs, and the gate and the hook give one answer"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: [T-0093, T-0094]
 ---
 
@@ -49,7 +49,7 @@ RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-To be written. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+The plan is `docs/reviews/test-plan-T-0096.md`; it waits for the committee, with TQ13–TQ16 in `review/T-0096-questions.md`. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
 
 ## 給使用者（zh-TW）
 
