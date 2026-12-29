@@ -27,8 +27,10 @@ T-0093 and T-0094 can start at once. After T-0094: T-0095 and T-0096 side by sid
 | `scripts/create-challenge.ts` | T-0094, T-0096, T-0097 |
 | `scripts/generate-redirects.ts` | T-0094, T-0095, T-0097 |
 | `scripts/challenge-validate.ts`, `create-translation.ts`, `challenge-numbers.ts` | T-0094, T-0097 |
-| `scripts/fork-init.ts`, `scripts/pre-commit.sh` | T-0095, T-0097 |
-| `scripts/challenge-analyze.ts`, `challenge-lint-staged.ts`, `challenge-verify.ts` | T-0096, T-0097 |
+| `scripts/fork-init.ts` | T-0095, T-0097 |
+| `scripts/pre-commit.sh` | T-0094, T-0095, T-0097 |
+| `scripts/challenge-analyze.ts` | T-0096, T-0097 |
+| `scripts/challenge-lint-staged.ts`, `challenge-verify.ts` | T-0094, T-0096, T-0097 |
 | `.vitepress/layout-error.ts` | T-0094, T-0097 |
 | `tests/pre-commit-sh.test.ts` | T-0094, T-0095, T-0097. T-0096 puts V13 into a file of its own |
 | `.github/workflows/quality-gates.yml` and the tests that pin it | T-0094 |
