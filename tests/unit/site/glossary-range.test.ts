@@ -6,9 +6,11 @@ import { spawnSync } from 'node:child_process'
 import { hasRootRangeJson, isGitWorkTree, readManifest, upstreamOnlySkipReason, upstreamOnlyTitle } from '../../__helpers__/upstreamDecision'
 
 // 0012 D1 (G1-G7): `glossary.test.ts` compares the glossary with the project's prose only upstream,
-// so a teacher may use any word. A second vitest runs the real file in a tree of this test's own:
-// apart from the two copied files nothing in it comes from this repository, so what a teacher
-// changes in the glossary, the pages or the scripts cannot change these results (0012 S9).
+// so a coined word in a teacher's page fails nothing there. A second vitest runs the real file in a
+// tree of this test's own. Of this repository that tree has the two copied files and a link to
+// `node_modules`; the glossary, the page, the interface strings and `scripts/` are written here, so
+// what a teacher changes in those cannot change these results (0012 S9). T6, at the end, is the
+// exception: it reads the real GLOSSARY.md, and runs only upstream.
 
 const REPO_ROOT = resolve(__dirname, '../../..')
 const COPIED = ['tests/unit/site/glossary.test.ts', 'tests/__helpers__/upstreamDecision.ts']
@@ -24,7 +26,7 @@ const FORK_REASON = ' [skipped: not upstream: this tree is not the upstream repo
 
 /** 甲詞 is declared coined and the page uses it; 乙詞 is not declared and nothing uses it. Each breaks
  *  one direction of the corpus rule. 丙詞 is an ordinary term in use. */
-const GLOSSARY = `# 詞彙表
+const FIXTURE_GLOSSARY = `# 詞彙表
 
 ## 詞
 
@@ -62,7 +64,8 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-/** This process's environment without what decides or marks a run: each case sets its own. */
+/** This process's environment without what decides a run or points git elsewhere: each case sets its
+ *  own GITHUB_REPOSITORY. */
 function cleanEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const key of Object.keys(env)) {
@@ -80,7 +83,7 @@ function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<stri
     'scripts/fork-init.ts': `export const UPSTREAM_SLUG = '${FIXTURE_UPSTREAM}'\n`,
     '.vitepress/theme/i18n/messages/zh-TW.json': '{}\n',
     'platform/zh-TW/index.md': '# 甲詞挑戰賽\n\n這一頁寫到甲詞，也寫到丙詞。\n',
-    'GLOSSARY.md': GLOSSARY,
+    'GLOSSARY.md': FIXTURE_GLOSSARY,
     ...(rangeJson ? { 'range.json': '{"primaryLocale":"zh-TW"}\n' } : {}),
     ...extra,
   }
@@ -93,7 +96,10 @@ function buildTree({ repository, rangeJson, workTree }: Tree, extra: Record<stri
     copyFileSync(resolve(REPO_ROOT, path), join(root, path))
   }
   symlinkSync(resolve(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'junction')
-  if (workTree) expect(spawnSync('git', ['init', '-q'], { cwd: root, env: cleanEnv() }).status).toBe(0)
+  if (workTree) {
+    const git = spawnSync('git', ['init', '-q'], { cwd: root, env: cleanEnv(), encoding: 'utf8' })
+    expect(git.status, `git init failed: ${git.error?.message ?? git.stderr}`).toBe(0)
+  }
   return root
 }
 
@@ -105,16 +111,17 @@ interface Result {
   passed: string[]
   failed: string[]
   skipped: string[]
-  /** Why the file itself could not be loaded; '' when it was. */
-  loadError: string
+  /** The error of the file itself, for example that it could not be loaded; '' when there is none. */
+  fileError: string
 }
 
 function runGlossaryTest(root: string, env: Record<string, string> = {}): Result {
   const outputFile = join(root, 'report.json')
+  // `--no-cache`: `node_modules` is a link, so the child would write its results into the real cache.
   const res = spawnSync(
     process.execPath,
-    [resolve(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run', '--reporter=json', `--outputFile=${outputFile}`],
-    { cwd: root, env: { ...cleanEnv(), ...env }, encoding: 'utf8' },
+    [resolve(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run', '--no-cache', '--reporter=json', `--outputFile=${outputFile}`],
+    { cwd: root, env: { ...cleanEnv(), ...env }, encoding: 'utf8', timeout: 50_000 },
   )
   let report: { testResults: Array<{ message: string; assertionResults: Array<{ fullName: string; status: string }> }> }
   try {
@@ -125,7 +132,7 @@ function runGlossaryTest(root: string, env: Record<string, string> = {}): Result
   expect(report.testResults).toHaveLength(1)
   const [file] = report.testResults
   const named = (...statuses: string[]) => file.assertionResults.filter((t) => statuses.includes(t.status)).map((t) => t.fullName).sort()
-  const result = { passed: named('passed'), failed: named('failed'), skipped: named('skipped', 'pending'), loadError: file.message }
+  const result = { passed: named('passed'), failed: named('failed'), skipped: named('skipped', 'pending'), fileError: file.message }
   // Every case is in exactly one of the three lists, so no status is lost.
   expect(result.passed.length + result.failed.length + result.skipped.length).toBe(file.assertionResults.length)
   return result
@@ -135,7 +142,7 @@ const corpusCases = (reason: string): string[] => CORPUS_CASES.map((name) => `${
 
 /** The file loaded, nothing failed, and exactly the corpus cases were skipped, `reason` in each name. */
 function expectOnlyCorpusSkipped(result: Result, reason: string): void {
-  expect(result.loadError).toBe('')
+  expect(result.fileError).toBe('')
   expect(result.failed).toEqual([])
   expect(result.skipped).toEqual(corpusCases(reason))
   expect(result.passed.length).toBeGreaterThan(0)
@@ -143,7 +150,7 @@ function expectOnlyCorpusSkipped(result: Result, reason: string): void {
 
 /** Nothing was skipped, and the rule reported both of its directions: both corpus tests ran. */
 function expectCorpusRuleApplied(result: Result): void {
-  expect(result.loadError).toBe('')
+  expect(result.fileError).toBe('')
   expect(result.skipped).toEqual([])
   expect(result.failed).toEqual([
     `${CORPUS_SUITE} alpha（甲詞） does not declare itself new while already in use`,
@@ -165,9 +172,9 @@ describe('0012 D1: the glossary tests in a range', () => {
   }, 60_000)
 
   it('T5 (G5): a digit in a definition and a repeated term still fail', () => {
-    const broken = GLOSSARY.replace('第三個詞。', '第 3 個詞。') + '\n**gamma（丙詞）**:\n重複的詞。\n'
+    const broken = FIXTURE_GLOSSARY.replace('第三個詞。', '第 3 個詞。') + '\n**gamma（丙詞）**:\n重複的詞。\n'
     const result = runGlossaryTest(buildTree(RANGE, { 'GLOSSARY.md': broken }))
-    expect(result.loadError).toBe('')
+    expect(result.fileError).toBe('')
     expect(result.failed).toEqual([
       'GLOSSARY.md is the single root glossary names each term once',
       'definitions carry no implementation fact gamma（丙詞） has no Arabic digit',
@@ -195,13 +202,13 @@ describe('0012 D1: the glossary tests upstream', () => {
   it('T7 (D1): a page that cannot be read still fails the run', () => {
     const root = buildTree(UPSTREAM)
     addUnreadablePage(root)
-    expect(runGlossaryTest(root).loadError).toContain('broken.md')
+    expect(runGlossaryTest(root).fileError).toContain('broken.md')
   }, 60_000)
 })
 
 // G6. Upstream only: a teacher may rewrite the glossary. Only the phrase is held, not the sentence.
 const REAL_SKIP = upstreamOnlySkipReason(process.env.GITHUB_REPOSITORY, readManifest(REPO_ROOT), isGitWorkTree(REPO_ROOT), hasRootRangeJson(REPO_ROOT))
-describe.skipIf(REAL_SKIP !== undefined)(upstreamOnlyTitle('T6 (G6): GLOSSARY.md says that the corpus check runs only upstream', REAL_SKIP), () => {
+describe.skipIf(REAL_SKIP !== undefined)(upstreamOnlyTitle('T6 (G6): GLOSSARY.md says that the two corpus tests run only upstream', REAL_SKIP), () => {
   it.each([
     ['the paragraph on the corpus', '- **語料範圍**'],
     ['the paragraph on what is checked by machine', '機械檢查擋的也只有'],
@@ -210,6 +217,7 @@ describe.skipIf(REAL_SKIP !== undefined)(upstreamOnlyTitle('T6 (G6): GLOSSARY.md
     const blocks = paragraphs.flatMap((p) => p.split(/\r?\n(?=- )/))
     const found = blocks.filter((p) => p.startsWith(start))
     expect(found).toHaveLength(1)
-    expect(found[0].replace(/\s*\r?\n\s*/g, '')).toContain('只在上游自己的 repository 執行')
+    // Without white space, so that where the lines break does not matter.
+    expect(found[0].replace(/\s+/g, '')).toContain('只在上游自己的repository執行')
   })
 })

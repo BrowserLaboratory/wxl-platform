@@ -46,25 +46,25 @@ The change under test:
 2. The corpus is read only where the two tests run (Q2), by a condition as in `source-layout.test.ts:89-93`. Upstream still fails when a file cannot be read.
 3. The header comment and the two paragraphs of `GLOSSARY.md` say that the two tests run only upstream (G6).
 
-Seam: S9, the root test suite in a range. All rows are in the new `tests/unit/site/glossary-range.test.ts`. T1–T5 and T7 run the real `glossary.test.ts` in a child vitest on a small tree and read its JSON report. The tree copies only `glossary.test.ts` and `upstreamDecision.ts` and links `node_modules`; the test writes the rest: a `vitest.config.ts` with nothing but `include`, `GLOSSARY.md` (a coined term that the page uses, an uncoined term that nothing uses, an ordinary term that the page uses), one page, the interface strings, `package.json`, `range.json` where the row has one, and a `scripts/fork-init.ts` that exports only a made-up `UPSTREAM_SLUG`. `VITEST*`, `GITHUB_REPOSITORY` and `WXL_EXPECT_UPSTREAM` are removed from the child's environment, and each row sets its own.
+Seam: S9, the root test suite in a range. All rows are in the new `tests/unit/site/glossary-range.test.ts`. T1–T5 and T7 run the real `glossary.test.ts` in a child vitest on a small tree and read its JSON report. The tree copies only `glossary.test.ts` and `upstreamDecision.ts` and links `node_modules`; the test writes the rest: a `vitest.config.ts` with nothing but `include`, `GLOSSARY.md` (a coined term that the page uses, an uncoined term that nothing uses, an ordinary term that the page uses), one page, the interface strings, `package.json`, `range.json` where the row has one, and a `scripts/fork-init.ts` that exports only a made-up `UPSTREAM_SLUG`. `VITEST*`, `GITHUB_REPOSITORY` `GIT_*` and `WXL_EXPECT_UPSTREAM` are removed from the child's environment, and each row sets its own.
 
 | # | Test intent | Matrix, AC | Boundary conditions | New rule? | Rewrites an existing assertion or file? |
 |---|---|---|---|---|---|
-| T1 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, with the range's reason in their full names; every other case passed | G2, G3; AC-1 | the word is in a heading and in the text; `GITHUB_REPOSITORY` unset | no | no |
+| T1 | in a range, a page that uses the coined word fails nothing; exactly the cases of the corpus `describe` are skipped, with the range's reason in their full names; every other case passed | G2, G3; AC-1 | the word is in a heading and in the text; `GITHUB_REPOSITORY` unset | no | no assertion; changes the declaration in `glossary.test.ts` (in Files) |
 | T2 | the same with `GITHUB_REPOSITORY` set to the teacher's repository, as in CI | G7; AC-1 | `range.json` present | no | no |
 | T3 | a fork without `range.json`, whose manifest names another repository: as T1, with the fork's reason | G4; AC-1 | `GITHUB_REPOSITORY` unset | no | no |
 | T4 | **upstream still runs both tests**, as in CI: a tree shaped like upstream (no `range.json`, the manifest names the tree's own upstream, a git work tree), `GITHUB_REPOSITORY` set to it: no case is skipped, and exactly two fail, one for each direction of the rule | G1, G7; AC-1 | no title has `[skipped:` | no | no |
 | T4b | the same tree with `GITHUB_REPOSITORY` unset, as on a maintainer's machine | G1; AC-1 | the decision goes through the manifest, the work tree and `range.json` | no | no |
 | T5 | in a range, a digit in a definition and a repeated term still fail, each in its own test, while the corpus cases are skipped | G5; AC-1 | both faults in one run | no | no |
 | T6 | `GLOSSARY.md`'s paragraph on the corpus, and the one that lists what is checked by machine, each contain 「只在上游自己的 repository 執行」; runs only upstream | G6; AC-1 | each paragraph is cut out by its first words; only the phrase is compared | **yes (fixed wording)**, approved by Q3 | changes `GLOSSARY.md` (in Files) |
-| T7 | in a range with a page that cannot be read (a dangling link `x.md`), the file loads and gives T1's result; on the tree shaped like upstream the same page fails the run | G2, D1; AC-1 | today: `ENOENT`, "no tests" | **yes**, approved by Q2 | no |
+| T7 | in a range with a page that cannot be read (a dangling link `broken.md`), the file loads and gives T1's result; on the tree shaped like upstream the same page fails the run | G2, D1; AC-1 | today: `ENOENT`, "no tests" | **yes**, approved by Q2 | no assertion; changes when `glossary.test.ts` reads the corpus (in Files) |
 | — | the declaration passes its title through `upstreamOnlyTitle`: `upstream-guard.test.ts:653`, unchanged, scans every test file | AC-1 | — | no | no |
 
 Order (`/tdd`): T1 red, then `skipIf`; T7 red, then the condition; T6 red, then the text. T2–T5 are green as soon as T1 is, so each is shown to fail by a mutation. The committee asks for three wrong ways of writing the condition, each of which T4 or T4b must catch: the manifest read from the wrong place, the work tree answer hard-coded, and an added "skip where there is no `range.json`".
 
 Checked by reading, not by a test: the header comment of `glossary.test.ts` (G6).
 
-Not covered by a test: G1's "for every entry" on the real glossary, and G2, G3, G7 on a range that `fork:init` made. Stage 8 runs them: upstream's checkout must show, for each direction of the corpus rule, how many cases ran and passed, and that none was skipped. `WXL_EXPECT_UPSTREAM` is no evidence for that: it compares only the decision, not whether these tests ran. G8 is closed by T-0097; the whole suite is run here on both kinds of range for what this ticket changes.
+Not covered by a test: G1's "for every entry" on the real glossary, and G2, G3, G7 on a range that `fork:init` made. Stage 8 runs them: upstream's checkout must show, for each direction of the corpus rule, how many cases ran and passed, and that none was skipped. `WXL_EXPECT_UPSTREAM` is no evidence for that: it compares only the decision, not whether these tests ran. G8 is closed by T-0097; stage 8 runs the whole suite on a range and on a fork for what this ticket changes. AC-1 therefore stays unchecked in this ticket.
 
 ## 給使用者（zh-TW）
 
@@ -170,7 +170,7 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 
 ### 2026-12-29 計畫定案：委員會第八次會議的決議（由 master 轉述）
 
-決議與各委員原文：`.proj.specs/0012-links-names-and-consent/committee/session8/`。主席、opus、astra、sol 四位出席；neon 因配額用完缺席。這是委員會的決議，不是使用者本人的回答。
+決議與各委員原文：`.proj.specs/0012-links-names-and-consent/committee/session8/`。主席、opus、astra、sol 四位出席；neon 因配額用完缺席。這是委員會的決議，不是使用者本人的回答。依據是使用者 2026-12-29 的原句（master 轉述）：「epic 0012 的 19 題都找你（主席）、opus、astra、sol、neon 開委員會進行審查，各自調查研究後，再討論、決議，都要留下紀錄。後面所有問題都一樣，直接做完 epic 0012」。
 
 | 題 | 決議 |
 |---|---|
@@ -194,14 +194,14 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 | T7（靶場） | `ENOENT … broken.md`，檔案載入失敗 | 被略過時不讀語料（一行條件式） |
 | T6 | 兩段都沒有那一小句 | `GLOSSARY.md` 兩段 |
 
-**偏離 `/tdd` 的地方**：T2、T3、T4、T4b、T5 與 T7 的上游那一半一寫就是綠的（T1、T7 的實作已經涵蓋），所以一次加入，各用下面的變異證明會紅。這和計畫寫的一樣。
+**偏離 `/tdd` 的地方**：T2、T3、T4、T4b、T5 與 T7 的上游那一半一寫就是綠的（T1、T7 的實作已經涵蓋），所以一次加入，各用下面的變異證明會紅。T2～T5 計畫寫明了；T7 的上游那一半計畫沒有預告。
 
 **`GLOSSARY.md` 的定稿**
 
-- 「語料範圍」：「**拿語料比對的兩個測試只在上游自己的 repository 執行**：靶場與 fork 的網站名稱、說明頁與文章寫到本表標成新造詞的詞，不會讓那裡的這兩個測試失敗。」
-- 「機械檢查擋的也只有」，接在「同一個詞不得出現兩次）。」之後：「上面這些檢查裡，拿語料比對的兩個測試（用語要有據、標成新造詞的不得已經在用）只在上游自己的 repository 執行，其餘在靶場與 fork 也照跑。」
+- 「語料範圍」：「**拿語料比對的兩個測試只在上游自己的 repository 執行**：靶場與 fork 的網站名稱、說明頁與文章寫到本表標成新造詞的詞，不會讓那裡的這兩個測試失敗；`_新造詞_` 說的是上游的文字，不是靶場的。」
+- 「機械檢查擋的也只有」，接在「同一個詞不得出現兩次）。」之後：「上面這些檢查裡，用語有據的那條由兩個拿語料比對的測試守（沒標新造詞的要已經在用、標了的不得已經在用），它們只在上游自己的 repository 執行；其餘在靶場與 fork 也照跑。」
 
-**變異**（改 `glossary.test.ts` 一處，跑 `pnpm vitest run tests/unit/site/glossary-range.test.ts`，再還原）
+**變異**（確切改法與重跑：`python3 -I .proj.specs/0012-links-names-and-consent/review/mutate-T-0093.py`，會改檔再還原；`GLOSSARY.md` 那一列是手動刪掉那一小句）
 
 | 變異 | 變紅的列 |
 |---|---|
@@ -217,25 +217,58 @@ pnpm vitest run tests/unit/site/glossary.test.ts
 | 標題不帶理由 | T1、T2、T3、T5、T7 |
 | 永遠不讀語料 | T4、T4b、T7 上游 |
 | 吞掉上游讀檔的錯誤 | T7 上游 |
-| 拿掉其中一個方向 | T4、T4b |
+| 其中一個方向改成 `it.skip.each` | T4、T4b |
 | `GLOSSARY.md` 兩段各拿掉那一小句 | T6 對應的那一個 |
 | **忽略 `GITHUB_REPOSITORY`** | **沒有變紅** |
+| **`isWorkTree` 寫死成 `true`**（第 6 階段審查找到） | **沒有變紅** |
 
-最後一項是計畫的缺口，沒有自行加測試，列在「待委員會決定」。
+最後兩項是計畫的缺口，沒有自行加測試，列在「待委員會決定」。
 
 **Coverage report**（沒有量測工具，填 not measured；證據是上面的變異）
 
 | Seam | Tests | Measured coverage | AC | Uncovered, and why |
 |---|---|---|---|---|
-| S9，`glossary.test.ts` 在假樹裡 | T1、T2、T3、T4、T4b、T5、T7（兩個），共 8 | not measured | AC-1：G1–G5、G7 | 忽略 `GITHUB_REPOSITORY` 的寫法（見下）；「每一條詞都有案例」由第 8 階段證明 |
+| S9，`glossary.test.ts` 在假樹裡 | T1、T2、T3、T4、T4b、T5、T7（兩個），共 8 | not measured | AC-1：G1–G5、G7 | 忽略 `GITHUB_REPOSITORY`、把 `isWorkTree` 寫死成 `true` 的寫法（見下）；「每一條詞都有案例」由第 8 階段證明 |
 | S9，`GLOSSARY.md` 的文字 | T6，2 個 | not measured | AC-1：G6 | 測試檔開頭的說明只靠人讀 |
 
 ### 待委員會決定（階段 2）
 
-**Q4：要不要補一列「上游形狀的樹，`GITHUB_REPOSITORY` 是老師的 repository」（T2b）？**
+**Q4：要不要補兩列，擋住兩種還抓不到的寫錯方式？** 現在的實作兩種情況都會略過，是對的；缺的是日後改壞時的測試。兩種都是老師還沒跑 `fork:init`（manifest 仍是上游，沒有 `range.json`）、頁面寫到新造詞。
 
-- 情境：老師從範本或 fork 建了 repository，還沒跑 `fork:init`（manifest 仍是上游，沒有 `range.json`），頁面寫到新造詞，CI 執行。現在的實作會略過，是對的。
-- 缺口：若日後有人把條件改成忽略 `GITHUB_REPOSITORY`，現在的十個案例都是綠的，這種老師的 CI 會紅。第 2 版計畫的 T4 抓得到；第 3 版把它的假樹改成上游的形狀之後就抓不到了。
-- A（建議）：補一列，約三行，預期略過並帶 fork 的理由；屬於 G7，不是新增規則。
-- B：不補。`upstream-guard.test.ts:559` 已經測「`GITHUB_REPOSITORY` 不是上游就不算上游」，漏的只有 `glossary.test.ts` 傳錯參數這一種。
+| 列 | 情境 | 抓得到的寫錯方式 | 改壞時誰會紅 |
+|---|---|---|---|
+| T2b | 上游形狀的樹，`GITHUB_REPOSITORY` 是老師的 repository | 忽略 `GITHUB_REPOSITORY` | 老師的 CI |
+| T3b | manifest 是上游、不是 git 工作目錄（下載 ZIP），沒有設 `GITHUB_REPOSITORY` | `isWorkTree` 寫死成 `true` | 老師的本機 |
 
+- A（建議）：兩列都補，共約六行，預期略過並帶 fork 的理由；屬於 G4、G7，不是新增規則。委員會要求的「把 `isWorkTree` 寫死」只驗了 `false`，`true` 要靠 T3b。
+- B：不補。`upstream-guard.test.ts` 已經測判斷本身（`efd25c3` 的第 559 行起），漏的只有 `glossary.test.ts` 傳錯參數。
+
+### 第 6 階段：code review
+
+原文：`docs/reviews/code-review-T-0093.md`。兩軸都沒有 P0。修正在本節這個 commit，修正後重跑變異與測試（10 個案例通過）。
+
+| 意見 | 處置 |
+|---|---|
+| Spec F1：`isWorkTree` 寫死成 `true` 全綠 | **實測成立**，加測試屬於計畫變更，列進 Q4 |
+| Spec F2：Q4 的紀錄正確 | 確認，沒有動作 |
+| Spec F3：檔頭 CAUGHT 清單沒寫只在上游（`traceability.md:369` 要求） | **已修** |
+| Spec F4、Std S1：新檔開頭說「沒有別的東西來自這個 repository」不真 | **已修**：寫明 `node_modules` 的連結與 T6 這個例外 |
+| Spec F5、Std M2：兩處註解仍寫「可以用任何詞」 | **已修** |
+| Spec F6：上文說一條、下文說兩個測試 | **已修**：改成「那條由兩個測試守」 |
+| Spec F7、Std M1：和「新造詞表示不在語料裡」的張力 | **已修**：補「說的是上游的文字，不是靶場的」 |
+| Spec F8：「靶場與 fork」並列 | 不改：AC-1 與略過的理由都這樣並列，決議看過沒有要求改 |
+| Spec F9：重新斷行會讓 T6 變紅 | **已修**：比對前去掉所有空白 |
+| Spec F10（暫定 P1）：批准者不是使用者 | **紀錄已補**：使用者把 epic 0012 的問題交給委員會的原句 |
+| Spec F11、Std S5：多清了 `GIT_*` 沒有寫 | **已補進計畫** |
+| Spec F12：多了對 `scripts/fork-init.ts` 的依賴 | 不改：票規定照原樣用 helper，其他用它的測試檔也一樣。老師刪掉或改壞那個檔案時，`glossary.test.ts` 會載入失敗，列為已知 |
+| Spec F13、F14、F16，Std S2、S3 | **紀錄已更正**；變異腳本收進 `review/` |
+| Spec F15、Std W1：Windows 沒有驗證 | 照實列為沒有涵蓋；CI 的 Windows job 不跑這個檔案 |
+| Std S4：Q4 未決就進第 6 階段、AC-1 沒勾 | Q4 不擋現有計畫；AC-1 要等 T-0097 的 G8，已寫明 |
+| Std S6：反方檢查紀錄說「兩項」 | **已更正** |
+| Std S7：子程序寫進真的 vitest 快取 | **實測成立，已修**：加 `--no-cache`，假樹的設定檔仍只有 `include` |
+| Std W2、J5：沒有 git 時訊息看不懂 | **已修**：訊息帶出原因 |
+| Std W3：`NODE_ENV`、`CI` 等照傳 | 不改：`glossary.test.ts` 不讀它們；註解改成準確的說法 |
+| Std W4：`spawnSync` 沒有 timeout | **已修**：50 秒 |
+| Std M3、M4、M5、J4：措辭、斷行、命名 | **已修** |
+| Std J1：和 `range-collection.test.ts` 約 20 行相近 | 不改：委員會在 Q1 接受這個代價 |
+| Std J2、J3、J6 | 不改：J2 是 Q3 的決議；J3 照 `upstream-guard.test.ts` 的寫法釘住文字；J6 有總數檢查 |

@@ -1,6 +1,6 @@
 # T-0093：test plan 的反方檢查（原文）
 
-`harness-challenger` 對計畫第 1 版的回報，2026-12-29，原文照錄，只把一處上游的 owner/repo 換成代稱（上游守門測試不准這個資料夾寫出它）。逐項處置在票的 Comments；其中有兩項與程式碼不符，處置裡註明。
+`harness-challenger` 對計畫第 1 版的回報，2026-12-29，原文照錄，只把一處上游的 owner/repo 換成代稱（上游守門測試不准這個資料夾寫出它）。逐項處置在票的 Comments；其中「只複製 `scripts/fork-init.ts` 就夠」與程式碼不符，處置裡註明。
 
 ---
 
