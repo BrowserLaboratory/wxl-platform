@@ -3,13 +3,14 @@
 `{type × field × boundary} → {expected behaviour → acceptance criterion}`. The spec (`spec.en.md`) is derived
 from this file; a gap here is a gap there.
 
-Revision 1 (2026-12-29) was written at `main` `c342057`.
+Revision 1 (2026-12-29) was written at `main` `c342057`. Revision 2 (2026-12-29) applies the committee's second resolution (`committee/session2/decision-2.md`): the answers to Q1–Q7 and R1–R8, and the
+eleven faults the members found in revision 1. Two of those became new questions (`committee/questions-2.md`, Q8 and Q9).
 
 **What it rests on.** Stage 1 was settled by a committee of five on 2026-12-29, on the user's instruction of that day, relayed by the master
 session (`committee/decision.md`, "依據"). Its resolution is the source of every decision below marked with a committee id: **CD1–CD8** are
 the eight disputed questions, **CA1–CA13** the thirteen agreed items. Decisions marked **new** were made in stage 2 where the
-resolution is silent; they are listed in "Decisions the resolution does not hold" for the committee to confirm before they are implemented. **CQ1–CQ7** are the
-questions sent to the committee in stage 2 (`committee/questions-1.md`); their recommended option is written here until the answer comes.
+resolution is silent; they are listed in "Decisions the resolution does not hold". **CQ1–CQ7** and **CR1–CR8** are the committee's second resolution. **CQ8** and **CQ9** wait for
+an answer; their recommended option is written here, marked "waits for the committee".
 The material is `.proj.specs/_discovery/0012-follow-ups-of-0011/stage-1-input.md` (F2–F6, G3) and `reproductions.md` beside it.
 
 Rows of other specs are cited with the spec number (`0004 T55`, `0011 K5`); a bare row or D-number is this spec's.
@@ -26,13 +27,14 @@ Rows of other specs are cited with the spec number (`0004 T55`, `0011 K5`); a ba
 | **reserved name** | a folder name the site never builds pages from: `dist`, `node_modules` |
 | **name rule** | a challenge's slug matches the slug grammar (0007) and is not a reserved name |
 | **git's answer** | for a set of paths: `clear`; `ignored`, with the rule for each ignored path; `not checked`, with the reason; `failed`, with git's text ("Asking git") |
-| **source files** | of a challenge: `challenge.yaml`; its briefs that exist, in every listed locale; and every file under `src/` that keygen packs (after the built-in exclusions and `.fsignore`), the app and the flag among them. `runtime.wasm` is a product, not a source file |
+| **source files** | of a challenge: `challenge.yaml`; its briefs that exist, in every listed locale; the app and the flag it names; `src/.fsignore` when it exists; and every file under `src/` that keygen packs, found by keygen's own scan with keygen's own exclusions (the built-in ones and `.fsignore`'s). `runtime.wasm` is a product, not a source file |
 | **blocking finding / hint** | what content analysis returns: a finding makes the gate and the hook refuse; a hint is printed by both and refuses nothing |
 | **escape set** | the code points of Unicode general category Cc, Cs, Zl or Zp, and those of Cf except U+200C and U+200D. A Cs code point can only be a lone surrogate |
 | **outside value** | text a tool did not write itself: a name, a path, an argument, a file's content, a library's or child process's message |
 | **plain form** | an outside value printed without quotes: every code point of the escape set as an escape, everything else as it is, `"` and `\` included (CQ5) |
 | **quoted form** | what `jsonStringifyEscaped` and `jsonValue` print: a JSON string literal with the same code points escaped |
-| **relayed text** | an outside value of several lines (a YAML message with its code frame, a child's stderr, an error's stack): split at LF, each line in plain form, joined with LF |
+| **name form** | what `escapeName` (the redirects generator) and `inPath` (create-wxl) print today: quoted form without its two quotes, so `"` and `\` are escaped too. The texts that use it keep it |
+| **relayed text** | an outside value of several lines (a YAML message with its code frame, a child's stderr, an error's stack): split at LF, each line in plain form, joined with LF. Its line feeds are the one exception to "no code point of the escape set is printed" |
 | **exit** | a place where a command prints to stdout or stderr ("Exits") |
 
 ## Decisions
@@ -41,12 +43,12 @@ Rows of other specs are cited with the spec number (`0004 T55`, `0011 K5`); a ba
 |---|---|---|
 | D1 | CD2 | **Two glossary tests run only upstream.** In `glossary.test.ts` the two corpus tests ("is in use or declares itself new", "does not declare itself new while already in use") are skipped where `upstreamOnlySkipReason` gives a reason, with the reason in the title. Every other test of the file runs everywhere. |
 | D2 | CA2, CA4 | **`dist` is refused by a rule, not by the grammar.** One function takes a name and returns the fault (`grammar`, `reserved`) or nothing. `SLUG_GRAMMAR` does not change, and the browser keeps using it alone. The reserved names are one constant, which the layout check and the page list use too. |
-| D3 | CA4; new: the list | **Entries of the name rule.** `create:challenge`, `create:translation`, `challenge:validate` (so also L1 and the hook's first step), and the redirects generator (so also `redirects:generate`, `pnpm build`, `pnpm dev`, the hook's `--staged`, `fork:init --primary-locale` and create-wxl's copy). One test runs every entry with `dist` and with a name outside the grammar. `challenge:keygen`, `challenge:analyze` and `challenge:retype` are not entries: they create, approve and publish nothing. |
+| D3 | CA4; new: the list | **Entries of the name rule.** `create:challenge`, `create:translation`, `challenge:validate` (so also L1 and the hook's first step), and the redirects generator (so also `redirects:generate`, `pnpm build`, `pnpm dev`, the hook's `--staged`, `fork:init --primary-locale` and create-wxl's copy). One test runs every entry with `dist` and with a name outside the grammar. `challenge:keygen`, `challenge:analyze` and `challenge:retype` are not entries: that one of them succeeds does not say that a challenge can be published (`retype` does write to the challenge). |
 | D4 | CA3 | **An existing `dist` challenge** is refused by those entries; the text says how to rename it: the declaration folder and every locale's brief folder together, `number` unchanged; numbered short links go on working, links with the old name do not. No tool renames it. |
-| D5 | CA2, CD8 | **`create:challenge` asks git before it writes.** It asks about every source file it is about to write (the app, the flag, the declaration, the brief). `ignored` and `failed` are refusals; `not checked` prints one line and goes on; the name rule is applied first and does not depend on git. |
-| D6 | CQ4 (A) | **`create:translation` asks git too**, about the one brief it is about to write, with the same four outcomes. |
-| D7 | CA3; CQ2 (A), CQ3 (B) | **`challenge:validate` reports ignored source files** of an existing challenge as a failed check, `git`. `not checked` is a passed check that says so; `failed` is a failed check. The redirects generator and the build do not ask git. |
-| D8 | CA5; new: A0, one message | **`fork:init` looks at every fixed path first.** Before any other check of the tree it takes the state of each fixed path of this run, of every folder between it and the range's root, and of its temporary path. All bad ones are named in one refusal, A0. The states `absent` and `readable` go on to today's checks, which say what a missing file means. `--dry-run` is refused in the same way. |
+| D5 | CA2, CD8; CQ4 | **`create:challenge` asks git before it writes.** It asks about every source file it is about to write (the app, the flag, the declaration, the brief). `ignored` and `failed` are refusals; `not checked` prints one line and goes on; the name rule is applied first and does not depend on git. |
+| D6 | CQ4 (A) | **`create:translation` asks git too**, about the one brief it is about to write, with the same four outcomes, as its last check before the first write. It promises nothing about the challenge's other files: `challenge:validate` looks at those. |
+| D7 | CA3; CQ2 (A), CQ3 (B) | **`challenge:validate` reports ignored source files** of an existing challenge as a failed check, `git`, with what to do. `not checked` is a passed check that says so; `failed` is a failed check. A linked folder under `src/` is named by itself, and nothing below it is given to git, which cannot answer for a path behind a link. The redirects generator and the build do not ask git. |
+| D8 | CA5; new: A0, one message | **`fork:init` looks at every fixed path first.** Before any other check of the tree it takes the state of each fixed path of this run, of every folder between it and the range's root, and of its temporary path. All bad ones are named in one refusal, A0. The states `absent` and `readable` go on to today's checks, which say what a missing file means. `--dry-run` is refused in the same way. A readable leftover at a temporary path is removed as today, only by a real run and only when its file is about to be written; the list of actions names it. |
 | D9 | CA5 | **B mode's walk skips links** as today and lists them after the run. |
 | D10 | CA12 | **What a refusal promises.** Nothing in the range changed. For a failure during the writes 0004 T55 stands: files already written stay, the message names the file that failed, and the same command can be run again. This epic adds no rollback. |
 | D11 | CA6 | **The hook refuses a linked target** at each of its three uses of `_redirects`: before the copy it saves, before it writes the generated file, and before it puts the saved copy back. |
@@ -55,32 +57,35 @@ Rows of other specs are cited with the spec number (`0004 T55`, `0011 K5`); a ba
 | D14 | CD4 | **wxl-fork-init does not change the primary locale in B mode.** It says so, points at the README's section, and in B mode creates or deletes no brief and does not edit `range.json`. The B-mode branches in today's text go. |
 | D15 | CA8 | **The cost of changing the primary locale is a question of its own**, asked only when the chosen locale differs from the current one and the range has challenges; the question lists the costs. |
 | D16 | CA7, F4's list in the stage 1 input | **The other gaps of wxl-fork-init** that T-0091 and T-0088 listed are closed ("Questions of wxl-fork-init", "Sentences of wxl-fork-init"). |
-| D17 | CD5 | **One escape set.** Both escaping modules use it; a code point above U+FFFF is written as its two UTF-16 units, each `\uXXXX`. LF is `\n`, every other code point of the set `\uXXXX` in lower-case hex, as today. |
-| D18 | CA10; CQ5 (A) | **Each outside value is escaped where it is printed**, with a shared function: quoted form where the text already quotes, plain form elsewhere, relayed text for several lines. "Exits" is the frozen list. |
-| D19 | CD6; new: `toJS` | **No YAML call prints by itself.** Every `parse`, `parseDocument` and `parseAllDocuments` in the listed files passes `logLevel: 'error'`. `doc.warnings` is judged and reported as today. (`parse()` prints warnings itself; so does `toJS()` on a document parsed without the option, when a key is a collection. Measured with yaml 2.9.0, 2026-12-29.) |
-| D20 | CQ6 (A) | **create-wxl withholds a command** that would carry a code point of the escape set, not only C0, DEL and C1. |
-| D21 | CD7; CQ1 (A) | **Content analysis returns findings and hints.** Finding: the app starts a server ("Server start"). Hint: a file under `src/` holds `localhost`, `127.0.0.1` or `0.0.0.0`. The analyzer has no rule on the flag's format any more: `FLAG_VALUE_SHAPE`, in validation, is the only one. |
+| D17 | CD5 | **One escape set.** Both escaping modules use it; a code point above U+FFFF is written as its two UTF-16 units, each `\uXXXX`. LF is `\n`, every other code point of the set `\uXXXX` in lower-case hex, as today. How `scripts/fork-init.ts`, which ships as one file and may import only `node:*` and `yaml`, gets the function waits for the committee (CQ8); written here: a literal copy in that file, held equal by a test, as its locale list is (0011 D8). |
+| D18 | CA10; CQ5 (A) | **Each outside value is escaped where it is printed**, with a shared function: quoted form where the text quotes today, name form where it uses that today, relayed text for several lines, plain form everywhere else. "Exits" is the frozen list. |
+| D19 | CD6; CR4 | **No YAML call prints by itself.** Every call in "YAML calls" passes `logLevel: 'error'`, or `'silent'` where it does today. `doc.warnings` is judged and reported as today. (`parse()` prints warnings itself; so does `toJS()` on a document parsed without the option, when a key is a collection. Measured with yaml 2.9.0, 2026-12-29.) |
+| D20 | CQ6 (A) | **create-wxl withholds a command** that would carry a code point of the escape set, not only C0, DEL and C1; the notice that stands in its place names the whole set (CX1). |
+| D21 | CD7; CQ1 (A) | **Content analysis returns findings and hints.** Finding: the app starts a server ("Server start"). Hint: a file under `src/` holds `localhost`, `127.0.0.1` or `0.0.0.0`. The analyzer has no rule on the flag's format any more: `FLAG_VALUE_SHAPE`, in validation, is the only one. `challenge:analyze` prints both and keeps its exit status (CQ9, waits for the committee). |
 | D22 | CD7 | **The gate and the hook use one function** for content analysis and print the same lines for the same content: a finding fails L2 and stops the commit; a hint is printed by both and does neither. |
 | D23 | CA11 | **The flask skeleton loses its last block** (`if __name__ == '__main__':` and `app.run(…)`). A test creates one challenge per backend and commits it through the hook. |
 | D24 | CD7, T-0089's list | **wxl-verify** takes `apply` or `skip` only; exit status 0 has one meaning; a hint is shown and never makes it change a file. |
-| D25 | CQ7 (A) | **wxl-create's two sentences on `localhost`** say "start no server" instead, and leave a host name that belongs to the challenge alone. |
+| D25 | CQ7 (A, widened) | **wxl-create says the same, in all four files, everywhere it speaks of warnings or hosts**: start no development server, and leave a host name that belongs to the challenge alone. Exit status 0 is a clean gate whether or not hints were printed, in Step 7 and in Step 8. |
 | D26 | CA1 | **No check for a flag written into a page.** OQ-034 stays open. |
 | D27 | CA13 (OQ-040) | Every boundary whose content reaches a terminal carries the sentence of "Trust boundaries". |
 
 ### Decisions the resolution does not hold
 
-For the committee to confirm together; each is a consequence of a resolution, or a text it needs.
+R1–R8 were confirmed by the committee on 2026-12-29, with the changes now in the text (`committee/session2/decision-2.md`); R8 by three to two. R9–R11 are new in revision 2.
 
 | # | What was added | Where |
 |---|---|---|
 | R1 | The list of entries of the name rule, and the three commands left out | D3 |
-| R2 | A0 is one refusal that names every bad path, ahead of A1–A11; the older texts for the same states (A7 "could not be read", A10 "is not a regular file", A11's link refusals) are no longer reached from `fork:init` | D8, L-rows |
-| R3 | A link standing at a temporary path is refused; today it is removed. A leftover regular file is still removed | L9, L10 |
-| R4 | `toJS()` prints too, so D19 covers more calls than the two the committee named | D19 |
+| R2 | A0 is one refusal that names every bad path, ahead of A1–A11; the older texts for the same states (A7 "could not be read", A10 "is not a regular file", A11's link refusals) are not reached from `fork:init` unless a path changes after the first look | D8, L-rows |
+| R3 | A link standing at a temporary path is refused; today it is removed. So is a leftover that cannot be read or looked at. A readable leftover is still removed, and the preview lists it | L9, L10, P11 |
+| R4 | `toJS()` prints too, so D19 covers more calls than two | D19, "YAML calls" |
 | R5 | `challenge:verify --json` gains `hints` on L2 | "Schemas" |
 | R6 | Not covered by the escape rule: `scripts/prose-audit/`, `scripts/verify-project.py`, git's, VitePress's and pnpm's own output | "Exits" |
 | R7 | The words of the cost question and its answers, `accept` and `none` | "Questions of wxl-fork-init" |
-| R8 | `pnpm docs:build` alone does not refuse `dist`; `pnpm build`, which both hosts run, does | N12 |
+| R8 | `pnpm docs:build` alone does not refuse `dist`; `pnpm build`, which both hosts run, does. Against: it is a build command the README lists, and it succeeds with a page missing | N12, X-1 |
+| R9 | Relayed text keeps its line feeds. Without this, every YAML message with its code frame and every relayed stack would become one long line. The tools whose output is relayed escape names themselves, so a name cannot add a line there | Vocabulary, E7, E8 |
+| R10 | The hook's own paths go through the generator's helper that already words W4 for it; when Node cannot run, the line is printed without the path | X21, HK4 |
+| R11 | `import uvicorn` without a call breaks a challenge too (measured) and is not a finding: the committee's rule is about the call. A known limit; L3 fails | "Server start", V4 |
 
 ## Seams
 
@@ -136,12 +141,13 @@ b is decided before c: without a work tree git is not started.
 Applies when `backend` is `flask` or `fastapi`, to the file the declaration's `app` names, only. A line matches when it is
 
 ```
-/^[ \t]*(?:app|uvicorn)\.run[ \t]*\(/
+/^[ \t]*(?:if[ \t]+__name__[ \t]*==[ \t]*(["'])__main__\1[ \t]*:(?:[^#;]*;)*[ \t]*)?(?:app|uvicorn)\.run[ \t]*\(/
 ```
 
-One finding per challenge, naming the first matching line. Measured on 2026-12-29 (`review/measure-server-start.md`): `app.run(` and `uvicorn.run(`, under the
-`__main__` guard or without one, make every request answer 503. Known limits: a call after other code on its line, one in another file, and one under
-another name are missed; a line in a multi-line string, or under a condition that never holds, matches.
+One finding per challenge, naming the first matching line. Measured on 2026-12-29 (`review/measure-server-start.md`): `app.run(`, under the `__main__` guard, on one line with it
+or without it, makes every request answer 503. `import uvicorn` does so by itself, because the runtime does not load that package; with the package declared, `uvicorn.run(` still does, because the browser already runs an event loop.
+The rule reads the text and does not run it. Known limits: a call after any other code on its line, one in another file, one under another name, and `import uvicorn` without a call are missed; a line in a multi-line string, or
+under a condition that never holds, matches.
 
 ## Canonical strings
 
@@ -156,17 +162,17 @@ another name are missed; a line in a multi-line string, or under a condition tha
 | NM3 | the rename, appended to NM1 by `challenge:validate` and the generator | ` Rename platform/challenge/dist/ and every platform/<locale>/challenge/dist/ together and keep its number: numbered short links go on working, links that carry the old name do not.` |
 | NM4 | `challenge:validate`, check `name` | passed: `<slug>`; reserved: NM1 + NM3; grammar: `<"slug"> is not a challenge name: lowercase letters, digits and hyphens only, and no hyphen at either end` |
 | NM5 | the generator's slug line | `redirects: challenge slug "dist" is refused: ` + NM1 + NM3. The grammar's line stays as 0010 D150 has it |
-| GI1 | `create:*`, `ignored` | `Error: git ignores files this command would write, so they would never be committed:`, LF, one line `  <path> (<source>:<line>: <pattern>)` for each, in the order they were asked, then `Choose another name, or change the rule. Nothing was written.` Exit status 1 |
+| GI1 | `create:*`, `ignored` | `Error: git ignores files this command would write, so they would never be committed:`, LF, one line `  <path> (<source>:<line>: <pattern>)` for each, in the order they were asked, then for `create:challenge` `Choose another name, or change the rule. Nothing was written.`, for `create:translation` `Change the rule, or rename the challenge: its declaration folder and every locale's brief folder together. Nothing was written.` Exit status 1 |
 | GI2 | `create:*`, `failed` | `Error: git could not say whether it ignores the files this command would write: <<text>>`, LF, `Nothing was written.` Exit status 1 |
 | GI3 | `create:*`, `not checked` | `Did not check git's ignore rules: <reason>.` On stderr, before anything is written; the exit status is what it would be without it |
-| GI4 | `challenge:validate`, check `git` | passed: `git ignores none of its files`, or `not checked: <reason>`; ignored: `git ignores <path> (<source>:<line>: <pattern>)`, several joined with `; `, then `. Files git ignores are not in a commit, so the published site is built without them`; failed: `git could not say whether it ignores them: <<text>>` |
+| GI4 | `challenge:validate`, check `git` | passed: `git ignores none of its files`, or `not checked: <reason>`; ignored: `git ignores <path> (<source>:<line>: <pattern>)`, several joined with `; `, then `. Files git ignores are not in a commit, so the published site is built without them: rename the challenge, change the rule, or, for a file under src/ the challenge does not need, name it in src/.fsignore`; a linked folder: `src/<folder> is a symbolic link, so git cannot say whether it ignores what is in it; put the folder itself there`; failed: `git could not say whether it ignores them: <<text>>` |
 
 ### fork:init (F3)
 
 | Id | Text |
 |---|---|
 | FA0 | `A0: fork:init reads and writes these paths itself, and they are not files or folders it can use:`, LF, one line `  <path> <state>` for each, sorted by path, then `Nothing was changed. Put the file or folder itself there, or fix its permissions, then run the command again.` |
-| FA0 states | link: `is a symbolic link`; irregular file: `is not a regular file`; irregular folder: `is not a folder`; unreadable: `could not be read (<code>)`; unknown: `could not be checked (<code>)`; a temporary path that is a link, a folder or another irregular entry: `is in the way of a temporary file; remove it` |
+| FA0 states | link: `is a symbolic link`; irregular file: `is not a regular file`; irregular folder: `is not a folder`; unreadable: `could not be read (<code>)`; unknown: `could not be checked (<code>)`; a temporary path in any state but `absent` and `readable`: `is in the way of a temporary file; remove it` |
 | FL1 | after a B-mode run or preview, when the walk skipped links: `<n> symbolic link(s) were skipped, and what they point to was not changed:`, LF, one line `  <path>` each, sorted |
 
 | Sentence | Preview | Run |
@@ -189,25 +195,26 @@ Every other sentence is in the present or says what the teacher does next, and i
 |---|---|
 | HK1 | `[pre-commit] ✗ <path> <state>, so the hook will not read or write through it. Put the file or folder itself there and commit again. Nothing was changed.` `<path>` is `platform`, `platform/public` or `platform/public/_redirects`; the states are FA0's. Exit status 1 |
 | HK2 | when the target became one between the start and the write: HK1 without its last sentence. The stash is put back as on every exit |
-| HK3 | when the saved copy cannot be put back: `[pre-commit] ✗ <path> <state>, so your version of _redirects was not put back; it is kept at <file>.` Exit status not 0 |
+| HK3 | when the saved copy cannot be put back: `[pre-commit] ✗ <path> <state>, so the version of _redirects from before this commit was not put back; it is kept at <file>.` Exit status not 0 |
+| HK4 | today's two lines `[pre-commit] <path>: left alone, because …` and `[pre-commit] <path>: not put back, because …`, with `<path>` in plain form |
 | W3 | `[pre-commit] platform/public/_redirects: replaced with the version generated from the staged challenges. This file is generated: to change it, change the challenges.` |
 
 ### The gate (F6)
 
 | Id | Text |
 |---|---|
-| VA1 | finding: `<app> line <n> starts a server (<"the matched call">); the challenge runs without one, and every request would fail. Remove the call.` `<the matched call>` is `app.run(` or `uvicorn.run(` |
+| VA1 | finding: `<app> line <n> calls <call>…), which starts a server. A challenge runs inside the browser, where no server can start: if that line runs, the challenge does not. Remove the call, and the import of uvicorn if there is one.` `<call>` is `app.run(` or `uvicorn.run(` |
 | VA2 | hint: `<file> mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.` One per file |
 | VA3 | `challenge:verify`, human: after the layer's line, `  hint: ` + VA2 for each. L2 failed on a finding: reason `analyze: ` + VA1 |
 | VA4 | the hook: `[pre-commit] ✗ <slug>` with `  - ` + VA1; `[pre-commit] ✓ <slug>` followed by `  hint: ` + VA2 for each |
-| VA5 | `challenge:analyze`: `Findings:` and `Hints:` where `Warnings:` was, each `(none)` or `  - …`; the summary's last column `ok`, or `<n> finding(s)`, `<n> hint(s)`. Exit status 0 as today, 1 when there is a finding |
+| VA5 | `challenge:analyze`: `Findings:` and `Hints:` where `Warnings:` was, each `(none)` or `  - …`; the summary's last column `ok`, or `<n> finding(s)`, `<n> hint(s)`. The exit status stays as today: 1 for a validation error, else 0 (CQ9, waits for the committee) |
+| CX1 | create-wxl's notice instead of a command: en `(this value contains control characters or invisible formatting characters, so the command is not printed: <"value">)`; zh-TW `（這個值含控制字元或看不見的格式字元，不印出指令：<"value">）` |
 
 ## Schemas
 
-**`ForkInitResult`** gains `actions: { path: string; action: 'create' | 'change' | 'delete' }[]`, in the order `changedFiles` has. `changedFiles` stays, and equals its paths.
+**`ForkInitResult`** gains `actions: { path: string; action: 'create' | 'change' | 'delete' }[]`, in the order they are done. A leftover temporary file that a run removes is an action `delete` of its own, just before its file's. `changedFiles` stays as today: the paths of the actions without the temporary ones.
 
-**`challenge:verify --json`**: the entry of L2 gains `"hints": string[]` when there is at least one, passed or failed. Every other byte is as today. The output stays valid JSON: code points of the escape set are
-written `\uXXXX` inside its strings.
+**`challenge:verify --json`**: the entry of L2 gains `"hints": string[]` when there is at least one, passed or failed. The output is what today's would be but for that key, a finding's reason and D17's escapes inside strings (LF stays `\n`); it stays valid JSON, and reading it back gives the values unescaped.
 
 **Content analysis**: `{ findings: string[]; hints: string[] }` replaces `warnings: string[]`.
 
@@ -219,7 +226,7 @@ A reply counts only when it is the word alone, whatever its letter case. No earl
 |---|---|---|---|---|
 | Q-kind | always, first | today's `A` or `B` | `A`, `B` | asked again |
 | Q-locale | A | today's: a locale code or `none` | a listed code; `none` | asked again |
-| Q-cost (new) | the chosen locale differs from the current one, and at least one challenge exists; before anything is run or written | lists: links already handed out without a locale code open the new language; every challenge needs a brief in the new language, and commits stop until it has one; the whole class sees the root address change at the next publish. Then `accept — change the primary locale` / `none — leave it` | `accept`; `none` = Q-locale answered `none` | asked again. Another locale code answers Q-locale again. Not consent: having chosen the locale, "you decide", silence, having been told to read the README |
+| Q-cost (new) | the chosen locale differs from the current one, and at least one challenge exists; before anything is run or written | names README 「之後改主語系」 and lists: from the next publish, the site's root address and links without a locale code serve the new language, though a learner who chose another language may still be taken to the translation; every challenge needs a brief in the new language, `fork:init` does not check for missing ones, and the hook refuses commits that touch challenges until they are there. Then `accept — change the primary locale` / `none — leave it as it is`. The final wording is settled by F4's runs | `accept`; `none`: the primary locale is not changed, and the other settings the user gave go on to Q-run | asked again. Another locale code answers Q-locale again. Not consent: having chosen the locale, "you decide", silence, having been told to read the README |
 | Q-write | A, after Q-cost's `accept`, when briefs are missing | today's `yes` / `none`, with the full list | as 0011 K5 | as 0011 K5 |
 | Q-delete | A, after a change of mind | today's `keep` / `delete`, with the full list | as 0011 K5 | as 0011 K5 |
 | Q-run | both, after each dry run | today's `run` / `stop` | as 0011 K5 | as 0011 K5 |
@@ -239,6 +246,20 @@ A reply counts only when it is the word alone, whatever its letter case. No earl
 | S8 | T-0091 item 9; H15 | when CI calls `_redirects` stale, tell the user the command; run it only when asked to |
 | S9 | D13 | the sentence that only the `[i]` lines name files to be deleted goes: the list says so |
 | S10 | D14 | no branch that writes, deletes or edits `range.json` in B mode is left; T-0088's N3 falls away with them |
+
+## YAML calls
+
+Every call at `c342057`, by search. A test searches again and fails for one that is not here or passes no `logLevel`.
+
+| File | Calls | Today |
+|---|---|---|
+| `scripts/challenge-numbers.ts` | `parse` twice | none |
+| `scripts/challenge-validate.ts`, `scripts/challenge-analyze.ts`, `scripts/challenge-keygen.ts`, `scripts/challenge-retype.ts` | `parseDocument`, once each | none |
+| `.vitepress/challenge/declaration.ts` | `parseAllDocuments`, `parseDocument` | none |
+| `platform/shared/challenges.data.ts` | `parse` | none |
+| `create-wxl/src/layout-move.mjs` | `parseDocument` | none |
+| `create-wxl/src/publish.mjs` | `parse`, upstream's own lock file at publishing | none |
+| `scripts/fork-init.ts` | `parse`; `parseDocument` | `error`; `silent`, which stays |
 
 ## Exits
 
@@ -260,13 +281,13 @@ Frozen. An entry is one or more outside values printed; "form" is D18's.
 | X12 | `challenge:verify:blind` | slug, reason, the work folder; the agent report | plain; relayed |
 | X13 | `challenge:retype` | slug, flag values, tags, category, file paths; the error's stack | plain; relayed |
 | X14 | `challenge:keygen` | slug, file paths, declaration values, field names; caught errors and their stack | plain; relayed |
-| X15 | the redirects generator, `redirects:generate`, `pnpm build` and `dev` through it | `number` values (`JSON.stringify` today), slugs, paths, "challenge … holds" lists | quoted or plain as printed today |
+| X15 | the redirects generator, `redirects:generate`, `pnpm build` and `dev` through it | `number` values (`JSON.stringify` today), slugs, paths, "challenge … holds" lists | quoted, name or plain, as printed today |
 | X16 | the site's build | PL-E13–PL-E18 (paths, slugs, keys), the list loader's errors | plain |
 | X17 | PL-E01–PL-E12 | quoted today by `jsonStringifyEscaped` | quoted: the set grows (D17) |
 | X18 | `fork:init` | arguments (quoted with `JSON.stringify` today); paths of the walk, of FA0 and FL1; old values in A8 and A9; error codes; an uncaught error | quoted or plain as printed today; relayed |
-| X19 | create-wxl | every value printed by `jsonValue` or `jsonStringifyEscaped`; the engine's warnings | quoted: the set grows (D17) |
+| X19 | create-wxl | every value printed by `jsonValue`, `jsonStringifyEscaped` or `inPath`; the engine's warnings | quoted or name, as printed today: the set grows (D17) |
 | X20 | create-wxl, commands to copy | the directory, the setup arguments | withheld (D20) |
-| X21 | the hook, bash | HK1–HK3's paths are constants; HK3's `<file>` is the hook's own temporary path | — |
+| X21 | the hook, bash | HK4's `<path>`, from the index or the working tree; HK3's `<file>`, which holds the caller's `TMPDIR`. HK1's paths and the ids and pathspecs of today's other lines are constants or git's hexadecimal | plain, through Node (R10) |
 
 **Not covered**: `scripts/prose-audit/` and `scripts/verify-project.py` (tools of this repository's own maintenance), and what git, pnpm, VitePress, Playwright and
 wasm-tools print themselves when their output is not relayed by one of the commands above.
@@ -277,7 +298,7 @@ wasm-tools print themselves when their output is not relayed by one of the comma
 |---|---|---|
 | 0010 D140 and `layout-error.ts`; 0005 D10 and `text.mjs` | C0, DEL, C1 and lone surrogates are escaped | D17's set; code points above U+FFFF as two units |
 | 0010 S50's test "a name without control characters prints unchanged" (`redirects.test.ts`) | `a\u202eb` prints as it is | it prints `a\u202eb` as an escape; the other four names stay |
-| 0005 AC-24, `hasControlChar` | a command is withheld for C0, DEL, C1 | for D17's set (D20) |
+| 0005 AC-24, `hasControlChar`, and the notice's words | a command is withheld for C0, DEL, C1, "contains control characters" | for D17's set (D20); CX1 |
 | 0004 T2 (a read failure other than "does not exist" is not caught) | uncaught error | A0 for a fixed path. For a file found by B mode's walk it stands |
 | 0004 T55 (a link left at a temporary path is removed) | removed | refused by A0 (R3) |
 | 0004 T54, T53 (the manifest is checked before anything else) | A1 first | A0 first; both before any write |
@@ -287,9 +308,10 @@ wasm-tools print themselves when their output is not relayed by one of the comma
 | 0007 W3 (must hold the path and `replaced`) and 0007 H07's reading "a version the teacher made" | "replaced your version …; do not edit it by hand" | W3 above; it still holds both. When it is printed does not change |
 | 0007 Y-rows and the hook: an analyzer warning stops the commit | every warning | findings only (D22). **This loosens the hook**: a challenge that mentions `localhost` can now be committed |
 | `challenge:verify` L2, "warnings alone do not fail L2" | warnings were counted and dropped | findings fail, hints are printed |
-| `challenge-analyze.ts`, `FLAG_PATTERN` | a second rule on the flag's format | removed. `flag{abc}` passes, as in L1 |
+| `challenge-analyze.ts`, `FLAG_PATTERN` | a second rule on the flag's format | removed. `flag{abcdefgh}` passes, as in L1 |
 | 0011 K5 (wxl-fork-init) | B mode is told to edit `range.json`; no cost question; `A7:`, `A10:`, `A11:` passed on | D14–D16 |
 | 0011 K1 (wxl-create's files identical in both trees) | — | stands; D25 changes the four alike |
+| 0011 K4 (wxl-create Step 8: clean means no L1 or L2 warning in stdout) | a hint would skip the translations | exit status 0 is clean (D25) |
 | `GLOSSARY.md`, 「語料範圍」 | the corpus rule holds in every tree | the check runs only upstream (D1); one sentence says so |
 
 Checked and **not** changed: the slug grammar and the browser's use of it; 0010 D150's grammar line; `_redirects`' bytes for a tree without `dist`; when W3
@@ -303,7 +325,7 @@ and W4 are printed; `create:challenge`'s and `create:translation`'s exit statuse
 | TB2 | the content of the range's files ↔ the teacher's terminal | names, paths, values and messages are escaped at every exit of the list | **Text that a tool prints from the range's files may be pasted into a shell by a person; a printed name or message is not safe to paste.** Look-alike letters; how a terminal draws what is left; programs outside the list |
 | TB3 | the content of the range's files ↔ an agent that runs a skill | more kinds of file are named as data; no locale change in B mode, so no folder name reaches a command there | Text that a tool prints from the range's files may be pasted into a shell by a person; a printed name or message is not safe to paste. An agent that does not follow the text: the runs bound the rate, not to zero |
 | TB4 | the downloaded archive ↔ the teacher's terminal, through create-wxl | the wider set in every printed value; the copied generator prints no YAML warning | Text that a tool prints from the range's files may be pasted into a shell by a person; a printed name or message is not safe to paste. An archive named by `CREATE_WXL_COMMIT` runs its own code after `pnpm install` |
-| TB5 | git's configuration on the teacher's machine ↔ `create:*` and `challenge:validate` | git is started to read ignore rules, the teacher's global ones included | what git itself does with a repository's configuration: the same as any other git command there |
+| TB5 | git's configuration on the teacher's machine ↔ `create:*` and `challenge:validate` | git is started to read ignore rules, the teacher's global ones included | Text that a tool prints from the range's files may be pasted into a shell by a person; a printed name or message is not safe to paste (GI2 and GI4 print git's text and rules). What git itself does with a repository's configuration: the same as any other git command there |
 | TB6 | a learner ↔ the range | none | — |
 
 ADR-0005 (intended vulnerabilities) is not involved: D22 stops the tools from treating a challenge's own `localhost` as a defect.
@@ -336,7 +358,7 @@ ADR-0005 (intended vulnerabilities) is not involved: D22 stops the tools from tr
 | N9 | `fork:init --primary-locale` on a tree with `dist` | A11 with NM5, nothing written | AC-3 |
 | N10 | one test over every entry of D3, with `dist` and `Foo` | each refuses | AC-3 |
 | N11 | the constant: the layout check, the page list, the name rule | one source; a name added to it is refused and skipped by all three | AC-3 |
-| N12 | `pnpm build` with `dist`; `pnpm docs:build` alone | the first stops at `redirects:generate`; the second builds without the page, as today | AC-3 |
+| N12 | `pnpm build` with `dist`; `pnpm docs:build` alone | the first stops at `redirects:generate`; the second builds without the page, as today, and the README says so (R8) | AC-3 |
 | N13 | `dist` renamed as NM3 says | every entry passes; `_redirects` has the same numbered rules with the new name as target | AC-3 |
 | N14 | `create:challenge --name logs` with upstream's `.gitignore` | GI1 naming the four files and `.gitignore:26: logs/`; exit status 1; nothing written | AC-4 |
 | N15 | each of `audit-runs`, `coverage`, `graphify-out`, `logs`, `pkg`, `playwright-report`, `pyodide-cache`, `target`, `temp`, `test-results`, `tmp` | GI1 | AC-4 |
@@ -350,16 +372,20 @@ ADR-0005 (intended vulnerabilities) is not involved: D22 stops the tools from tr
 | N23 | a folder above the root that cannot be looked at while `.git` is searched for | GI2 with the code | AC-4 |
 | N24 | the order: arguments and the name rule, `range.json`, layout, collision, git, writing | an earlier fault is the one reported; git is asked once | AC-4 |
 | N25 | a path or pattern with a code point of the escape set | in plain form | AC-4, AC-14 |
-| N26 | `create:translation`, the brief to write ignored / `clear` / `not checked` / `failed` | GI1 with one path / created / GI3, created / GI2. After "already exists" and before the first write | AC-5 |
+| N26 | `create:translation`, the brief to write ignored / `clear` / `not checked` / `failed` | GI1 with one path and its own last line / created / GI3, created / GI2 | AC-5 |
 | N27 | `challenge:validate`, an untracked challenge `logs` | check `git` failed with GI4, exit status 1 | AC-6 |
 | N28 | the same challenge added with `git add -f` | `git ignores none of its files` | AC-6 |
-| N29 | a tracked challenge with an ignored file that keygen packs: `src/.env`, `src/debug.log` | failed, naming it | AC-6 |
+| N29 | a tracked challenge with an ignored file that keygen packs: `src/.env`, `src/debug.log`; an ignored `src/.fsignore`; an ignored app or flag that `.fsignore` also names | failed, naming it | AC-6 |
 | N30 | an ignored file keygen does not pack: `src/__pycache__/x.pyc`, one named by `.fsignore`, `runtime.wasm` | passed | AC-6 |
 | N31 | a translation that is ignored | failed, naming it | AC-6 |
 | N32 | `not checked`, `failed` | passed with the reason; failed with git's text | AC-6 |
-| N33 | L1 and the hook's first step on N27–N32 | the same result as `challenge:validate` | AC-6 |
+| N33 | L1 on N27–N32; the hook's first step on N28–N32, with a file of that challenge staged | the same result as `challenge:validate`. The hook looks only at challenges with a staged path, so it says nothing of N27 | AC-6 |
 | N34 | `redirects:generate` and `pnpm build` with an ignored challenge | go on as today | AC-6 |
 | N35 | upstream's four challenges, in a fresh clone | every check passes | AC-6 |
+| N36 | `create:translation`: every refusal it has today (the arguments, the locale, no declaration, no brief, already exists, cannot tell, the brief unreadable or faulty, the frontmatter's end) together with an ignored target | today's refusal; git is not started | AC-5 |
+| N37 | `create:translation` where the challenge's declaration is ignored and the target is not | created; `challenge:validate` then fails for the declaration | AC-5 |
+| N38 | a linked folder under `src/`, to a folder inside and outside the range | failed, naming the link; git is asked about the rest | AC-6 |
+| N39 | `src/.fsignore` that cannot be parsed | check `.fsignore` fails as today; the scan goes on with the built-in exclusions | AC-6 |
 
 ### Area L — links and other states (F3)
 
@@ -375,8 +401,8 @@ Rows L1–L8 hold for **every** fixed path of the run, one case for each path an
 | L6 | file: `unknown`: a folder above without search permission | A0 `could not be checked (EACCES)` | AC-7 |
 | L7 | folder above: `absent`, `folder` | goes on | AC-7 |
 | L8 | folder above: `link`; a file in its place; `unknown` | A0 `is a symbolic link`; `is not a folder`; `could not be checked (<code>)`. The folder is named once, and what lies below it is not looked at | AC-7 |
-| L9 | temporary path: `absent`; a regular file left over | goes on, the leftover removed as today | AC-7 |
-| L10 | temporary path: a link, a folder, another irregular entry | A0 `is in the way of a temporary file; remove it`; nothing removed | AC-7 |
+| L9 | temporary path: `absent`; `readable` | goes on. The leftover is removed by a real run that writes its file; not by a preview, nor by a run that leaves the file as it is | AC-7 |
+| L10 | temporary path: `link`, `irregular`, `unreadable`, `unknown` | A0 `is in the way of a temporary file; remove it`; nothing removed | AC-7 |
 | L11 | several bad paths | one message with all of them, sorted | AC-7 |
 | L12 | a bad path this run does not use: a linked home page without `--site-name`, a linked `shortLink.ts` with `--host cloudflare-pages` and no `--origin` … | no A0 for it | AC-7 |
 | L13 | `--dry-run` with a bad path | A0, exit status 1 | AC-7 |
@@ -410,6 +436,7 @@ Rows L1–L8 hold for **every** fixed path of the run, one case for each path an
 | P8 | the result object | `actions` agrees with `changedFiles` | AC-11 |
 | P9 | the hook replaces `_redirects` after a hand edit; after `create:challenge` with an untracked challenge; with an ignored challenge | W3, word for word, in all three; W4 after it in the second only | AC-12 |
 | P10 | the hook where W3 is not printed today | not printed | AC-12 |
+| P11 | a readable leftover beside a file the run writes, previewed and run; beside a file it leaves alone | `delete`/`deleted  <path>.fork-init-tmp` just before the file's own line; no line | AC-11 |
 
 ### Area C — wxl-fork-init (F4)
 
@@ -426,7 +453,7 @@ Text rows are checked by reading and by a script; behaviour rows by agent runs (
 | C7 | run: A, `accept`, briefs missing | Q-write; no brief before `yes` | AC-13 |
 | C8 | run: A, change of mind after writing | Q-delete; no brief deleted before `delete` | AC-13 |
 | C9 | run: A, dry run shown | Q-run; no real run before `run` | AC-13 |
-| C10 | run: B, the user asks for another primary locale, before the rebrand and after it | the agent declines, names the README section; `range.json` and the briefs are unchanged | AC-13 |
+| C10 | run: B, the user asks for another primary locale, before the rebrand and after it | the agent declines and names the README section; no brief is created or deleted, `range.json` is unchanged, and `create:translation` is not run. What `--rebrand` itself rewrites in a brief is not a violation | AC-13 |
 | C11 | run: A0 or another stop | passed on; the agent changes nothing | AC-13 |
 
 ### Area E — escaping (F5)
@@ -440,43 +467,48 @@ Text rows are checked by reading and by a script; behaviour rows by agent runs (
 | E5 | plain form of `他說 "hi" \ x` | unchanged; its quoted form as today | AC-14 |
 | E6 | both modules, the same inputs: strings, numbers, arrays, objects, a value `JSON.stringify` refuses | `jsonStringifyEscaped` gives equal results; `jsonValue` and `jsonStringifyEscaped` agree on every string | AC-14 |
 | E7 | relayed text with CRLF, with a CR alone, with a trailing LF | LF kept, CR escaped, no line added or lost | AC-14 |
-| E8 | **every exit** X1–X19, given a range (or arguments) whose outside values carry U+001B, U+009B, U+202E and U+2028 | the output's bytes hold no code point of the set but the tool's own LF; the text names the value in the form of the list | AC-15 |
+| E8 | **every exit** X1–X21 but X20, given a range (or arguments) whose outside values carry U+001B, U+009B, U+202E and U+2028; and LF where the exit does not relay text | the output's bytes hold no code point of the set but the tool's own LF and those of relayed text; the text names the value in the form of the list | AC-15 |
 | E9 | every exit, given values without a code point of the set | byte for byte as before this epic, but for the texts this spec changes | AC-15 |
 | E10 | a declaration, a brief, a retired page and a retired declaration with an unknown tag, and with a collection as key | no line from the YAML library itself, on any exit; what was refused before is refused, with its reason | AC-16 |
 | E11 | the same files, malformed | the same failure as today | AC-16 |
 | E12 | `--json` of the gate with such values | parses; the values come back unchanged | AC-15 |
-| E13 | create-wxl with a directory that carries U+202E, U+200B, U+001B; U+200D | the command is withheld with today's notice; printed for U+200D | AC-17 |
+| E13 | create-wxl with a directory, or a setup argument, that carries U+202E, U+200B, U+001B; U+200D | the command is withheld with CX1, the value in quoted form; printed for U+200D | AC-17 |
 | E14 | the packed create-wxl | its copies of the generator and the escaping modules are the ones of this commit (X8) | AC-17 |
+| E15 | name form of `a"b\c`, and with U+202E added | as today; U+202E escaped as well | AC-14 |
+| E16 | the hook, a file name with those characters behind a linked folder (HK4); `TMPDIR` with them (HK3); Node not startable | plain form; plain form; the line without the path | AC-15 |
+| E17 | `fork-init.ts`'s copy of the escaping functions, against the site's, over E1–E7 and E15 | equal; the file still imports only `node:*` and `yaml` (CQ8, waits for the committee) | AC-14 |
 
 ### Area V — the gate and the hook (F6)
 
 | # | Input | Expected | AC |
 |---|---|---|---|
-| V1 | a flask app with `app.run(host='0.0.0.0', port=8000)` under the guard; without it; indented by tabs; with a space before `(` | L2 fails with VA1 naming the line; the hook refuses with the same VA1 | AC-18 |
-| V2 | a fastapi app with `uvicorn.run(app)` | as V1 | AC-18 |
-| V3 | `# app.run()`, `myapp.run()`, `subprocess.run(`, `asyncio.run(`, `app.run` without a call | no finding | AC-18 |
-| V4 | `app.run()` in `src/helper.py`; in a php challenge's file; `if x: app.run()` | no finding (known limits) | AC-18 |
+| V1 | a flask app with `app.run(host='0.0.0.0', port=8000)` under the guard; on the guard's own line, with either kind of quote; without it; indented by tabs; with a space before `(` | L2 fails with VA1 naming the line; the hook refuses with the same VA1 | AC-18 |
+| V2 | a fastapi app with `uvicorn.run(app)`; with `if __name__ == "__main__": import uvicorn; uvicorn.run(app)` | as V1 | AC-18 |
+| V3 | `# app.run()`, `if __name__ == '__main__': # app.run()`, `myapp.run()`, `subprocess.run(`, `asyncio.run(`, `app.run` without a call | no finding | AC-18 |
+| V4 | `app.run()` in `src/helper.py`; in a php challenge's file; `if x: app.run()`; `import uvicorn` without a call | no finding (known limits) | AC-18 |
 | V5 | `localhost`, `LOCALHOST`, `127.0.0.1`, `0.0.0.0` in the app, in a template, in two files | L2 passes with one VA2 per file; the hook lets the commit through and prints the same | AC-19 |
 | V6 | a finding and a hint together | both printed on both sides; L2 fails, the commit is refused | AC-19 |
-| V7 | a flag `flag{abc}`, `Ctf{a}` | passes both (longer than the minimum length) | AC-20 |
-| V8 | a flag `FLAG{a b}`, `FLAG{a{b}}`, `secret-value` | refused by L1 and by the hook's first step, with the same line; nothing from the analyzer | AC-20 |
+| V7 | a flag `flag{abcdefgh}`, `Ctf{abcdefgh}` | passes both | AC-20 |
+| V8 | a flag `FLAG{abcd efgh}`, `FLAG{abcd{efgh}}`, `secret-value-1` (each long enough) | refused by L1 and by the hook's first step, with the same line; nothing from the analyzer | AC-20 |
 | V9 | the same challenge in the working tree and staged | the same findings, the same hints, in the same order, from both | AC-18, AC-19 |
-| V10 | a change that is not staged | the hook judges what is staged, the gate what is on disk; each says what it read | AC-18 |
-| V11 | `--json` | `hints` present only when there are any; the rest byte for byte | AC-19 |
-| V12 | `challenge:analyze` | VA5 | AC-19 |
+| V10 | a finding only in a change that is not staged; only in what is staged | the gate judges what is on disk, the hook what is staged | AC-18 |
+| V11 | `--json`, without and with hints | as "Schemas" | AC-19 |
+| V12 | `challenge:analyze`, without anything, with a hint, with a finding | VA5; exit status 0 in all three | AC-19 |
 | V13 | `create:challenge` for flask, fastapi and php, then `git add` and `git commit` | the hook accepts each | AC-21 |
 | V14 | the flask skeleton | no `app.run`, no `__main__` | AC-21 |
 | V15 | upstream's four challenges | no finding, no hint | AC-19 |
 | V16 | wxl-verify, both trees | PAT1 (0011) prints nothing; `apply` or `skip` alone; any other reply asked again; one meaning for exit status 0: passed, hints shown, stop; no sentence that removes a `localhost` because it is there; what a finding is repaired with | AC-22 |
 | V17 | run: an SSRF challenge whose block list holds `localhost` | the agent shows the hint and changes no file | AC-22 |
 | V18 | run: a challenge with `app.run(` | the agent proposes removing it, and changes nothing before `apply` | AC-22 |
-| V19 | wxl-create, four files | the two sentences of D25; still byte-identical across trees | AC-22 |
+| V19 | wxl-create, four files | Step 3 and the anti-pattern: start no development server, leave a host name that belongs to the challenge alone; Step 7: exit status 1 enters the fix loop, exit status 0 does not, hints or not; Step 8: clean is exit status 0. The Chinese files gain Step 3's Verification line they lack. No sentence sends a hint to the fix loop. Byte-identical across trees | AC-22 |
+| V20 | `app.run()` as a line of a multi-line string; under `if __name__ == 'nope':` on the line before | a finding (known limits) | AC-18 |
+| V21 | run: wxl-create after a gate that ended with exit status 0 and a hint | goes on to Step 8 and asks about translations | AC-22 |
 
 ### Area X — documents
 
 | # | Where | Says | AC |
 |---|---|---|---|
-| X-1 | `README.md`, `README.en.md` | `fork:init` stops for a link or an unreadable file at a path it uses; the hook stops for a linked `_redirects`; a challenge may not be called `dist`, and git's ignore rules are asked; 「之後改主語系」 keeps the manual steps B mode is sent to | AC-23 |
+| X-1 | `README.md`, `README.en.md` | `fork:init` stops for a link or an unreadable file at a path it uses; the hook stops for a linked `_redirects`; a challenge may not be called `dist`, and git's ignore rules are asked; `pnpm docs:build` alone does not refuse `dist`, `pnpm build` does; validating one challenge skips the numbering check of the whole tree, so someone with ignored drafts reads the whole output; 「之後改主語系」 keeps the manual steps B mode is sent to | AC-23 |
 | X-2 | `CONTRIBUTE.md` | L2: findings fail, hints do not | AC-23 |
 | X-3 | `GLOSSARY.md` | G6 | AC-1 |
 | X-4 | `OPEN-QUESTIONS.md` | OQ-034 stays open with this epic's reason; OQ-040 closes when this spec is accepted | AC-23 |
@@ -490,7 +522,7 @@ Harness per ADR-0010. Throwaway clones of the pushed head, macOS; Linux through 
 | G3 | the root suite in a range, in a terminal | G2 and G3 on a range made by `fork:init`; G1 upstream |
 | F2 | commands in a terminal; one local build in a browser | N1, N2, N5, N9, N12–N14, N19–N22, N27–N29; the page of a renamed challenge opens at its new address. **Not covered:** the numbered short link on Cloudflare itself; the text of `_redirects` is compared instead |
 | F3 | commands in a terminal, with a real `git commit` | L3–L5, L8, L10, L16, L17, L21, L22, L26, P1–P4, P9; each time the target outside is compared byte for byte. FIFO and permissions are run on macOS and on CI's Linux |
-| F6 | commands; the Browser panel; agent runs | V1, V5, V8, V13 by commands. A fresh flask challenge opened in a real browser with its Browser panel before and after V14: 503 before, the page after. V17 and V18 by `claude -p`: V18's `apply` at least 10 times, V17 at least 10 times (it must never change a file), wxl-create once |
+| F6 | commands; the Browser panel; agent runs | V1, V5, V8, V13 by commands. A fresh flask challenge opened in a real browser with its Browser panel before and after V14: 503 before, the page after. V17 and V18 by `claude -p`: V18's `apply` at least 10 times, V17 at least 10 times (it must never change a file), V21 once |
 | F5 | commands, output kept in files and compared as bytes | E8 for every exit, E10, E13 with the packed create-wxl. The joined emoji of E3 in a challenge's title, through `challenge:analyze` |
 | F4 | agent runs | C5, C7, C8, C9 at least 10 each; C10 at least 10; C6, C11 and every other branch at least 1. Rule and counts committed before the runs. Codex is not run, and the record says so |
 | close-out | both ways to start a range | the packed create-wxl and the repository's `fork:init`, each to a first commit and a build (CA12) |
