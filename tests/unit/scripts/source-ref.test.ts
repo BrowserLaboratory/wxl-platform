@@ -232,6 +232,11 @@ describe('N49: the spelling of the disk', () => {
     expect(sourceRef(src, 'app', `${declared}.d/a.py`)).toEqual({ state: 'file', name: `${disk}.d/a.py`, path: join(src, `${disk}.d/a.py`) })
   })
 
+  it.skipIf(sameFile.cases)('the other form is taken before another letter case', () => {
+    put(NFD, 'Caf\u00e9.py')
+    expect(sourceRef(src, 'app', NFC)).toEqual({ state: 'file', name: NFD, path: join(src, NFD) })
+  })
+
   it('letter case and form together are letter case', () => {
     put(NFD)
     expect(refusal('Caf\u00e9.py')).toBe(AF7('Caf\u00e9.py', NFD))
