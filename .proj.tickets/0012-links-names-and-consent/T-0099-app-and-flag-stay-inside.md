@@ -48,17 +48,17 @@ Commands in a terminal, on a throwaway clone: `challenge:validate`, `challenge:v
 
 ## Coverage report (stage 5)
 
-Statement coverage was not measured. "Mutation" names what was broken on purpose and turned a case red; 31 were tried on the code of `998580e` or before its refactoring, and none survived. Two of them need a file system that tells letter case apart, and were run on a case-sensitive APFS image.
+Statement coverage was not measured. 45 mutations were tried on `2febd1a`, each listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0099.md`; it also corrects an earlier claim that 31 were noticed. The numbers below are those of that list.
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
-| the rule, the string (R1) | `tests/unit/scripts/source-ref.test.ts` | not measured | N49; AC-24 | — ; red first, 5 mutations |
-| the rule, the disk (R2, R3) | the same | not measured | N49; AC-24 | a FIFO is tested at the commands, not here (no such case may run in the test's own process); red first, 7 mutations |
-| the two scans (R4) | `tests/challenge-utils.test.ts` | not measured | the ticket's Notes, D21 | red first; Windows has no such name |
-| validation (V1, V3) | `tests/challenge-validate.test.ts`, `challenge-verify-L1` | not measured | N45, N49–N51; AC-24 | red first, 7 mutations |
-| content analysis (A1) | `tests/challenge-analyze.test.ts` | not measured | N45, N49, N51; AC-24 | red first, 5 mutations |
-| the commands: validation, analysis, L1, L2, keygen (V2, L1, K1, U1) | `tests/unit/scripts/source-ref-commands.test.ts`, `challenge-verify-L2` | not measured | N49–N51; AC-24 | red first where today does not wait; 6 mutations. The plan put V2 and K1 into the older files; one file runs them all with one time limit |
-| the hook, real commits (H1) | `source-ref-commands`, one case of `tests/pre-commit-sh.test.ts` | not measured | N49–N51; AC-24 | red first, 1 mutation; a tracked file that became a FIFO is stopped by the hook's own `git stash` (stage 8) |
+| the rule, the string (R1) | `tests/unit/scripts/source-ref.test.ts` | not measured | N49; AC-24 | red first; 1–5, 31 |
+| the rule, the disk (R2, R3) | the same | not measured | N49; AC-24 | a FIFO is tested at the commands, not here (no such case may run in the test's own process); red first; 6–12, 32 |
+| the two scans (R4) | `tests/challenge-utils.test.ts` | not measured | the ticket's Notes, D21 | red first; 33. Windows has no such name |
+| validation (V1, V3) | `tests/challenge-validate.test.ts`, `challenge-verify-L1` | not measured | N45, N49–N51; AC-24 | red first; 13–19 |
+| content analysis (A1) | `tests/challenge-analyze.test.ts` | not measured | N45, N49, N51; AC-24 | red first; 20–24, 35–37 |
+| the commands: validation, analysis, L1, L2, keygen (V2, L1, K1, U1) | `tests/unit/scripts/source-ref-commands.test.ts`, `challenge-verify-L2` | not measured | N49–N51; AC-24 | red first where today does not wait; 25–30, 34, 38–45. The plan put V2 and K1 into the older files; one file runs them all with one time limit |
+| the hook, real commits (H1) | `source-ref-commands`, one case of `tests/pre-commit-sh.test.ts` | not measured | N49–N51; AC-24 | red first; 46; a tracked file that became a FIFO is stopped by the hook's own `git stash` (stage 8) |
 | the Windows job (P1) | `source-ref.test.ts` on windows-latest, pinned by `upstream-only-jobs.test.ts` | not measured | N49 | validation, analysis, keygen and the hook on Windows |
 
 Not covered by any test: what the test plan lists under 「不由測試涵蓋」.
@@ -66,7 +66,7 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 ## Records
 
 - Stage 6: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0099.md`, 34 findings, each with what was done.
-- Stage 7: `review/security-T-0099.md`; no defect in the new code, four older ones in `candidate-tickets.md`.
+- Stage 7: `review/security-T-0099.md`; no defect in the new code. What keygen writes through a link is T-0101; three older ones are in `candidate-tickets.md`.
 - Stage 8: `review/stage-8-T-0099.md`, with its script.
 
 ## 給使用者（zh-TW）
@@ -80,5 +80,7 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 ## Comments
 
 **2026-12-29，第 5 到第 8 階段**：test plan 由委員會第二十次會議定案。規格是第 12 版。過程中的三件事：`fork:init` 的測試在 CI 上紅過一次，因為產生器多引用了一個模組，已改掉；code review 找到「`src` 是斷掉的連結時，內容分析的說法和其他入口不同」，已修；安全審查找到 keygen 會沿著 `platform/public/` 的連結覆寫靶場外的檔案，這是以前就有的，不在 N49–N51 內，交委員會決定。
+
+**2026-12-29，第二十一次會議之後**：照決議條件 1～8 修正（`2febd1a` 與其後的文件）；沿著連結寫出去的問題另開 T-0101。第 8 階段是在修正之前的 `998580e` 上跑的，修正之後只重跑了受影響的案例，見 `review/stage-8-T-0099.md`。
 
 **2026-12-29**：由委員會第十三次會議決定在 epic 0012 內另開（V4 為 5：0，V11、V12 併入為 4：1），master 轉述。

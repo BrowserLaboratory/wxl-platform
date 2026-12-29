@@ -240,7 +240,7 @@ describe.skipIf(process.platform === 'win32')('0012 N49, N51: the commands', () 
     return existsSync(outside('STRASSE'))
   }
   it.each([['app', 'app: STRASSE.py\n', 'py'], ['flag', 'app: app.py\nflag: STRASSE.txt\n', 'txt']])(
-    'an %s that only the file system takes for the file: not found at every entry, and nothing is packed', (key, refs, ending) => {
+    '%s: a name that only the file system takes for the file: not found at every entry, and nothing is packed', (key, refs, ending) => {
       challenge('x', refs)
       // The file it would be taken for is a link out of the range.
       put(outside('secret'), 'FLAG{of_the_machine}')

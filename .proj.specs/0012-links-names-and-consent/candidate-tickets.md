@@ -35,10 +35,13 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 
 都在這張票之前就有，見 [`review/security-T-0099.md`](review/security-T-0099.md)。
 
-- **keygen 沿著連結把模組寫到靶場外（C2，中，實測）**。別人送來的 PR 把 `platform/public/challenge/<slug>`，或裡面的 `runtime.wasm`，做成連結，`pnpm build`、`pnpm dev` 就會把連結指到的檔案覆寫成 WASM。版面檢查不看 `public/`。做法：寫入前比照 ADR-0011 確認路徑上沒有連結。一併處理：名稱是 `dist`、`node_modules` 或以點開頭的題目，keygen 會經過連結寫回宣告（C1，讀碼）。
+keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會議決定在這個 epic 內做，見 T-0101。
+
 - **`.fsignore` 指名的 `app` 或 `flag` 改了，keygen 仍然 `[skip]`（C17，讀碼）**：判斷新舊時沒有算進去，但會打包。
 - **`.fsignore` 的規則（C6，讀碼）**：很多個 `**` 或很長的空白會讓比對很慢；`[z-a]` 讓 keygen 丟出堆疊，而不是說明原因。
 - **`create:challenge` 讀 `.archive/<slug>/index.md` 時會等 FIFO（C12，讀碼）**。
+- **讀不了的 `flag` 或說明頁（mode 000）讓驗證以未處理的錯誤結束**（第二十一次會議，L2）。整棵樹驗證會停在那一題，後面的題目沒有結果（opus，推論）。
+- **只跑 `docs:build` 時會等一個是 FIFO 的 `challenge.yaml`**（第二十一次會議，L3，三比一）。`pnpm build` 與 `pnpm dev` 先跑 keygen，會先停下。少數意見（sol）：在 epic 內另開票。
 
 ## 發布說明要寫的（結案時帶走，不是候選票）
 

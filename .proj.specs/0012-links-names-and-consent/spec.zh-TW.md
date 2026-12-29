@@ -1,6 +1,6 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: d89a365e94b7b22c1ff7e1bec8c9d1d57c43bfd8
+synced_from_sha: f1424c180a3318e567d42739ff4fbf31a3060773
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
@@ -92,6 +92,7 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - **AC-23** 文件寫著 X-1 到 X-4 所說的內容。
 - **AC-24** `app` 或 `flag` 不是 `src/` 底下的一般檔案時，在讀取與打包之前拒絕；驗證不讀題目上層的連結資料夾後面的東西；驗證、內容分析與 keygen 依名稱打開的檔案是 FIFO 時，都不會停下來等（N49–N51）。
 - **AC-25** hook 在 push 之後找不到自己的 stash entry、而老師未 stage 的變更不全在工作目錄時，會停下並說明（L35）。
+- **AC-26** keygen 與 `challenge:retype` 不會經過連結寫出任何檔案：在寫入之前就拒絕（N52、N53）。
 
 ## 信任邊界與威脅模型
 

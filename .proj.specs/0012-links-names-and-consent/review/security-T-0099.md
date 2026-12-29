@@ -6,8 +6,8 @@
 
 | # | 候選 | 判定 | 去處 |
 |---|---|---|---|
-| C2 | keygen 沿著 `platform/public/challenge/<slug>/runtime.wasm`（或那個資料夾）的連結寫出去，把靶場外的檔案覆寫成 WASM | **成立，既有，中**。**實測**：範圍外的檔案被覆寫，指令印 `[done]`。版面檢查不看 `public/` | 候選清單，請委員會決定 |
-| C1 | keygen 經過 `challenge.yaml` 的連結寫回宣告 | 一般題目是誤報：**實測** PL-E07 先擋。名稱是 `dist`、`node_modules` 或以點開頭時成立，既有，低（讀碼） | 併入 C2 的候選 |
+| C2 | keygen 沿著 `platform/public/challenge/<slug>/runtime.wasm`（或那個資料夾）的連結寫出去，把靶場外的檔案覆寫成 WASM | **成立，既有，中**。**實測**：範圍外的檔案被覆寫，指令印 `[done]`。版面檢查不看 `public/` | T-0101（第二十一次會議，4：0）。委員另外實測到同型的寫入點：範本、`dist` 的宣告，以及這次審查沒有列的 `challenge:retype` |
+| C1 | keygen 經過 `challenge.yaml` 的連結寫回宣告 | 一般題目是誤報：**實測** PL-E07 先擋。名稱是 `dist`、`node_modules` 或以點開頭時成立，既有，低（讀碼） | 併入 T-0101 |
 | C17 | `.fsignore` 指名的 `app`、`flag` 不算在判斷新舊的輸入裡，改了也 `[skip]` | 成立，既有，低。不是安全問題 | 候選清單 |
 | C6 | `.fsignore` 的式子可能很慢；`[z-a]` 讓 keygen 丟出堆疊 | 成立，既有，低 | 候選清單 |
 | C12 | `create:challenge` 讀 `.archive` 的舊頁面時會等 FIFO | 成立，既有，低。N51 不含 | 候選清單 |

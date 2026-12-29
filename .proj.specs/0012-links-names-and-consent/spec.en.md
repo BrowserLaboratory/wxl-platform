@@ -128,6 +128,7 @@ Each is judged by its matrix rows; a row's expected text is the canonical string
 - **AC-23** The documents say what X-1 to X-4 state.
 - **AC-24** An `app` or `flag` that is not a regular file under `src/` is refused before it is read or packed; validation reads nothing behind a linked folder above a challenge; and validation, content analysis and keygen do not wait for a FIFO at a file they open by its name (N49–N51).
 - **AC-25** When the hook does not find its own stash entry after its push and the teacher's unstaged changes are not all in the working tree, it stops and says so (L35).
+- **AC-26** Keygen and `challenge:retype` write no file through a link: they refuse before anything is written (N52, N53).
 
 ## Trust Boundaries and Threat Model
 
