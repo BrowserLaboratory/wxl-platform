@@ -368,7 +368,7 @@ restore_entry() {
     else
       printf '%s\0' "$path" >> "$WORK/remove" || return 1
     fi
-  done < "$WORK/deleted"
+  done < "$WORK/deleted" || return 1
   # Restoring the listed paths from the empty tree removes them from the
   # working tree only. git reads each one as a literal path.
   if [ -s "$WORK/remove" ]; then
@@ -382,7 +382,7 @@ restore_entry() {
       continue
     fi
     cp -p -- "$WORK/raw/$path" "$path" || return 1
-  done < "$WORK/copied"
+  done < "$WORK/copied" || return 1
   return "$result"
 }
 

@@ -1014,7 +1014,7 @@ describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) =
 // 0012 R10: how the hook prints the places of what it keeps.
 describe('--plain-form (0012 R10)', () => {
   /** Where there is neither `range.json` nor a repository, and git could not read an index. */
-  function plainForm(input: string): { status: number | null; stdout: string } {
+  function plainForm(input: string | Buffer): { status: number | null; stdout: string } {
     const cwd = mkdtempSync(join(tmpdir(), 'plain-form-'))
     try {
       return spawnSync(process.execPath, ['--experimental-strip-types', join(REPO_ROOT, 'scripts/generate-redirects.ts'), '--plain-form'], {
@@ -1035,7 +1035,15 @@ describe('--plain-form (0012 R10)', () => {
     ['the last one without its NUL', 'a\0b', 'a\nb\n'],
     ['an empty path among them', 'a\0\0b\0', 'a\n\nb\n'],
     ['nothing', '', ''],
+    ['a byte order mark at the start', '\ufeffa\0', '\ufeffa\n'],
   ])('%s', (_what, input, stdout) => {
     expect(plainForm(input)).toMatchObject({ status: 0, stdout })
+  })
+
+  it.each([
+    ['one', [Buffer.from('/tmp/a'), Buffer.from([0xff]), Buffer.from('b\0')]],
+    ['after a good one', [Buffer.from('good\0/tmp/a'), Buffer.from([0xff]), Buffer.from('b\0')]],
+  ])('a path that is not UTF-8 (%s): fails and prints none', (_what, parts) => {
+    expect(plainForm(Buffer.concat(parts))).toMatchObject({ status: 1, stdout: '' })
   })
 })

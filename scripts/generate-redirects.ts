@@ -49,6 +49,7 @@
  * `--describe-untracked <file>` words the hook's W4a and W4b for the untracked folders the hook
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches. `--plain-form`
  * escapes paths for the hook's messages (0012 R10): each ends with a NUL, a last one without it counts too.
+ * Where one is not UTF-8 it fails and prints none.
  * It reads neither `range.json` nor the index, which may be gone when the hook puts things back.
  */
 
@@ -695,7 +696,8 @@ if (isDirectRun) {
       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
     } else if (values['plain-form']) {
-      const paths = readFileSync(0, 'utf8').split('\0')
+      // A path that is not UTF-8 fails the whole call, before anything is printed: U+FFFD would name another place.
+      const paths = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(0)).split('\0')
       if (paths.at(-1) === '') paths.pop()
       for (const p of paths) console.log(plainForm(p))
     } else if (values.staged) {

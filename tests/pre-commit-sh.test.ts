@@ -5171,3 +5171,99 @@ describe('pre-commit.sh: what W3 says, word for word (0012 P9, P10)', () => {
     expect(hookLines(runHook(repo))).toEqual([])
   }, TIMEOUT)
 })
+
+// ─── 0012 L35, D28 ──────────────────────────────────────────────────────────
+
+const NOTE = 'platform/en/guide/notes.md'
+const FIRST_RESTORE = 'restore --source='
+/** A tracked file whose bytes git's own copy does not have: only the hook's raw copy does. */
+const CRLF = 'line\r\n'
+const bytesAndMode = (path: string) => [read(repo, path), lstatSync(join(repo.dir, path)).mode & 0o777]
+
+describe('pre-commit.sh: failures while the stash is taken and put back (0012 L35, C1–C6)', () => {
+  /** A file git converts, and a staged new file deleted from the disk, which only the hook's own list knows. */
+  function prepare(): Snapshot {
+    stageDoorChange()
+    write(repo, NOTE, CRLF)
+    write(repo, 'platform/added.txt', 'a\n')
+    git(repo, ['add', 'platform/added.txt'])
+    unlinkSync(join(repo.dir, 'platform/added.txt'))
+    return snapshot(repo)
+  }
+  /** W9 names the one entry more, which holds the change; everything staged is as it was. */
+  function expectKept(run: Run, before: Snapshot): void {
+    expect(run.status, run.stderr).toBe(1)
+    const id = expectW9(run)
+    const after = snapshot(repo)
+    expect(ids(after)).toEqual([id, ...ids(before)])
+    expect(withoutRedirects(after.index)).toEqual(withoutRedirects(before.index))
+    expect(git(repo, ['show', `${id}:${NOTE}`])).toBe('line\n')
+  }
+
+  it('C1: a file’s own bytes cannot be put back: W9, the entry stays', () => {
+    const before = prepare()
+    const cp = fakeTool(repo, 'cp', [{ args: `-p -- ${join(repo.base, 'tmp')}/`, prefix: true, instead: 'case "$3" in */raw/*) exit 1 ;; esac; exec /bin/cp "$@"' }])
+    expectKept(hookWith([cp]), before)
+  }, TIMEOUT)
+
+  it.each(['copied', 'deleted'])('C2: the list `%s` is gone by the time the files are put back: W9, the entry stays', (list) => {
+    const before = prepare()
+    const run = hookWith([fakeTool(repo, 'git', [{ args: FIRST_RESTORE, prefix: true, after: `rm "$TMPDIR"/*/${list}` }])])
+    expectKept(run, before)
+  }, TIMEOUT)
+
+  /** Only where bash writes a here-string into a file, as macOS's 3.2 does, can that fail. */
+  const HERE_STRING_FAILS = spawnSync('bash', ['-c', `trap '' XFSZ; ulimit -f 0; : <<< x`]).status !== 0
+  it.skipIf(!HERE_STRING_FAILS)('C3: what the index holds at platform/ cannot be handed to the look: stopped before anything', () => {
+    const before = prepare()
+    // A copy of the hook that may write no file while it looks, and may again afterwards.
+    let text = readFileSync(HOOK, 'utf8')
+    for (const [at, shell] of [
+      ['look_at_index() {\n', 'look_at_index() {\n  ulimit -S -f 0\n'],
+      ['    [ -z "$LOOK_STATE" ] || return 1\n  done\n}', '    ulimit -S -f unlimited; [ -z "$LOOK_STATE" ] || return 1\n  done\n}'],
+    ]) {
+      expect(text.split(at)).toHaveLength(2)
+      text = text.replace(at, () => shell)
+    }
+    const copy = join(repo.base, 'hook.sh')
+    writeFileSync(copy, text)
+    const run = spawnSync('bash', ['-c', `trap '' XFSZ; exec bash "$0"`, copy], { cwd: repo.dir, env: repo.env, encoding: 'utf8' })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toMatch(/cannot create temp file/)
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('C4: _redirects becomes a link just before its permissions are set back: not through it', () => {
+    const outside = outsideFolder()
+    chmodSync(outside.file, 0o640)
+    stageDoorChange()
+    chmodSync(join(repo.dir, REDIRECTS), 0o600)
+    dirty()
+    const before = [lstatSync(outside.file).mode, readFileSync(outside.file, 'utf8')]
+    const ls = fakeTool(repo, 'ls', [{ args: `-ld -- ${REDIRECTS}`, before: linkTo(outside.file) }])
+    const git_ = fakeTool(repo, 'git', [{ args: GIT_ADD, instead: 'exit 1' }])
+    const run = hookWith([ls, git_])
+    expect([run.status, hookLines(run)]).toEqual([1, [HK3_PERMISSIONS(keptFile('saved'))]])
+    expect([lstatSync(outside.file).mode, readFileSync(outside.file, 'utf8')]).toEqual(before)
+  }, TIMEOUT)
+
+  it('C5: SIGINT to a child of the way out: the files are put back all the same', () => {
+    const before = prepare()
+    const run = hookWith([fakeTool(repo, 'git', [{ args: FIRST_RESTORE, prefix: true, before: 'kill -INT $$' }])])
+    expectO2(run, before, snapshot(repo), stagedRedirects(repo)!)
+    expect(read(repo, NOTE)).toBe(CRLF)
+  }, TIMEOUT)
+
+  it('C6: a copy cannot be made: no push, and the file is as it was', () => {
+    const before = prepare()
+    chmodSync(join(repo.dir, NOTE), 0o640)
+    const seen = bytesAndMode(NOTE)
+    const cp = fakeTool(repo, 'cp', [{ args: `-p -- ${NOTE} `, prefix: true, instead: 'printf l > "$4"; exit 1' }])
+    const git_ = fakeTool(repo, 'git', [{ args: '-c core.safecrlf=false stash push', prefix: true }])
+    const run = runHook(repo, { PATH: [cp.env.PATH!.split(':')[0], git_.env.PATH].join(':') })
+    expect([run.status, cp.calls().length, git_.calls()]).toEqual([1, 1, []])
+    expect(bytesAndMode(NOTE)).toEqual(seen)
+    chmodSync(join(repo.dir, NOTE), 0o644)
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+})
