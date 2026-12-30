@@ -195,6 +195,20 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       }
     })
 
+    it('a key on the way of a value that holds itself: in the system’s message, escaped and marked, at every command that prints it', () => {
+      range.challenge('x', { declaration: `${DECLARATION}source_visible: &a {${yaml(`k${EVIL_LF}\n[pre-commit] ✓ demo`)}: *a}\n` })
+      range.lab.git(range.folder, 'init', '-q')
+      range.lab.git(range.folder, 'add', '-A', '-f', 'platform')
+      for (const [name, args] of [
+        ['challenge-validate', ['x']], ['challenge-analyze', ['x']], ['challenge-verify', ['x', '--layers', 'L2']], ['challenge-lint-staged', ['platform/challenge/x/challenge.yaml']],
+      ] as const) {
+        const { status, stdout, stderr } = range.run(name, [...args])
+        const text = stdout + stderr
+        expect([name, status, text.split('\n').filter((line) => line.startsWith('[pre-commit] ✓ demo'))]).toEqual([name, 1, []])
+        expect(text).toContain(`k${EVIL_PLAIN}\n  | y\n  | [pre-commit] ✓ demo' closes the circle\n`)
+      }
+    })
+
     it('ordinary names, titles and a joined emoji print as before', () => {
       range.challenge('door', { brief: BRIEF.replace('title: T', 'title: 👨‍👩‍👧‍👦 「開門」 "a" \\'), declaration: DECLARATION.replace('tags: []', 'tags: [中文, 🎉]') })
       expect(range.run('challenge-validate', ['door']).stdout).toBe([

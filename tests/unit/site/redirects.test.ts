@@ -1019,6 +1019,16 @@ describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) =
 })
 
 // 0012 R10: how the hook prints the places of what it keeps.
+describe('--relayed (0012 X25)', () => {
+  it.each([
+    ['two lines, one like the hook’s', '[pre-commit] ✓ demo\nfatal: a\u202eb\n', '  | [pre-commit] ✓ demo\n  | fatal: a\\u202eb\n'],
+    ['a byte that is not UTF-8', Buffer.from([0x61, 0xff, 0x0a]), '  | a\ufffd\n'],
+  ])('%s', (_what, input, stdout) => {
+    const r = spawnSync(process.execPath, ['--experimental-strip-types', join(REPO_ROOT, 'scripts/generate-redirects.ts'), '--relayed'], { input, encoding: 'utf8', timeout: 30_000 })
+    expect([r.status, r.stdout]).toEqual([0, stdout])
+  })
+})
+
 describe('--plain-form (0012 R10)', () => {
   /** Where there is neither `range.json` nor a repository, and git could not read an index. */
   function plainForm(input: string | Buffer): { status: number | null; stdout: string } {

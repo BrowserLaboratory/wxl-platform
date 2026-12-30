@@ -5173,6 +5173,20 @@ describe('pre-commit.sh: what it says of the paths it skips (0012 HK4)', () => {
     expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
   }, TIMEOUT)
 
+  // Nothing is skipped here, so the failed copy alone has to say that the restore failed.
+  it.skipIf(NO_MODES).each(['bash', '/bin/bash'])('a copy fails and nothing was skipped: W9, and the entry stays (%s)', (bash) => {
+    write(repo, 'platform/notes/b.txt', 'b\n')
+    git(repo, ['add', 'platform/notes'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'notes'])
+    stageDoorChange()
+    write(repo, 'platform/notes/b.txt', 'b, unstaged\n')
+    const stash = stashList(repo)
+    const fake = fakeTool(repo, 'git', [{ args: 'restore --source=', prefix: true, after: 'chmod 444 platform/notes/b.txt' }])
+    const run = runHook(repo, { PATH: fake.env.PATH }, bash)
+    expect([run.status, fake.calls().length, hk4(run)]).toEqual([1, 1, []])
+    expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
+  }, TIMEOUT)
+
   it.skipIf(NO_LINKS)('git fails between the two loops: what the first one skipped is said before', () => {
     linkedAway([])
     write(repo, 'platform/notes/new.txt', 'x\n')

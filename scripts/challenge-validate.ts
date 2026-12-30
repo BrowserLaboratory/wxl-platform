@@ -357,7 +357,9 @@ export function validateChallenge(
     validateChallengeDeclaration(declaration.value)
     fm = declaration.value
   } catch (err) {
-    checks.push({ label: 'declaration', passed: false, message: (err as Error).message })
+    // The reader's own sentences are one line, escaped. The system's, of a value that holds itself, names the keys on the
+    // way, which are the file's (0012 E19).
+    checks.push({ label: 'declaration', passed: false, message: relayedText((err as Error).message) })
     return { slug, checks, allPassed: false }
   }
   checks.push({ label: 'declaration', passed: true, message: 'valid challenge.yaml with required keys' })

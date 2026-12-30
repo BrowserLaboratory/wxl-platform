@@ -48,6 +48,11 @@ FILES = [f for f in subprocess.check_output(['git', 'ls-files', 'scripts', '.vit
 
 # No value from outside can reach these places with a character of the set, or the value is escaped again further out.
 EQUIVALENT = {
+    '`PL-E12: ${jsonStringifyEscaped(page)}': 'the page is a home page, a fixed path; the value is the other call on the line, and is caught',
+    '`PL-E11: ${jsonStringifyEscaped(page)}': 'markdown-it has percent-encoded the link; the page is the other call on the line, and is caught',
+    '`Cannot read file:': 'escaped again where it is printed; it only differs for a line feed in a folder name',
+    '`src/ directory not found:': 'as above',
+    'throw new VerifyArgError(plainForm(err.message), 1)': 'escaped again where it is printed',
     '`PL-E10: the primary locale': 'a listed locale',
     'plainForm(result.backend)': 'validated: one of three words', 'plainForm(r.backend)': 'validated: one of three words',
     'invalid tool(s):': 'the declaration was refused before', "fault === 'reserved'": 'the one reserved name, `dist`',
@@ -55,7 +60,7 @@ EQUIVALENT = {
     'could not be written (${plainForm(codeOf(e))})': "the system's code", '(${plainForm(codeOf(e))})': "the system's code",
     'could not be read (${plainForm((err as': "the system's code", 'plainForm((cause as NodeJS': "the system's code",
     'const errorCode =': "the system's code",
-    '--origin must have no path': 'inside the grammar of an address by then', 'disallowed character ${quotedForm(ch)}': 'one of < > &; the other call on the line is caught',
+    '--origin must have no path': 'inside the grammar of an address by then', 'disallowed character ${quotedForm(ch)}': 'the character rule before it refuses every character of the set',
     'invalid arguments: ${quotedForm(message)}': "only if Node changes its messages", '--rebrand name must not contain': 'inside the grammar by then',
     '...[...bad.keys()].sort()': 'fixed paths', 'to ${quotedForm(finalOrigin)': 'an address inside the grammar; the other call on the line is caught',
     'equals challenge ${name}': 'digits only', 'has no declaration ${declaration}, so no number': 'the names are inside the grammar by then',

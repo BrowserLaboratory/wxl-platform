@@ -2,7 +2,7 @@
 id: T-0097
 title: "What a tool prints from a file is escaped at every exit"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0094, T-0095, T-0096]
 ---
 
@@ -37,7 +37,7 @@ Every exit of the frozen list shows such characters spelled out, and marks lines
 - A wide change with one mechanism. If it does not fit one context, split it by exit, not by function, and ask first.
 - T-0096 already prints VA1 and VA2 in plain form, with today's set. A reason of L2 that begins with `analyze: ` stays plain (X9) and is never relayed text (X10). The wider set reaches them through `plainForm`; E8 tests that with U+202E and U+2028.
 - Closes N25 and G8: the whole root suite in a range with its own challenges.
-- Keygen's `[<slug>] ` needs a case with a challenge whose folder name holds a control character, at every place that prints it, `refuseChallenge` in `scripts/challenge-keygen.ts` included. That one prints plain form since T-0101, but no test holds it: in the master session's check of PR #151 (`3044f4d`) the mutation that puts `[${slug}]` back survived in the five test files it ran. The other prefixes of keygen still print the name as it is.
+- Keygen's `[<slug>] ` needs a case with a challenge whose folder name holds a control character, at every place that prints it, `refuseChallenge` in `scripts/challenge-keygen.ts` included. That one prints plain form since T-0101, and no test held it until this ticket; every prefix has a case now (`terminal-output.test.ts`).
 - create-wxl's own suite holds E6 and E13; the root suite holds E17, because a range has no `create-wxl/`.
 
 ## Stage 8
