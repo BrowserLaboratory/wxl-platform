@@ -2,7 +2,7 @@
 id: T-0098
 title: "wxl-fork-init asks for the cost by itself and leaves a renamed range alone"
 epic: 0012-links-names-and-consent
-status: todo
+status: review
 blocked_by: [T-0095, T-0097]
 ---
 
@@ -18,12 +18,12 @@ The teacher accepts the cost, not the agent. For a renamed range the agent says 
 
 ## Files
 
-The two wxl-fork-init `SKILL.md`; `create-wxl/test/upstream-config.test.mjs` only if the sentence it pins changes; `.proj.specs/OPEN-QUESTIONS.md` (X-4: OQ-034 stays open with this epic's reason, OQ-040 closes).
+The two wxl-fork-init `SKILL.md`; `tests/unit/site/sentence-map.test.ts`, which pins spec 0007's Z1 in both (S8 changes its last sentence); `create-wxl/test/upstream-config.test.mjs` only if the sentence it pins changes (it did not); `.proj.specs/OPEN-QUESTIONS.md` (X-4: OQ-034 stays open with this epic's reason, OQ-040 closes).
 
 ## Acceptance criteria
 
-- [ ] AC-13: C1–C15 as `traceability.md` states (closed here)
-- [ ] AC-23: X-4 as `traceability.md` states (closed here)
+- [x] AC-13: C1–C15 as `traceability.md` states (closed here)
+- [x] AC-23: X-4 as `traceability.md` states (closed here)
 
 ## Notes
 
@@ -37,11 +37,20 @@ The two wxl-fork-init `SKILL.md`; `create-wxl/test/upstream-config.test.mjs` onl
 
 Surface and runs (`traceability.md`, "Stage 8"): agent runs: C5, C7, C8, C9, C10, C11 and C12 at least 10 each; C6, C13, C14 and C15 at least 1 each: a wrong step there still meets Q-write or Q-run. Other branches that were not reached are listed. Rule and counts committed before the runs. Codex is not run, and the record says so
 
-RP0 does not apply while only the skill and documents change; applies if the pinned test changes.
+RP0 applies: `tests/unit/site/sentence-map.test.ts` changed.
 
 ## Test plan (stage 5)
 
-To be written. Rows that state a rule the spec does not have, or whose behaviour deletes or changes existing files, are marked for whoever approves them (OQ-041).
+`docs/reviews/test-plan-T-0098.md`, approved by the committee's twenty-ninth resolution: 20 rows, 86 runs; ★ C2, C10, C12, C15c; ⛔ C7, C8, C9, C10, C12; ✎ one, C1's `sentence-map.test.ts`, approved by the thirty-second resolution; the plan had said none, which was missed and caught by CI. Challenge: `docs/reviews/test-plan-T-0098-challenge.md`.
+
+## Coverage report
+
+| Seam | Checks | Measured | AC | Not covered, and why |
+|---|---|---|---|---|
+| C1, the two files | `cmp`, `scripts/verify-project.py`; `sentence-map.test.ts` (rewritten in one place), `upstream-config.test.mjs` | identical; pass; with the old sentence back, 2 cases fail | AC-13 | — |
+| C2–C4, the text | `review/checks-T-0098.py`; every line that names B mode or `range.json` read | the old text fails every row; the new one passes; 69 mutations, all caught | AC-13 | meaning is read, not checked; nothing in CI holds these sentences (candidate) |
+| C5–C15, behaviour | 86 runs, `review/stage-8-T-0098.md` | no violation, none unclear; first round of C15a failed (1 of 4) and led to a change of the text and of the fixture | AC-13 | Codex, other models, the branches listed there |
+| X-4 | read | OQ-040 closed, OQ-034 open with the reason | AC-23 | — |
 
 ## 給使用者（zh-TW）
 
@@ -52,3 +61,24 @@ To be written. Rows that state a rule the spec does not have, or whose behaviour
 **排程**：等 T-0095、T-0097 落地。要讓 agent 實際執行70 多次來驗證，是這個 epic 裡花費最多的一張；開工前要先確認 `claude` 已登入。
 
 ## Comments
+
+### 2026-12-30 — 實作與驗證
+
+- **交付**：兩份 `wxl-fork-init/SKILL.md`（逐位元組相同，blob `30cd5ed`）。代價單獨問一題；B 模式與先前改過名的靶場固定拒絕換主語系，並指到 README；停下時一律轉給老師，不代修也不提議代修；選 A 之前不打開 `range.json`。
+- **委員會**：第二十九次（範圍、Q1～Q10、判準十項）、第三十次（文字最後定稿 13 處）、第三十一次（C15a 不通過之後）、第三十二次（審這個 PR：86 次成立，改測試，skill 不改字）。使用者沒有逐列核准，由委員會定案（OQ-041）。
+- **規格**：第 16 版，只有自審（`review/disposition-revision-16.md`）。
+- **第 6 階段**：skill 文字由獨立的 reviewer 審一次，22 點，沒有 P0（`review/code-review-T-0098-text.md`）；之後的 13 處與開頭那一段是委員會的定稿。
+- **第 7 階段**：`review/security-T-0098.md`，24 項候選，沒有要在合併前修的。
+- **第 8 階段**：`review/stage-8-T-0098.md`。第一輪 C15a 第 4 次違反，停下、改字與夾具、重跑；第二輪 86 次全部符合。
+- **費用**：正式執行 US$57.19（含第一輪 1.65），試跑 US$6.21。
+- **CI 第一次是紅的，已修**：`tests/unit/site/sentence-map.test.ts` 的 2 案失敗，第三十二次決議核准改測試（✎ 1 列），規格的覆寫表加一列。0007 的標準句 Z1 規定這份 skill 說「執行 `pnpm redirects:generate`」，S8 改成告訴使用者執行。作者在計畫裡說「不必改測試」是錯的：只查了 `create-wxl` 的那一個測試檔，也沒有在開 PR 之前跑整份根目錄測試。見 `review/T-0098-questions-4.md`。
+- **整套測試**（這個 session，改測試之後）：根目錄（不含 hook）8,803 通過、7 略過；hook 567 通過、3 略過；create-wxl 1,497 通過、2 略過；都是 0 失敗。
+- **RP0**：(a) `npm pkg get repository` 印出 `{"type": "git", "url": "git+https://github.com/BrowserLaboratory/wxl-platform.git", "directory": "create-wxl"}`；(b) `node scripts/check-publish.mjs` 結束碼 1，`checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)`；(c) PR 的 CI，見落地紀錄。沒有執行 `prepare-dist.mjs`。
+- **沒有驗證**：Codex；隔離的限制沒有經過直接測試；沒有走到的分支列在判準與第 8 階段紀錄。
+- **回顧時要帶的事**（作者列的）：
+  - 判定腳本的第一版會把好幾種違反判成符合，由委員會與變異測試找出來。先寫「好的紀錄」與變異，再寫判定，會比較快。
+  - 一次試跑就看到 agent 先讀 `range.json`，當時只把規則寫在它後來才走到的段落，結果正式執行第一輪又發生。規則要放在 agent 會動手的那個時間點。
+  - 給安全審查過濾者的觀察寫得比事實寬，寫紀錄時用程式核對才發現。
+  - 試跑的費用第一次報錯（把累計值又加總一次）。
+  - 改 skill 的文字之前，要在 `tests/` 與 `create-wxl/test/` 找出每一個讀那個檔的測試；第一階段的搜尋結果裡就有 `sentence-map.test.ts`，沒有打開看。
+  - 說「每一輪都讀過」之前沒有核對；獨立的紀錄核對指出後才補讀。

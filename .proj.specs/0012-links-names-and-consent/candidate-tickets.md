@@ -80,6 +80,11 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **`difficulty: {toString: 1}` 這種宣告讓指令印堆疊結束**（安全審查 C10，讀碼，以前就是）。
 - **兩個元件的警告可能在建置時印到終端機**：`HomeContent.vue`、`ChallengeList.vue` 在少了 `lists` 時印出頁面路徑，沒有跳脫（讀碼，沒有量）。
 - **`fork-init.ts` 的 `stateOf` 印出的系統代碼沒有套 plain form**（第二十八次會議）：代碼由作業系統給，沒有實質風險，只是和其他地方不一致。
+- **`fork:init` 不擋改過名的靶場帶 `--primary-locale`**（T-0098，第二十九次會議建議優先）：只有 README 與 skill 說不行。實測結束碼 0，會建立 `range.json`、重寫 `_redirects`，還會把 `.vitepress/config.mts` 裡寫死的 base 改回上游那一行。
+- **`range.json` 是連結或壞掉時，`fork:init` 沒帶 `--site-name` 與 `--primary-locale` 就不提醒**（T-0098，實測，結束碼 0）。
+- **【高優先，結案時列給使用者】B 模式沒說 GitHub Pages 專案站的 `SITE_ORIGIN` 要以 `/<repo>` 結尾**（T-0098 執行時看到，第三十二次會議核對過程式）：`shortLink.ts` 的註解與 `--host github-pages` 的推導都帶 `/<repo>`，skill 只在 `--origin` 寫「不能帶路徑」。C10 的 10 次裡，7 次叫老師填不帶路徑的網址，1 次說要帶，2 次沒說；照不帶的填，每一條複製出來的連結都少了 `/<repo>`（讀碼，沒有在網站上試）。這是這張票之前就有的缺口。可以考慮由 `fork:init` 在 B 模式直接印出該填的網址，不靠 agent 推。
+- **在 `tests/` 固定 wxl-fork-init 的關鍵句**（T-0098）：現在由一次性的 `review/checks-T-0098.py` 檢查，之後有人改掉，CI 不會發現。
+- **wxl-fork-init 沒寫 `fork:init` 沒有 A 編號的停下怎麼辦**（T-0098 文字審查 F7，讀碼）：參數錯誤、短連結模組載入失敗、B 模式寫到一半。`create:translation` 只留下空資料夾時（F13）也沒有寫。
 
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
