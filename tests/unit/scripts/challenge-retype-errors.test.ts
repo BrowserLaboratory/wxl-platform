@@ -66,6 +66,18 @@ describe('retypeChallenge — error paths', () => {
     expect(snapshot(projectRoot)).toEqual(before)
   })
 
+  it('0012 N53: a name that is not a single folder\'s, NUL included, is refused before the disk is asked', () => {
+    for (const [slug, quoted] of [['x\0y', '"x\\u0000y"'], ['', '""'], ['../door-is-open', '"../door-is-open"']]) {
+      const before = snapshot(projectRoot)
+      expect(retypeChallenge({ slug, difficulty: 'hard' }, { projectRoot })).toEqual({
+        exitCode: 1,
+        message: `${quoted} is not the name of a challenge folder. Give the folder's name alone, as it stands in platform/challenge/, with nothing before or after it.\nNothing was changed.`,
+        warnings: [],
+      })
+      expect(snapshot(projectRoot)).toEqual(before)
+    }
+  })
+
   it('rejects unknown --backend value and lists accepted values', () => {
     expect(() => parseRetypeArgs(['door-is-open', '--backend', 'rails'])).toThrow(RetypeArgError)
     try {

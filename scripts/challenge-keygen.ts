@@ -17,21 +17,23 @@
  *   pnpm challenge:keygen --force [slug]  # re-key even if already processed
  */
 
-import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, mkdtempSync, copyFileSync, statSync, renameSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync, existsSync, lstatSync, mkdirSync, mkdtempSync, copyFileSync, statSync, renameSync, rmSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { parseDocument } from 'yaml'
-import { declaredFiles, openedFileFault, scanSrcDirectory } from './challenge-utils.ts'
+import {
+  OPTIMISED_SUFFIX, TEMPLATE_STEPS, declaredFiles, moduleSteps, moduleWriteFault, openedFileFault, scanSrcDirectory, templateWriteFaults, writeFault,
+} from './challenge-utils.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import { buildDisplayBundle, SOURCE_DISPLAY_KEY } from './challenge-source-display.ts'
 import { APP_KEY } from '../.vitepress/challenge/reserved-keys.ts'
 import { extractCustomSection } from '../.vitepress/theme/composables/useWasmLoader.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, plainForm } from '../.vitepress/layout-error.ts'
 import { LEGACY_FIELDS } from '../.vitepress/challenge/config.ts'
 import { readChallengeDeclaration, declarationReadError } from '../.vitepress/challenge/declaration.ts'
 
@@ -370,6 +372,12 @@ export const WASM_PACK_OUT_DIRS = [
   '.vitepress/wasm/asgi-bridge',
 ]
 
+/** The module that each of them makes, from the repo root: looked at before `pnpm wasm:build` is advised (0012, N52). */
+const WASM_PACK_MODULES = [
+  `${WASM_PACK_OUT_DIRS[0]}/virtual_fs_bg.wasm`,
+  `${WASM_PACK_OUT_DIRS[1]}/asgi_bridge_bg.wasm`,
+]
+
 /**
  * Where the stripped/optimised template is staged, relative to the repo root.
  *
@@ -380,7 +388,7 @@ export const WASM_PACK_OUT_DIRS = [
  * 8-byte module, which that pass accepted.
  */
 export function preparedTemplateRelPath(): string {
-  return '.vitepress/wasm/template.wasm'
+  return TEMPLATE_STEPS.join('/')
 }
 
 /**
@@ -434,7 +442,7 @@ export function prepareTemplateWasm(inputPath: string, outputPath: string): void
     // Optimisation is best-effort — a binaryen that cannot read a newer rustc's
     // output must not fail the build. Write via a sibling file so that a
     // rejected run leaves the stripped template intact rather than truncated.
-    const optimised = `${outputPath}.opt`
+    const optimised = `${outputPath}${OPTIMISED_SUFFIX}`
     try {
       execFileSync('wasm-opt', ['-O4', '--all-features', outputPath, '-o', optimised],
         { maxBuffer: 50 * 1024 * 1024, stdio: 'pipe' })
@@ -583,28 +591,44 @@ export function planDisplaySource(
 /**
  * The slugs keygen processes (Y52): a folder under platform/challenge/ that holds a
  * challenge.yaml. A folder with only src/ is not a challenge; the optional `target` keeps
- * one slug.
+ * one slug. A challenge.yaml that is a link, to nothing too, or that cannot be looked at counts: it is refused by name
+ * when its turn comes, and not passed over (0012, N52).
  */
 export function keygenSlugs(root: string, target?: string): string[] {
   const challenges = resolve(root, 'platform', 'challenge')
   return readdirSync(challenges, { withFileTypes: true })
     .filter((d) => d.isDirectory())
-    .filter((d) => existsSync(join(challenges, d.name, 'challenge.yaml')))
+    .filter((d) => holdsDeclaration(join(challenges, d.name)))
     .filter((d) => !target || d.name === target)
     .map((d) => d.name)
     .sort()
 }
 
+function holdsDeclaration(folder: string): boolean {
+  try {
+    return lstatSync(join(folder, 'challenge.yaml'), { throwIfNoEntry: false }) !== undefined
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Why the declaration must not be opened, or undefined. Keygen writes it back, so it is looked at as a file to write:
+ * a link comes first, then IR1 for what is no regular file, and what the system does not tell stops it too (0012, N52).
+ */
+const declarationFault = (root: string, slug: string): string | undefined =>
+  writeFault(root, ['platform', 'challenge', slug, 'challenge.yaml'], 'challenge.yaml')
+
 /** As D152 for a declaration that is rejected: the challenges before this one are done, none after it is touched. */
 function refuseChallenge(slug: string, faults: readonly string[]): never {
-  for (const fault of faults) console.error(`[${slug}] ${fault}`)
+  for (const fault of faults) console.error(`[${plainForm(slug)}] ${fault}`)
   process.exit(1)
 }
 
 async function processChallenge(root: string, slug: string, templateWasmPath: string, force: boolean): Promise<void> {
   const declarationPath = resolve(root, 'platform', 'challenge', slug, 'challenge.yaml')
-  const declarationFault = openedFileFault(declarationPath, 'challenge.yaml')
-  if (declarationFault !== undefined) refuseChallenge(slug, [declarationFault])
+  const fault = declarationFault(root, slug)
+  if (fault !== undefined) refuseChallenge(slug, [fault])
   const declaration = readChallengeDeclaration(root, slug)
   if (!declaration.ok) {
     if (declaration.reason === 'absent') {
@@ -620,17 +644,19 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   const raw = readFileSync(declarationPath, 'utf-8')
   const doc = parseDocument(raw)
 
-  // Before the look at an earlier module: that one may hold what is refused now.
+  // Before the look at an earlier module: that one may hold what is refused now, or be a link (0012, N52).
   const srcDir = resolve(dirname(declarationPath), 'src')
   const { app, flag } = declaredFiles(fm, srcDir)
   const faults = [app.at, flag.at].flatMap((at) => (at.state === 'refused' ? [at.reason] : []))
   const ignoreFault = openedFileFault(join(srcDir, '.fsignore'), 'src/.fsignore')
   if (ignoreFault !== undefined) faults.push(ignoreFault)
+  const moduleFault = moduleWriteFault(root, slug)
+  if (moduleFault !== undefined) faults.push(moduleFault)
   if (faults.length > 0) refuseChallenge(slug, faults)
 
   // Check if already processed: wasmModule field present AND output file exists AND inputs are fresh
   const hasWasmModule = typeof fm.wasmModule === 'string' && fm.wasmModule !== ''
-  const outputWasmPath = resolve(root, 'platform', 'public', 'challenge', slug, 'runtime.wasm')
+  const outputWasmPath = resolve(root, ...moduleSteps(slug))
   if (hasWasmModule && existsSync(outputWasmPath) && !force) {
     const trackedInputs = getTrackedInputPaths(declarationPath, templateWasmPath)
     if (!isOutputStale(outputWasmPath, trackedInputs)) {
@@ -763,8 +789,6 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   // The slug is prefixed on every failure in here — including the copy of the template
   // going missing — for the same reason as the source_files errors above: a batch run
   // has to say which challenge it died on.
-  const outputDir = resolve(root, 'platform', 'public', 'challenge', slug)
-  const outputPath = resolve(outputDir, 'runtime.wasm')
   const workDir = mkdtempSync(join(tmpdir(), 'wxl-keygen-'))
   try {
     const challWasm = buildChallengeWasm({ templateWasmPath, payloadBlob, seed: slugToSeed(slug), workDir })
@@ -781,8 +805,8 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     }
     const next = doc.toString({ lineWidth: 0 })
     if (next !== raw) writeFileSync(declarationPath, next, 'utf-8')
-    mkdirSync(outputDir, { recursive: true })
-    copyFileSync(staged, outputPath)
+    mkdirSync(dirname(outputWasmPath), { recursive: true })
+    copyFileSync(staged, outputWasmPath)
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err)
     throw new Error(`[${slug}] ${detail}`, { cause: err })
@@ -820,7 +844,20 @@ async function main(): Promise<void> {
     throw err
   }
 
+  // Before the question whether wasm-pack's output is there: its answer, `pnpm wasm:build`, would write through a link
+  // at .vitepress/wasm (0012, N52).
+  const templateFaults = templateWriteFaults(root)
+  if (templateFaults.length > 0) {
+    for (const fault of templateFaults) console.error(fault)
+    process.exit(1)
+  }
+
   if (!existsSync(templateWasmPath)) {
+    const faults = WASM_PACK_MODULES.map((path) => writeFault(root, path.split('/'))).filter((fault) => fault !== undefined)
+    if (faults.length > 0) {
+      for (const fault of faults) console.error(fault)
+      process.exit(1)
+    }
     console.error(`Template WASM not found: ${templateWasmPath}`)
     console.error('Run `pnpm wasm:build` first.')
     process.exit(1)
@@ -845,7 +882,7 @@ async function main(): Promise<void> {
   // Warn about legacy fields in any challenge
   for (const slug of slugs) {
     // One that must not be opened is refused when its turn comes.
-    if (openedFileFault(resolve(root, 'platform', 'challenge', slug, 'challenge.yaml'), 'challenge.yaml') !== undefined) continue
+    if (declarationFault(root, slug) !== undefined) continue
     const declaration = readChallengeDeclaration(root, slug)
     if (!declaration.ok) continue
     for (const field of LEGACY_FIELDS) {

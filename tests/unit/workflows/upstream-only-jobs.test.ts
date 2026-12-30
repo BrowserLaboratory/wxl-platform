@@ -130,6 +130,12 @@ describe(`${NEW_JOB_ID} (T72)`, () => {
     expect(runSteps).toContain('pnpm vitest run tests/unit/scripts/source-ref.test.ts')
   })
 
+  // 0012 N52, N53 (T0101-Q8): the look before a write, with junctions on Windows.
+  it.skipIf(ASK_GIT_SKIP !== undefined)(upstreamOnlyTitle('has a step of its own for the tests of the look before a write', ASK_GIT_SKIP), () => {
+    const runSteps = (job().steps ?? []).filter((s) => s.run !== undefined).map((s) => s.run)
+    expect(runSteps).toContain('pnpm vitest run tests/unit/scripts/write-path.test.ts')
+  })
+
   // T-0025/U3: create-wxl's own tests get a pinned CI step too, after the existing one.
   it('has a step pinning the create-wxl test run', () => {
     const steps = job().steps ?? []

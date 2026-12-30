@@ -1,11 +1,11 @@
 ---
 synced_from: spec.en.md
-synced_from_sha: a85ee31e7124a8db2d6fef7e1b3957321bc1305b
+synced_from_sha: 41c21406845122a46b1d7870c6519e88804eebc8
 ---
 
 # Spec 0012：連結、名稱、同意，以及說法一致的工具
 
-狀態：第 13 版（2026-12-30），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 10 版把第十四次決議（`committee/session14/decision-14.md`）套用到 T-0096 的 test plan 與量測，同樣只做過自審（`review/disposition-revision-10.md`）。第 11 版把委員會第十五到第十七次與第十九次決議（`committee/session15/decision-15.md`、`committee/session16/decision-16.md`、`committee/session17/decision-17.md`、`committee/session19/decision-19.md`）套用到 T-0095 的實測結果（`review/disposition-revision-11.md`）。第 12 版把第二十次與第二十一次決議（`committee/session20/decision-20.md`、`committee/session21/decision-21.md`）套用到 T-0099 的實測結果（`review/disposition-revision-12.md`）。第 13 版把第二十三次與第二十五次決議（`committee/session23/decision-23.md`、`committee/session25/decision-25.md`）套用到 T-0100 的實測結果（`review/disposition-revision-13.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D28、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
+狀態：第 14 版（2026-12-30），第 3 階段的兩輪審查都沒有 P0。第 6 到第 9 版把委員會的第九次到第十三次決議（`committee/session9/decision-9.md`、`committee/session10/decision-10.md`、`committee/session12/decision-12.md`、`committee/session13/decision-13.md`）套用到 T-0094 的實測結果；都只做過自審，沒有再審查（`review/disposition-revision-6.md` 到 `disposition-revision-9.md`）。第 10 版把第十四次決議（`committee/session14/decision-14.md`）套用到 T-0096 的 test plan 與量測，同樣只做過自審（`review/disposition-revision-10.md`）。第 11 版把委員會第十五到第十七次與第十九次決議（`committee/session15/decision-15.md`、`committee/session16/decision-16.md`、`committee/session17/decision-17.md`、`committee/session19/decision-19.md`）套用到 T-0095 的實測結果（`review/disposition-revision-11.md`）。第 12 版把第二十次與第二十一次決議（`committee/session20/decision-20.md`、`committee/session21/decision-21.md`）套用到 T-0099 的實測結果（`review/disposition-revision-12.md`）。第 13 版把第二十三次與第二十五次決議（`committee/session23/decision-23.md`、`committee/session25/decision-25.md`）套用到 T-0100 的實測結果（`review/disposition-revision-13.md`）。第 14 版把第二十二次與第二十四次決議（`committee/session22/decision-22.md`、`committee/session24/decision-24.md`）套用到 T-0101 的實測結果（`review/disposition-revision-14.md`）。第 5 版套用委員會的第五次到第七次決議（`committee/session5/decision-5.md`、`committee/session6/decision-6.md`、`committee/session7/decision-7.md`）；第 4 版套用第 2 輪的處置（`review/disposition-round-2.md`）與第四次決議（`committee/session4/decision-4.md`）。這兩版都只做過自審，沒有再審查。第 2 版套用委員會的第二次決議（`committee/session2/decision-2.md`）；第 3 版套用第 1 輪的處置（`review/disposition.md`，沒有 P0）與第三次決議（`committee/session3/decision-3.md`），其中轉送文字每一行的標記是第 1 輪之後新增的。本文由 `traceability.md` 推導，那份檔案收著決策 D1–D28、名詞表、seam、標準字串、schema、凍結的出口清單、被覆寫的契約、矩陣的列（G、N、L、P、C、E、V、X 各區）與第 8 階段計畫。第 1 階段由五位委員在 2026-12-29 決議（`committee/decision.md`）；之後送委員會的問題在 `committee/questions-1.md` 到 `questions-6.md`，都已回答。材料在 `.proj.specs/_discovery/0012-follow-ups-of-0011/`。
 
 ## 問題陳述
 
@@ -92,13 +92,13 @@ epic 0011 留下一些缺口。老師遇到的樣子都一樣：工具說的是�
 - **AC-23** 文件寫著 X-1 到 X-4 所說的內容。
 - **AC-24** `app` 或 `flag` 不是 `src/` 底下的一般檔案時，在讀取與打包之前拒絕；驗證不讀題目上層的連結資料夾後面的東西；驗證、內容分析與 keygen 依名稱打開的檔案是 FIFO 時，都不會停下來等（N49–N51）。
 - **AC-25** hook 在 push 之後找不到自己的 stash entry、而老師未 stage 的變更不全在工作目錄時，會停下並說明（L35）。
-- **AC-26** keygen 與 `challenge:retype` 不會經過連結寫出任何檔案：在寫入之前就拒絕（N52、N53）。
+- **AC-26** keygen 與 `challenge:retype` 不會經過連結寫出任何檔案：在寫入那一題的檔案或靶場外的任何東西之前就拒絕；`create:challenge` 則是什麼都還沒寫就拒絕（N52、N53）。`pnpm build` 的其他步驟不在內（TB1）。
 
 ## 信任邊界與威脅模型
 
 見 `traceability.md` 的「Trust boundaries」，TB1–TB6。摘要：
 
-- **TB1**，別人放進靶場的檔案 ↔ 老師的其他檔案：`fork:init` 與 hook 用到的路徑，不再穿過連結。不保護：檢查與使用之間才換上的連結、hard link，以及本來就能改腳本的人。
+- **TB1**，別人放進靶場的檔案 ↔ 老師的其他檔案：`fork:init` 與 hook 用到的路徑，不再穿過連結；keygen、`create:challenge` 與 `challenge:retype` 也不再經過連結寫入。不保護：檢查與使用之間才換上的連結、hard link、本來就能改腳本的人，以及 `pnpm build` 與 `pnpm dev` 的其他步驟 `wasm-pack` 與 VitePress：`.vitepress/wasm`、`.vitepress/dist`、`.vitepress/.temp` 或 `platform/public/` 裡是連結時，它們會沿著連結寫入、刪除與公開。
 - **TB2**，靶場檔案的內容 ↔ 終端機：清單上每個出口都跳脫。不保護：**工具從靶場檔案印出來的文字，可能被人貼進 shell；印出來的名稱或訊息並不保證貼上去是安全的。**（OQ-040，使用者的決定。）TB3、TB4、TB5 也適用同一句。
 - **TB3**，那些內容 ↔ 執行 skill 的 agent：是資料，不是指示；B 模式沒有資料夾名稱會進到指令裡。agent 不照文字做的可能仍在，執行驗證只能給出比例的上限。
 - **TB4**，下載的封存檔 ↔ 終端機，經由 create-wxl：同 TB2。

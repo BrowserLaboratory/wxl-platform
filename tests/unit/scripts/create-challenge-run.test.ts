@@ -507,7 +507,7 @@ describe('run: _redirects cannot be written', () => {
 
 // ─── Spec 0011 L13 ──────────────────────────────────────────────────────────
 
-describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
+describe('run: _redirects is not a regular file, or platform/public no folder (0011 L13, D24; 0012 N52)', () => {
   const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
 
   it.skipIf(process.platform === 'win32')('a link: status 2, W1 with the refusal, the target unchanged', () => {
@@ -540,7 +540,7 @@ describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
     expectScaffold(root, 'zh-TW')
   })
 
-  it.skipIf(process.platform === 'win32')('platform/public a link: status 2, W1 with the refusal, the folder unchanged', () => {
+  it.skipIf(process.platform === 'win32')('platform/public a link: status 1, nothing written, keygen not started (0012 N52)', () => {
     const root = makeRoot({ seed: null })
     const link = join(root, 'platform', 'public')
     const real = join(root, 'real')
@@ -549,15 +549,18 @@ describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
     writeFileSync(join(real, '_redirects'), SENTINEL)
     symlinkSync(real, link)
     const h = harness(root)
+    h.deps.git = () => { throw new Error('git is asked after the paths') }
 
-    expect(run(ARGV, h.deps)).toBe(2)
-    expect(h.err()).toContain('redirects: platform/public is not a directory')
-    expectW1(h.err())
+    expect(run(ARGV, h.deps)).toBe(1)
+    expect(h.err()).toBe(
+      'Error: platform/public is a symbolic link, and this command does not write through it. Put the file or folder itself there, then run the command again.\nNothing was written.\n',
+    )
+    expect([h.out(), h.calls]).toEqual(['', []])
     expect(lstatSync(link).isSymbolicLink()).toBe(true)
     expect(readlinkSync(link)).toBe(real)
     expect(readdirSync(real)).toEqual(['_redirects'])
     expect(readFileSync(join(real, '_redirects'), 'utf-8')).toBe(SENTINEL)
-    expectScaffold(root, 'zh-TW')
+    expect(SCAFFOLD('zh-TW').filter((path) => existsSync(join(root, path)))).toEqual([])
   })
 })
 

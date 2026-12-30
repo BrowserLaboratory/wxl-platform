@@ -272,7 +272,85 @@ function listedName(names: readonly string[], step: string): string | undefined 
 /** Whether a look failed because a step above is no folder: then nothing is there. */
 const isNotThere = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === 'ENOTDIR'
 
+/**
+ * Why a command must not write the file at `steps`, or undefined (0012, N52, N53; the texts are "Canonical strings").
+ * Looked at with `lstat`, one step after the other from the range's root down; nothing is opened or followed. The root
+ * and what is above it are not looked at. A step that is not there ends the look: the file may be written.
+ *
+ * @param steps   The path from the root, name by name: a slash at its end would make `lstat` follow a link
+ * @param source  The name IR1 gives the file when it is the challenge's own; left out for one the range's tools make
+ */
+export function writeFault(root: string, steps: readonly string[], source?: string): string | undefined {
+  let path = root
+  for (const [i, step] of steps.entries()) {
+    path = join(path, step)
+    const shown = plainForm(steps.slice(0, i + 1).join('/'))
+    let stats
+    try {
+      stats = lstatSync(path, { throwIfNoEntry: false })
+    } catch (err) {
+      return `${shown} could not be checked: the system answered ${errorCode(err)}. This command did not write there. Put that right, then run the command again.`
+    }
+    if (stats === undefined) return undefined
+    if (stats.isSymbolicLink()) {
+      const begin = `${shown} is a symbolic link, and this command does not write through it.`
+      return i === steps.length - 1 && source === undefined
+        ? `${begin} Remove the link itself, not what it points to, then run the command again: the range's own tools make the file at this path.`
+        : `${begin} Put the file or folder itself there, then run the command again.`
+    }
+    if (i < steps.length - 1) {
+      if (stats.isDirectory()) continue
+      return `${shown} is not a folder, and this command needs a folder there. Move what is there somewhere else, put a folder in its place, then run the command again.`
+    }
+    if (!stats.isFile()) {
+      return source === undefined
+        ? `${shown} is not a regular file, and the range's own tools keep a file at this path. Move what is there somewhere else, then run the command again.`
+        : notRegularText(source)
+    }
+  }
+  return undefined
+}
+
+/** Where keygen puts a challenge's module, from the range's root. The look before the write and the write take it from here. */
+export const moduleSteps = (slug: string): string[] => ['platform', 'public', 'challenge', slug, 'runtime.wasm']
+
+/** Where keygen keeps the module that every challenge is made from, from the range's root. */
+export const TEMPLATE_STEPS: readonly string[] = ['.vitepress', 'wasm', 'template.wasm']
+/** Put after its name: where `wasm-opt` writes before the template is replaced. */
+export const OPTIMISED_SUFFIX = '.opt'
+
+/**
+ * Why keygen must not write the template, a text for each reason (0012, N52). Both files are looked at whether or not
+ * this run would write them, so that the answer does not depend on their age or on the programs that are there.
+ */
+export function templateWriteFaults(root: string): string[] {
+  const optimised = [...TEMPLATE_STEPS.slice(0, -1), `${TEMPLATE_STEPS.at(-1)}${OPTIMISED_SUFFIX}`]
+  const faults = [TEMPLATE_STEPS, optimised].map((steps) => writeFault(root, steps)).filter((fault) => fault !== undefined)
+  return [...new Set(faults)] // a folder above both is said once
+}
+
+/** Why keygen must not write the module of `slug`, or undefined (0012, N52). */
+export const moduleWriteFault = (root: string, slug: string): string | undefined => writeFault(root, moduleSteps(slug))
+
+/** Every reason why keygen must not write what it makes for `slug`: for the commands that start it later (0012, N52, N53). */
+export function keygenWriteFaults(root: string, slug: string): string[] {
+  const module = moduleWriteFault(root, slug)
+  return [...templateWriteFaults(root), ...(module === undefined ? [] : [module])]
+}
+
+/**
+ * WP6: why `name` is not the name of one folder below platform/challenge/, or undefined (0012, N53). The string alone
+ * decides, by no rule of the system this runs on, so that a path made with it stays there.
+ */
+export function challengeFolderNameFault(name: string): string | undefined {
+  if (name !== '' && name !== '.' && name !== '..' && !/[/\\\0]|^[A-Za-z]:/.test(name)) return undefined
+  return `${jsonStringifyEscaped(name)} is not the name of a challenge folder. Give the folder's name alone, as it stands in platform/challenge/, with nothing before or after it.`
+}
+
 const errorCode = (err: unknown): string => plainForm(String((err as NodeJS.ErrnoException).code))
+
+/** IR1. */
+const notRegularText = (shown: string): string => `${plainForm(shown)} is not, and does not lead to, a regular file. Put a regular file there.`
 
 /**
  * Why a file that a tool opens by its name must not be opened, or undefined: it is a regular file, a link to one,
@@ -289,5 +367,5 @@ export function openedFileFault(path: string, shown: string): string | undefined
     return `${plainForm(shown)} could not be checked: the system answered ${errorCode(err)}. It was not read. Put that right, then run the command again.`
   }
   if (stats === undefined || stats.isFile()) return undefined
-  return `${plainForm(shown)} is not, and does not lead to, a regular file. Put a regular file there.`
+  return notRegularText(shown)
 }

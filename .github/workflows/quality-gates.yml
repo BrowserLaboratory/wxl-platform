@@ -357,3 +357,6 @@ jobs:
 
       - name: Run the tests of the rule on app and flag
         run: pnpm vitest run tests/unit/scripts/source-ref.test.ts
+
+      - name: Run the tests of the look before a write
+        run: pnpm vitest run tests/unit/scripts/write-path.test.ts
