@@ -84,7 +84,7 @@ checkPublish failed: X8 (dist/ or LICENSE does not match HEAD)
    Next: cd 'r‍w'
 ```
 
-RP0：(a) 如上；(b) 結束碼 1、X8，是預期的結果，因為沒有先執行 `prepare-dist`；(c) CI 見 PR。
+RP0：(a) 如上；(b) 結束碼 1、X8，是預期的結果，因為沒有先執行 `prepare-dist`；(c) `347c197` 的 CI 十項全部通過；`test` 是 9,366 通過、11 略過。
 
 ## G8：整份根目錄測試在靶場裡
 
@@ -95,5 +95,5 @@ RP0：(a) 如上；(b) 結束碼 1、X8，是預期的結果，因為沒有先�
 
 ## 沒有驗證
 
-- Linux 由 CI 涵蓋；不是 UTF-8 的檔名經過真的 hook，只有 Linux 走得到。Windows 只跑 CI 指名的檔案。
+- Linux 由 CI 涵蓋：hook 的 570 案跑了 561，略過 9 案。PR #151 的 CI 是 550 案、同樣略過 9 案，都是只有 bash 3.2 才有的情形；這張票多了 20 案而略過數沒有增加，所以不是 UTF-8 的檔名那一案有執行並通過。Windows 只跑 CI 指名的檔案。
 - L3、L4 的真實子行程；真的 `wasm-opt`；`pnpm build` 的其他步驟。

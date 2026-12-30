@@ -50,6 +50,7 @@ FILES = [f for f in subprocess.check_output(['git', 'ls-files', 'scripts', '.vit
 EQUIVALENT = {
     '`PL-E12: ${jsonStringifyEscaped(page)}': 'the page is a home page, a fixed path; the value is the other call on the line, and is caught',
     '`PL-E11: ${jsonStringifyEscaped(page)}': 'markdown-it has percent-encoded the link; the page is the other call on the line, and is caught',
+    '`source_visible must be a boolean': 'escaped again where it is printed, since the fix of C1; that it throws has a case',
     '`Cannot read file:': 'escaped again where it is printed; it only differs for a line feed in a folder name',
     '`src/ directory not found:': 'as above',
     'throw new VerifyArgError(plainForm(err.message), 1)': 'escaped again where it is printed',
