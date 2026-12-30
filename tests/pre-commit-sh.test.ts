@@ -5530,10 +5530,11 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
 
   it.skipIf(NO_MODES)('A6: only a mode: the copy has it', () => {
     stageDoorChange()
-    chmodSync(join(repo.dir, NOTE), 0o755)
+    // More than a plain copy would give it under the usual umask.
+    chmodSync(join(repo.dir, NOTE), 0o775)
     const before = snapshot(repo)
     const run = hookWith([fakeTool(repo, 'git', [broken()])])
-    expect(lstatSync(join(keptFile('raw'), NOTE)).mode & 0o777).toBe(0o755)
+    expect(lstatSync(join(keptFile('raw'), NOTE)).mode & 0o777).toBe(0o775)
     expectHK9(run, before, { [NOTE]: '# Notes\n' })
   }, TIMEOUT)
 
@@ -6018,9 +6019,10 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     git(repo, ['rm', '-rq', path])
     rmSync(join(repo.dir, path), { recursive: true, force: true })
     write(repo, path, 'a file\n')
-    symlinkSync('nowhere', join(repo.dir, 'platform/public/link'))
+    // Right under platform/, where the hook looks too: only then would git call the move a rename.
+    symlinkSync('nowhere', join(repo.dir, 'platform/link'))
     write(repo, REDIRECTS, expectedRedirects(repo))
-    git(repo, ['add', path, 'platform/public'])
+    git(repo, ['add', path, 'platform/link', REDIRECTS])
     git(repo, ['commit', '-q', '--no-verify', '-m', 'a file there'])
     replaceBy(path, (full) => symlinkSync('nowhere', full))
     git(repo, ['add', path])
@@ -6030,8 +6032,8 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     git(repo, ['rm', '-q', path])
     git(repo, ['commit', '-q', '--no-verify', '-m', 'nothing there'])
     mkdirSync(join(repo.dir, 'platform/zh-TW'), { recursive: true })
-    git(repo, ['mv', 'platform/public/link', path])
-    expect(git(repo, ['diff', '--cached', '--name-status', '-M'])).toBe(`R100\tplatform/public/link\t${path}\n`)
+    git(repo, ['mv', 'platform/link', path])
+    expect(git(repo, ['diff', '--cached', '--name-status', '-M'])).toBe(`R100\tplatform/link\t${path}\n`)
     refused(...PL_E07(path))
   }, TIMEOUT)
 
