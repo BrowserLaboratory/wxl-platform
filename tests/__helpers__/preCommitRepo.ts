@@ -731,15 +731,15 @@ function shQuote(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`
 }
 
+/** An argument list as a shell pattern; `<run>` is any six characters. */
+const pattern = (args: string): string => shQuote(args).replace('<run>', "'??????'")
+
 /**
  * A `git` on `PATH` (`<base>/bin 工具/git`) that runs the real git, resolved
  * once by absolute path, and acts on the first invocation whose arguments,
  * joined with spaces, equal `args` (or start with it, with `prefix`). Every
  * other invocation runs git unchanged.
  */
-/** An argument list as a shell pattern; `<run>` is any six characters. */
-const pattern = (args: string): string => shQuote(args).replace('<run>', "'??????'")
-
 export function gitWrapper(repo: Repo, args: string, mode: WrapperMode, prefix = false): Wrapper {
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { env: repo.env, encoding: 'utf8' }).stdout.trim()
   if (!realGit.startsWith('/')) throw new Error(`git not found: ${realGit}`)

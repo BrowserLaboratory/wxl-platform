@@ -5198,6 +5198,9 @@ describe('pre-commit.sh: failures while the stash is taken and put back (0012 L3
     expect(ids(after)).toEqual([id, ...ids(before)])
     expect(withoutRedirects(after.index)).toEqual(withoutRedirects(before.index))
     expect(git(repo, ['show', `${id}:${NOTE}`])).toBe('line\n')
+    const rest = [NOTE, 'platform/added.txt', REDIRECTS]
+    expect(withoutPaths(after.files, rest)).toEqual(withoutPaths(before.files, rest))
+    expect(withoutPaths(after.modes, rest)).toEqual(withoutPaths(before.modes, rest))
   }
 
   it('C1: a file’s own bytes cannot be put back: W9, the entry stays', () => {
@@ -5296,6 +5299,12 @@ function copies(raw: string): Record<string, string> {
   }
   return found
 }
+/** What was staged, and `_redirects`, are as before. */
+function expectStagedKept(before: Snapshot): void {
+  const after = snapshot(repo)
+  expect(after.index).toEqual(before.index)
+  expect([after.files.get(REDIRECTS), after.modes.get(REDIRECTS)]).toEqual([before.files.get(REDIRECTS), before.modes.get(REDIRECTS)])
+}
 /** HK9 alone, the commit stopped, what was staged and `_redirects` as before; the push's entry is there once the
  *  ref is mended, above the teacher's. `kept_` holds the copies the hook must have, by path. */
 function expectHK9(run: Run, before: Snapshot, kept_: Record<string, string> | null, status = 1): void {
@@ -5304,6 +5313,8 @@ function expectHK9(run: Run, before: Snapshot, kept_: Record<string, string> | n
   if (raw !== null) expect(copies(raw)).toEqual(kept_)
   mend()
   const after = snapshot(repo)
+  // The mark in the subject is the end of the name of the hook's folder, by which README.md tells this run's entry.
+  if (raw !== null) expect(after.stash[0]).toContain(`: ${raw.slice(-'XXXXXX/raw'.length, -'/raw'.length)} pre-commit: `)
   expect(after.index).toEqual(before.index)
   expect([after.files.get(REDIRECTS), after.modes.get(REDIRECTS)]).toEqual([before.files.get(REDIRECTS), before.modes.get(REDIRECTS)])
   expect(ids(after).slice(1)).toEqual(ids(before))
@@ -5324,7 +5335,7 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     expectHK9(run, before, { [NOTE]: 'unstaged\n' })
   }, TIMEOUT)
 
-  it.skipIf(NO_MODES).each(Object.entries(BROKEN).flatMap(([name, shell]) => [[name, true, shell], [name, false, shell]] as const))(
+  it.each(Object.entries(BROKEN).filter(([name]) => !(NO_MODES && name === 'unreadable')).flatMap(([name, shell]) => [[name, true, shell], [name, false, shell]] as const))(
     'A1: refs/stash is %s; an entry before it: %s', (_name, entry, shell) => {
       if (!entry) {
         git(repo, ['stash', 'clear'])
@@ -5422,8 +5433,10 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     write(repo, 'platform/new.txt', 'new\n')
     // Staged and on the disk alike, so that the difference between the two stays what it was.
     const both = `printf 'staged by the push\\n' > ${NOTE}; git add ${NOTE}`
+    const redirects = bytesAndMode(REDIRECTS)
     const run = hookWith([fakeTool(repo, 'git', [tookNothing(both)])])
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+    expect([bytesAndMode(REDIRECTS), read(repo, 'platform/new.txt'), read(repo, NOTE)]).toEqual([redirects, 'new\n', 'staged by the push\n'])
   }, TIMEOUT)
 
   it('A4: only line ends were changed, which git does not see', () => {
@@ -5450,20 +5463,25 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
   it.skipIf(NO_FIFOS)('A4: a FIFO stands there: not waited for', () => {
     stageDoorChange()
     write(repo, NOTE, 'unstaged\n')
+    const before = snapshot(repo)
     const fake = fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; rm ${NOTE}; mkfifo ${NOTE}`)])
     const run = spawnSync('bash', [HOOK], { cwd: repo.dir, env: { ...repo.env, ...fake.env }, encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL' })
     expect(fake.calls()).toHaveLength(1)
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
     mend()
+    expect(git(repo, ['ls-files', '--stage'])).toBe(`${before.index.join('\n')}\n`)
+    expect(copies(keptFile('raw'))).toEqual({ [NOTE]: 'unstaged\n' })
   }, TIMEOUT)
 
   it('A4: the list of the copies is gone: not comparable, and the copies are not denied', () => {
     stageDoorChange()
     dirty()
+    const before = snapshot(repo)
     const run = hookWith([fakeTool(repo, 'git', [tookNothing('rm "$TMPDIR"/*/copied')])])
     const raw = keptFile('raw')
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
-    expect([copies(raw), read(repo, other)]).toEqual([{ [other]: 'other, unstaged\n' }, 'other, unstaged\n'])
+    expect(copies(raw)).toEqual({ [other]: 'other, unstaged\n' })
+    expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
   it.each([['nothing', ':'], ['nothing, though git wrote its index anew', `touch ${NOTE} ${other}; git status > /dev/null`]])('A5: the push took %s: the hook goes on', (_what, shell) => {
@@ -5512,6 +5530,7 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     mkdirSync(odd)
     stageDoorChange()
     dirty()
+    const before = snapshot(repo)
     const [git_, node] = [fakeTool(repo, 'git', [broken()]), fakeTool(repo, 'node', [{ args: '--experimental-strip-types scripts/generate-redirects.ts --plain-form', instead: withNode ? undefined : 'exit 1' }])]
     const run = runHook(repo, { PATH: [node.env.PATH!.split(':')[0], git_.env.PATH].join(':'), TMPDIR: odd })
     expect([git_.calls().length, node.calls().length]).toEqual([1, 1])
@@ -5525,6 +5544,7 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     }
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(at)]])
     mend()
+    expectStagedKept(before)
   }, TIMEOUT)
 
   it('A7: the push took the changes and then failed: its exit status', () => {
@@ -5546,11 +5566,16 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
   it('A7: a cached-only removal, whose push stops on an empty patch: git’s words, then HK9', () => {
     const brief = 'platform/zh-TW/challenge/door'
     git(repo, ['rm', '-rq', '--cached', brief])
-    const run = hookWith([fakeTool(repo, 'git', [broken()])])
+    const redirects = bytesAndMode(REDIRECTS)
+    // git 2.54 ends with 1 here, 2.56 with 128: the hook hands on what it gets.
+    const said = join(markerDir(repo), 'status')
+    const run = hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; echo "$status" > '${said}'`)])])
     const raw = keptFile('raw')
     expect(run.stderr).toContain('No valid patches in input')
-    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
+    expect([run.status, hookLines(run)]).toEqual([Number(readFileSync(said, 'utf8')), [HK9(raw)]])
+    expect(run.status).not.toBe(0)
     expect(Object.keys(copies(raw))).toEqual([`${brief}/index.md`])
+    expect(bytesAndMode(REDIRECTS)).toEqual(redirects)
     mend()
   }, TIMEOUT)
 
@@ -5617,7 +5642,7 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     mend()
   }, TIMEOUT)
 
-  const RECORDS = [`diff --no-ext-diff --no-textconv --full-index -- ${REST}`, `ls-files -z --others --exclude-standard -- ${REST}`, `ls-files -s -z -- ${REST}`]
+  const RECORDS = [`-c core.safecrlf=false diff --no-ext-diff --no-textconv --full-index -- ${REST}`, `ls-files -z --others --exclude-standard -- ${REST}`, `ls-files -s -z -- ${REST}`]
   it.each(RECORDS)('A10: the first record cannot be made (`git %s`): git’s exit status, no push, nothing changed', (args) => {
     stageDoorChange()
     dirty()
@@ -5635,19 +5660,21 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
-  it('A10: the first record cannot be written (a full disk): no push, nothing changed', () => {
+  it('A10: the first record cannot be written: no push, nothing changed', () => {
     stageDoorChange()
     dirty()
     const before = snapshot(repo)
-    const [text, at] = [readFileSync(HOOK, 'utf8'), '  record before\n']
-    expect(text.split(at)).toHaveLength(2)
-    const copy = join(repo.base, 'hook.sh')
-    writeFileSync(copy, text.replace(at, () => `  ulimit -S -f 0\n${at}`))
-    const git_ = fakeTool(repo, 'git', [{ args: RECORDS[0] }, { args: STASH_PUSH }])
-    const run = spawnSync('bash', ['-c', `trap '' XFSZ; exec bash "$0"`, copy], { cwd: repo.dir, env: { ...repo.env, ...git_.env, GIT_TRACE: '0' }, encoding: 'utf8' })
+    // A folder stands where the record goes, so that the shell cannot open it; the fake git can still keep its log.
+    const git_ = fakeTool(repo, 'git', [
+      { args: 'rev-parse -q --verify refs/stash', after: 'for d in "$TMPDIR"/*/; do mkdir "$d/before.diff"; done' },
+      { args: RECORDS[1] }, { args: STASH_PUSH },
+    ])
+    const run = runHook(repo, git_.env)
     expect(git_.calls()).not.toContain(STASH_PUSH)
-    expect(run.status).not.toBe(0)
-    expect(hookLines(run)).toEqual([])
+    // The listing is asked for before the stash as well, but not again once the first file could not be written.
+    expect(git_.calls().at(-1)).toBe('rev-parse -q --verify refs/stash')
+    expect([run.status, hookLines(run)]).toEqual([1, []])
+    expect(run.stderr).toContain('before.diff: Is a directory')
     expectNothingChanged(before, snapshot(repo))
   }, TIMEOUT)
 
@@ -5702,9 +5729,11 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
   it('A11: another program changes a file between the two records: HK9, a known false alarm', () => {
     stageDoorChange()
     dirty()
+    const before = snapshot(repo)
     const run = hookWith([fakeTool(repo, 'git', [tookNothing('echo theirs > platform/en/index.md')])])
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
     expect([read(repo, other), read(repo, 'platform/en/index.md')]).toEqual(['other, unstaged\n', 'theirs\n'])
+    expectStagedKept(before)
   }, TIMEOUT)
 
   it('A12: HK9’s advice, followed after a real git commit, brings every file back; two older entries have the same subject', () => {
@@ -5749,13 +5778,13 @@ describe('pre-commit.sh: which entry is the hook’s own (0012 L35, D28, B)', ()
     ['no such object', `printf '%040d\\n' 1 > .git/refs/stash`],
   ]
   /** HK9; the entry on top is neither applied nor dropped, and the hook's own is still there below it. */
-  function expectNotTaken(run: Run, before: Snapshot, top: string | null, kept_: Record<string, string>): void {
+  function expectNotTaken(run: Run, before: Snapshot, top: string | null, kept_: Record<string, string>, status = 1): void {
     const raw = keptFile('raw')
-    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
+    expect([run.status, hookLines(run)]).toEqual([status, [HK9(raw)]])
     expect(copies(raw)).toEqual(kept_)
     const after = snapshot(repo)
     expect(after.index).toEqual(before.index)
-    for (const [path, was] of before.files) if (!(path in kept_)) expect([path, after.files.get(path)]).toEqual([path, was])
+    for (const [path, was] of before.files) if (!(path in kept_)) expect([path, after.files.get(path), after.modes.get(path)]).toEqual([path, was, before.modes.get(path)])
     for (const path of Object.keys(kept_)) expect(git(repo, ['diff', '--name-only', '--', path])).toBe('')
     const [first, own, ...rest] = after.stash
     if (top !== null) expect(first).toContain(top)
@@ -5794,16 +5823,20 @@ describe('pre-commit.sh: which entry is the hook’s own (0012 L35, D28, B)', ()
     const shell = otherWorktree('pre-commit: stash unstaged changes')
     stageDoorChange()
     dirty()
+    const before = snapshot(repo)
     const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: `${shell}; kill -TERM "$PPID"` }])])
-    expect([run.status, hookLines(run)]).toEqual([143, [HK9(keptFile('raw'))]])
-    expect(read(repo, 'platform/en/index.md')).toBe('---\ntitle: Home\n---\n')
-    expect(stashList(repo)).toHaveLength(3)
+    expectNotTaken(run, before, 'pre-commit: stash unstaged changes', { [other]: 'other, unstaged\n' }, 143)
   }, TIMEOUT)
 
   it.skipIf(NO_MODES).each([['the teacher’s', false], ['an earlier hook’s on the same HEAD', true]])('B2: refs/stash unreadable, the push fails, readable again: %s entry on top is left alone', (_whose, earlier) => {
     if (earlier) {
       write(repo, 'platform/en/index.md', 'earlier\n')
-      git(repo, ['stash', 'push', '-q', '-m', 'pre-commit: stash unstaged changes', '--', 'platform/en/index.md'])
+      // A real run of the hook that was refused and could not drop its entry.
+      stageBroken()
+      const run = hookWith([fakeTool(repo, 'git', [DROP])])
+      expect(hookLines(run)).toEqual([HK8(topId())])
+      git(repo, ['reset', '-q', '--hard'])
+      rmSync(join(repo.base, '假 git'), { recursive: true })
     }
     stageDoorChange()
     dirty()
@@ -5821,6 +5854,8 @@ describe('pre-commit.sh: which entry is the hook’s own (0012 L35, D28, B)', ()
     const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: 'git stash drop -q' }])])
     expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
     expect(snapshot(repo).stash).toEqual(before.stash)
+    expectStagedKept(before)
+    expect(copies(keptFile('raw'))).toEqual({ [other]: 'other, unstaged\n' })
   }, TIMEOUT)
 
   it.each<[string, () => string[]]>([
@@ -5857,8 +5892,8 @@ describe('pre-commit.sh: a temporary folder whose name is not UTF-8 (0012 R10, D
     const rules = which === 'HK9' ? [broken()] : [{ args: 'diff --cached --name-only -z --diff-filter=T -- platform/challenge/', after: WRITE_NEWER }, { args: GIT_ADD, instead: `${linkTo('nowhere')}; exit 1` }]
     const git_ = fakeTool(repo, 'git', rules)
     // Node cannot hand such a name over, so the shell makes it.
-    const run = spawnSync('bash', ['-c', `export TMPDIR="$1"/$'odd\\377'; mkdir "$TMPDIR"; bash "$0"; status=$?; ls -d "$TMPDIR"/*/ | wc -l >&2; exit $status`, HOOK, repo.base], { cwd: repo.dir, env: { ...repo.env, ...git_.env }, encoding: 'utf8' })
-    expect(git_.calls()).toHaveLength(rules.length)
+    const run = spawnSync('bash', ['-c', `export TMPDIR="$1"/$'odd\\377'; mkdir "$TMPDIR"; exec bash "$0"`, HOOK, repo.base], { cwd: repo.dir, env: { ...repo.env, ...git_.env }, encoding: 'utf8' })
+    expect(git_.calls(), `${run.status}: ${run.stderr}`).toHaveLength(rules.length)
     expect(run.status, run.stderr).toBe(1)
     const at = [...run.stderr.matchAll(/ (?:in|kept at) (\S+) \(bash-quoted; paste it whole into bash or zsh\)/g)].map((m) => m[1])
     expect(at).toHaveLength(which === 'HK9' ? 1 : 2)
@@ -5925,6 +5960,16 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     refused(...PL_E07('platform/challenge', 'platform/zh-TW/challenge'))
   }, TIMEOUT)
 
+  it.skipIf(NO_LINKS)('E1: the disk has a real folder there, with a file git ignores: refused before the stash could take it', () => {
+    const path = linkAt('platform/zh-TW/challenge')
+    unlinkSync(join(repo.dir, path))
+    write(repo, `${path}/draft/index.md`, 'draft\n')
+    write(repo, `${path}/logs/mine.txt`, 'ignored\n')
+    dirty()
+    refused(...PL_E07(path))
+    expect(read(repo, `${path}/logs/mine.txt`)).toBe('ignored\n')
+  }, TIMEOUT)
+
   it.skipIf(NO_LINKS)('E1: core.symlinks false: the index says it is a link, whatever the disk shows', () => {
     const path = linkAt('platform/zh-TW/challenge')
     git(repo, ['config', 'core.symlinks', 'false'])
@@ -5940,7 +5985,8 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     git(repo, ['reset', '-q', '--hard', 'HEAD~1'])
     git(repo, ['rm', '-q', path])
     stageDoorChange()
-    accepted()
+    expect(accepted().stderr).toContain('[pre-commit] ✓ door')
+    expect(git(repo, ['show', `HEAD:${REDIRECTS}`])).toBe(expectedRedirects(repo))
   }, TIMEOUT)
 
   it.skipIf(NO_LINKS)('E2: a link where no listed locale is', () => {
@@ -5963,11 +6009,13 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     expect(git(repo, ['show', `HEAD:${REDIRECTS}`])).toBe(expectedRedirects(repo))
   }, TIMEOUT)
 
-  it('E2: a file added right under platform/ changes no _redirects', () => {
+  it('E2: a file added right under platform/ starts no Node and changes no _redirects', () => {
     const before = git(repo, ['rev-parse', `HEAD:${REDIRECTS}`])
     write(repo, 'platform/robots.txt', 'x\n')
     git(repo, ['add', 'platform/robots.txt'])
-    accepted()
+    const node = fakeTool(repo, 'node', [{ args: '', prefix: true }])
+    const run = commit(repo, ['-m', 'x'], node.env)
+    expect([run.status, node.calls()]).toEqual([0, []])
     expect(git(repo, ['rev-parse', `HEAD:${REDIRECTS}`])).toBe(before)
   }, TIMEOUT)
 
@@ -6014,11 +6062,20 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
     expect([run.status, git_.calls().length, node.calls()]).toEqual([0, 3, []])
   }, TIMEOUT)
 
-  it('E5: where the hook finds its own entry, it makes one record, not two', () => {
+  it('E5: a file whose name holds the digits of a link’s mode starts no Node', () => {
+    write(repo, 'platform/a 120000 b', 'x\n')
+    git(repo, ['add', 'platform/a 120000 b'])
+    const node = fakeTool(repo, 'node', [{ args: '', prefix: true }])
+    const run = runHook(repo, node.env)
+    expect([run.status, node.calls()]).toEqual([0, []])
+  }, TIMEOUT)
+
+  it('E5: a challenge changes: not asked for a link above it; one record where the hook finds its own entry', () => {
     stageDoorChange()
     dirty()
     const git_ = fakeTool(repo, 'git', [{ args: '', prefix: true }])
     const run = runHook(repo, git_.env)
-    expect([run.status, git_.calls().filter((call) => call.includes('--full-index')).length]).toEqual([0, 1])
+    const asked = (what: string) => git_.calls().filter((call) => call.includes(what)).length
+    expect([run.status, asked('--full-index'), asked(' --raw ')]).toEqual([0, 1, 0])
   }, TIMEOUT)
 })

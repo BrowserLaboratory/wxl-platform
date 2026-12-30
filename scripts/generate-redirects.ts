@@ -41,7 +41,8 @@
  * The working tree, in which the hook has put the staged snapshot under `platform/`, supplies only
  * the declaration contents; ignored directories stay on disk, so a file counts only when git's index
  * lists it. The old-address section's entries are the index's paths under `platform/zh-TW/`, never
- * the tree's. The briefs the index holds are checked first (`briefFaults`, D64): a fault prints one
+ * the tree's. First, a link in the index at a folder above the challenges stops it with PL-E07, in the build's
+ * words (0012 N50). Then the briefs the index holds are checked (`briefFaults`, D64): a fault prints one
  * `[pre-commit] ✗ …` line each (W6a-W6d) and the remedy once (W6r) to stderr, exits 1 and writes
  * nothing to stdout. Otherwise the file goes to stdout; the hook writes and stages it only once
  * generation succeeded.
@@ -49,8 +50,7 @@
  * `--describe-untracked <file>` words the hook's W4a and W4b for the untracked folders the hook
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches. `--plain-form`
  * escapes paths for the hook's messages (0012 R10): each ends with a NUL, a last one without it counts too.
- * Where one is not UTF-8 it fails and prints none.
- * It reads neither `range.json` nor the index, which may be gone when the hook puts things back.
+ * Where one is not UTF-8 it fails and prints none. `--plain-form` reads neither `range.json` nor the index, which may be gone when the hook puts things back.
  */
 
 import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'

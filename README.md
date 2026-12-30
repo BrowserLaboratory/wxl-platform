@@ -160,21 +160,22 @@ description: ...         # 題目的摘要
 - **hook 沒辦法把變更放回去**：hook 會把你在 `platform/` 底下還沒 stage 的變更和未追蹤的檔案留在一個 stash entry，並印出它的 commit id。照訊息執行 `git stash apply <id>`。apply 拒絕時，訊息印出的 `git restore` 指令會用 entry 裡的版本覆寫 `platform/` 底下的檔案，所以要在改動那裡的任何東西之前執行。apply 回報衝突時（兩處變更改到同一行或相鄰的行就會這樣），用 `git checkout <id> -- <path>` 從 entry 取回那個檔案。這時 git 會把那個檔案，以及 entry 裡其他已經套用的變更，都留在 stage 的狀態；執行 `git restore --staged --source=<id>^2 -- ':(top)platform/' ':(top,exclude)platform/public/_redirects'` 可以放回 commit 之前 stage 的內容，所以 commit 之前先看一下 `git status`。
 - **hook 沒辦法把 stage 的變更放回去**：git 的 stash 做到一半停下、又改動了 index 時，訊息會說明，並印出 `git restore --staged --source=<id>^2 -- …`。這個指令會用 commit 之前 stage 的內容覆寫 `platform/` 底下已 stage 的內容，所以要等檔案都放回來、而且還沒 stage 那裡的任何東西時執行。訊息只印這個指令時，你沒 stage 的檔案已經放回來了；否則先照上一項的指令做。
 - **hook 找不到自己的 stash entry**：訊息說「found no stash entry of its own」時，還沒 stage 的變更可能不在工作目錄裡，commit 也沒有成立。先不要動 `platform/` 底下的東西。
-  1. 執行 `git stash list`，找結尾是 `pre-commit: stash unstaged changes` 的那一行。清單是空的，或指令本身報錯時，改用 `git fsck --no-reflogs`，它會列出沒有名稱的 commit。
-  2. 以前的 commit 也會留下同樣主旨的 entry，所以用 `git show --format='%ci %s' <id>` 看日期與內容，確定是這一次的才執行 `git stash apply <id>`；不確定就不要套用。
-  3. 訊息印出備份資料夾（名稱是 `raw`）時，裡面有那些變更裡的一般檔案，可以直接複製回來；連結和刪除不在裡面。
-  4. `git commit -a` 執行到一半被中斷，或別的程式剛好在那時改了檔案，也可能看到這個訊息，而檔案其實都還在。
+  1. 執行 `git stash list`，找主旨結尾是 `pre-commit: stash unstaged changes` 的 entry。沒有這一次的，或指令本身失敗時，再執行 `git fsck --no-reflogs`，在它列出的 commit 裡找；它可能先印出錯誤，清單還是看得到。
+  2. 以前的 commit 和別的 worktree 也會留下同樣結尾的 entry。訊息有印出備份資料夾時，這一次的主旨裡，`pre-commit:` 前面的六個字元就是 `wxl-pre-commit.` 後面的那六個。再用 `git show --format='%ci %s' <id>` 看日期與內容，確定是這一次的才執行 `git stash apply <id>`；不確定就不要套用。
+  3. 備份資料夾（名稱是 `raw`）裡有那些變更裡的一般檔案，可以直接複製回來；連結和刪除不在裡面。
+  4. `git stash apply` 不會把原本 stage 的內容放回 index，commit 之前先看一下 `git status`。
+  5. hook 沒辦法確認時也會印這個訊息，所以檔案可能其實都還在，例如 `git commit -a` 執行到一半被中斷，或別的程式剛好在那時改了檔案。
 - **`_redirects` 或它上面的資料夾是符號連結、讀不到，或不是檔案本身**：hook 不會穿過連結讀寫，訊息會指出是哪一個路徑。換成真正的檔案或資料夾再 commit。`platform/` 或 `platform/public/` 在已經 stage 的內容裡是連結或檔案時也一樣。
-- **題目上層的資料夾是符號連結**：已經 stage 的 `platform/challenge`、`platform/<語系代號>` 或 `platform/<語系代號>/challenge` 是連結時，commit 會以 PL-E07 停下，和 `pnpm build` 一樣。換成真正的資料夾，或把連結移除再 commit。
+- **題目上層的資料夾是符號連結**：已經 stage 的內容裡，`platform/challenge`、`platform/<語系代號>` 或 `platform/<語系代號>/challenge` 是連結時，會觸發 hook 的 commit 都會停下，只有移除那個連結的可以成立。訊息以 PL-E07 開頭，和 `pnpm build` 相同；同時改到題目時，訊息會指名那一題與那個連結。換成真正的資料夾，或把連結移除再 commit。
 - **hook 留下 `_redirects` 的備份**：commit 沒有成立，而 commit 之前的 `_redirects`，或 hook 執行期間別的程式存進去的版本，不在工作目錄裡時，訊息會印出備份的位置（檔名是 `saved` 或 `replaced`）。這個檔會自動重新產生，通常不必取回；要的話，把備份複製回 `platform/public/_redirects`。
 - **修復過期的 `_redirects`**：`pnpm redirects:generate` 會讀整個工作目錄，所以未追蹤的題目草稿在 `challenge.yaml` 裡還沒有 `number` 時會拒絕，訊息會指出是哪一份草稿。先修好或移走草稿；或是 stage 一個題目變更再 commit，hook 會依 stage 的內容重新產生這個檔。
 - **缺主語系說明頁、或缺題目宣告的題目**：說明頁沒有主語系的那一份、說明頁沒有對應的 `challenge.yaml`，以及 `challenge.yaml` 沒有主語系說明頁，這幾種 commit 都會被擋。如果之前已經用 `--no-verify` commit 進去，之後每個題目 commit 都會被擋，直到補上缺的那一份：寫好 `platform/<語系代號>/challenge/<slug>/` 底下的說明頁，或把整道題目移到 `.archive/challenge/<slug>/` 下架。
 
 前面「沒辦法把變更放回去」與「沒辦法把 stage 的變更放回去」兩項裡，hook 的 stash entry 會一直留在 `git stash list` 裡。檔案和 index 都放回來之後，用 `git stash list --format='%gd %H'` 找出 id 和訊息印出的一樣的那一行，再用那一行的 `git stash drop stash@{<n>}` 刪掉它；`git stash drop` 不接受 id 本身。訊息說「could not remove stash entry」時也是這樣刪：檔案已經放回來了，那個 entry 用不到。
 
-用 `git fsck` 找回來的 commit 不在清單裡，不必刪。
+「hook 找不到自己的 stash entry」那一項裡，從 `git stash list` 找到的 entry 在套用之後也這樣刪；用 `git fsck` 找到的 commit 不在清單裡，不必刪。
 
-hook 留下備份時，備份所在的資料夾（名稱以 `wxl-pre-commit.` 開頭）不會自動刪掉；裡面還有 `platform/` 底下其他沒 stage 的檔案的複本。確認檔案都拿回來之後，整個資料夾刪掉即可。
+hook 留下備份時，備份所在的資料夾（名稱以 `wxl-pre-commit.` 開頭）不會自動刪掉；裡面還有 `platform/` 底下其他沒 stage 的檔案的複本，以及那些變更的差異與檔案清單。確認檔案都拿回來之後，整個資料夾刪掉即可。
 
 ## 部署
 

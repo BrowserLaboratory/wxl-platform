@@ -9,12 +9,14 @@
 # entries, so the committed file must follow them). Editing an existing page's content does not
 # trigger. A new link in the place of a folder above the challenges (platform/challenge, platform/<L> or
 # platform/<L>/challenge) triggers too, and the generator refuses it (0012 N50). A page added in a
-# folder that already holds pages, or on a range whose primary locale is not zh-TW, regenerates a file equal to the committed one: exit 0, no diff. The bash here knows no
+# folder that already holds pages, or on a range whose primary locale is not zh-TW, regenerates a
+# file equal to the committed one: exit 0, no diff. The bash here knows no
 # locale name. A glob pre-filter starts no Node, so a commit that has nothing to do with challenges
 # (README.md, platform/public/other.txt) stays a plain git command. A commit that passes it gets the
 # exact list from the generator (`--challenge-trees`, the locale list's own folders), and the
 # trigger is judged again over that list: platform/public/challenge/ or a folder off the list does
-# not trigger. Any other commit passes through untouched.
+# not trigger. Any other commit passes through untouched, at the cost of one question to git more: whether it adds
+# a link right under platform/ or at platform/*/challenge; if so, the generator is asked for its list.
 #
 # A first commit (no HEAD) that triggers is refused before any change when
 # something under platform/ other than _redirects is unstaged or untracked
@@ -24,7 +26,8 @@
 # When it triggers:
 # 1. Puts the staged snapshot in the working tree under platform/: every other
 #    unstaged change and untracked file under platform/ goes into a stash entry
-#    of the hook's own, whose message starts with a mark of this run. _redirects never enters that entry. When the working tree under platform/
+#    of the hook's own, made with a mark of this run. _redirects never
+#    enters that entry. When the working tree under platform/
 #    already equals HEAD (a cached-only `git rm -r --cached`), git's push stops on an empty
 #    patch after it saved its entry; the hook finishes that step itself and goes on (S50 clause 3).
 # 2. Validates the staged paths under the challenge trees that the ACMRD filter
@@ -33,11 +36,12 @@
 #    under platform/challenge/ is validated too; a brief's triggers regeneration only.
 #    A challenge's own folder that is a link in the index names its challenge as well.
 # 3. Generates _redirects over the staged snapshot (`generate-redirects.ts --staged`, which reads
-#    the index and the index's range.json, never the working tree's). The generator first checks
+#    the index and the index's range.json, never the working tree's). The generator first looks
+#    for a link in the place of a folder above the challenges (PL-E07, 0012 N50), then checks
 #    the briefs the index holds (D64): a brief with no primary-locale brief, a brief with no
 #    declaration, a challenge declared with no brief, a page left outside the locale folders
 #    (W6a-W6d, then W6r once). Each such fault would fail CI, so it exits 1 with a line naming the
-#    paths and nothing is changed; this runs before any other output (D121). The check reads the
+#    paths and nothing is changed; both run before any other output (D121). The check reads the
 #    whole staged snapshot, not only the staged change.
 # 4. Restricts generation to the index slugs: per tree, the slugs whose
 #    <tree>/<slug>/index.md (a declaration: <slug>/challenge.yaml) is in the index. A file counts
@@ -54,7 +58,8 @@
 #    looked at before each use, the first time in the index too, and a bad one
 #    stops the commit (0012 D11).
 # 6. On every exit, restores the stashed files byte for byte, unless the
-#    restore fails or the entry is kept as point 7 says, and drops the hook's
+#    restore fails, the entry is kept as point 7 says, or the hook finds none
+#    of its own (HK9, point 7), and drops the hook's
 #    own entry only after that restore completed and the index under
 #    platform/ is still the one the entry recorded, or the run is on
 #    index.lock (point 7). git stores a stashed
@@ -144,8 +149,9 @@ case $changed in
     git diff --cached --quiet --no-renames --diff-filter=ADT -- "${PAGES[@]}" || pages=$?
     case $pages in
       0)
+        # The new mode, not a name that holds the same digits.
         LINKS=$(links_above)
-        case $LINKS in *' 120000 '*) ;; *) exit 0 ;; esac
+        case $'\n'$LINKS in *$'\n:'??????' 120000 '*) ;; *) exit 0 ;; esac
         ;;
       1) ;;
       *) exit "$pages" ;;
@@ -164,6 +170,8 @@ while IFS= read -r tree; do
   [ -z "$tree" ] || TREES+=("$tree")
 done <<< "$TREE_LIST"
 WATCHED=("${TREES[@]}" "$REDIRECTS" range.json)
+# True when the only thing that triggers stands in the place of a folder above the challenges.
+above=false
 # Each locale's own folder, platform/<L>/, is its tree without the trailing challenge/; the bash
 # still knows no locale name. A page added, deleted or changed in type there triggers too (D154).
 PAGES_OF_LOCALES=()
@@ -185,7 +193,6 @@ case $changed in
       0)
         # The pre-filter may have matched something else beside a link.
         LINKS=$(links_above)
-        above=false
         for tree in "${TREES[@]}"; do
           case $LINKS$'\n' in *$'\t'"${tree%/}"$'\n'* | *$'\t'"${tree%/challenge/}"$'\n'*) above=true ;; esac
         done
@@ -309,6 +316,10 @@ refuse_target() {
 # everything under platform/ would stage a link as well.
 look_at_target || refuse_target ' Nothing was changed.'
 look_at_index || refuse_target ' Nothing was changed.'
+# The same loss as at those two folders, where nothing but a link above the challenges triggered: the stash below
+# would put it in the place of a folder on the disk and delete what git ignores in it (measured). So the generator
+# is asked now: it refuses such a link from the index alone (PL-E07), and its output is not used.
+[ "$above" = false ] || node --experimental-strip-types scripts/generate-redirects.ts --staged > /dev/null || exit 1
 
 # True when something under platform/ other than _redirects is unstaged or
 # untracked: what the hook stashes. A git failure ends the run (O5).
@@ -422,31 +433,24 @@ restore_entry() {
 # format would follow the teacher's settings, so the commit is read as it is stored.
 own_entry() {
   [ -n "$1" ] && [ "$1" != "$before" ] || return 1
-  local text line parents=0 in_message=false
+  local text header subject first
   text=$(git cat-file commit "$1" 2>/dev/null) || return 1
-  while IFS= read -r line; do
-    if [ "$in_message" = true ]; then
-      # The first line of the message, and no other.
-      [ "$parents" -ge 2 ] || return 1
-      case $line in *": $STASH_SUBJECT") return 0 ;; *) return 1 ;; esac
-    fi
-    case $line in
-      'parent '*)
-        parents=$((parents + 1))
-        [ "$parents" -gt 1 ] || [ "$line" = "parent $HEAD_ID" ] || return 1
-        ;;
-      '') in_message=true ;;
-    esac
-  done <<< "$text"
-  return 1
+  # The header ends at the first empty line; the subject is the line after it, and no other.
+  header=${text%%$'\n\n'*}
+  subject=${text#*$'\n\n'}
+  subject=${subject%%$'\n'*}
+  case $header in *$'\nparent '*$'\nparent '*) ;; *) return 1 ;; esac
+  first=${header#*$'\nparent '}
+  [ "${first%%$'\n'*}" = "$HEAD_ID" ] || return 1
+  case $subject in *": $STASH_SUBJECT") ;; *) return 1 ;; esac
 }
 
 # What the push may take, in three files named after $1: the working tree's difference from the index (with the
 # full ids, so that a changed binary file differs too), the untracked files, and the index's entries. Not the
 # bytes of the index file, which git writes anew when it refreshes what it knows of the files. Fails with git's
-# exit status.
+# exit status, or bash's when a file cannot be written. As at the push, git does not warn of line ends.
 record() {
-  git diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return
+  git -c core.safecrlf=false diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return
   git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$WORK/$1.untracked" || return
   git ls-files -s -z -- "${REST[@]}" > "$WORK/$1.index"
 }
@@ -461,7 +465,7 @@ as_before_push() {
     cmp -s -- "$WORK/before.$part" "$WORK/after.$part" || return 1
   done
   while IFS= read -r -d '' path; do
-    [ ! -L "$path" ] && [ -f "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 1
+    ! behind_link "$path" && [ ! -L "$path" ] && [ -f "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 1
   done < "$WORK/copied" || return 1
 }
 # Set at the end only: a signal in between leaves it empty, and the way out judges then.
@@ -854,7 +858,7 @@ if rest_dirty; then
   fi
   pushed=0
   # Complete before the push counts as started; where it cannot be made, the run ends here, nothing changed.
-  HEAD_ID=$(git rev-parse HEAD)
+  HEAD_ID=$(git rev-parse -q --verify HEAD)
   record before
   PUSH_STARTED=true
   if [ "$EMPTY_PATCH" = true ]; then
