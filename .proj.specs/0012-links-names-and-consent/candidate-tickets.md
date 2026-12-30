@@ -62,6 +62,8 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **hook 變寬鬆**（T-0096）：提到 `localhost` 的題目，以及 flag 用小寫或大小寫混合寫成 `flag{…}` 的題目，之後可以 commit。小寫的 flag 還過不了盲解（L4）。
 - **`fork:init` 遇到連結會停下**（T-0095）：要讀寫的檔案、上層資料夾或暫存路徑是連結、讀不到或不是檔案時，以前會照樣執行，現在一次列出全部路徑、結束碼 1、什麼都不改。要先把檔案本身放回那裡再執行。
 - **hook 遇到連結會擋下 commit**（T-0095）：這次 commit 要重建 `_redirects`，而它或上層的 `platform`、`platform/public` 是連結時停下。hook 失敗時可能在暫存資料夾留下備份並印出位置，不會自動清掉；README 寫了怎麼取回。
+- **hook 找不到自己的 stash entry 時會停下**（T-0100）：以前 commit 照樣成立，還沒 stage 的變更從工作目錄消失，沒有訊息。現在印出去哪裡找，README 寫了步驟。檔案其實都還在時也可能看到，例如 `git commit -a` 執行到一半被中斷。hook 的 stash 主旨前面多了六個字元的識別碼。
+- **題目上層的資料夾是連結時，hook 會擋下 commit**（T-0100）：`platform/challenge`、`platform/<語系代號>`、`platform/<語系代號>/challenge`。只暫存這種連結的 commit 以前會成立。靶場裡早就有這種連結時，每個觸發 hook 的 commit 都會停下，移除連結的除外；它的 build 本來就會失敗。
 - **預覽的字樣變了**（T-0095）：`fork:init` 的預覽改成「會做什麼」的時態，並列出每個要建立、改寫、刪除的檔案。
 - **`app`、`flag` 必須是題目自己 `src/` 裡的一般檔案，寫法和磁碟上相同**（T-0099）：指到 `src/` 外、用絕對路徑、經過連結、含反斜線、以 `/` 結尾（例如 `flag.txt/`）、以一個英文字母加 `:` 開頭（例如 `a:b.py`，在 macOS 與 Linux 上也是）、或大小寫和檔名不同時，驗證、commit 與 build 都會停下並說明要改什麼。完整清單在 `docs/reviews/test-plan-T-0099.md`「既有靶場會看到的改變」。
 - **用過連結的題目要重建一次模組**（T-0099）：`pnpm challenge:keygen <slug> --force`。用 `mv` 或 `cp -p` 把檔案放回來時，keygen 會以為模組還是新的而略過。

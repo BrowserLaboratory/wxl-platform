@@ -2,7 +2,7 @@
 id: T-0100
 title: "The hook says when it cannot find its own stash entry"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0095]
 ---
 
@@ -83,3 +83,19 @@ On CI's Linux (git 2.56.1, run of `c053be4`) every case of these groups ran but 
 ## Comments
 
 **2026-12-29**：由委員會第十七次會議決定從 T-0095 移出另開（F7，3：1；sol 主張留在 T-0095），master 轉述。
+
+### 2026-12-30 — 落地
+
+- **合併**：[PR #150](https://github.com/BrowserLaboratory/wxl-platform/pull/150) 以 squash 合併到 `main`，commit `f951bbf75a363b62dc5ba1d8f7e4b162ad4a5d1c`，時間 2026-12-30T04:12:47Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `5cd8cd5`，它的 tree 與 `f951bbf` 的 tree 都是 `11624286a7183e2ffd4ba4f84dfa2ca631ef41e9`（`git rev-parse 5cd8cd5^{tree} f951bbf^{tree}`）。
+- **CI**：`5cd8cd5` 的 10 項檢查全部通過（Quality Gates 是 run 52674437302）。`test` 是 9018 通過、11 略過、0 失敗。這張票的 115 個案例在 Linux（git 2.56.1）執行 114 個、略過 1 個（C3）；在 macOS（git 2.54.0、bash 3.2.57）執行 113 個、略過 2 個（D2）。Windows job 不跑 hook 的測試。
+- **master 的獨立核對**（master session 轉述）：在 `5cd8cd5` 的乾淨副本跑整份 `tests/pre-commit-sh.test.ts`，分四組，550 個案例執行 548 個、全過、略過 2 個；`tests/unit/site` 1361 過；另外寫了 13 種和 `review/mutations-T-0100.md` 不同的 mutation，全部變紅。
+- **覆蓋報告**：見上面「Coverage report」，沒有改變。第 8 階段是在 `eab6fc3` 做的，之後到合併為止只改了測試與文件。
+- **規格**：第 13 版隨這個 PR 落地。
+- **接下去的事**：T-0097 的 `scripts/pre-commit.sh` 不再被這張票占用；它一次把全部路徑交給 `--plain-form` 時，要留意一個不是 UTF-8 的路徑會讓整批失敗（`review/measure-T-0100.md` 第 4 節）。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- **回顧時要帶的事**（作者列的，結案時由 master 取捨）：
+  - 第二十次決議採用的推論（只要觸發 hook，產生器就會以 PL-E07 停下）實測不成立。先量再寫計畫，在寫測試之前就改掉了做法。
+  - 新增的觸發條件兩次造成無聲弄丟檔案：第一次由安全審查指出、作者實測後修好；第二次是同一處不看 mode，code review 已經指出，作者寫了「不會誤擋」就沒有改，由第二十五次會議實測抓到。新增控制流程時，不符合條件的那一邊也要有案例。
+  - 作者把一項存活的 mutation 說成等價，委員會指出識別碼可能重複，補了案例後會變紅。
+  - git 2.56 對空 patch 的結束碼是 128、2.54 是 1，以及 CI 的 Ubuntu 上 `mktemp` 拒絕不是 UTF-8 的路徑，都是 CI 的 Linux 才看到的。
+- 票改為 `done`。
