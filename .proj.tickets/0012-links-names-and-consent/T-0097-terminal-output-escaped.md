@@ -2,7 +2,7 @@
 id: T-0097
 title: "What a tool prints from a file is escaped at every exit"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0094, T-0095, T-0096]
 ---
 
@@ -81,3 +81,27 @@ Statement coverage was not measured. Every call that escapes or relays a value w
 **排程**：等 T-0094、T-0095、T-0096 都落地，因為它們會新增要印的訊息。這是一般的強化，不是安全漏洞的修補。
 
 ## Comments
+
+### 2026-12-30 — 落地
+
+- **合併**：[PR #154](https://github.com/BrowserLaboratory/wxl-platform/pull/154) 以 squash 合併到 `main`，commit `7ec6e1a7c11722921c274307895b10d3aa1dc5bd`，時間 2026-12-30T11:14:46Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `3e16d2a`，它和 `7ec6e1a` 的 tree 都是 `9501b31076e50e9f21235ea29882fac97c45fe9c`。
+- **CI**：`3e16d2a` 的 10 項檢查全部通過（run 52736966441）。`test` 是 9,369 通過、11 略過、0 失敗；其中 hook 570 案略過 9 案。Windows job 只跑它指名的檔案，不含 hook 與 `terminal-output.test.ts`。
+- **這個 session 在 `3e16d2a` 跑的**：根目錄（不含 hook）8,803 通過、7 略過；create-wxl 1,497 通過、2 略過；hook 567 案全部通過；都是 0 失敗。
+- **master 的獨立核對**（master session 轉述）：
+  - `5dc8b4e`：根目錄（不含 hook）執行 8,796 案、略過 7 案，第一次有 2 案在高負載下逾時（keygen 的 payload 檢查、`source-ref-commands` 的 flag 在 `src/` 外），那兩個檔案單獨重跑 153 案全過；create-wxl 1,497 過、2 略過；hook 567 案全過、3 略過。另寫 15 種 mutation，14 種變紅、1 種存活：hook 的 `list_removed` 失敗之後不停下。
+  - `3e16d2a`：讀過兩個 head 之間的產品、測試與規格 diff，第二十八次決議的五項都有做。重跑改到的測試檔，2,588 過、1 略過；hook 的 HK4、L35、H26、H50 共 107 過。上面那種存活的，以及把 `challenge:verify` 的 `plainForm` 放回去，現在都變紅。這個 head 沒有由 master 重跑整套。
+- **委員會**：第二十六、二十七次會議定案範圍與規則（`committee/session26/`、`committee/session27/`）；第二十八次會議審這個 PR，沒有找到產品缺陷，合併前的五項都已完成（`committee/session28/decision-28.md`）。
+- **覆蓋報告**：上面「Coverage report」不變。mutation 清單 238 列：214 列變紅、23 列同義、1 列的呼叫已拿掉。大部分的列是在 `347c197` 跑的，之後沒有重跑，清單裡有寫明。
+- **第 8 階段**：指令、commit 與建置在 `e5856ed` 做的，E9 的前後對照在 `b80c586` 重跑。`e5856ed` 之後，產品程式只改了 `challenge:verify --json` 的 L4 理由，由單元測試涵蓋，見 `review/stage-8-T-0097.md`。
+- **沒有驗證**：L3、L4 的真實子行程；Windows 上的 hook。
+- **規格**：第 15 版隨這個 PR 落地。
+- **接下去的事**：T-0098 的前置都已落地，可以開始。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- **回顧時要帶的事**（作者列的，結案時由 master 取捨）：
+  - **作者把 9 種 mutation 誤判成「同義」**，清單寫成「沒有存活」，由第二十八次會議查出來。8 種只是缺案例；第 119 種是真的錯：`--json` 讀回來的是代碼。誤判的原因相同：看到外層會再跳脫一次，就認定輸出不會變，沒有試換行、TAB、`--json` 與去掉頭尾空白之前的原值。T-0100 也有過一次。「同義」要當成要證明的主張，不是測試沒有變紅時的說明。
+  - 其中第 2 種，有一次執行其實是紅的，後來憑推論改成同義而沒有重跑。清單上的判定只能來自執行。
+  - hook 的迴圈用 `|| break` 會以 0 結束，可能弄丟 stash entry。原本的案例結果碼早就是 1，抓不到；master 找到的存活也是同一種情形。測失敗的路徑時，要讓那個失敗是唯一的失敗。
+  - 安全審查找到一個漏掉的出口（C1）：鍵名經由 V8 自己組的錯誤訊息印出來。盤點出口時只看自己的程式印什麼不夠，還要看平台的訊息會帶出什麼。
+  - 核准的 test plan 沒有列全會變紅的既有測試，實作時又追加改寫 5 個案例，問了兩次（其中一次開了委員會）。量測時先把新的做法套上去跑整套，可以一次列完。
+  - commit 沒有照第二十六次決議的條件 8 切開，因為同一批檔案交錯修改。會 squash，照實記錄。
+- 票改為 `done`。

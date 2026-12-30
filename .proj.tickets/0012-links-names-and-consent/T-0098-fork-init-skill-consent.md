@@ -30,6 +30,8 @@ The two wxl-fork-init `SKILL.md`; `create-wxl/test/upstream-config.test.mjs` onl
 - May be drafted earlier; the counted runs are made on the output T-0097 leaves.
 - **Behaviour that writes or deletes**: Q-write, Q-delete, Q-run. The rule, the wording and the counts are committed before the counted runs; a change of the text starts the counts again.
 - Needs a signed-in `claude`: check before starting.
+- Since T-0097 landed (`7ec6e1a`) the spec is at revision 15; the rows C1–C15 and X-4 and the two sections on wxl-fork-init read as they did in revision 5. The counted runs start from that commit or a later one.
+- What an agent sees since T-0097: a line that comes from elsewhere (git, the YAML library, an error that was not caught) begins with `  | `, and a control or invisible formatting character in a name or a value is spelled, such as `\u202e`. The skill's text mentions neither. The openings it names (`A7:`, `A10:`, `A11:`, `failed to write …`, `failed to remove …`) are unchanged.
 
 ## Stage 8
 
