@@ -2,7 +2,7 @@
 id: T-0101
 title: "A file that is written is not written through a link"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0099]
 ---
 
@@ -85,3 +85,22 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 **2026-12-30**：委員會第二十二次會議定案範圍、Q1–Q8 與字樣（`committee/session22/decision-22.md`）。`wasm-pack` 與 VitePress 的連結不在這張票，也不另開票。
 
 **2026-12-30，第 5 到第 8 階段**：CI 紅過一次，因為既有測試固定了跨平台 job 其中一步的指令，已改成獨立的一步。審查留下的兩件事由委員會第二十四次會議決定（都選 A）並已完成：keygen 建議 `wasm:build` 之前先看它的輸出資料夾；wxl-create 遇到路徑被擋時照訊息停下，agent 執行 21 次沒有違反。
+
+### 2026-12-30 — 落地
+
+- **合併**：[PR #151](https://github.com/BrowserLaboratory/wxl-platform/pull/151) 以 squash 合併到 `main`，commit `9a84e658be7f3a5f9205e176ee8dad17552d794b`，時間 2026-12-30T04:45:54Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `3044f4d`，合併時 `main` 已含 T-0100 的落地紀錄 `c314e1c`，所以兩者的 tree 不會相同（`3044f4d` 是 `bc04fcd1252e73991f310ad98221c2d66ebb3776`）。`git merge-tree --write-tree c314e1c 3044f4d` 算出的合併結果是 `c5c9425ab98eb5f863d44ac39354c8be085b92fa`，和 `9a84e65` 的 tree 相同。
+- **CI**：`3044f4d` 的 10 項檢查全部通過（Quality Gates 是 run 52677323374）。`test` 是 9132 通過、11 略過、0 失敗；這張票的兩個測試檔在 Linux 上 75 例與 37 例全部執行。Windows job 只跑 `write-path.test.ts`：37 例執行 35 例、略過 2 例，沒有跑三個指令。
+- **master 的獨立核對**（master session 轉述）：在 `3044f4d` 的乾淨副本跑 `tests/unit/scripts`、`tests/unit/site`、`tests/unit/workflows` 與 `tests/challenge-utils.test.ts`，4919 過、7 略過、0 失敗；委員平行執行時失敗過的 payload integrity 與 T3 另外單獨各跑兩次，都通過。另寫 14 種和 `review/mutations-T-0101.md` 不同的 mutation，13 種變紅、**1 種存活**：`refuseChallenge` 的 `[${plainForm(slug)}]` 改回 `[${slug}]` 時沒有測試變紅。程式是對的，只缺案例，不擋合併；已寫進 T-0097 的 Notes。
+- **覆蓋報告**：上面「Coverage report」補一點：keygen 拒絕訊息的 slug 用 plain form，沒有案例守住。其他沒有改變。
+- **第 8 階段**：指令在 `474232a`、`pnpm build` 與網站在 `654ea96` 做的，都在 rebase 之前。這張票改過的程式、測試與 skill 檔到合併為止沒有再變，見 `review/stage-8-T-0101.md`。
+- **規格**：第 14 版隨這個 PR 落地。
+- **接下去的事**：`scripts/challenge-keygen.ts` 不再被這張票占用，T-0097 可以開始。候選事項與發布說明要寫的事在 `candidate-tickets.md`。
+- **回顧時要帶的事**（作者列的，結案時由 master 取捨）：
+  - 作者第一版計畫的檢查順序就是錯的：先問範本在不在，會叫老師執行 `pnpm wasm:build` 而寫到外面。由委員實測抓到；同一類問題在下一層資料夾（Q10）又出現一次，由安全審查找到。工具給的建議也要當成它的行為來檢查。
+  - 訊息字樣的草稿每一句都被改過。兩張票都是如此，原因也相同。
+  - 作者的 56 種 mutation 全部變紅，委員仍找到四種存活：帶 `--force`、指名題目、反方向換後端、兩個旗標並用。清單照自己的測試列，看不到沒有測到的用法；要從使用者實際會打的指令去列。master 又找到一種存活的，是同一個原因。
+  - 委員在迷你網站量到的 `<script setup>`，在這個 repository 的題目說明頁不成立。採用別人的實測之前，要在自己的環境重做。
+  - 作者自己造成兩次錯誤的紀錄：取代腳本中途停下，卻已經把「已改」的說法 commit；整套測試進行中 amend 文件，讓比對真正 index 的案例失敗。兩次都在當下發現並更正。
+  - 合在一起的 CI 步驟讓固定指令的測試失敗；本機只跑相關測試時看不到。
+- 票改為 `done`。
