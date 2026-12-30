@@ -81,6 +81,15 @@ describe.skipIf(SKIP !== undefined)(upstreamOnlyTitle('V16, V19 (0012): the skil
         '使用者看過訊息之後要求改某一條時，只有那一條在這個靶場裡的 `.gitignore` 時才改，然後重跑',
         '規則在其他地方時（使用者的全域檔、`.git/info/exclude`、上層的 repository），指出它在哪裡，留給使用者自己改。',
       ]))
+    // A path in the way is no matter of the name, and is asked about before "otherwise" is (its twenty-fourth, Q9).
+    const blocked = isEnglish
+      ? '**Exit status 1**, when the last stderr line is "Nothing was written." and an earlier "Error: " line names a path and says "is a symbolic link", "is not a folder", "is not a regular file", or "could not be checked": show the entire stderr message as it is and stop. Do not ask for another name or move or remove the path or its target yourself. Once the user has dealt with the cause, run the same command again.'
+      : '**exit status 1**，而且 stderr 的最後一行是 `Nothing was written.`，前面又有一行以 `Error: ` 開頭、指名一個路徑，說它 `is a symbolic link`、`is not a folder`、`is not a regular file` 或 `could not be checked`：把整段 stderr 訊息照原樣轉述給使用者，然後停止。不要請使用者換名稱，也不要自己移動或刪除那個路徑或它指到的東西。使用者處理好原因之後，再執行同一個指令。'
+    const scaffold = section(text, heading(2))
+    holds(scaffold, blocked)
+    const place = scaffold.indexOf(flat(blocked))
+    expect(place).toBeGreaterThan(scaffold.indexOf(flat(isEnglish ? 'another name does not repair git' : '換名稱修不好 git')))
+    expect(place).toBeLessThan(scaffold.indexOf(flat(isEnglish ? '**Exit status 1** otherwise' : '**其他的 exit status 1**')))
     const handoff = section(text, heading(7))
     expect(handoff).not.toMatch(/exitstatus|warning|警告/i)
     const translate = section(text, heading(8))
