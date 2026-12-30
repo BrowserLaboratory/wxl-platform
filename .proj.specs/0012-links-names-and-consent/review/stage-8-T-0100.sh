@@ -46,7 +46,7 @@ called() { check '假 git 被呼叫' "$(wc -l < "$CASE/called" | tr -d ' ')" 1; 
 kept() { ls "$CASE/tmp" | wc -l | tr -d ' '; }
 subjects() { git stash list --format=%gs 2>/dev/null | sed -E 's/^On work: //; s/^[A-Za-z0-9]{6} (pre-commit:)/<id> \1/' | tr '\n' '|'; }
 HK9='[pre-commit] ✗ The hook started git stash push for your unstaged changes under platform/ other than platform/public/_redirects and then found no stash entry of its own, so it put nothing back;'
-COPIES="The hook's copies of the regular files among those changes are in " NONE='The hook has no copies of them: none of them left a regular file to copy.'
+COPIES="The hook's copies of the regular files among those changes are in " NONE='The hook has no copies of them.'
 E07='PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:'
 
 fresh '對照：沒有壞掉，commit 成立'; edit; work; fake : '' :; commit "${X[@]}"; called; check 'commit 成立' "$DONE" yes; hasnt '沒有 HK9' "$HK9"
@@ -100,5 +100,7 @@ OUT=$(pnpm --silent challenge:validate 2>&1); has 'challenge:validate 說同一�
 git commit -q --no-verify -m link; git rm -q platform/en/challenge; commit git commit -m gone; check '只移除連結：成立' "$DONE" yes
 fresh 'N50 磁碟上那裡是真的資料夾，裡面有被忽略的檔案'; git rm -rq platform/en/challenge; git commit -q --no-verify -m without; ln -s "$CASE/out" platform/en/challenge; git add platform/en/challenge; mv platform/en/challenge "$CASE/aside"; mkdir -p platform/en/challenge/draft/logs; echo ignored > platform/en/challenge/draft/logs/mine.log; echo platform/en/challenge/draft/logs/ >> .git/info/exclude; before=$(tree)
 commit git commit -m x; check '沒有 commit' "$DONE" no; has PL-E07 "$E07"; check '被忽略的檔案還在' "$(cat platform/en/challenge/draft/logs/mine.log)" ignored; check '什麼都沒改' "$(tree)" "$before"
+fresh 'N50 那裡是一般檔案，磁碟上是真的資料夾'; git rm -rq platform/en; git commit -q --no-verify -m without; echo x > platform/en; git add platform/en; mv platform/en "$CASE/aside"; mkdir -p platform/en/logs platform/elsewhere/challenge; echo ignored > platform/en/logs/mine.log; echo platform/en/logs/ >> .git/info/exclude; echo x > platform/elsewhere/challenge/a.txt; git add platform/elsewhere
+commit git commit -m x; check 'commit 成立' "$DONE" yes; check '被忽略的檔案還在' "$(cat platform/en/logs/mine.log)" ignored; check '沒有 stash' "$(subjects)" ''
 fresh '不相干的 commit'; echo x >> README.md; git add README.md; commit git commit -m x; check 'commit 成立' "$DONE" yes
 echo; echo "共 $total 項，失敗 $fails 項"; exit "$((fails > 0))"

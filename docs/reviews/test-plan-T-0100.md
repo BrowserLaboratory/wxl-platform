@@ -28,7 +28,7 @@
 | A7 | 結束碼與中途訊號 | L35；AC-25 | ［P］*push 收走之後自己回傳 7，`refs/stash` 壞掉*：7，HK9；push 回傳 7 而什麼都沒收：7，沒有 HK9（回歸）；cached-only 的 `git rm`（空 patch）：push 的結束碼、git 的話、HK9；push 期間 SIGINT、SIGTERM、SIGHUP、SIGQUIT 而 `refs/stash` 讀不到：130、143、129、131，HK9；讀 `refs/stash` 回 128（既有的假 `git` 案例）：128，HK9 | |
 | A8 | `git commit -a` 的 `index.lock` | L35；AC-25 | ［E］*push 還沒存 entry 時對整組送 SIGINT*：git 刪掉 `index.lock`，HK9 是誤報，檔案都在；entry 已存而且讀得到：仍是 W9（回歸） | |
 | A9 | 和 HK3 同時出現 | L35；AC-25 | ［P］*HK9，而且 `_redirects` 沒放回*：先 HK9 再 HK3，同一個暫存資料夾裡 `raw`、`saved` 都在；沒有備份而有 HK3：資料夾因 HK3 留著，HK9 仍說沒有備份 | |
-| A10 | 第一份紀錄（17-F5、TQ29-3） | L35；AC-25 | ［P］*三個指令各自以 128 失敗*：結束碼 128，沒有 push、沒有 HK9、什麼都沒改；紀錄寫不出來（`TMPDIR` 滿，用 `ulimit -f` 造）：一樣；第二份的三個指令各自失敗：HK9；寫紀錄途中的訊號：沒有 HK9。mutation：先登記「已開始 push」再寫紀錄。訊號由假 `git` 在那次 `git diff` 之後送給 hook。目前找不到「紀錄做不出來而 push 會成功」的實例，⛔ 是保守標的 | ★⛔ |
+| A10 | 第一份紀錄（17-F5、TQ29-3） | L35；AC-25 | ［P］*三個指令各自以 128 失敗*：結束碼 128，沒有 push、沒有 HK9、什麼都沒改；紀錄檔開不了（那裡先放一個同名資料夾；磁碟滿沒有另外造）：結束碼 1，其餘一樣；第二份的三個指令各自失敗：HK9；寫紀錄途中的訊號：沒有 HK9。mutation：先登記「已開始 push」再寫紀錄。訊號由假 `git` 在那次 `git diff` 之後送給 hook。目前找不到「紀錄做不出來而 push 會成功」的實例，⛔ 是保守標的 | ★⛔ |
 | A11 | 只判斷一次 | L35；AC-25 | ［P］*push 什麼都沒收，之後驗證期間別的程式改了 `platform/` 的檔案，驗證拒絕*：沒有 HK9。之後別的程式 stash：它的 entry 不被認領；**push 什麼都沒收、比較途中 SIGINT**：130，沒有 HK9（23-4）；push 什麼都沒收，而別的程式在兩份紀錄之間改檔：HK9，是已知的誤報。mutation：`finish` 重新判斷；一開始就設成「被收走」 | |
 | A12 | 照訊息做，找得回來 | L35；AC-25 | ［E］*之前有兩個同主旨、已刪除的 entry*：`git stash list` 空白；`git fsck --no-reflogs` 列出三個；`git show --format='%ci %s'` 的日期與改動分得出這一次的；`git stash apply <id>` 之後未 stage 的檔案逐位元組回來 | |
 
@@ -37,7 +37,7 @@
 | # | 測什麼 | 列、AC | 案例與邊界 | 標記 |
 |---|---|---|---|---|
 | B1 | 別的程式的 entry 在最上面 | L35；AC-25 | ［P］*push 之後別的程式 stash*：HK9，兩個 entry 都還在，它的內容沒有套用到工作目錄；**另一個 linked worktree，同一個 `HEAD`**（23-1）：主旨是沒有識別碼的那一句、是另一個識別碼，各一例，stash 的是這邊沒動過的檔案；［E］同一例；在 `finish` 裡（中途訊號之後）認領時也一樣 | ⚠★⛔ |
-| B2 | 其他不是自己的 id | L35；AC-25 | ［P］*`refs/stash` 指到不存在的物件*：HK9，不是 W9；**各只違反一項**（23-2）：只有一個上一代，它是 `HEAD`，主旨相符；第二個上一代才是 `HEAD`；主旨相符的字樣在內文最後一行；沒有識別碼。push 之前讀不到、push 失敗、之後又讀得到，最上面是老師的 entry、是**同一個 `HEAD` 的舊 hook entry**：push 的結束碼，entry 沒有套用也沒有刪掉；自己的被別的程式刪掉：HK9。mutation：四項條件各拿掉一個，加上跨行比對主旨（原型上已確認各只讓對應的案例變） | ⚠★⛔ |
+| B2 | 其他不是自己的 id | L35；AC-25 | ［P］*`refs/stash` 指到不存在的物件*：HK9，不是 W9；**各只違反一項**（23-2）：和 push 之前的 id 相同而其餘三項成立（固定的假 `mktemp`）；只有一個上一代，它是 `HEAD`，主旨相符；第二個上一代才是 `HEAD`；主旨相符的字樣在內文最後一行；沒有識別碼。push 之前讀不到、push 失敗、之後又讀得到，最上面是老師的 entry、是**同一個 `HEAD` 的舊 hook entry**：push 的結束碼，entry 沒有套用也沒有刪掉；自己的被別的程式刪掉：HK9。mutation：四項條件各拿掉一個，加上跨行比對主旨（原型上已確認各只讓對應的案例變） | ⚠★⛔ |
 | B3 | 是自己的 | — | 回歸：既有的 stash 案例全過；主旨前面的分支名稱含空白以外的特殊字元、detached HEAD（`On (no branch): …`）、`--amend`、進行中的 merge、只有刪除（沒有第三個上一代） | |
 | B4 | 刪除前的窗口（TQ27 選 A） | TB1 | 不加案例；TB1 的句子改成「找過，沒有不靠名稱的方法」 | |
 
@@ -65,15 +65,15 @@ push 與驗證之前的同類失敗（TQ28）不在這張票，列高優先候�
 
 | # | 測什麼 | 案例與邊界 | 標記 |
 |---|---|---|---|
-| E1 | 只暫存一個新的上層連結 | ［C］*`platform/zh-TW/challenge`*：沒有 commit，PL-E07 指名它，工作目錄、index、stash 不變；`platform/zh-TW`、`platform/challenge`；連到裡面、外面、斷掉；外面的檔案沒變；`core.symlinks=false`；磁碟上那裡是真的資料夾、裡面有被忽略的檔案：檔案還在（第 7 階段補） | ★⛔ |
-| E2 | 不該擋的 | 回歸：［C］**單獨新增、單獨修改說明頁，刪除一個題目，清理時只刪掉那個連結**（23-3），以及「移除連結加一個合法的題目改動」（確實走到 `--staged`）；不在清單上的 `platform/ja`；`platform/` 底下新增一般檔案（不改 `_redirects`）；編輯既有的說明頁不啟動 Node（既有案例）；只改 `README.md` 的 commit 不啟動 Node。mutation：觸發條件改成任何 `platform/` 底下的改動 | |
+| E1 | 只暫存一個新的上層連結 | ［C］*`platform/zh-TW/challenge`*：沒有 commit，PL-E07 指名它，工作目錄、index、stash 不變；`platform/zh-TW`、`platform/challenge`；連到裡面、外面、斷掉；由檔案變成連結；由別處搬來的連結（25-5）；外面的檔案沒變；`core.symlinks=false`；磁碟上那裡是真的資料夾、裡面有被忽略的檔案：檔案還在（第 7 階段補） | ★⛔ |
+| E2 | 不該擋的 | 回歸：［C］**單獨新增、單獨修改說明頁，刪除一個題目，清理時只刪掉那個連結**（23-3），以及「移除連結加一個合法的題目改動」（確實走到 `--staged`）；不在清單上的 `platform/ja`；那裡是一般檔案（磁碟上是真的資料夾，被忽略的檔案要還在）、是 submodule（別的題目有沒暫存的壞宣告）（25-1）；`platform/` 底下新增一般檔案（不改 `_redirects`）；編輯既有的說明頁不啟動 Node（既有案例）；只改 `README.md` 的 commit 不啟動 Node。mutation：觸發條件改成任何 `platform/` 底下的改動 | |
 | E3 | 同時改到題目 | 回歸：T-0099 的 GI4 案例不變；連結早就在 `HEAD` 裡：commit 改別的題目時是 GI4（N50），只改 `_redirects` 時是 PL-E07。同時新增不在清單上的頁面與一個上層連結：PL-E07（預篩命中時也要看） | ⛔ |
 | E4 | 產生器 | `--staged` 對三層各一：結束碼 1、stdout 空白、不只一個時排序；index 有多筆 stage 時只列一次；同時有連結與 W6 的錯誤：只印 PL-E07。句子由 `source-layout.ts` 匯出，和版面檢查是同一份；完整模式不變 | ★ |
 | E5 | git 呼叫次數（23-7，不量時間） | 用假 `git`、假 `node` 數：只改 `README.md`：比今天最多多一次 git，Node 0 次；找到自己的 entry 時 `--full-index` 的 diff 只有一次。mutation：把連結的判斷移到預篩之前；找到 entry 也做第二份 | |
 
 ## F. 文件與規格
 
-- 規格（「下一版」，版號合併前由 master 通知）已隨這一版改好，自審在 `review/disposition-revision-T-0100.md`：D11、D28、HK9 的說明、R10、X21、E16、X-1、L35、N50、TB1、第 8 階段、覆寫表兩列。HK9 的字樣沒有動。
+- 規格（第 13 版）已隨這一版改好，自審在 `review/disposition-revision-13.md`：D11、D28、HK9 的說明、R10、X21、E16、X-1、L35、N50、TB1、第 8 階段、覆寫表兩列。HK9 的字樣沒有動。
 - README 兩份：HK9 之後怎麼做（先不要動 `platform/`、兩個地方找、怎麼認出這一次的、`git stash list` 報錯時接著查 `git fsck`、`raw` 資料夾、之後刪掉它），上層連結會停下。
 - `pre-commit.sh` 檔頭：觸發條件、第 6、7 點、認領 entry 的說明。
 
