@@ -2,7 +2,7 @@
 id: T-0100
 title: "The hook says when it cannot find its own stash entry"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0095]
 ---
 
@@ -23,12 +23,12 @@ When the hook finds no entry of its own after its push and the changes it was to
 
 ## Acceptance criteria
 
-- [ ] AC-25: L35 as `traceability.md` states (closed here)
+- [x] AC-25: L35 as `traceability.md` states (closed here)
 
 ## Notes
 
 - **The words of HK9 are settled** (F4) and are not taken to the committee again.
-- **How to tell** (F5): one record before the push and one after it of the working tree's whole difference from the index (deletions, permissions, links' targets), the list of untracked files and the index's entries. No entry of the hook's, and the two differ or cannot be compared: the changes count as taken. A member measured `git diff --no-ext-diff --no-textconv --binary` with the untracked list; the part about the index was measured by nobody, so **measure it first**.
+- **How to tell** (F5): one record before the push and one after it of the working tree's whole difference from the index (deletions, permissions, links' targets; built with `--full-index`, TQ29), the list of untracked files and the index's entries. No entry of the hook's, and the two differ or cannot be compared: the changes count as taken. A member measured `git diff --no-ext-diff --no-textconv --binary` with the untracked list; the part about the index was measured by nobody, so **measure it first**.
 - Compare the index by content, as `git ls-files -s` gives it, never the bytes of the index file, which change when git refreshes its stat data (by reading).
 - Write the first record completely before the hook notes that the push has started; otherwise a signal compares with half of it (by reading).
 - `git commit -a`: when git has removed its `index.lock`, the two always differ and HK9 is printed although nothing was taken. That is a safe false alarm; a case says so.
@@ -50,7 +50,7 @@ Commands in a terminal with a real `git commit`, `refs/stash` broken and unreada
 
 ## Test plan (stage 5)
 
-[`docs/reviews/test-plan-T-0100.md`](../../docs/reviews/test-plan-T-0100.md), second version, after the committee's twenty-third resolution; waits for the master's check. Measurements: `.proj.specs/0012-links-names-and-consent/review/measure-T-0100.md`; questions TQ25 to TQ29, answered by `committee/session23/decision-23.md`: `review/T-0100-questions.md` in the same folder. The ticket's bounds are that resolution's; what is found later and lies outside goes to `candidate-tickets.md`.
+[`docs/reviews/test-plan-T-0100.md`](../../docs/reviews/test-plan-T-0100.md), second version, settled by the committee's twenty-third resolution and the master's check of 2026-12-30. Measurements: `.proj.specs/0012-links-names-and-consent/review/measure-T-0100.md`; questions TQ25 to TQ29, answered by `committee/session23/decision-23.md`: `review/T-0100-questions.md` in the same folder. The ticket's bounds are that resolution's; what is found later and lies outside goes to `candidate-tickets.md`.
 
 ## 給使用者（zh-TW）
 

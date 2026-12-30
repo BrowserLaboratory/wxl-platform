@@ -39,6 +39,11 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
   - 少數意見（sol）：該在 T-0100 處理，因為老師可能得到沒有經過驗證的 commit。
 - **標了 `assume-unchanged` 的檔案，改過的內容會消失**（opus 實測，作者重測相同）。同時另有一個未暫存的變更時，hook 的 `git stash push` 讓那個檔案變回 `HEAD` 的內容，stash 與 `.git` 裡都找不到原本的，沒有訊息。這是 git 的行為，單獨用 `git stash push` 也一樣。
 
+## T-0100 的審查
+
+- **題目上層的資料夾是 submodule 時，hook 與 build 都不擋**（安全審查 C7，讀碼）。index 裡是 mode 160000，N50 只管符號連結。以前就是如此，低優先。
+- **同時改到題目、而 index 裡題目上層是連結時，hook 的 stash 仍可能弄丟磁碟上那個資料夾裡被 git 忽略的檔案**（安全審查 C6 的另一半，推論）。只有連結的情形已在 T-0100 修好；這一半以前就有，見 TB1。要在 push 之前就擋，得先決定訊息是 GI4 還是 PL-E07。
+
 ## T-0099 的安全審查
 
 都在這張票之前就有，見 [`review/security-T-0099.md`](review/security-T-0099.md)。

@@ -1,4 +1,4 @@
-# T-0100：test plan（第 5 階段，第 2 版，照第二十三次決議改，等 master 核對）
+# T-0100：test plan（第 5 階段，第 2 版，照第二十三次決議改；master 於 2026-12-30 核對定案）
 
 票：`.proj.tickets/0012-links-names-and-consent/T-0100-hook-finds-its-stash-entry.md`（L35、AC-25）。
 證據：[`measure-T-0100.md`](../../.proj.specs/0012-links-names-and-consent/review/measure-T-0100.md)。問題：[`T-0100-questions.md`](../../.proj.specs/0012-links-names-and-consent/review/T-0100-questions.md)（TQ25～TQ29），答案在 [`decision-23.md`](../../.proj.specs/0012-links-names-and-consent/committee/session23/decision-23.md)。**這張票的邊界就是那份決議**，之後找到的新問題不在邊界內就進候選清單。
@@ -65,9 +65,9 @@ push 與驗證之前的同類失敗（TQ28）不在這張票，列高優先候�
 
 | # | 測什麼 | 案例與邊界 | 標記 |
 |---|---|---|---|
-| E1 | 只暫存一個新的上層連結 | ［C］*`platform/zh-TW/challenge`*：沒有 commit，PL-E07 指名它，工作目錄、index、stash 不變；`platform/zh-TW`、`platform/challenge`；連到裡面、外面、斷掉；外面的檔案沒變；`core.symlinks=false` | ★⛔ |
+| E1 | 只暫存一個新的上層連結 | ［C］*`platform/zh-TW/challenge`*：沒有 commit，PL-E07 指名它，工作目錄、index、stash 不變；`platform/zh-TW`、`platform/challenge`；連到裡面、外面、斷掉；外面的檔案沒變；`core.symlinks=false`；磁碟上那裡是真的資料夾、裡面有被忽略的檔案：檔案還在（第 7 階段補） | ★⛔ |
 | E2 | 不該擋的 | 回歸：［C］**單獨新增、單獨修改說明頁，刪除一個題目，清理時只刪掉那個連結**（23-3），以及「移除連結加一個合法的題目改動」（確實走到 `--staged`）；不在清單上的 `platform/ja`；`platform/` 底下新增一般檔案（不改 `_redirects`）；編輯既有的說明頁不啟動 Node（既有案例）；只改 `README.md` 的 commit 不啟動 Node。mutation：觸發條件改成任何 `platform/` 底下的改動 | |
-| E3 | 同時改到題目 | 回歸：T-0099 的 GI4 案例不變；連結早就在 `HEAD` 裡，commit 改別的題目：PL-E07。同時新增不在清單上的頁面與一個上層連結：PL-E07（預篩命中時也要看） | ⛔ |
+| E3 | 同時改到題目 | 回歸：T-0099 的 GI4 案例不變；連結早就在 `HEAD` 裡：commit 改別的題目時是 GI4（N50），只改 `_redirects` 時是 PL-E07。同時新增不在清單上的頁面與一個上層連結：PL-E07（預篩命中時也要看） | ⛔ |
 | E4 | 產生器 | `--staged` 對三層各一：結束碼 1、stdout 空白、不只一個時排序；index 有多筆 stage 時只列一次；同時有連結與 W6 的錯誤：只印 PL-E07。句子由 `source-layout.ts` 匯出，和版面檢查是同一份；完整模式不變 | ★ |
 | E5 | git 呼叫次數（23-7，不量時間） | 用假 `git`、假 `node` 數：只改 `README.md`：比今天最多多一次 git，Node 0 次；找到自己的 entry 時 `--full-index` 的 diff 只有一次。mutation：把連結的判斷移到預篩之前；找到 entry 也做第二份 | |
 
