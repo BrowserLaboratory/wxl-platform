@@ -66,7 +66,7 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **`challenge:retype --backend` 在 keygen 失敗後重跑會說成功**：檔案已經改過，第二次不會再啟動 keygen，模組仍是舊的或不存在（實測）。
 - **keygen 讀 `wasm-pack` 的輸出時會跟著連結，那個檔案是 FIFO 時會等**（安全審查 C1，讀碼）。
 - **資料夾叫 `--force` 時，`challenge:retype --backend` 會讓 keygen 重做全部題目**（安全審查 C9，讀碼）：要用 `--` 分隔才打得出來；沒有寫到靶場外。
-- **`challenge:retype` 的名稱和磁碟上只差 NFC、NFD 時**（安全審查 M2，推論）：檔案會改，但 keygen 說找不到，結束碼 3。
+- **`challenge:retype` 的名稱和磁碟上只差大小寫時**（安全審查 M2；第二十四次會議 opus 實測）：在不分大小寫的檔案系統，例如 macOS 的預設，`challenge:retype DOOR-IS-OPEN --backend fastapi` 會改宣告，但 keygen 說找不到，結束碼 3。只差 NFC、NFD 時也一樣（推論）。
 - **只記錄事實，不是這個 epic 要解的**：頁面能在建置時由 Node 執行程式，題目的說明頁用 `{{ }}` 的運算式，一般頁面也可以用 `<script setup>`；`challenge:validate` 全數通過（實測）。
 
 ## 發布說明要寫的（結案時帶走，不是候選票）

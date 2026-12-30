@@ -2,7 +2,7 @@
 """The mutations of T-0101: each breaks the code on purpose, runs the tests that should notice, and puts it back.
 
 usage: mutate-T-0101.py <copy of the repository, with node_modules> [<copy> ...]
-The copies share the work. Never run it on a checkout. Every copy is first run as it is, and has to be green.
+ONLY=<regular expression> runs the mutations whose name it matches. The copies share the work. Never run it on a checkout. Every copy is first run as it is, and has to be green.
 """
 import os, re, subprocess, sys, threading
 
@@ -84,6 +84,14 @@ M=[
  ('create: looked at before the layout check',C,[(CREATELOOK,""),("  let primary: Locale\n","  let primary: Locale\n"+CREATELOOK.replace('root, slug','root, args.slug'))],c),
  ('K4 by itself: module looked at after [skip]',K,[("  const moduleFault = moduleWriteFault(root, slug)\n  if (moduleFault !== undefined) faults.push(moduleFault)\n",""),("  // ─── Resolve app source and FS entries","  const moduleFault = moduleWriteFault(root, slug)\n  if (moduleFault !== undefined) refuseChallenge(slug, [moduleFault])\n  // ─── Resolve app source and FS entries")],c+['-t','K4']),
  ('keygen: the refusals of a challenge one at a time',K,[("  if (moduleFault !== undefined) faults.push(moduleFault)\n","  if (moduleFault !== undefined && faults.length === 0) faults.push(moduleFault)\n")],c),
+ ('keygen: module not looked at with --force',K,[("  const moduleFault = moduleWriteFault(root, slug)\n","  const moduleFault = force ? undefined : moduleWriteFault(root, slug)\n")],c),
+ ('keygen: module not looked at for a challenge that is named',K,[("  const moduleFault = moduleWriteFault(root, slug)\n","  const moduleFault = process.argv.includes(slug) ? undefined : moduleWriteFault(root, slug)\n")],c),
+ ('keygen: wasm-pack\'s folders not looked at before the advice',K,[("    if (faults.length > 0) {\n      for (const fault of faults) console.error(fault)","    if (false) {\n      for (const fault of faults) console.error(fault)")],c),
+ ('keygen: only virtual-fs looked at before the advice',K,[("WASM_PACK_MODULES.map((path)","WASM_PACK_MODULES.slice(0, 1).map((path)")],c),
+ ('keygen: the folders themselves taken for files',K,[("WASM_PACK_MODULES.map((path)","WASM_PACK_OUT_DIRS.map((path)")],c),
+ ('retype: nothing refused from fastapi to flask',T,[("    if (faults.length > 0) return refused(faults)\n","    if (faults.length > 0 && args.backend !== 'flask') return refused(faults)\n")],c),
+ ('retype: nothing refused with --difficulty beside it',T,[("    if (faults.length > 0) return refused(faults)\n","    if (faults.length > 0 && args.difficulty === undefined) return refused(faults)\n")],c),
+ ('retype: keygen started where the script lies',T,[("    cwd: root,","    cwd: PROJECT_ROOT,")],c+['-t','keygen is started']),
  ('keygen: goes on after the template is refused',K,[("    for (const fault of templateFaults) console.error(fault)\n    process.exit(1)\n","    for (const fault of templateFaults) console.error(fault)\n")],c),
  ('create: looked at before the collision',C,[(CREATELOOK,""),("  // ── 3. Collision detection",CREATELOOK+"  // ── 3. Collision detection")],c),
 ]
@@ -94,7 +102,7 @@ def run(root,tests):
     out=re.sub(r'\x1b\[[0-9;]*m','',p.stdout+p.stderr); m=re.search(r'FAIL\s+(\S+) > (.*)',out)
     return p.returncode,(f"{os.path.basename(m[1])}: {m[2].split(' > ')[-1]}" if m else '?')
 
-results=[None]*len(M); left=list(range(len(M))); lock=threading.Lock(); bad=[]
+results=[None]*len(M); left=[i for i,m in enumerate(M) if re.search(os.environ.get('ONLY',''),m[0])]; lock=threading.Lock(); bad=[]
 def work(root):
     code,first=run(root,u+c+r+n)
     if code!=0: bad.append(f'{root} is not green as it is: {first}'); return
@@ -113,4 +121,5 @@ def work(root):
 ts=[threading.Thread(target=work,args=(os.path.abspath(p),)) for p in sys.argv[1:]]
 [t.start() for t in ts]; [t.join() for t in ts]
 print('\n'.join(bad) or f'green as it is: {len(ts)} copies')
-for i,(m,res) in enumerate(zip(M,results),1): print(f"| {i} | {m[0]} | {res and res[0]} | {res and res[1]} |")
+for i,(m,res) in enumerate(zip(M,results),1):
+    if res: print(f"| {i} | {m[0]} | {res and res[0]} | {res and res[1]} |")

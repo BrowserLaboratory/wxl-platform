@@ -81,7 +81,11 @@ for row, name, make, command, status, words in cases:
     same = snap(O) == before[1]; after = snap(R)
     changed = sorted(k for k in set(before[0]) | set(after) if before[0].get(k, ('',) * 4)[3:] != after.get(k, ('',) * 4)[3:] or (k in before[0]) != (k in after))
     ends = {'create:challenge': 'Nothing was written.', 'challenge:retype': 'Nothing was changed.'}.get(command[0])
-    good = code == status and same and words in text and 'wasm:build' not in text and (status == 0 or ends is None or (ends in text and not changed))
+    # A control has to change something; of a refusal nothing in the range may differ but what keygen did before the refused
+    # challenge: here the refused one is the first, or its name is `dist`, and what differs is not its own.
+    refused = SLUG if 'dist' not in name else 'dist'
+    kept = bool(changed) if status == 0 else not [k for k in changed if refused in k.split('/')] and (command[0] == 'challenge:keygen' or not changed)
+    good = code == status and same and kept and words in text and 'wasm:build' not in text and (status == 0 or ends is None or ends in text)
     bad += not good
     print(f"| {row} | {name} | `{' '.join(command[:1] + command[2:])[:48]}` | {code} | {'不變' if same else '**變了**'} | {len(changed)} 項不同 | {'✓' if good else '**✗** ' + text[-300:]} |", flush=True)
 print(f'\n{len(cases)} cases, {bad} bad')

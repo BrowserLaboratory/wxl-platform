@@ -1,5 +1,7 @@
 # T-0101 第 6、7 階段留下要決定的事
 
+> **已由委員會第二十四次會議決定**（[`committee/session24/decision-24.md`](../committee/session24/decision-24.md)）：兩題都選 A。Q9 的句子以決議的定稿為準，不是下面的草稿。
+
 日期：2026-12-30。出處：[`code-review-T-0101.md`](code-review-T-0101.md) 的 Spec 1、[`security-T-0101.md`](security-T-0101.md) 的 C2。兩件都還沒有動。
 
 ## T0101-Q9：`wxl-create` 遇到結束碼 1 時，會叫使用者換名稱

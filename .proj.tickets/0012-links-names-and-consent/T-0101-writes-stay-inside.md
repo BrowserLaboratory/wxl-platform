@@ -34,7 +34,7 @@ Keygen, `create:challenge` and `challenge:retype` refuse, before they write, whe
   - `.vitepress/wasm/template.wasm` a link, both by the fallback `copyFileSync` and by `wasm-tools -o`. git ignores that path, but `git add -f` brings it into a pull request;
   - a challenge whose name the layout check passes over, such as `dist`, with `challenge.yaml` a link: the declaration is written back into the file outside. `pnpm build` runs keygen before `redirects:generate`, so the rule on names does not stop it.
 - `challenge:retype` (measured by opus; the security review had not listed it): `src/app.py` or `challenge.yaml` a link, and the file outside is changed, exit status 0. It runs no layout check and does not ask `sourceRef` (`scripts/challenge-retype.ts:328,361` at `5b1eb19`). It waits where either is a FIFO (by reading, `:274`, `:311`).
-- The way proposed: before writing, `lstat` step by step from the range's root down; when something does not fit, stop and write nothing (ADR-0011).
+- The way proposed: before writing, `lstat` step by step from the range's root down; when something does not fit, stop before writing there (ADR-0011). Keygen may have made the template anew and done the challenges before.
 - **Measure first, then ask the committee whether it belongs here**: whether links in `platform/public/` make a deployment publish files of the building machine, since VitePress copies that folder to its output (opus, inferred); what `wasm-opt` does with a link at the temporary `.opt` file (astra, inferred).
 - `create:challenge` runs keygen afterwards and so has the same gap. `generate-redirects`, `create:translation` and `fork:init` were read by three members, who found none of this kind.
 - Shares `scripts/challenge-keygen.ts` with T-0097: not side by side. The master session decides which comes first.
@@ -73,7 +73,7 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 
 **現在會遇到什麼**：別人送來的 PR 如果在建置產物的位置放一個連結，你執行 `pnpm build` 時，工具會沿著連結把你電腦上別的檔案改寫掉。`challenge:retype` 也有同樣的問題。這是以前就有的，不是這個 epic 造成的。
 
-**做完之後**：寫入之前會先看路徑上有沒有連結，有就停下來說明，什麼都不寫。一般的題目不受影響。
+**做完之後**：寫入之前會先看路徑上有沒有連結，有就停下來說明，不會寫到靶場外，也不改那一題；`challenge:keygen` 一次處理多題時，前面的題目可能已經做完。`create:challenge` 與 `challenge:retype` 則是什麼都還沒寫就停下。一般的題目不受影響。
 
 **排程**：在 T-0099 之後、epic 結案之前；不和 T-0097 同時進行。
 
