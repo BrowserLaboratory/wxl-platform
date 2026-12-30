@@ -2,7 +2,7 @@
 id: T-0101
 title: "A file that is written is not written through a link"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: [T-0099]
 ---
 
@@ -45,7 +45,7 @@ Commands in a terminal, on a throwaway clone: `challenge:keygen`, `pnpm build`, 
 
 ## Test plan (stage 5)
 
-To be written.
+Draft, not settled: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions and the draft of the words: `review/T-0101-questions.md`, both in the epic's spec folder.
 
 ## 給使用者（zh-TW）
 
