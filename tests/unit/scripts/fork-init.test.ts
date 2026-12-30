@@ -55,7 +55,11 @@ import {
   type ForkInitResult,
   LOCALES,
   DEFAULT_PRIMARY_LOCALE,
+  messageAfter,
   plainForm,
+  quotedForm,
+  relayedLines,
+  relayedText,
   type Locale,
 } from '../../../scripts/fork-init'
 import { generateRedirects, redirectsFor as generatedFor } from '../../../scripts/generate-redirects'
@@ -6600,6 +6604,24 @@ it('0012 E17: the copy of the plain form equals the site module, over every code
   }
   expect(different).toEqual([])
   for (const mixed of ['\ud800x', 'x\udc00', 'a\r\n\tb', '\u{1f468}\u200d\u{1f469}']) expect(plainForm(mixed)).toBe(siteForms.plainForm(mixed))
+})
+
+it('0012 E17: the copies of the other forms equal the site module', () => {
+  const different: string[] = []
+  for (let code = 0; code <= 0x10ffff; code++) {
+    const text = `a${String.fromCodePoint(code)}b`
+    if (quotedForm(text) !== siteForms.quotedForm(text)) different.push(code.toString(16))
+  }
+  expect(different).toEqual([])
+  const own = Object.assign(new Error('a\n  "b"'), { isOwnText: true })
+  for (const text of ['x', 'a\n\nb', 'a\r\nb', 'a\rb', 'x\n', '\tx', '', '"\\\b\f\u202e\u{e0001}']) {
+    expect(relayedText(text)).toBe(siteForms.relayedText(text))
+    expect(relayedLines(text)).toBe(siteForms.relayedLines(text))
+    expect(quotedForm(text)).toBe(siteForms.quotedForm(text))
+    expect(messageAfter(new Error(text))).toBe(siteForms.messageAfter(new Error(text)))
+  }
+  expect([messageAfter(own), messageAfter('x\u202e')]).toEqual([siteForms.messageAfter(own), siteForms.messageAfter('x\u202e')])
+  expect(quotedForm('a\u202e"')).toBe('"a\\u202e\\""')
 })
 
 it('0012 E17: the engine imports only node:* and yaml', () => {

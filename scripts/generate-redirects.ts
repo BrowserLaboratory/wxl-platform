@@ -73,6 +73,9 @@ import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary
 import { checkSourceLayout, classifySourcePath, legacyPageLine, linkedPathsError } from '../.vitepress/source-layout.ts'
 import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
 
+/** An error whose message this file composed, its outside values escaped; `messageAfter` prints it as it is (0012, D18). */
+const ownError = (message: string): Error => Object.assign(new Error(message), { isOwnText: true })
+
 /**
  * A short-link form: the rule source prefix and the locale whose page it opens. `null` is the
  * primary locale (`/c/` opens the primary locale's page, whichever locale that is).
@@ -354,7 +357,7 @@ function numericRules(root: string, primary: Locale, options: GenerateOptions = 
   const numbers = new Map<string, number>()
   for (const e of entries) if (isChallengeNumber(e.value)) numbers.set(e.slug, e.value)
   const slugLines = slugFaults(names, numbers)
-  if (slugLines.length > 0) throw new Error(slugLines.join('\n'))
+  if (slugLines.length > 0) throw ownError(slugLines.join('\n'))
 
   const failures = checkChallengeNumbers(entries).filter((c) => !c.passed).map((c) => c.message)
   const declared = new Set(entries.map((e) => e.slug))
@@ -369,7 +372,7 @@ function numericRules(root: string, primary: Locale, options: GenerateOptions = 
     }
   }
   if (failures.length > 0) {
-    throw new Error(
+    throw ownError(
       'Cannot generate _redirects: the challenge tree is inconsistent.\n' +
         failures.map((f) => `  - ${f}`).join('\n'),
     )
@@ -422,10 +425,10 @@ export function generateRedirects(root: string, options: GenerateOptions = {}): 
 function refuseLinkedTarget(root: string): void {
   const publicDir = lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false })
   if (publicDir === undefined) return
-  if (!publicDir.isDirectory()) throw new Error('redirects: platform/public is not a directory')
+  if (!publicDir.isDirectory()) throw ownError('redirects: platform/public is not a directory')
   const target = lstatSync(join(root, 'platform', 'public', '_redirects'), { throwIfNoEntry: false })
   if (target !== undefined && !target.isFile()) {
-    throw new Error('redirects: platform/public/_redirects is not a regular file')
+    throw ownError('redirects: platform/public/_redirects is not a regular file')
   }
 }
 

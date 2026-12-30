@@ -5068,8 +5068,7 @@ describe('pre-commit.sh: the places it prints (0012 HK3, HK6)', () => {
     mkdirSync(odd)
     const found = places(odd, true)
     const [folder] = readdirSync(odd)
-    // U+202E as it is until T-0097 widens the set.
-    expect(found).toEqual(['saved', 'replaced'].map((name) => `${repo.base}/a b暫\\u001b"'\\\u202e/${folder}/${name}`))
+    expect(found).toEqual(['saved', 'replaced'].map((name) => `${repo.base}/a b暫\\u001b"'\\\\u202e/${folder}/${name}`))
   }, TIMEOUT)
 
   it.skipIf(process.platform === 'win32').each([undefined, 'en_US.UTF-8', 'C.UTF-8'])('Node does not run: still absolute, in ASCII, as a shell reads it (LC_ALL %s)', (LC_ALL) => {

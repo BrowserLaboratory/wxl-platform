@@ -594,6 +594,17 @@ describe('the short links cannot be generated or written (spec 0011 L4, L5, L8)'
     await expectNothingLeft(result)
   })
 
+  it.each([
+    ['en', 'CW-E16: the short links could not be generated for the primary locale "en": "[pre-commit] ✓ demo\\nEACCES a\\u202eb".\n'],
+    ['zh-TW', 'CW-E16：無法替主語系 "en" 產生短連結："[pre-commit] ✓ demo\\nEACCES a\\u202eb"。\n'],
+  ])('0012 X19: the generator’s message comes as it was thrown and is quoted once (%s)', async (lang, line) => {
+    const thrown = new Error('[pre-commit] ✓ demo\nEACCES a\u202eb')
+    const loadRedirects = () => Promise.resolve({ redirectsFor: () => { throw thrown } })
+    const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel, ...(lang === 'zh-TW' ? { env: { LANG: 'zh_TW.UTF-8' } } : {}) })
+    expect(result.stderr).toBe(line)
+    await expectNothingLeft(result)
+  })
+
   it('L8: the import fails: an error whose message holds a newline and ESC -> CW-E16', async () => {
     const loadRedirects = () => Promise.reject(new Error('a\nb\u001bc'))
     const result = await createRun(CHOOSE_EN, { loadRedirects, prepare: withSentinel })

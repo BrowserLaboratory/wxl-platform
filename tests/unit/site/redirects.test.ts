@@ -991,12 +991,19 @@ describe.each(BOTH)('--describe-untracked (0010-S28; S50, TB-S4), P = %s', (P) =
     expect(run.lines).toEqual(expected)
   })
 
-  it('a name without control characters prints unchanged', () => {
-    const names = ['door', '名稱 a', 'a b', 'a\u00a0b', 'a\u202eb']
+  it('a name without a character of the escape set prints unchanged', () => {
+    const names = ['door', '名稱 a', 'a b', 'a\u00a0b', 'a\u200db', '👨‍👩‍👧‍👦']
     const run = describeUntracked(names.flatMap((n) => trees(n).map(([d]) => d)))
     expect(run.status).toBe(0)
     expect(run.stdout).toBe('')
     expect(run.lines).toEqual(names.flatMap((n) => trees(n).map(([d, line]) => line(d))))
+  })
+
+  it('0012 E15: name form of a direction mark beside a quote and a backslash', () => {
+    const shown = trees('a\\"b\\\\c\\u202ed')
+    const run = describeUntracked(trees('a"b\\c\u202ed').map(([dir]) => dir))
+    expect(run.status).toBe(0)
+    expect(run.lines).toEqual(shown.map(([dir, line]) => line(dir)))
   })
 
   it('a path that is no challenge folder, a locale off the list, or an empty list prints nothing', () => {
@@ -1035,7 +1042,8 @@ describe('--plain-form (0012 R10)', () => {
     ['the last one without its NUL', 'a\0b', 'a\nb\n'],
     ['an empty path among them', 'a\0\0b\0', 'a\n\nb\n'],
     ['nothing', '', ''],
-    ['a byte order mark at the start', '\ufeffa\0', '\ufeffa\n'],
+    ['a byte order mark at the start, which is no part of the encoding here', '\ufeffa\0', '\\ufeffa\n'],
+    ['a direction mark and a line separator', 'a\u202e\u2028b\0', 'a\\u202e\\u2028b\n'],
   ])('%s', (_what, input, stdout) => {
     expect(plainForm(input)).toMatchObject({ status: 0, stdout })
   })

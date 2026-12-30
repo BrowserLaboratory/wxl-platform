@@ -9,7 +9,7 @@ import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
-import { jsonValue } from '../src/text.mjs'
+import { hasControlChar, jsonStringifyEscaped, jsonValue } from '../src/text.mjs'
 import { makeFetchArchive, buildArchiveRaw } from './helpers/archive.mjs'
 import { PRISTINE_FIXTURE, CHANGELOG_CONTENT, OPEN_QUESTIONS_CONTENT, PACKAGE_JSON_CONTENT } from './helpers/fixtures.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
@@ -105,6 +105,25 @@ describe('JSON string literals', () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('0012 E6: this module and the site’s copy', () => {
+  it('agree on every code point, and jsonValue with jsonStringifyEscaped on every string', async () => {
+    const site = await import('../../.vitepress/layout-error.ts')
+    const wrong = []
+    for (let code = 0; code <= 0x10ffff; code++) {
+      const text = `a${String.fromCodePoint(code)}b`
+      const quoted = jsonStringifyEscaped(text)
+      if (quoted !== site.jsonStringifyEscaped(text) || quoted !== jsonValue(text)) wrong.push(code.toString(16))
+      if (hasControlChar(text) !== (site.plainForm(text) !== text)) wrong.push(`hasControlChar ${code.toString(16)}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it.each([['a\u202eb'], ['"\\'], [1], [null], [['a\u202e', '\u{e0001}']], [{ 'k\u2028': '\t' }], [1n], [undefined]])('give the same for %o', async (value) => {
+    const site = await import('../../.vitepress/layout-error.ts')
+    expect(jsonStringifyEscaped(value)).toBe(site.jsonStringifyEscaped(value))
   })
 })
 

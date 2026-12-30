@@ -113,18 +113,45 @@ function isListed(value: unknown): value is Locale {
 
 // ─── printing (spec 0012, D17, D18) ─────────────────────────────────────────
 
-/** Plain form: a value from outside, printed without quotes. A line feed is `\\n`, any other control
- *  character or lone surrogate `\\uXXXX`. Copied from `.vitepress/layout-error.ts` for the reason `LOCALES`
- *  is; a test compares the two over every code point. */
+// Copied from `.vitepress/layout-error.ts` for the reason `LOCALES` is; tests compare the forms over every
+// code point. That file says what each is for.
+const ESCAPE_SET = /(?![\u200c\u200d])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Cf}]/gu
+
+function escapeCodePoints(text: string): string {
+  return text.replace(ESCAPE_SET, (ch) => {
+    let out = ''
+    for (let i = 0; i < ch.length; i++) out += `\\u${ch.charCodeAt(i).toString(16).padStart(4, '0')}`
+    return out
+  })
+}
+
+/** Plain form: a value from outside, printed without quotes. */
 export function plainForm(value: string): string {
-  let out = ''
-  for (const ch of value) {
-    const code = ch.codePointAt(0)!
-    const escaped = code < 0x20 || (code >= 0x7f && code <= 0x9f) || (code >= 0xd800 && code <= 0xdfff)
-    if (ch === '\n') out += '\\n'
-    else out += escaped ? `\\u${code.toString(16).padStart(4, '0')}` : ch
-  }
-  return out
+  return value.split('\n').map(escapeCodePoints).join('\\n')
+}
+
+/** Quoted form: a string from outside as a JSON literal. For messages alone: what is written to a file is
+ *  `JSON.stringify`'s. */
+export function quotedForm(value: string): string {
+  const short: Record<string, string> = { b: '0008', f: '000c', r: '000d', t: '0009' }
+  return escapeCodePoints(JSON.stringify(value).replace(/\\(.)/g, (pair, c: string) => (c in short ? `\\u${short[c]}` : pair)))
+}
+
+/** Text this repository did not write, on lines of its own. */
+export function relayedLines(text: string): string {
+  return text.replace(/\n$/, '').split('\n').map((line) => `  | ${plainForm(line)}`).join('\n')
+}
+
+/** The same after the tool's own words: the first line has no mark. */
+export function relayedText(text: string): string {
+  return relayedLines(text).slice('  | '.length)
+}
+
+/** The message of an error after the tool's own words: as it is where the error says that it is this
+ *  repository's own text, which the redirects generator's do, else relayed. */
+export function messageAfter(err: unknown): string {
+  if (!(err instanceof Error)) return relayedText(String(err))
+  return (err as { isOwnText?: unknown }).isOwnText === true ? err.message : relayedText(err.message)
 }
 
 // ─── args ────────────────────────────────────────────────────────────────────
