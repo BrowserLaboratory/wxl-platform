@@ -507,7 +507,7 @@ describe('run: _redirects cannot be written', () => {
 
 // ─── Spec 0011 L13 ──────────────────────────────────────────────────────────
 
-describe('run: _redirects is not a regular file (0011 L13, D24)', () => {
+describe('run: _redirects is not a regular file, or platform/public no folder (0011 L13, D24; 0012 N52)', () => {
   const NOT_A_FILE = 'redirects: platform/public/_redirects is not a regular file'
 
   it.skipIf(process.platform === 'win32')('a link: status 2, W1 with the refusal, the target unchanged', () => {

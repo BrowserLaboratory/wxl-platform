@@ -1,6 +1,6 @@
 // The look before a write, and the name challenge:retype takes (spec 0012, N52, N53; AC-26). A FIFO and the commands
-// themselves are write-path-commands.test.ts's. CI's Windows job runs this file too: what a machine cannot make is
-// skipped by name, and a folder is linked by a junction there, which needs no right.
+// themselves are write-path-commands.test.ts's. CI runs this file on every system: what a machine cannot make is
+// skipped by name, and on Windows a folder is linked by a junction, which needs no right.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -115,8 +115,11 @@ describe('N52, ADR-0011: the other states', () => {
     put(SOURCE)
     expect([made(), source()]).toEqual([undefined, undefined])
     chmodSync(at(MODULE), 0o444)
-    expect(made()).toBeUndefined()
-    chmodSync(at(MODULE), 0o644)
+    try {
+      expect(made()).toBeUndefined()
+    } finally {
+      chmodSync(at(MODULE), 0o644)
+    }
   })
   it('a folder in the place of a file', () => {
     mkdirSync(at(MODULE), { recursive: true })

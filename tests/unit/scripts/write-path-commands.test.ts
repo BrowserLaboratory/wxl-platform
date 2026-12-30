@@ -1,12 +1,14 @@
 // Spec 0012 N52, N53 (AC-26) on the commands themselves, in a copy of the tooling: keygen, create:challenge and
 // challenge:retype refuse in the words of "Canonical strings" before they write through a link, or wait for a FIFO.
 // Nothing of the machine decides an answer: the module template is made here, wasm-tools, wasm-opt and pnpm are scripts
-// of the lab, and PATH holds nothing but them and the system's own folders. A command that waits ends with no exit status.
+// of the lab, and so is `which`; PATH holds nothing else, and what a command puts into the temporary folder stays in the lab.
+// A command that waits ends with no exit status, long before the time limit of its case.
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { NO_MODES, makeLab, type Lab } from '../../__helpers__/rangeGit'
 
@@ -29,7 +31,7 @@ const WASM_PACK = '.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm'
 /** A module with nothing in it but a custom section, large enough for keygen's look at its size. */
 const EMPTY_MODULE = Buffer.concat([Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 0, 102, 1, 0x70]), Buffer.alloc(100, 7)])
 
-describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () => {
+describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { timeout: 120_000 }, () => {
   let lab: Lab
   let root: string
   let env: NodeJS.ProcessEnv
@@ -37,8 +39,9 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   beforeAll(() => {
     lab = makeLab('wxl-write-path-cmd-')
     root = join(lab.base, 'range')
-    env = { ...lab.env, NODE_NO_WARNINGS: '1', PATH: `${join(lab.base, 'bin')}:/usr/bin:/bin` }
-    for (const key of Object.keys(env)) if (/^(LC_(?!MESSAGES)|LANG|WXL_|GITHUB_|NODE_OPTIONS$)/.test(key)) delete env[key]
+    mkdirSync(join(lab.base, 'tmp'))
+    env = { ...lab.env, NODE_NO_WARNINGS: '1', PATH: join(lab.base, 'bin'), TMPDIR: join(lab.base, 'tmp') }
+    for (const key of Object.keys(env)) if (/^(WXL_|GITHUB_)/.test(key)) delete env[key]
   })
   afterAll(() => lab.remove())
   beforeEach(() => {
@@ -57,10 +60,13 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
     mkdirSync(join(lab.base, 'outside/folder'), { recursive: true })
     writeFileSync(outside('file'), 'OUTSIDE\n')
     // Both follow a link at the file they write, as the real ones do (measure-T-0101.md).
-    tool('wasm-tools', 'in="$2"; while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done; cat "$in" > "$out"')
+    lab.script('bin/which', 'IFS=:; for d in $PATH; do [ -x "$d/$1" ] && exit 0; done; exit 1')
+    tool('wasm-tools', 'in="$2"; while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done; /bin/cat "$in" > "$out"')
     tool('pnpm', `exec ${JSON.stringify(process.execPath)} --experimental-strip-types scripts/challenge-keygen.ts "$2"`)
   })
   afterEach(() => {
+    // The working folder of a keygen that was refused, or that failed, is gone as well.
+    expect(readdirSync(join(lab.base, 'tmp')).filter((name) => name.startsWith('wxl-keygen-'))).toEqual([])
     for (const name of ['range', 'outside', 'bin', 'ran']) rmSync(join(lab.base, name), { recursive: true, force: true })
   })
 
@@ -93,7 +99,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   }
   /** A program of the lab that leaves a mark when it runs. */
   function tool(name: string, text: string): void {
-    lab.script(`bin/${name}`, `mkdir -p '${join(lab.base, 'ran')}'; : > '${join(lab.base, 'ran', name)}'\n${text}`)
+    lab.script(`bin/${name}`, `/bin/mkdir -p '${join(lab.base, 'ran')}'; : > '${join(lab.base, 'ran', name)}'\n${text}`)
   }
   const ran = (): string[] => (existsSync(join(lab.base, 'ran')) ? readdirSync(join(lab.base, 'ran')).sort() : [])
 
@@ -124,6 +130,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
     const r = keygen(...args)
     expect([r.status, r.stderr.filter((l) => !l.startsWith('[warn]'))]).toEqual([1, texts.map((t) => `[x] ${t}`)])
     expect([ofChallenge('x'), ofChallenge('z'), outsideNow()]).toEqual(before)
+    expect(existsSync(join(root, MODULE('a')))).toBe(true)
   }
 
   it('without a link keygen builds all three', () => {
@@ -138,7 +145,6 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   it('K1: runtime.wasm a link to a file outside', () => {
     link(MODULE(), outside('file'))
     keygenStopsAtX([WP2(MODULE())])
-    expect(existsSync(join(root, MODULE('a')))).toBe(true)
   })
   it.each([
     ['to a name outside that is not there', () => outside('new')],
@@ -182,7 +188,9 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
       'app in challenge.yaml leads out of src/: "../x.py". Name a file inside the challenge\'s own src/ folder, by its path from there, such as app.py.',
       WP2(MODULE()),
     ])
-    expect(keygen('z').status).toBe(0)
+    rmSync(join(root, MODULE('a')))
+    expect(keygen('a').status).toBe(0)
+    expect(existsSync(join(root, MODULE('a')))).toBe(true)
   })
 
   // ── K4: before [skip] ─────────────────────────────────────────────────────
@@ -195,16 +203,16 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
 
   // ── K5: the template's two files, before anything else is asked or started ─
   /** Keygen stops with `text` before any challenge; no program was started, and nothing changed. */
-  function keygenStopsAtTemplate(text: string, ...args: string[]): void {
+  function keygenStopsAtTemplate(text: string | string[], ...args: string[]): void {
     const before = [snapshot(root), outsideNow()]
     const r = keygen(...args)
-    expect(r).toEqual({ status: 1, stdout: [], stderr: [text] })
+    expect(r).toEqual({ status: 1, stdout: [], stderr: [text].flat() })
     expect(ran()).toEqual([])
     expect([snapshot(root), outsideNow()]).toEqual(before)
   }
   const OPT = `${TEMPLATE}.opt`
   /** Keygen's `wasm-opt`; without this call there is none, which the case checks. */
-  const withWasmOpt = (): void => tool('wasm-opt', 'in="$3"; while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done; cat "$in" > "$out"')
+  const withWasmOpt = (): void => tool('wasm-opt', 'in="$3"; while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done; /bin/cat "$in" > "$out"')
   const isThere = (name: string): boolean => spawnSync('which', [name], { env }).status === 0
 
   it.each([['with wasm-tools', true], ['without it', false]])('K5: template.wasm a link, %s', (_case, hasTools) => {
@@ -250,7 +258,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   it('K5: both files: a text each', () => {
     link(TEMPLATE, outside('file'))
     link(OPT, outside('file'))
-    expect(keygen().stderr).toEqual([WP2(TEMPLATE), WP2(OPT)])
+    keygenStopsAtTemplate([WP2(TEMPLATE), WP2(OPT)])
   })
   it('K5: a template.wasm.opt left by an earlier run is no reason to stop', () => {
     withWasmOpt()
@@ -307,10 +315,11 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
     })
     it('without a challenge.yaml, or itself a link, it is no challenge, as before', () => {
       rmSync(join(root, YAML('dist')))
-      expect(keygen('dist').stderr).toEqual(['Challenge not found: dist'])
+      const notFound = { status: 1, stdout: [], stderr: ['Challenge not found: dist'] }
+      expect(keygen('dist')).toEqual(notFound)
       challenge('dist', 9)
       moveOut('platform/challenge/dist')
-      expect(keygen('dist').stderr).toEqual(['Challenge not found: dist'])
+      expect(keygen('dist')).toEqual(notFound)
     })
   })
   it('K6: under any other name the layout check stops it first', () => {
@@ -328,7 +337,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
     for (const cwd of [join(outside('up'), 'range'), outside('range')]) {
       rmSync(join(root, 'platform/public'), { recursive: true, force: true })
       const run = (): string[] => {
-        const r = spawnSync(process.execPath, ['--preserve-symlinks-main', '--preserve-symlinks', '--experimental-strip-types', join(cwd, 'scripts/challenge-keygen.ts')], { cwd, env, encoding: 'utf8', timeout: WAITING })
+        const r = spawnSync(process.execPath, ['--preserve-symlinks-main', '--preserve-symlinks', '--experimental-strip-types', join(cwd, 'scripts/challenge-keygen.ts')], { cwd, env, encoding: 'utf8', timeout: WAITING, killSignal: 'SIGKILL' })
         return [String(r.status), ...lines(r.stdout).filter((l) => /^\[(done|skip|stale)\]/.test(l)).map((l) => l.slice(0, 10))]
       }
       expect(run()).toEqual(['0', '[done]  a', '[done]  x', '[done]  z'])
@@ -337,7 +346,9 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   })
 
   // ── challenge:retype ──────────────────────────────────────────────────────
-  const retype = (...args: string[]): Ran => node([join(REPO_ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/challenge-retype.ts', ...args])
+  // tsx by its loader: its command opens a socket in the temporary folder, whose path is too long for one in the lab.
+  const TSX = pathToFileURL(join(REPO_ROOT, 'node_modules/tsx/dist/loader.mjs')).href
+  const retype = (...args: string[]): Ran => node(['--import', TSX, 'scripts/challenge-retype.ts', ...args])
   const DIFFICULTY = ['x', '--difficulty', 'hard']
   const BACKEND = ['x', '--backend', 'fastapi']
   const IR1 = (file: string) => `${file} is not, and does not lead to, a regular file. Put a regular file there.`
@@ -440,13 +451,13 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
   // ── U1: a regular file that may not be read is no part of the look ────────
   it.skipIf(NO_MODES)('U1: mode 000: retype changes nothing; keygen has written the declaration when the module fails', () => {
     for (const [path, args] of [[YAML(), DIFFICULTY], [APP(), BACKEND]] as const) {
-      const before = ofChallenge('a')
+      const before = snapshot(join(root, 'platform'))
       chmodSync(join(root, path), 0o000)
       const r = retype(...args)
       chmodSync(join(root, path), 0o644)
       expect([r.status, r.stderr[0].startsWith('Error: EACCES')]).toEqual([3, true])
-      expect(readFileSync(join(root, YAML()), 'utf8')).toContain('backend: flask\ndifficulty: easy')
-      expect(ofChallenge('a')).toEqual(before)
+      expect(snapshot(join(root, 'platform'))).toEqual(before)
+      expect(ran()).toEqual([])
     }
     put(MODULE(), 'an earlier module')
     chmodSync(join(root, MODULE()), 0o000)
@@ -483,6 +494,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
     link(MODULE(), outside('file'))
     expect(create('x').stderr[0]).toMatch(/^Error: .*x/)
     expect(create('x').stderr).not.toContain('Nothing was written.')
+    link(MODULE('new'), outside('file'))
     link('platform/zh-TW/linked.md', outside('file'))
     expect(create().stderr[0].slice(0, 7)).toBe('PL-E07:')
   })

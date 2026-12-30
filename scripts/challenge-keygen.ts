@@ -608,7 +608,7 @@ function holdsDeclaration(folder: string): boolean {
 
 /**
  * Why the declaration must not be opened, or undefined. Keygen writes it back, so it is looked at as a file to write:
- * a link comes first, then IR1 for what is no regular file (0012, N52).
+ * a link comes first, then IR1 for what is no regular file, and what the system does not tell stops it too (0012, N52).
  */
 const declarationFault = (root: string, slug: string): string | undefined =>
   writeFault(root, ['platform', 'challenge', slug, 'challenge.yaml'], 'challenge.yaml')

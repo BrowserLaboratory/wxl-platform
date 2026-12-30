@@ -314,8 +314,9 @@ export function writeFault(root: string, steps: readonly string[], source?: stri
 /** Where keygen puts a challenge's module, from the range's root. The look before the write and the write take it from here. */
 export const moduleSteps = (slug: string): string[] => ['platform', 'public', 'challenge', slug, 'runtime.wasm']
 
-/** Where keygen keeps the module every challenge is made from, and where `wasm-opt` writes before that file is replaced. */
+/** Where keygen keeps the module that every challenge is made from, from the range's root. */
 export const TEMPLATE_STEPS: readonly string[] = ['.vitepress', 'wasm', 'template.wasm']
+/** Put after its name: where `wasm-opt` writes before the template is replaced. */
 export const OPTIMISED_SUFFIX = '.opt'
 
 /**

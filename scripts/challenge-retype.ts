@@ -13,8 +13,8 @@
  *
  * Exit codes:
  *   0  success
- *   1  user input error (unknown slug / not a folder's name / invalid flag value / no flags), or a file this
- *      command or its keygen would write is a link or not a regular file (spec 0012, N53); nothing was changed
+ *   1  user input error (unknown slug / not a folder's name / invalid flag value / no flags), or a link or
+ *      something else in the way of a file this command or its keygen would write (spec 0012, N53); nothing was changed
  *   2  vuln body cannot be auto-converted (cross-language backend swap)
  *   3  internal error (IO failure, keygen failure). When keygen failed, the app and the declaration are changed
  *      already: put the cause right, then run `pnpm challenge:keygen <slug>`
@@ -156,7 +156,7 @@ function formatHelp(): string {
     '  --category <name>                  Change category',
     '  -h, --help                         Show this help',
     '',
-    'Exit codes: 0 success | 1 user error | 2 manual retype required | 3 internal error',
+    'Exit codes: 0 success | 1 user error, or a path it will not write | 2 manual retype required | 3 internal error',
   ].join('\n')
 }
 
@@ -273,8 +273,8 @@ export function retypeChallenge(
   if (nameFault !== undefined) return refused([nameFault])
   /** Why a file of the challenge, `rel` from its folder, must not be opened or written. */
   const faultOf = (rel: string): string | undefined => writeFault(root, ['platform', 'challenge', args.slug, ...rel.split('/')], rel)
-  const declarationFault = faultOf('challenge.yaml')
-  if (declarationFault !== undefined) return refused([declarationFault])
+  const yamlFault = faultOf('challenge.yaml')
+  if (yamlFault !== undefined) return refused([yamlFault])
 
   const slugDir = resolve(root, 'platform', 'challenge', args.slug)
   const declarationPath = resolve(slugDir, 'challenge.yaml')
@@ -384,7 +384,7 @@ export function retypeChallenge(
 
   // ── Keygen rerun on backend change ─────────────────────────────────────
   if (args.backend && oldBackend && args.backend !== oldBackend) {
-    const runner = opts.runKeygen ?? defaultRunKeygen
+    const runner = opts.runKeygen ?? ((slug: string) => defaultRunKeygen(slug, root)) // in the range that was looked at
     try {
       runner(args.slug)
     } catch (err) {
@@ -403,9 +403,9 @@ export function retypeChallenge(
   }
 }
 
-function defaultRunKeygen(slug: string): void {
+function defaultRunKeygen(slug: string, root: string): void {
   execFileSync('pnpm', ['challenge:keygen', slug], {
-    cwd: PROJECT_ROOT,
+    cwd: root,
     stdio: 'inherit',
   })
 }
