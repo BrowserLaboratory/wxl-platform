@@ -52,6 +52,26 @@ Commands in a terminal with a real `git commit`, `refs/stash` broken and unreada
 
 [`docs/reviews/test-plan-T-0100.md`](../../docs/reviews/test-plan-T-0100.md), second version, settled by the committee's twenty-third resolution and the master's check of 2026-12-30. Measurements: `.proj.specs/0012-links-names-and-consent/review/measure-T-0100.md`; questions TQ25 to TQ29, answered by `committee/session23/decision-23.md`: `review/T-0100-questions.md` in the same folder. The ticket's bounds are that resolution's; what is found later and lies outside goes to `candidate-tickets.md`.
 
+## Coverage report (stage 5)
+
+Statement coverage was not measured: the code is bash and two short branches of the generator. 40 mutations were tried on `89daebe`; 39 turn a case red and one is equivalent (`.proj.specs/0012-links-names-and-consent/review/mutations-T-0100.md`, `mutate-T-0100.py`).
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| the hook finds no entry of its own (A1–A12) | `tests/pre-commit-sh.test.ts`, "(0012 L35, A)" | not measured; 15 mutations | L35; AC-25 | — |
+| whose entry it is (B1–B3) | the same, "(0012 L35, D28, B)" | not measured; 7 mutations, one equivalent | L35; AC-25 | B4, the instant before the drop: TB1, git has no way to drop by id |
+| failures nobody saw (C1–C6) | the same, "C1–C6" | not measured; 7 mutations | L35, D11 | C3 runs only where bash writes a here-string to a file (macOS's 3.2), so CI's Linux does not hold it. The five lists before the push and the validation are a candidate ticket (TQ28) |
+| `--plain-form` (D1, D2) | `tests/unit/site/redirects.test.ts`; the hook's file, "D2" | not measured; 2 mutations | R10 | D2 runs on Linux only: macOS refuses such a name |
+| a link above the challenges (E1–E5) | the hook's file, "(0012 N50, E)" | not measured; 9 mutations | N50 | a submodule there: a candidate ticket |
+
+On CI's Linux (git 2.56.1, run of `89daebe`) every case of these groups ran but C3. On macOS every one ran but the two of D2.
+
+## Records
+
+- Code review: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0100.md`
+- Security review: `review/security-T-0100.md` (the candidates as they came: `security-T-0100-raw.md`)
+- Stage 8: `review/stage-8-T-0100.md`, `stage-8-T-0100.sh`
+
 ## 給使用者（zh-TW）
 
 **現在會遇到什麼**：commit 時，hook 會先把你還沒 stage 的變更收進 git 的 stash，最後再放回來。git 的 stash 紀錄（`refs/stash`）如果剛好壞掉或讀不到，hook 會以為沒有東西要放回：commit 照樣成立，那些變更從工作目錄消失，也沒有任何訊息。這種情況很少見，而且一直都有，不是這個 epic 造成的。
