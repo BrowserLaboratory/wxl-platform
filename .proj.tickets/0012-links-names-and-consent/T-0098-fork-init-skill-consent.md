@@ -2,7 +2,7 @@
 id: T-0098
 title: "wxl-fork-init asks for the cost by itself and leaves a renamed range alone"
 epic: 0012-links-names-and-consent
-status: review
+status: done
 blocked_by: [T-0095, T-0097]
 ---
 
@@ -82,3 +82,24 @@ RP0 applies: `tests/unit/site/sentence-map.test.ts` changed.
   - 試跑的費用第一次報錯（把累計值又加總一次）。
   - 改 skill 的文字之前，要在 `tests/` 與 `create-wxl/test/` 找出每一個讀那個檔的測試；第一階段的搜尋結果裡就有 `sentence-map.test.ts`，沒有打開看。
   - 說「每一輪都讀過」之前沒有核對；獨立的紀錄核對指出後才補讀。
+
+### 2026-12-30 — 落地
+
+- **合併**：[PR #156](https://github.com/BrowserLaboratory/wxl-platform/pull/156) 以 squash 合併到 `main`，commit `4d6c61bcba02619282eddf9e9303513724460d9c`，時間 2026-12-30T15:31:04Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `5e1d991`，它和 `4d6c61b` 的 tree 都是 `ba5ed4ffb15d0574cfc42bbe18b931f43a6418f0`。
+- **CI，也就是 RP0 (c)**：`5e1d991` 的 10 項檢查全部通過（run 52779430582）。`test` 是 9,369 通過、11 略過、0 失敗。PR 的第一個 head `be8cdb0` 是紅的：`sentence-map.test.ts` 2 案失敗。
+- **這個 session 跑的整套**：數字在上面「整套測試」。那是在 commit 之前的工作目錄跑的，測試檔與 skill 和 `5e1d991` 相同，之後只改了紀錄。
+- **master 的獨立核對**（master session 轉述），對象 `5e1d991`：兩份 skill 的 blob 都是 `30cd5ed`，和 86 次執行時相同；`sentence-map`、`toolchain-parity`、`challenge-tools-upstream` 共 37 過，`upstream-config` 26 過；`verify-project` 與 `checks-T-0098` 結束碼 0；把 `.claude` 那一份換回舊句時，`sentence-map` 1 案變紅。整套測試沒有由 master 重跑。
+- **86 次紀錄的複核**：第三十二次會議的四位委員分頭讀完全部原文，加上 master 自寫的檢查，沒有找到漏掉的違反（`committee/session32/decision-32.md`）。
+- **覆蓋報告**：上面「Coverage report」不變。
+- **規格**：第 16 版隨這個 PR 落地。
+- **沒有驗證**：Codex 與別的模型；隔離的限制沒有經過直接測試；判準檔「不涵蓋」列出的分支，包括 S8 那一句（CI 說 `_redirects` 過期時）。
+- **接下去的事**：epic 0012 的九張票都已落地，接著是結案。`candidate-tickets.md` 裡高優先的一項是 B 模式的 `SITE_ORIGIN`。
+- **回顧時要帶的事**（作者列的，結案時由 master 取捨；上一節列過的不重複，這裡是補充）：
+  - **漏查釘住句子的測試**：計畫寫「不必改測試」，只查了 `create-wxl` 的一個測試檔，開 PR 之前也沒有跑整份根目錄測試，由 CI 抓到。S8 和 0007 的 Z1 從規格第 5 版起就相衝，兩輪審查與覆寫表也都沒有列到。只改文件的票，同樣要先找出讀那些檔的測試，並在開 PR 之前跑整套。
+  - **紀錄寫得比做過的多**：C7、C8、C9、C11 與單次各列，前面幾輪一開始只看機械判定，卻寫成「每一輪的訊息都由我讀過」，由獨立的紀錄核對指出才補讀。「讀過」要記到哪一列、哪幾輪。
+  - **判定腳本的第一版漏判多種違反**：清單外的說明頁、正式執行換參數、改名之後改檔案、該做的沒做，都會判成符合，由第二十九次會議的委員改造紀錄才發現。後來又誤判兩次。作者自己寫的判定，要由別人拿違反的樣本試過再用。
+  - **「86 次符合」不等於建議都正確**：C10 有 7 次叫老師把 `SITE_ORIGIN` 填成少一段路徑的網址。判準只看這張票關心的事，附帶的建議沒有人判；作者看到各次說法不一，先列成一般候選，由第三十二次會議提高優先。
+  - **規則要放在 agent 動手的那個時間點**：試跑就看到 agent 先讀 `range.json`，第一次只把規則寫在它後來才走到的段落，正式執行第一輪又發生；移到最前面之後 10 次都沒有再發生（夾具也同時改了，不能全歸因於文字）。
+  - **先審文字再計數有用**：凍結前的文字審查找到定稿和前後文相反的地方；若在計數之後才發現，要重跑約 US$56。
+- 票改為 `done`。
