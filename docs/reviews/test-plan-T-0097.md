@@ -3,7 +3,7 @@
 狀態：**定案（第 2 版）**，2026-12-30。委員會第二十六次決議核准（`committee/session26/decision-26.md`；使用者：「委員會核准即可」，OQ-041），八項條件已寫進各列，對照見「條件與列的對照」。
 票：`.proj.tickets/0012-links-names-and-consent/T-0097-terminal-output-escaped.md`；列 E1～E20、N25、G8，AC-1、AC-4、AC-14～AC-17。規格第 15 版。量測：`review/measure-T-0097.md`；問題：`review/T-0097-questions.md`（下面的 Q1～Q7）；反方檢查：`test-plan-T-0097-challenge.md`。
 
-**標記**：★ 規格沒有寫、要委員會決定的規則；✎ 改寫既有的測試。這張票不刪除任何檔案，不改變任何指令接受或拒絕什麼；結束碼只有 `--plain-form`（hook 內部用）照 Q1 有出入。
+**標記**：★ 規格沒有寫、要委員會決定的規則；✎ 改寫既有的測試。這張票不刪除任何檔案，不改變任何指令接受或拒絕什麼，唯一的例外是產生器新增的內部入口 `--relayed`（hook 轉送 git 的訊息用，X25）；結束碼只有 `--plain-form`（hook 內部用）照 Q1 有出入。
 
 **先紅後綠**：每一列先寫*斜體*那一例。標「固定」的列今天就對，不會先紅，靠 mutation 證明抓得到。
 
@@ -88,7 +88,7 @@
 | # | 接縫 | 測試意圖 | 測試檔 | 列、AC | 邊界條件 | 標記 |
 |---|---|---|---|---|---|---|
 | E-1 | `--plain-form` | 一條一條解碼 | `redirects.test.ts` | R10、E16 | *好、壞、好：第二行是空的，結束碼 1*；好、壞、壞；只有一條而且壞；合法的空路徑：結束碼 0；空輸入；最後一條沒有 NUL | ★ Q1；✎ 三個案例（BOM、「fails and prints none」兩例） |
-| E-2 | HK4，真的 hook | 兩句全文，plain form | `pre-commit-sh.test.ts` | E16、X21；AC-15 | ［P］*檔名含惡意值、`"` 與 `\`，`left alone`*；`not put back`；200 個檔案只啟動一次 Node；Node 不能執行時是固定文字；**第一個迴圈收集之後 `git restore` 失敗：有印**；**第二個迴圈先有 `not put back`、之後 `cp` 失敗：有印、W9 有印、entry 還在、結束碼不是 0**；**一條 HK4 都沒有：檔案放回、entry 刪掉（bash 3.2 一定要跑）**；Node 不讀輸入就結束時沒有多出別的行；印不出去時還原與結束碼不變；`GIT_INDEX_FILE` 的檔案不見 | |
+| E-2 | HK4，真的 hook | 兩句全文，plain form | `pre-commit-sh.test.ts` | E16、X21；AC-15 | ［P］*檔名含惡意值、`"` 與 `\`，`left alone`*；`not put back`；63 條路徑只啟動一次 Node（核准時寫 200 個，實際的案例是 63 條）；Node 不能執行時是固定文字；**第一個迴圈收集之後 `git restore` 失敗：有印**；**第二個迴圈先有 `not put back`、之後 `cp` 失敗：有印、W9 有印、entry 還在、結束碼不是 0**；**一條 HK4 都沒有：檔案放回、entry 刪掉（bash 3.2 一定要跑）**；Node 不讀輸入就結束時沒有多出別的行；印不出去時還原與結束碼不變；`GIT_INDEX_FILE` 的檔案不見 | |
 | E-3 | HK4，不是 UTF-8 | 只有那一條用 `%q` 加既有的尾句，其他條是 plain form | 同上 | E16 | 真的 hook 只在 Linux，其他平台具名略過；**組字的那一段另有不經檔案系統的案例，macOS 也跑**：壞的在開頭、中間、結尾、連續兩條；貼回 bash 得到原本的位元組 | ★ Q1 |
 | E-4 | HK3、HK6、HK9 | 更大的集合，其餘不變 | 同上 | E16、X21 | *`TMPDIR` 含 U+202E* | ✎「TMPDIR holds a control character」 |
 | E-5 | X25 | git 的訊息是轉送文字 | 同上 | E8、X25 | *假的 `git` 印兩行，其中一行像 hook 的成功訊息*；Node 不能執行時是定稿的那一句；git 什麼都沒說時不多印一行；結束碼是 git 的 | |
