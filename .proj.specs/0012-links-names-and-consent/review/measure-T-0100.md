@@ -1,6 +1,6 @@
 # T-0100：第 5 階段的量測
 
-日期：2026-12-30，基準 `5ecbbde`，macOS，git 2.54.0，bash 3.2.57。**沒有量**：Linux、bash 5、git 2.56.1、Windows。
+日期：2026-12-30，基準 `5ecbbde`，macOS，git 2.54.0，bash 3.2.57。**沒有量**：Linux 上的 git 與 hook、git 2.56.1、Windows。bash 5.2.37 只在容器裡量了第 6 節標明的兩項與 `printf %q`。
 重跑：`bash measure-T-0100.sh`（只用 git，第 1、2、5～7 節的依據）；`measure-T-0100-hook.ts`（真的 hook，用法在檔頭）。「原型」是套了 `prototype-T-0100-hook.patch` 的拋棄式 clone，沒有進產品，訊息也不是定稿的字樣。標「推論」的沒有量過。
 
 ## 結論
@@ -17,7 +17,7 @@
 
 ## 1. 紀錄（F5）
 
-三份：`git diff --no-ext-diff --no-textconv`、`git ls-files -z --others --exclude-standard`、`git ls-files -s -z`。
+三份：`git diff --no-ext-diff --no-textconv --full-index`、`git ls-files -z --others --exclude-standard`、`git ls-files -s -z`。
 
 | 狀態 | index 檔案的位元組 | 三份紀錄 |
 |---|---|---|
@@ -33,7 +33,7 @@
 
 **盲點**：blob 是 CRLF、屬性是 `text eol=lf`、老師的檔案是 LF。push 把檔案寫回 CRLF，三份紀錄仍相同。原型在紀錄相同時再比對每個備份（先確認路徑是一般檔案、不是連結），這個狀態就印 HK9。
 
-**大小**（80 MB 隨機內容）：`--binary` 2.6 秒、寫出 103 MB；`--full-index` 0.2 秒、195 位元組，內容的雜湊在 `index` 那一行，改一個位元組看得出來。委員量的是 `--binary`。
+**大小**（80 MB 隨機內容）：`--binary` 2.6 秒、寫出 103 MB；`--full-index` 0.2 秒、195 位元組，內容的雜湊在 `index` 那一行，改一個位元組看得出來。委員量的是 `--binary`；第 1、2、3、5、6 節的全部狀態用兩種寫法各跑一次，同異與結束碼 81 行完全相同（`DIFF_FORM=--binary bash measure-T-0100.sh`）。
 
 **第一份紀錄做不出來**：追蹤的檔案換成 FIFO 時 `git diff` 結束碼 128。這時 push 本來就會失敗（結束碼 1）。
 
@@ -73,6 +73,8 @@
 | `platform/ja`（不在清單上） | 成立 | 成立 | 成立 |
 | 之後只移除那個連結 | 成立 | 成立 | 成立 |
 
+有這種連結的靶場，`pnpm redirects:generate`（`pnpm build` 的一步）、`docs:build`、`challenge:validate` 今天就各以 PL-E07、結束碼 1 停下（實測 `platform/en/challenge`）。
+
 `platform` 本身是連結時，底下的檔案在同一個 commit 都成了刪除，hook 本來就會觸發，由 HK1 停下（讀碼）。
 
 ## 4. `--plain-form`
@@ -102,11 +104,11 @@
 | 還原時 `$WORK/copied` 不見 | **回傳 0，entry 已刪，檔案停在 git 轉換過的 LF** |
 | 還原時 `$WORK/deleted` 不見 | **回傳 0，entry 已刪，老師刪掉的檔案又出現** |
 | 還原的子行程收到 SIGINT | 不受影響；拿掉 `finish` 的 `trap ''` 後還原失敗、印 W9，所以這個案例分得出來 |
-| `look_at_index` 的 here-string 寫不出暫存檔 | `trap '' XFSZ; ulimit -f 0` 造得出來，bash 3.2 的 `\|\| exit 1` 有接住。新版 bash 的 here-string 可能不寫暫存檔（推論） |
+| `look_at_index` 的 here-string 寫不出暫存檔 | `trap '' XFSZ; ulimit -f 0` 造得出來，bash 3.2 的 `\|\| exit 1` 有接住。bash 5.2 的 here-string 不寫暫存檔，同樣的造法不會失敗 |
 
 astra 的推論成立。
 
-**同一類、沒有人列出的**：bash 3.2 在 `set -e` 之下，`while … done < 檔案` 開不了檔時**不會停下**。push 之前與驗證之前的清單也是這種寫法：
+**同一類、沒有人列出的**：bash 3.2（macOS 內建）在 `set -e` 之下，`while … done < 檔案` 開不了檔時**不會停下**；bash 5.2 會停。善後在 `set +e` 之下，兩種 bash 都不會停（讀碼）。push 之前與驗證之前的清單也是這種寫法：
 
 | 狀態 | 現在的 hook |
 |---|---|

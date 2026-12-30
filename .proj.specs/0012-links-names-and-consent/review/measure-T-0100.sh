@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T-0100：真的 git 的行為，每一案是新的拋棄式 repository。用法：bash measure-T-0100.sh [暫存資料夾]
+# T-0100：真的 git 的行為，每一案是新的拋棄式 repository。用法：bash measure-T-0100.sh [暫存資料夾]  DIFF_FORM=--binary 換成委員量過的寫法。
 set -uo pipefail
 BASE=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/measure-t0100.XXXXXX")
 trap 'chmod -R u+rwx "$BASE" 2>/dev/null; rm -rf "$BASE"' EXIT
@@ -12,7 +12,7 @@ MSG='pre-commit: stash unstaged changes'
 push() { git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "$MSG" -- "${REST[@]}"; }
 # F5 的紀錄：差異、未追蹤的清單、index 的內容。任何一步失敗就沒有紀錄。
 record() {
-  git diff --no-ext-diff --no-textconv --binary -- "${REST[@]}" > "$1.diff" &&
+  git diff --no-ext-diff --no-textconv "${DIFF_FORM:---full-index}" -- "${REST[@]}" > "$1.diff" &&
     git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$1.others" &&
     git ls-files -s -z -- "${REST[@]}" > "$1.index"
 }
