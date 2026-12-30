@@ -2,7 +2,7 @@
 id: T-0100
 title: "The hook says when it cannot find its own stash entry"
 epic: 0012-links-names-and-consent
-status: todo
+status: processing
 blocked_by: [T-0095]
 ---
 
@@ -50,7 +50,7 @@ Commands in a terminal with a real `git commit`, `refs/stash` broken and unreada
 
 ## Test plan (stage 5)
 
-To be written.
+[`docs/reviews/test-plan-T-0100.md`](../../docs/reviews/test-plan-T-0100.md), first version, waits for the committee. Measurements: `.proj.specs/0012-links-names-and-consent/review/measure-T-0100.md`; questions TQ25 to TQ29: `review/T-0100-questions.md` in the same folder. No test and no product code before they are answered.
 
 ## 給使用者（zh-TW）
 
