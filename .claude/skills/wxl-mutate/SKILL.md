@@ -42,7 +42,7 @@ digraph mutate {
   - **0** → mutation succeeded; go to Step 3.
   - **1** → user input error (unknown slug, a name that is not a challenge folder's, or invalid flag value), or a link or something else in the way of a file the script or its keygen would write. Surface stderr and stop.
   - **2** (`manual retype required`) → the script could not preserve the vuln body automatically (typically a cross-language backend swap such as `python` ↔ `php`). Surface the reason verbatim, explain a manual rewrite is required, and abort without retrying.
-  - **3** → internal error (IO / keygen). Surface stderr; the maintainer needs to debug.
+  - **3** → internal error (IO / keygen). Surface stderr; the maintainer needs to debug. When keygen failed, the app and the declaration are changed already and the same `challenge:retype` would report success without running it: once the cause is gone, run `pnpm challenge:keygen <slug>`.
 - **Verification**: `pnpm challenge:retype` exited 0 (or the non-zero case was surfaced and the stage aborted as specified). Skill prose did not edit the four retype-owned keys of `challenge.yaml` directly or rename source files.
 
 ### Step 3: Hand off to wxl-verify
