@@ -2,7 +2,7 @@
 id: T-0101
 title: "A file that is written is not written through a link"
 epic: 0012-links-names-and-consent
-status: processing
+status: review
 blocked_by: [T-0099]
 ---
 
@@ -23,7 +23,7 @@ Keygen, `create:challenge` and `challenge:retype` refuse, before they write, whe
 
 ## Acceptance criteria
 
-- [ ] AC-26: N52, N53 as `traceability.md` states (closed here)
+- [x] AC-26: N52, N53 as `traceability.md` states (closed here)
 
 ## Notes
 
@@ -47,6 +47,28 @@ Commands in a terminal, on a throwaway clone: `challenge:keygen`, `create:challe
 
 Settled on 2026-12-30: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions as they were sent: `review/T-0101-questions.md`; the self-check of the spec's changes: `review/disposition-T-0101.md`, all in the epic's spec folder.
 
+## Coverage report (stage 5)
+
+Statement coverage was not measured. 56 mutations were tried, each listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0101.md`; the numbers below are those of that list. On CI's Linux job (`654ea96`) all 63 and 37 cases ran; on Windows 35 of the 37, two skipped by name.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| the look (F1–F3) | `tests/unit/scripts/write-path.test.ts` | not measured | N52, N53; AC-26 | red first but F3, which holds what was right before; 1–13. A socket and a device go through the same test as a FIFO and have no case |
+| the name (F4) | the same | not measured | N53; AC-26 | red first; 14–20. Windows' own aliases (`x.`, `NUL`) stay below `platform/challenge/` |
+| keygen (K1–K7) | `tests/unit/scripts/write-path-commands.test.ts` | not measured | N52; AC-26 | red first but K7; 21–35, 53–55. The template and the programs are made by the test, so `.vitepress/wasm/` is not needed, unlike in the plan; the real ones are stage 8's |
+| `challenge:retype` (T1–T4) | the same, `challenge-retype-errors.test.ts` | not measured | N53; AC-26 | red first; 36–47. The root its own keygen runs in has no case |
+| `create:challenge` (C1) | the same, `create-challenge-run.test.ts` | not measured | N52; AC-26 | red first; 48–52, 56. 0011 L13's case is rewritten |
+| a file that may not be read (U1) | `write-path-commands.test.ts` | not measured | N52, last sentence | holds what is so today |
+| the Windows job (P1) | `write-path.test.ts`, a step of its own, held by `upstream-only-jobs.test.ts` | not measured | N52, N53 | the three commands on Windows |
+
+Not covered by any test: what the test plan lists under 「不由測試涵蓋」.
+
+## Records
+
+- Stage 6: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0101.md`.
+- Stage 7: `review/security-T-0101.md`; no defect in the new code.
+- Stage 8: `review/stage-8-T-0101.md`, with its script.
+
 ## 給使用者（zh-TW）
 
 **現在會遇到什麼**：別人送來的 PR 如果在建置產物的位置放一個連結，你執行 `pnpm build` 時，工具會沿著連結把你電腦上別的檔案改寫掉。`challenge:retype` 也有同樣的問題。這是以前就有的，不是這個 epic 造成的。
@@ -60,3 +82,5 @@ Settled on 2026-12-30: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/t
 **2026-12-29**：由委員會第二十一次會議決定在 epic 0012 內另開（W1，4：0），master 轉述。
 
 **2026-12-30**：委員會第二十二次會議定案範圍、Q1–Q8 與字樣（`committee/session22/decision-22.md`）。`wasm-pack` 與 VitePress 的連結不在這張票，也不另開票。
+
+**2026-12-30，第 5 到第 8 階段**：CI 紅過一次，因為既有測試固定了跨平台 job 其中一步的指令，已改成獨立的一步。審查留下兩件要決定的事，在 PR 的「待委員會決定」。
