@@ -1,0 +1,172 @@
+diff --git a/scripts/generate-redirects.ts b/scripts/generate-redirects.ts
+index 65e90b9..d5b218a 100644
+--- a/scripts/generate-redirects.ts
++++ b/scripts/generate-redirects.ts
+@@ -61,6 +61,7 @@ import {
+   collectChallengeNumbers,
+   checkChallengeNumbers,
+   indexPaths,
++  indexLinks,
+   padChallengeNumber,
+   isChallengeNumber,
+ } from './challenge-numbers.ts'
+@@ -695,12 +696,18 @@ if (isDirectRun) {
+       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
+       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
+     } else if (values['plain-form']) {
+-      const paths = readFileSync(0, 'utf8').split('\0')
++      const paths = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(0)).split('\0')
+       if (paths.at(-1) === '') paths.pop()
+       for (const p of paths) console.log(plainForm(p))
+     } else if (values.staged) {
+       const primary = readIndexPrimaryLocale(root)
+       const paths = indexPaths(root)
++      const above = ['platform/challenge', ...LOCALES.flatMap((l) => [`platform/${l}`, `platform/${l}/challenge`])]
++      const linked = indexLinks(root).filter((p) => above.includes(p)).sort()
++      if (linked.length > 0) {
++        console.error(`PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n${linked.map((p) => `  ${jsonStringifyEscaped(p)}`).join('\n')}`)
++        process.exit(1)
++      }
+       const trees = indexTrees(paths)
+       const faults = briefFaults(trees, primary)
+       if (faults.length > 0) {
+diff --git a/scripts/pre-commit.sh b/scripts/pre-commit.sh
+index 2a14803..dfe73cc 100755
+--- a/scripts/pre-commit.sh
++++ b/scripts/pre-commit.sh
+@@ -125,6 +125,8 @@ PAGES=(':(glob)platform/*/**/*.md')
+ REST=(platform/ ":(exclude)$REDIRECTS")
+ 
+ # ── Trigger ─────────────────────────────────────────────────────────────────
++LINKS=$(git diff --cached --raw --no-renames --diff-filter=AT -- ':(glob)platform/*' ':(glob)platform/*/challenge' | sed -n $'s/^:[0-7]* 120000 [^\t]*\t//p')
++if [ -z "$LINKS" ]; then
+ changed=0
+ git diff --cached --quiet --no-renames -- "${PRESCREEN[@]}" || changed=$?
+ case $changed in
+@@ -140,6 +142,7 @@ case $changed in
+   1) ;;
+   *) exit "$changed" ;;
+ esac
++fi
+ # The pre-filter matched. The second step reads the challenge trees from the generator, which holds
+ # the locale list: platform/challenge/ and platform/<L>/challenge/ for each locale L on it (D126).
+ # The list is written to a variable by an assignment, where `set -e` sees node fail; it is split with
+@@ -159,6 +162,11 @@ for tree in "${TREES[@]}"; do
+     */challenge/) PAGES_OF_LOCALES+=(":(glob)${tree%challenge/}**/*.md") ;;
+   esac
+ done
++above=false
++for tree in "${TREES[@]}"; do
++  case $'\n'$LINKS$'\n' in *$'\n'"${tree%/}"$'\n'* | *$'\n'"${tree%/challenge/}"$'\n'*) above=true ;; esac
++done
++if [ "$above" = false ]; then
+ changed=0
+ git diff --cached --quiet --no-renames -- "${WATCHED[@]}" || changed=$?
+ case $changed in
+@@ -177,6 +185,7 @@ case $changed in
+   *) exit "$changed" ;;
+ esac
+ 
++fi
+ # ── Commit forms ────────────────────────────────────────────────────────────
+ # git hands the hook the index it commits from in GIT_INDEX_FILE. The index is
+ # the repository's own when the variable is unset, or names the same file as
+@@ -323,6 +332,9 @@ OWN_ENTRY=""
+ # Set once the stash push may have started, with refs/stash as it was before.
+ PUSH_STARTED=false
+ before=""
++STASH_SUBJECT='pre-commit: stash unstaged changes'
++# Whether what the push may take is gone though no entry of the hook's is found: `yes`, `no`, or empty, not looked yet.
++TAKEN=''
+ WROTE=false
+ STAGED=false
+ WT_EXISTED=false
+@@ -386,6 +398,38 @@ restore_entry() {
+   return "$result"
+ }
+ 
++# What the push may take, as three files: the working tree's difference from the index, the untracked files, the index's entries.
++record() {
++  git diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return 1
++  git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$WORK/$1.others" || return 1
++  git ls-files -s -z -- "${REST[@]}" > "$WORK/$1.index"
++}
++look_whether_taken() {
++  local part path
++  TAKEN=yes
++  record after 2>/dev/null || return 0
++  for part in diff others index; do cmp -s -- "$WORK/before.$part" "$WORK/after.$part" || return 0; done
++  while IFS= read -r -d '' path; do
++    [ -f "$path" ] && [ ! -L "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 0
++  done < "$WORK/copied" || return 0
++  TAKEN=no
++}
++own_entry() {
++  [ -n "$1" ] && [ "$1" != "$before" ] || return 1
++  case $(git cat-file commit "$1" 2>/dev/null) in
++    *$'\nparent '"$HEAD_ID"$'\nparent '*$'\n\n'*": $STASH_SUBJECT") ;;
++    *) return 1 ;;
++  esac
++}
++say_taken() {
++  local ending=' The hook has no copies of them: none of them left a regular file to copy.'
++  if [ -s "$WORK/copied" ]; then
++    keep_and_show raw
++    ending=" The hook's copies of the regular files among those changes are in $SHOWN; nothing else, such as a link or a deletion, is among them."
++  fi
++  say "[pre-commit] ✗ The hook started git stash push HK9.$ending"
++}
++
+ # Drop the hook's own entry, found by its commit id. Fails when git's list cannot be read or does not hold it.
+ # git drops by name, not by id, so the name is asked for its id once more just before. Should another program
+ # stash in the instant between that and the drop, its entry goes and the hook's stays, with no word (TB1).
+@@ -561,7 +605,14 @@ finish() {
+   if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
+     local top
+     top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
+-    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
++    if own_entry "$top"; then OWN_ENTRY=$top; fi
++    if [ -z "$OWN_ENTRY" ]; then
++      [ -n "$TAKEN" ] || look_whether_taken
++      if [ "$TAKEN" = yes ]; then
++        say_taken
++        [ "$status" -ne 0 ] || status=1
++      fi
++    fi
+   fi
+   if [ -n "$OWN_ENTRY" ]; then
+     # The hook never drops its entry when the index is missing: git removes its
+@@ -753,18 +804,22 @@ if rest_dirty; then
+     EMPTY_PATCH=true
+   fi
+   pushed=0
++  HEAD_ID=$(git rev-parse HEAD)
++  record before
+   PUSH_STARTED=true
+   if [ "$EMPTY_PATCH" = true ]; then
+-    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "pre-commit: stash unstaged changes" -- "${REST[@]}" 2> "$WORK/push-err" || pushed=$?
++    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "$STASH_SUBJECT" -- "${REST[@]}" 2> "$WORK/push-err" || pushed=$?
+   else
+-    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "pre-commit: stash unstaged changes" -- "${REST[@]}" || pushed=$?
++    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "$STASH_SUBJECT" -- "${REST[@]}" || pushed=$?
+   fi
+   after=$(stash_top)
+   # The hook's own entry is the one refs/stash gained, even when the push then
+   # reported a failure; a push that saved nothing leaves refs/stash alone, and
+   # then there is nothing to restore.
+-  if [ -n "$after" ] && [ "$after" != "$before" ]; then
++  if own_entry "$after"; then
+     OWN_ENTRY=$after
++  else
++    look_whether_taken
+   fi
+   if [ "$pushed" -ne 0 ] && [ "$EMPTY_PATCH" = true ] && [ -n "$OWN_ENTRY" ] && git diff-index --quiet --cached HEAD -- "${REST[@]}"; then
+     git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
+@@ -774,6 +829,7 @@ if rest_dirty; then
+     if [ "$EMPTY_PATCH" = true ]; then ( cat "$WORK/push-err" >&2 ) || :; fi
+     exit "$pushed"
+   fi
++  [ "$TAKEN" != yes ] || exit 1
+ fi
+ 
+ # ── Validate ────────────────────────────────────────────────────────────────
