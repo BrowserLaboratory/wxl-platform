@@ -179,6 +179,19 @@ describe('bin', () => {
     }
   })
 
+  it('0012 E14: the packed engine refuses an author with a direction mark, whose message holds no raw one', async () => {
+    const pkg = await getPackage()
+    const cwd = await makeTmpRoot('create-wxl-bin-cwd-')
+    try {
+      const result = await spawnBin(pkg.binPath, ['s8', '--author', 'a\u202eb', '--repo', 'o/r', '--host', 'github-pages'], { cwd, env: envFor('en_US') })
+      expect([result.code, result.stdout]).toEqual([1, ''])
+      // The engine's message is quoted once more by CW-E06, as every message it gives.
+      expect(result.stderr).toBe('CW-E06: the engine rejected the answers: "--author rejected (disallowed character U+202E), got: \\"a\\\\u202eb\\"".\n')
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  })
+
   // Spec 0011 L8. The argv is control (d)'s: were the check missing, the run would stop at CW-E04
   // instead of going on to the download.
   it.each([
