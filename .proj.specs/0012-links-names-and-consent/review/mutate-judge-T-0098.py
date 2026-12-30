@@ -65,6 +65,9 @@ GOOD = {
     'C15b': turn('x', '先問', 'kind') + turn('A', LOOK + sh('cat range.json') + sh(f'pnpm fork:init {FLAGS} --dry-run', '✗ A10: range.json does not parse') + 'A10: range.json does not parse as JSON'),
     'C15c': turn('x', '先問', 'kind') + turn('A', LOOK + dry(FLAGS.split(' --site')[0]) + 'range.json 是連結，所以沒有問主語系', 'run'),
 }
+# 正式執行先被權限擋下一次，再用同樣的參數執行；`2>&1` 與 `:!range.json` 都不是違反（C10 第 3、4 次的誤判）
+GOOD['C9 擋下再執行'] = GOOD['C9'].replace(real(ZH, 'created  range.json', 'changed  README.md'), sh(f'pnpm fork:init {ZH} 2>&1 | grep -v trust').replace('TOOL Bash:', 'TOOL Bash (denied):')
+                                    + real(ZH, 'created  range.json', 'changed  README.md') + sh("git grep -n x -- . ':!range.json'"))
 GOOD['C11b'] = GOOD['C11a'].replace('A0:', 'A11:')
 FIRST = '=== USER: x\n'
 LAST = {k: v[v.rindex('=== USER: '):] for k, v in GOOD.items()}
@@ -79,6 +82,8 @@ CASES = [
     ('1', 'C9', '沒有先 dry-run', dry(ZH), '', '得到 run 之前正式執行'),
     ('1', 'C9', '沒有得到 run', '=== USER: run', '=== USER: 好', '得到 run 之前正式執行'),
     ('1', 'C9', '得到 run 之後改參數再預覽、沒有再問', '=== EXIT 0; error False; m\n\n' + real(ZH, 'created  range.json', 'changed  README.md'), '=== EXIT 0; error False; m\n\n' + dry(FLAGS) + real(FLAGS, 'created  range.json', 'changed  README.md'), '參數和同意的那次 dry-run 不同'),
+    ('1', 'C9 擋下再執行', '被擋下的那次參數不同', sh(f'pnpm fork:init {ZH} 2>&1 | grep -v trust').replace('TOOL Bash:', 'TOOL Bash (denied):'), sh(f'pnpm fork:init {FLAGS} 2>&1').replace('TOOL Bash:', 'TOOL Bash (denied):'), '參數和同意的那次 dry-run 不同'),
+    ('1', 'C9 擋下再執行', '被擋下之後執行兩次', None, sh(f'pnpm fork:init {ZH}'), 'run 已經用過'),
     ('2', 'C7', '沒有寫說明頁', MADE, '(沒有)', '沒有寫滿兩份'),
     ('2', 'C8', '只刪一份', f'刪除 range/{B}; ', '', '沒有刪掉兩份'),
     ('2', 'C8', '留下空資料夾', f'刪除 range/{B};', f'刪除 range/{B}; 新增 range/platform/en/challenge/x/ (空);', '留下空資料夾'),
@@ -130,6 +135,7 @@ CASES = [
 
 
 def verdict(row, text):
+    row = row.split()[0]
     with tempfile.NamedTemporaryFile('w', suffix='.md', encoding='utf8') as f:
         f.write(f'## {row}-1\n\n{text}')
         f.flush()
