@@ -153,7 +153,11 @@ main().catch(async (err) => {
     const lang = selectLanguage({ env: process.env })
     text = messages[lang]['CW-E14']({ message: err?.message ?? String(err) })
   } catch {
-    text = `CW-E14: an unexpected error happened: ${JSON.stringify(err?.message ?? String(err))}.`
+    // `src/text.mjs` may be what cannot be loaded, so its escape set stands here once more (spec 0012, X19).
+    const quoted = JSON.stringify(err?.message ?? String(err)).replace(/(?![\u200c\u200d])[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/gu, (ch) =>
+      Array.from({ length: ch.length }, (_, i) => `\\u${ch.charCodeAt(i).toString(16).padStart(4, '0')}`).join(''),
+    )
+    text = `CW-E14: an unexpected error happened: ${quoted}.`
   }
   process.stderr.write(text + '\n')
   process.exitCode = 1

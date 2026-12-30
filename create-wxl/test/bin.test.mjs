@@ -143,6 +143,42 @@ describe('bin', () => {
     }
   })
 
+  // The folder's name is in Node's message for the module that is not there.
+  it.skipIf(process.platform === 'win32')('0012 X19: the fallback of CW-E14, where even the messages cannot be loaded, is escaped too', async () => {
+    const pkg = await getPackage('create-wxl\u202e\u2028\u009b-')
+    await rm(join(pkg.packageDir, 'src/messages.mjs'))
+    const cwd = await makeTmpRoot('create-wxl-bin-cwd-')
+    try {
+      const result = await spawnBin(pkg.binPath, ['s8', '--no-setup'], { cwd, env: envFor('en_US') })
+      expect([result.code, result.stdout]).toEqual([1, ''])
+      expect(result.stderr).toMatch(/^CW-E14: an unexpected error happened: "Cannot find module .*\\u202e\\u2028\\u009b-.*"\.\n$/)
+      expect(result.stderr).not.toMatch(/[\u202e\u2028\u009b]/)
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  })
+
+  it('0012 E14: the packed engine and generator carry this commit’s forms and say which messages are their own', async () => {
+    const pkg = await getPackage()
+    const engine = await import(pathToFileURL(join(pkg.distPath, 'fork-init.mjs')).href)
+    const listed = ['\u0000', '\n', '\u001b', '\u007f', '\u009b', '\u2028', '\u2029', '\u00ad', '\u061c', '\u200b', '\u200e', '\u202e', '\u2066', '\ufeff', '\ud800', '\u{e0001}']
+    for (const ch of listed) expect(engine.plainForm(ch)).toMatch(/^(\\n|\\u[0-9a-f]{4}(\\u[0-9a-f]{4})?)$/)
+    expect(engine.plainForm('\u200c\u200d👨‍👩‍👧‍👦')).toBe('\u200c\u200d👨‍👩‍👧‍👦')
+    const { redirectsFor } = await import(pathToFileURL(join(pkg.distPath, GENERATOR_COPY)).href)
+    const thrown = (root) => { try { redirectsFor(root, 'en') } catch (err) { return err } }
+    const root = await makeTmpRoot('create-wxl-own-text-')
+    try {
+      // Nothing there: the system's error, as it was thrown.
+      const foreign = thrown(join(root, 'a\u202eb'))
+      expect([foreign.isOwnText, foreign.code, foreign.message.includes('a\u202eb')]).toEqual([undefined, 'ENOENT', true])
+      await mkdir(join(root, 'platform'))
+      const own = thrown(root)
+      expect([own.isOwnText, own.message.startsWith('PL-E10')]).toEqual([true, true])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   // Spec 0011 L8. The argv is control (d)'s: were the check missing, the run would stop at CW-E04
   // instead of going on to the download.
   it.each([
