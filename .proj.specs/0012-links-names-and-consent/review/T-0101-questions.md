@@ -39,7 +39,7 @@
 
 - **事實**：`runtime.wasm`、`template.wasm`、`.opt` 是 FIFO 時，keygen 一直等。`runtime.wasm` 是資料夾、它的上層是一般檔案時，keygen 先改了宣告才丟出堆疊。N52 只寫連結；ADR-0011 要求只有「不在」與「讀得到的一般檔案」才繼續。
 - **A**：照 ADR-0011 全部拒絕：連結（指到靶場裡也算）、上層不是資料夾、不是一般檔案、無法判斷。**B**：只拒絕連結。
-- **建議 A**。只看類型，不看能不能寫入；沒有寫入權限時照今天失敗。
+- **建議 A**，並把 N52 的句子擴寫到這些狀態（現在只有 N53 提到 FIFO）。只看類型，不看能不能寫入；沒有寫入權限時照今天失敗。
 
 ## T0101-Q6：什麼時候看
 
@@ -50,7 +50,7 @@
 
 ## T0101-Q7：`challenge:retype` 的結束碼，以及帶 `../` 的名稱
 
-- **結束碼**：`challenge:retype` 的 1 是使用者輸入錯誤，3 是內部錯誤（含讀寫失敗）。N52、N53 寫 1。建議照規格用 **1**，並把說明文字改成也包含這種情形。斷掉的連結今天是「找不到」（宣告 1、app 3），之後改為指名連結、結束碼 1。
+- **結束碼**：`challenge:retype` 的 1 是使用者輸入錯誤，3 是內部錯誤（含讀寫失敗）。N52、N53 寫 1。建議照規格用 **1**，並把說明文字改成也包含這種情形。斷掉的連結今天是「找不到」（宣告 1、app 3），之後改為指名連結、結束碼 1。要讀的來源檔是 FIFO 或資料夾時沿用 IR1，不用 WP5。
 - **名稱**：`challenge:retype ../../../outside` 會改寫靶場外的 `challenge.yaml`。名稱是使用者自己打的，沒有連結，也不是 PR 能造成的。
   - **A**：名稱含 `/`、`\`，或就是 `.`、`..` 時，照今天「找不到」的字樣拒絕，結束碼 1。代價：範圍比 N53 多一點。**B**：不動，列候選。
   - **建議 A**：「由靶場根目錄往下逐層看」需要先確定路徑在靶場裡，否則這個函式沒有定義；而且不需要新字樣。
@@ -71,7 +71,7 @@
 | WP3 | 工具產生的檔案（`runtime.wasm`、`template.wasm`、`template.wasm.opt`）本身是連結 | `<path> is a symbolic link, and this command does not write through it. Remove the link, then run the command again: that file is made by the range's own tools.` |
 | WP4 | 上面的某一層存在，但不是資料夾，也不是連結 | `<path> is not a folder, and this command writes a file below it. Put a folder there, then run the command again.` |
 | WP5 | 工具產生的檔案的位置有東西，不是一般檔案，也不是連結（資料夾、FIFO、socket） | `<path> is not a regular file, and this command writes a file there. Move it away, then run the command again: that file is made by the range's own tools.` |
-| WP6 | `lstat` 失敗，而且不是「不在」（例如上層資料夾沒有權限）；`<path>` 是失敗的那一層 | `<path> could not be checked: the system answered <code>. This command wrote nothing there. Put that right, then run the command again.` |
+| WP6 | `lstat` 失敗，而且不是「不在」（例如上層資料夾沒有權限）；`<path>` 是失敗的那一層 | `<path> could not be checked: the system answered <code>. Put that right, then run the command again.` |
 | IR1（沿用） | `challenge:retype` 要讀的 `challenge.yaml` 或 `src/app.py` 是 FIFO、資料夾等 | `<file> is not, and does not lead to, a regular file. Put a regular file there.`；`<file>` 是 `challenge.yaml` 或 `src/app.py` |
 
 **一次說幾句**：由上往下看，遇到第一個不合的就停，下面的不看。同一次要看的路徑各說一句，重複的只說一次。
@@ -83,7 +83,7 @@
 1. WP3 的 `Remove the link`：老師可能是刻意把產物放到別的磁碟。句子沒有說「連結指到的檔案不受影響」，因為移除連結的方法不只一種。
 2. WP3、WP5 的「由靶場自己的工具產生」：`.opt` 是暫存檔，做完就不在了；題目被 `[skip]` 時也不會產生。句子只說是誰產生的，沒有說「再跑一次就會有」。
 3. WP1 用在 `.vitepress/wasm` 時，放一個空資料夾之後 keygen 會改說 `Run pnpm wasm:build first.`，那是既有的提示。
-4. `pnpm build` 印的是 keygen 的話，所以 `this command` 指 keygen；老師打的是 `pnpm build`。WP6 的 `wrote nothing there` 只對 keygen 成立：在那之前 `wasm-pack` 可能寫過同一個資料夾（Q1）。
+4. `pnpm build` 印的是 keygen 的話，所以 `this command` 指 keygen；老師打的是 `pnpm build`。WP6 因此不說「沒有寫過」：在 keygen 之前，`wasm-pack` 可能寫過同一個資料夾（Q1）。
 5. 不說 `Nothing was changed`：keygen 前面的題目已經做完，範本也可能剛重新準備。`challenge:retype` 與 `create:challenge` 說得了這一句，要不要加請委員會決定。
 
 ## 自行列為已知限制的事（也請委員會決定）
