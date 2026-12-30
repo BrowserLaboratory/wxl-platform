@@ -19,6 +19,7 @@
  */
 
 import { SOURCE_DISPLAY_KEY } from '../.vitepress/challenge/reserved-keys.ts'
+import { plainForm } from '../.vitepress/layout-error.ts'
 
 /** The reserved payload key the display bundle is stored under. Shared with the page. */
 export { SOURCE_DISPLAY_KEY }
@@ -181,13 +182,13 @@ export function buildDisplayBundle(input: DisplayBundleInput): DisplayBundle {
   for (const path of sourceFiles) {
     const bytes = fsEntries.get(path)
     if (bytes === undefined) {
-      throw new Error(`source_files lists a path this challenge has no entry for: ${path}`)
+      throw new Error(`source_files lists a path this challenge has no entry for: ${plainForm(path)}`)
     }
     let text: string
     try {
       text = decoder.decode(bytes)
     } catch {
-      throw new Error(`source_files lists a path whose content is not valid UTF-8: ${path}`)
+      throw new Error(`source_files lists a path whose content is not valid UTF-8: ${plainForm(path)}`)
     }
     push(path, text)
   }

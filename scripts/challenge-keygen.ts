@@ -33,7 +33,7 @@ import { APP_KEY } from '../.vitepress/challenge/reserved-keys.ts'
 import { extractCustomSection } from '../.vitepress/theme/composables/useWasmLoader.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
-import { SiteLayoutError, plainForm } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, errorText, plainForm, quotedForm, relayedText } from '../.vitepress/layout-error.ts'
 import { LEGACY_FIELDS } from '../.vitepress/challenge/config.ts'
 import { readChallengeDeclaration, declarationReadError } from '../.vitepress/challenge/declaration.ts'
 
@@ -452,7 +452,7 @@ export function prepareTemplateWasm(inputPath: string, outputPath: string): void
     } catch (err) {
       rmSync(optimised, { force: true })
       const detail = err instanceof Error ? err.message.split('\n')[0] : String(err)
-      console.warn(`[warn]  wasm-opt failed (${detail}) — keeping the stripped template`)
+      console.warn(`[warn]  wasm-opt failed (${relayedText(detail)}) — keeping the stripped template`)
     }
   } else {
     console.warn('[warn]  wasm-opt not found — skipping optimization')
@@ -572,7 +572,7 @@ export function planDisplaySource(
   // `got …` suffix); keygen does not run it, so it says it here. Null is named as null.
   if (fm.source_files !== undefined && !Array.isArray(fm.source_files)) {
     throw new Error(
-      `source_files must be an array of virtual paths, got ${fm.source_files === null ? 'null' : typeof fm.source_files}: ${JSON.stringify(fm.source_files)}`,
+      `source_files must be an array of virtual paths, got ${fm.source_files === null ? 'null' : typeof fm.source_files}: ${quotedForm(fm.source_files)}`,
     )
   }
   if (fm.source_visible !== true) return null
@@ -632,17 +632,17 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   const declaration = readChallengeDeclaration(root, slug)
   if (!declaration.ok) {
     if (declaration.reason === 'absent') {
-      console.warn(`[skip] ${slug}: declaration unreadable (${declaration.reason})`)
+      console.warn(`[skip] ${plainForm(slug)}: declaration unreadable (${declaration.reason})`)
       return
     }
     // D152: a declaration the reader rejects stops the run, with PL-E14's text for the reason; the
     // challenges before it are done, none after it is touched.
-    console.error(`[${slug}] ${declarationReadError('', slug, declaration.reason).message}`)
+    console.error(`[${plainForm(slug)}] ${declarationReadError('', slug, declaration.reason).message}`)
     process.exit(1)
   }
   const fm = declaration.value
   const raw = readFileSync(declarationPath, 'utf-8')
-  const doc = parseDocument(raw)
+  const doc = parseDocument(raw, { logLevel: 'error' })
 
   // Before the look at an earlier module: that one may hold what is refused now, or be a link (0012, N52).
   const srcDir = resolve(dirname(declarationPath), 'src')
@@ -660,10 +660,10 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   if (hasWasmModule && existsSync(outputWasmPath) && !force) {
     const trackedInputs = getTrackedInputPaths(declarationPath, templateWasmPath)
     if (!isOutputStale(outputWasmPath, trackedInputs)) {
-      console.log(`[skip] ${slug}: already processed (use --force to re-key)`)
+      console.log(`[skip] ${plainForm(slug)}: already processed (use --force to re-key)`)
       return
     }
-    console.log(`[stale] ${slug}: tracked inputs changed — rebuilding`)
+    console.log(`[stale] ${plainForm(slug)}: tracked inputs changed — rebuilding`)
   }
 
   // ─── Resolve app source and FS entries: auto-scan src/ ─────────────────────
@@ -674,7 +674,7 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
   {
     const appAt = app.at
     if (appAt.state !== 'file') {
-      console.warn(`[skip] ${slug}: app file not found: ${resolve(srcDir, app.ref)}`)
+      console.warn(plainForm(`[skip] ${slug}: app file not found: ${resolve(srcDir, app.ref)}`))
       return
     }
     appContent = readFileSync(appAt.path, 'utf-8')
@@ -698,7 +698,7 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
 
     // Resolve flag file
     if (flag.at.state !== 'file') {
-      console.warn(`[skip] ${slug}: flag file not found: ${resolve(srcDir, flag.ref)}`)
+      console.warn(plainForm(`[skip] ${slug}: flag file not found: ${resolve(srcDir, flag.ref)}`))
       return
     }
     flagContent = readFileSync(flag.at.path, 'utf-8')
@@ -737,7 +737,7 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     // and nothing else, and a batch run of twenty challenges leaves the author to guess
     // which one it came from.
     const detail = err instanceof Error ? err.message : String(err)
-    throw new Error(`[${slug}] ${detail}`, { cause: err })
+    throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err })
   }
   // `planDisplaySource` has already thrown for a non-array, so by this line the field is
   // either absent or an array; "non-empty" and "holding one or more paths" coincide.
@@ -745,7 +745,7 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     // Validation rejects this combination; keygen does not run validation, so it says
     // the same thing here rather than building a challenge that displays nothing.
     console.warn(
-      `[warn] ${slug}: source_files lists ${fm.source_files.length} path(s) but source_visible is not true; no source will be displayed`,
+      `[warn] ${plainForm(slug)}: source_files lists ${fm.source_files.length} path(s) but source_visible is not true; no source will be displayed`,
     )
   }
   if (displaySource) {
@@ -755,7 +755,7 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     })
     if (displaySource.redactedCount > 0) {
       console.warn(
-        `[redact] ${slug}: ${displaySource.redactedCount} flag occurrence(s) redacted from the displayed source`,
+        `[redact] ${plainForm(slug)}: ${displaySource.redactedCount} flag occurrence(s) redacted from the displayed source`,
       )
     }
   }
@@ -809,13 +809,13 @@ async function processChallenge(root: string, slug: string, templateWasmPath: st
     copyFileSync(staged, outputWasmPath)
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err)
-    throw new Error(`[${slug}] ${detail}`, { cause: err })
+    throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err })
   } finally {
     rmSync(workDir, { recursive: true, force: true })
   }
 
-  console.log(`[done]  ${slug}`)
-  console.log(`        wasmModule: /challenge/${slug}/runtime.wasm`)
+  console.log(`[done]  ${plainForm(slug)}`)
+  console.log(`        wasmModule: /challenge/${plainForm(slug)}/runtime.wasm`)
   console.log(`        payload: ${payloadBlob.length} bytes, ${entries.length} entries`)
 }
 
@@ -858,7 +858,7 @@ async function main(): Promise<void> {
       for (const fault of faults) console.error(fault)
       process.exit(1)
     }
-    console.error(`Template WASM not found: ${templateWasmPath}`)
+    console.error(`Template WASM not found: ${plainForm(templateWasmPath)}`)
     console.error('Run `pnpm wasm:build` first.')
     process.exit(1)
   }
@@ -875,7 +875,7 @@ async function main(): Promise<void> {
   const slugs = keygenSlugs(root, target)
 
   if (slugs.length === 0) {
-    console.error(target ? `Challenge not found: ${target}` : 'No challenge files found')
+    console.error(target ? `Challenge not found: ${plainForm(target)}` : 'No challenge files found')
     process.exit(1)
   }
 
@@ -887,7 +887,7 @@ async function main(): Promise<void> {
     if (!declaration.ok) continue
     for (const field of LEGACY_FIELDS) {
       if (field in declaration.value) {
-        console.warn(`[warn] ${slug}: deprecated field '${field}' found — will be removed`)
+        console.warn(`[warn] ${plainForm(slug)}: deprecated field '${field}' found — will be removed`)
       }
     }
   }
@@ -903,5 +903,5 @@ const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('challenge-keygen.js')
 )
 if (isDirectRun) {
-  main().catch((err) => { console.error(err); process.exit(1) })
+  main().catch((err) => { console.error(errorText(err)); process.exit(1) })
 }

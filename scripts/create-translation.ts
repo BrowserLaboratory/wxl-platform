@@ -28,7 +28,7 @@ import { checkBrief, type CheckResult } from './challenge-validate.ts'
 import { writeRedirects } from './generate-redirects.ts'
 import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES, isKnownLocale, type Locale } from '../.vitepress/locales.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, errorText, messageAfter, messageLines, ownTextError, plainForm, quotedForm } from '../.vitepress/layout-error.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 
@@ -48,17 +48,17 @@ interface Args { slug: string; locale: Locale }
 /** The arguments, or an error whose message is reason 1, 2 or 3. */
 function readArgs(argv: string[]): Args {
   const { values } = parseArgs({ args: argv, options: { name: { type: 'string' }, locale: { type: 'string' } } })
-  if (!values.name) throw new Error('Missing required argument: --name <slug>')
+  if (!values.name) throw ownTextError('Missing required argument: --name <slug>')
   const fault = challengeNameFault(values.name)
   if (fault === 'reserved') {
-    throw new Error(`Invalid --name "${values.name}". ${reservedNameText(values.name)}${renameText(values.name)}`)
+    throw ownTextError(`Invalid --name "${values.name}". ${reservedNameText(values.name)}${renameText(values.name)}`)
   }
   if (fault === 'grammar') {
-    throw new Error(`Invalid --name ${JSON.stringify(values.name)}. Must be kebab-case (lowercase alphanumeric and hyphens only).`)
+    throw ownTextError(`Invalid --name ${quotedForm(values.name)}. Must be kebab-case (lowercase alphanumeric and hyphens only).`)
   }
-  if (!values.locale) throw new Error('Missing required argument: --locale <code>')
+  if (!values.locale) throw ownTextError('Missing required argument: --locale <code>')
   if (!isKnownLocale(values.locale)) {
-    throw new Error(`Invalid --locale ${JSON.stringify(values.locale)}. Must be one of: ${LOCALES.join(', ')}.`)
+    throw ownTextError(`Invalid --locale ${quotedForm(values.locale)}. Must be one of: ${LOCALES.join(', ')}.`)
   }
   return { slug: values.name, locale: values.locale }
 }
@@ -83,7 +83,7 @@ function skeletonOf(source: Buffer, note: string): Buffer | undefined {
 
 /** The code of a file system error, or `unknown`. */
 function codeOf(e: unknown): string {
-  return (e as NodeJS.ErrnoException | undefined)?.code ?? 'unknown'
+  return plainForm((e as NodeJS.ErrnoException | undefined)?.code ?? 'unknown')
 }
 
 /**
@@ -140,7 +140,8 @@ export function run(argv: string[], deps: RunDeps): number {
   try {
     args = readArgs(argv)
   } catch (e) {
-    err(`Error: ${(e as Error).message}\n${USAGE}\n`)
+    // Node's own words are relayed; `readArgs` marks its errors as this file's text.
+    err(`Error: ${messageAfter(e)}\n${USAGE}\n`)
     return 1
   }
   const { slug, locale } = args
@@ -150,8 +151,7 @@ export function run(argv: string[], deps: RunDeps): number {
     primary = readPrimaryLocale(join(root, 'range.json'))
     checkSourceLayout(join(root, 'platform'), primary)
   } catch (e) {
-    const { message } = e as Error
-    err(e instanceof SiteLayoutError ? `${message}\n` : `Error: ${message}\n`)
+    err(e instanceof SiteLayoutError ? `${e.message}\n` : `Error: ${messageAfter(e)}\n`)
     return 1
   }
 
@@ -225,7 +225,7 @@ export function run(argv: string[], deps: RunDeps): number {
     writeRedirects(root)
   } catch (e) {
     err(
-      `Error: platform/public/_redirects was not regenerated:\n${(e as Error).message}\n` +
+      `Error: platform/public/_redirects was not regenerated:\n${messageLines(e)}\n` +
       `Fix the cause above, then run pnpm redirects:generate before you commit.\n`,
     )
     return 2
@@ -237,5 +237,10 @@ export function run(argv: string[], deps: RunDeps): number {
 const SCRIPT = fileURLToPath(import.meta.url)
 if (process.argv[1] && SCRIPT === resolve(process.argv[1])) {
   // exitCode, not exit(): exit() can cut off output still queued for a pipe.
-  process.exitCode = run(process.argv.slice(2), { root: resolve(dirname(SCRIPT), '..') })
+  try {
+    process.exitCode = run(process.argv.slice(2), { root: resolve(dirname(SCRIPT), '..') })
+  } catch (err) {
+    console.error(errorText(err))
+    process.exitCode = 1
+  }
 }

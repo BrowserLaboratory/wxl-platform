@@ -121,6 +121,29 @@ describe('assembleChallengeFrontmatter (0010-S33)', () => {
     },
   )
 
+  it('0012 X16: paths, names and keys are in plain form, a line feed too', () => {
+    const evil = 'a"b\\\u001b\u202e\u2028\nc'
+    const shown = 'a"b\\\\u001b\\u202e\\u2028\\nc'
+    const path = `en/challenge/${evil}/index.md`
+    const layout = { layout: 'challenge' }
+    const message = (sourcePath: string, frontmatter: Record<string, unknown>, read: Parameters<typeof assembleChallengeFrontmatter>[3]): string => {
+      try {
+        assembleChallengeFrontmatter(sourcePath, frontmatter, '', read, LOCALES)
+      } catch (err) {
+        return (err as Error).message
+      }
+      return 'nothing thrown'
+    }
+    const failing = (reason: 'absent' | 'invalid-yaml') => () => ({ ok: false as const, reason, path: '' })
+    const good = (value: Record<string, unknown>) => () => ({ ok: true as const, value })
+    expect(message(path, layout, failing('absent'))).toBe(`PL-E13: platform/en/challenge/${shown}/index.md: no platform/challenge/${shown}/challenge.yaml for this brief`)
+    expect(message(path, layout, failing('invalid-yaml'))).toBe(`PL-E14: platform/challenge/${shown}/challenge.yaml: not one YAML mapping (invalid-yaml)`)
+    expect(message(path, { ...layout, [evil]: 1 }, good({}))).toBe(`PL-E15: platform/en/challenge/${shown}/index.md: a brief may carry only title, description and layout, found ${shown}`)
+    expect(message(path, layout, good({ title: 'x' }))).toBe(`PL-E16: platform/challenge/${shown}/challenge.yaml: carries brief key(s) title`)
+    expect(message(path, {}, good({}))).toBe(`PL-E17: platform/en/challenge/${shown}/index.md: a brief must set layout: challenge`)
+    expect(message(`en/${evil}.md`, layout, good({}))).toBe(`PL-E18: platform/en/${shown}.md: layout: challenge is only for platform/<locale>/challenge/<slug>/index.md`)
+  })
+
   it('Y42: a brief frontmatter key outside BRIEF_KEYS throws PL-E15 listing the keys in file order', () => {
     const sourcePath = 'en/challenge/door-is-open/index.md'
     const readDeclaration = () => ({ ok: true as const, value: { backend: 'flask', app: 'app.py' } })

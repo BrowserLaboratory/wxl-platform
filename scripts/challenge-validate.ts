@@ -36,7 +36,7 @@ import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { LOCALES, type Locale } from '../.vitepress/locales.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
-import { SiteLayoutError, jsonStringifyEscaped, plainForm, relayedText } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, errorText, plainForm, quotedForm, relayedText } from '../.vitepress/layout-error.ts'
 import { NOT_THIS_RANGES, askGit, ignoredText, type AskGit, type GitAnswer } from './ask-git.ts'
 import { declaredFiles, openedFileFault, scanSourceFiles, type DeclaredFile, type SourceRef } from './challenge-utils.ts'
 import { parseFsIgnore } from './fsignore.ts'
@@ -53,6 +53,7 @@ import { MIN_FLAG_LENGTH, FLAG_VALUE_SHAPE } from './challenge-source-display.ts
 export interface CheckResult {
   label: string
   passed: boolean
+  /** Ready to print: its outside values are escaped, and lines that come from elsewhere are marked (0012, D18). */
   message: string
 }
 
@@ -78,7 +79,7 @@ const BACKEND_EXT_MAP: Record<BackendType, { ext: string; lang: string }> = {
 
 // ─── YAML parsing for validate's messages (D129) ───────────────────────────────────────────
 
-const YAML_OPTIONS = { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false } as const
+const YAML_OPTIONS = { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false, logLevel: 'error' } as const
 
 const NON_SCALAR_KEY_TEXT = 'a mapping key is not a scalar'
 
@@ -110,7 +111,7 @@ export function parseYamlStrict(src: string): YamlOutcome {
 function declarationFailureMessage(reason: DeclarationReason, slug: string, path: string): string {
   switch (reason) {
     case 'absent':
-      return `platform/challenge/${slug}/challenge.yaml not found`
+      return plainForm(`platform/challenge/${slug}/challenge.yaml not found`)
     case 'not-a-mapping':
       return 'challenge.yaml is not a YAML mapping'
     case 'multi-document':
@@ -123,7 +124,7 @@ function declarationFailureMessage(reason: DeclarationReason, slug: string, path
       } catch {
         // the reader saw the file a moment ago; keep the fixed text
       }
-      return `invalid YAML in challenge.yaml: ${detail}`
+      return `invalid YAML in challenge.yaml: ${relayedText(detail)}`
     }
   }
 }
@@ -134,14 +135,15 @@ function declarationFailureMessage(reason: DeclarationReason, slug: string, path
 export function checkBrief(briefPath: string, locale: string, slug: string): CheckResult {
   const label = `brief (${locale})`
   const rel = `platform/${locale}/challenge/${slug}/index.md`
+  const shown = plainForm(rel)
   const fault = openedFileFault(briefPath, rel)
   if (fault !== undefined) return { label, passed: false, message: fault }
   const parsed = parseMd(readFileSync(briefPath, 'utf-8'))
-  if (!parsed) return { label, passed: false, message: `${rel}: no YAML frontmatter found` }
+  if (!parsed) return { label, passed: false, message: `${shown}: no YAML frontmatter found` }
   const outcome = parseYamlStrict(parsed.fmRaw)
-  if (!outcome.ok) return { label, passed: false, message: `${rel}: invalid YAML: ${outcome.message}` }
+  if (!outcome.ok) return { label, passed: false, message: `${shown}: invalid YAML: ${relayedText(outcome.message)}` }
   if (outcome.value !== null && (typeof outcome.value !== 'object' || Array.isArray(outcome.value))) {
-    return { label, passed: false, message: `${rel}: invalid YAML: the frontmatter is not a mapping` }
+    return { label, passed: false, message: `${shown}: invalid YAML: the frontmatter is not a mapping` }
   }
   const frontmatter = (outcome.value ?? {}) as Record<string, unknown>
   const extra = Object.keys(frontmatter).filter((key) => !(BRIEF_KEYS as readonly string[]).includes(key))
@@ -149,15 +151,15 @@ export function checkBrief(briefPath: string, locale: string, slug: string): Che
     return {
       label,
       passed: false,
-      message: `${rel} carries key(s) ${extra.join(', ')} that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/${slug}/challenge.yaml`,
+      message: plainForm(`${rel} carries key(s) ${extra.join(', ')} that a brief may not carry; a brief holds only title, description and layout, and the challenge declaration belongs in platform/challenge/${slug}/challenge.yaml`),
     }
   }
   try {
     validateChallengeBrief(frontmatter)
   } catch (err) {
-    return { label, passed: false, message: `${rel}: ${(err as Error).message}` }
+    return { label, passed: false, message: `${shown}: ${(err as Error).message}` }
   }
-  return { label, passed: true, message: rel }
+  return { label, passed: true, message: shown }
 }
 
 // ─── The source files and git's answer (0012 D7) ──────────────────────────────────────────────
@@ -326,7 +328,7 @@ export function validateChallenge(
       : {
           label: 'name',
           passed: false,
-          message: `${jsonStringifyEscaped(slug)} is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end`,
+          message: `${quotedForm(slug)} is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end`,
         },
   )
 
@@ -378,7 +380,7 @@ export function validateChallenge(
     checks.push({
       label: 'number',
       passed: false,
-      message: `number ${JSON.stringify(numberValue)} is not an integer greater than zero`,
+      message: `number ${quotedForm(numberValue)} is not an integer greater than zero`,
     })
   }
 
@@ -394,20 +396,20 @@ export function validateChallenge(
     checks.push({
       label: 'backend',
       passed: true,
-      message: `${backend} \u2192 ${app} (${expected.lang})`,
+      message: `${backend} \u2192 ${plainForm(app)} (${expected.lang})`,
     })
   } else if (expected) {
     checks.push({
       label: 'backend',
       passed: false,
-      message: `${backend} expects ${expected.ext} file, got ${app}`,
+      message: `${backend} expects ${expected.ext} file, got ${plainForm(app)}`,
     })
   }
 
   // ── Checks 4 and 5: the app and the flag are files of src/ (0012 N49) ───
   const refCheck = (label: string, { ref, at }: DeclaredFile): CheckResult => {
     if (at.state === 'refused') return { label, passed: false, message: at.reason }
-    return at.state === 'file' ? { label, passed: true, message: `src/${ref} exists` } : { label, passed: false, message: `src/${ref} not found` }
+    return at.state === 'file' ? { label, passed: true, message: plainForm(`src/${ref} exists`) } : { label, passed: false, message: plainForm(`src/${ref} not found`) }
   }
   checks.push(refCheck('app', files.app), refCheck('flag', files.flag))
 
@@ -451,7 +453,7 @@ export function validateChallenge(
       checks.push({
         label: 'tools',
         passed: false,
-        message: `invalid tool(s): ${invalid.join(', ')}`,
+        message: `invalid tool(s): ${plainForm(invalid.join(', '))}`,
       })
     } else {
       // Show the tabs that actually render, so the injected browser is visible.
@@ -487,7 +489,7 @@ export function validateChallenge(
       checks.push({
         label: '.fsignore',
         passed: false,
-        message: `parse error: ${(err as Error).message}`,
+        message: `parse error: ${plainForm((err as Error).message)}`,
       })
     }
   } else {
@@ -502,7 +504,7 @@ export function validateChallenge(
     checks.push({
       label: 'structure',
       passed: false,
-      message: `platform/challenge/${slug}/ holds ${stray.join(', ')}; a challenge directory holds only src/ and challenge.yaml`,
+      message: plainForm(`platform/challenge/${slug}/ holds ${stray.join(', ')}; a challenge directory holds only src/ and challenge.yaml`),
     })
   } else {
     checks.push({ label: 'structure', passed: true, message: 'only src/ and challenge.yaml' })
@@ -529,7 +531,7 @@ export function validateChallenge(
       checks.push({
         label: `brief (${locale})`,
         passed: false,
-        message: `platform/${locale}/challenge/${slug}/index.md not found; every challenge has a brief in the primary locale (${locale})`,
+        message: `${plainForm(`platform/${locale}/challenge/${slug}/index.md`)} not found; every challenge has a brief in the primary locale (${locale})`,
       })
     }
   }
@@ -562,7 +564,7 @@ export function discoverChallenges(root: string, target?: string): string[] {
 // ─── CLI output ─────────────────────────────────────────────────────────────
 
 function printResult(result: ValidationResult): void {
-  console.log(`Validating: ${result.slug}`)
+  console.log(`Validating: ${plainForm(result.slug)}`)
   for (const check of result.checks) {
     const icon = check.passed ? '\u2713' : '\u2717'
     console.log(`  ${icon} ${check.label}: ${check.message}`)
@@ -602,7 +604,7 @@ async function main(): Promise<void> {
   const slugs = discoverChallenges(root, target)
 
   if (slugs.length === 0) {
-    console.error(target ? `Challenge not found: ${target}` : 'No challenge files found')
+    console.error(target ? `Challenge not found: ${plainForm(target)}` : 'No challenge files found')
     process.exit(1)
   }
 
@@ -642,5 +644,5 @@ const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('challenge-validate.js')
 )
 if (isDirectRun) {
-  main().catch((err) => { console.error(err); process.exit(1) })
+  main().catch((err) => { console.error(errorText(err)); process.exit(1) })
 }

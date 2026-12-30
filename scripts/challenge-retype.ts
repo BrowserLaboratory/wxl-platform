@@ -31,6 +31,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { Document, parseDocument } from 'yaml'
+import { errorText, messageAfter, plainForm } from '../.vitepress/layout-error.ts'
 import { challengeFolderNameFault, keygenWriteFaults, writeFault } from './challenge-utils.ts'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -101,7 +102,7 @@ export function parseRetypeArgs(argv: string[]): RetypeArgs {
   if (values.backend !== undefined) {
     if (!(VALID_BACKENDS as readonly string[]).includes(values.backend)) {
       throw new RetypeArgError(
-        `Invalid --backend "${values.backend}". Accepted values: ${VALID_BACKENDS.join(', ')}.`,
+        `Invalid --backend "${plainForm(values.backend)}". Accepted values: ${VALID_BACKENDS.join(', ')}.`,
         1,
       )
     }
@@ -111,7 +112,7 @@ export function parseRetypeArgs(argv: string[]): RetypeArgs {
   if (values.difficulty !== undefined) {
     if (!(VALID_DIFFICULTIES as readonly string[]).includes(values.difficulty)) {
       throw new RetypeArgError(
-        `Invalid --difficulty "${values.difficulty}". Accepted values: ${VALID_DIFFICULTIES.join(', ')}.`,
+        `Invalid --difficulty "${plainForm(values.difficulty)}". Accepted values: ${VALID_DIFFICULTIES.join(', ')}.`,
         1,
       )
     }
@@ -282,13 +283,13 @@ export function retypeChallenge(
   if (!existsSync(declarationPath)) {
     return {
       exitCode: 1,
-      message: `Challenge ${args.slug} not found at ${declarationPath}`,
+      message: plainForm(`Challenge ${args.slug} not found at ${declarationPath}`),
       warnings: [],
     }
   }
 
   // The declaration is the whole of challenge.yaml (D73); the briefs are never read or written.
-  const doc = parseDocument(readFileSync(declarationPath, 'utf8'))
+  const doc = parseDocument(readFileSync(declarationPath, 'utf8'), { logLevel: 'error' })
   const oldBackendRaw = getDeclarationString(doc, 'backend')
   const oldBackend = (
     oldBackendRaw && (VALID_BACKENDS as readonly string[]).includes(oldBackendRaw)
@@ -325,7 +326,7 @@ export function retypeChallenge(
     if (!existsSync(oldAppFile)) {
       return {
         exitCode: 3,
-        message: `expected app file ${oldAppFile} not found`,
+        message: `expected app file ${plainForm(oldAppFile)} not found`,
         warnings: [],
       }
     }
@@ -339,7 +340,7 @@ export function retypeChallenge(
 
     if (!changed) {
       warnings.push(
-        `swapPythonBackendHeader: no header pattern matched in ${oldAppFile}; left vuln body untouched`,
+        `swapPythonBackendHeader: no header pattern matched in ${plainForm(oldAppFile)}; left vuln body untouched`,
       )
     }
 
@@ -372,12 +373,12 @@ export function retypeChallenge(
 
   if (args.tags !== undefined) {
     doc.set('tags', args.tags)
-    changesSummary.push(`tags=[${args.tags.join(',')}]`)
+    changesSummary.push(`tags=[${plainForm(args.tags.join(','))}]`)
   }
 
   if (args.category !== undefined) {
     doc.set('category', args.category)
-    changesSummary.push(`category=${args.category}`)
+    changesSummary.push(`category=${plainForm(args.category)}`)
   }
 
   writeFileSync(declarationPath, doc.toString({ lineWidth: 0 }), 'utf8')
@@ -390,7 +391,7 @@ export function retypeChallenge(
     } catch (err) {
       return {
         exitCode: 3,
-        message: `keygen failed for ${args.slug}: ${(err as Error).message}`,
+        message: `keygen failed for ${plainForm(args.slug)}: ${messageAfter(err)}`,
         warnings,
       }
     }
@@ -398,7 +399,7 @@ export function retypeChallenge(
 
   return {
     exitCode: 0,
-    message: `✓ Mutated ${args.slug}: ${changesSummary.join(', ')}`,
+    message: `✓ Mutated ${plainForm(args.slug)}: ${changesSummary.join(', ')}`,
     warnings,
   }
 }
@@ -436,7 +437,7 @@ async function main(): Promise<void> {
       }
       process.exit(err.exitCode)
     }
-    console.error((err as Error).stack ?? String(err))
+    console.error(errorText(err))
     process.exit(3)
   }
 }

@@ -12,6 +12,7 @@ import { primaryFolderLinks } from './primary-folder-links'
 import { checkSourceLayout } from './source-layout'
 import { localesConfig } from './locales-config'
 import { localizeHomeLinks } from './home-links'
+import { quotedForm } from './layout-error'
 import { LOCALES, isKnownLocale } from './locales'
 
 // A site served from a sub-path needs a matching base or every asset/JS/WASM
@@ -26,7 +27,7 @@ import { LOCALES, isKnownLocale } from './locales'
 const siteBase = process.env.SITE_BASE || '/'
 // `/`, or segments each ending in `/`; `.` and `..` are not segments.
 if (!/^\/(?:(?!\.\.?\/)[A-Za-z0-9._~-]+\/)*$/.test(siteBase)) {
-  throw new Error(`SITE_BASE must be "/" or a path like "/my-repo/", got ${JSON.stringify(siteBase)}`)
+  throw new Error(`SITE_BASE must be "/" or a path like "/my-repo/", got ${quotedForm(siteBase)}`)
 }
 
 // The source directory, relative to the repository root. The page list below reads it too, and

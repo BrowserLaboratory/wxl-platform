@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseDocument, parseAllDocuments, visit, isScalar, type Pair } from 'yaml'
-import { SiteLayoutError } from '../layout-error.ts'
+import { SiteLayoutError, plainForm } from '../layout-error.ts'
 
 // D145: a mapping key that is not a scalar (a flow or block collection, or an alias) fails the
 // parse before `toJS` is called, because `toJS` would otherwise stringify it and have `yaml` write
@@ -51,14 +51,17 @@ export function declarationReadError(briefSourcePath: string, slug: string, reas
   if (reason === 'absent') {
     return new SiteLayoutError(
       'PL-E13',
-      `PL-E13: platform/${briefSourcePath}: no platform/challenge/${slug}/challenge.yaml for this brief`,
+      plainForm(`PL-E13: platform/${briefSourcePath}: no platform/challenge/${slug}/challenge.yaml for this brief`),
     )
   }
   return new SiteLayoutError(
     'PL-E14',
-    `PL-E14: platform/challenge/${slug}/challenge.yaml: not one YAML mapping (${reason})`,
+    plainForm(`PL-E14: platform/challenge/${slug}/challenge.yaml: not one YAML mapping (${reason})`),
   )
 }
+
+// `logLevel`: the library prints nothing by itself, neither here nor in `toJS` (0012 D19); the warnings are judged below.
+const YAML_OPTIONS = { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false, logLevel: 'error' } as const
 
 export function readChallengeDeclaration(root: string, slug: string): DeclarationResult {
   const path = join(root, 'platform', 'challenge', slug, 'challenge.yaml')
@@ -68,11 +71,11 @@ export function readChallengeDeclaration(root: string, slug: string): Declaratio
   } catch {
     return { ok: false, reason: 'absent', path }
   }
-  const docs = parseAllDocuments(src, { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false })
+  const docs = parseAllDocuments(src, YAML_OPTIONS)
   if (docs.length > 1) {
     return { ok: false, reason: 'multi-document', path }
   }
-  const doc = parseDocument(src, { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false })
+  const doc = parseDocument(src, YAML_OPTIONS)
   if (doc.errors.length > 0 || doc.warnings.length > 0) {
     return { ok: false, reason: 'invalid-yaml', path }
   }

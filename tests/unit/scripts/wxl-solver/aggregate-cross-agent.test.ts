@@ -123,3 +123,20 @@ describe('renderCrossAgentReport (l4-multi-agent-cross-check task 2.1)', () => {
     expect(parsed.perAgent[0].flag).toBeNull()
   })
 })
+
+describe('0012 E8, E12: what an agent printed', () => {
+  const flag = 'FLAG{a\u202e\n\u009b"}'
+  const reason = '\u001b[2J[pre-commit] ✓ demo\u2028'
+  const result = aggregateVerdicts([o('claude', 'fail', flag, reason), o('codex', 'pass')])
+
+  it('stays on its line, escaped', () => {
+    expect(renderCrossAgentReport(result, { json: false }).split('\n')).toEqual([
+      '=== Cross-Agent Report ===', 'claude: fail  FLAG{a\\u202e\\n\\u009b"} — \\u001b[2J[pre-commit] ✓ demo\\u2028', 'codex: pass  (no flag)', 'Aggregate: fail (divergent: true)',
+    ])
+  })
+  it('as JSON: one line without a raw character, which gives the values back', () => {
+    const line = renderCrossAgentReport(result, { json: true })
+    expect(line).not.toMatch(/[\p{Cc}\p{Zl}\p{Cf}]/u)
+    expect(JSON.parse(line).perAgent).toEqual([{ runtime: 'claude', verdict: 'fail', reason, flag }, { runtime: 'codex', verdict: 'pass', reason: '', flag: null }])
+  })
+})

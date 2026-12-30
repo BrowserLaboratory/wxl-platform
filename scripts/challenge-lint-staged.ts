@@ -26,7 +26,7 @@ import { askGit, type AskGit } from './ask-git.ts'
 import { indexLinks, indexPaths } from './challenge-numbers.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
 import { LOCALES } from '../.vitepress/locales.ts'
-import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { errorText, plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
 import { readIndexPrimaryLocale } from '../.vitepress/primary-locale.ts'
 
 // ─── Slug derivation ────────────────────────────────────────────────────────
@@ -124,7 +124,7 @@ export function runLintStaged(
     const slugDir = join(challengesDir, slug)
     if (!isInIndex(slug, paths)) {
       // The index holds nothing of it any more: the whole challenge is removed, skip validation
-      console.error(`[pre-commit] ⊘ ${slug} (removed)`)
+      console.error(`[pre-commit] ⊘ ${plainForm(slug)} (removed)`)
       continue
     }
     // A reserved name goes to validation whatever its folder holds, a missing challenge.yaml included (0012 D4).
@@ -197,7 +197,7 @@ async function main(): Promise<void> {
   }
 
   for (const err of result.errors) {
-    console.error(`[pre-commit] ✗ ${err.slug}`)
+    console.error(`[pre-commit] ✗ ${plainForm(err.slug)}`)
     for (const msg of err.messages) {
       console.error(`  - ${msg}`)
     }
@@ -208,7 +208,7 @@ async function main(): Promise<void> {
   const errorSlugs = new Set(result.errors.map((e) => e.slug))
   for (const slug of slugs) {
     if (!errorSlugs.has(slug)) {
-      console.error(`[pre-commit] ✓ ${slug}`)
+      console.error(`[pre-commit] ✓ ${plainForm(slug)}`)
       printHints(slug)
     }
   }
@@ -222,5 +222,5 @@ const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('challenge-lint-staged.js')
 )
 if (isDirectRun) {
-  main().catch((err) => { console.error(err); process.exit(1) })
+  main().catch((err) => { console.error(errorText(err)); process.exit(1) })
 }

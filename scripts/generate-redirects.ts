@@ -71,10 +71,7 @@ import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/
 import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
 import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
 import { checkSourceLayout, classifySourcePath, legacyPageLine, linkedPathsError } from '../.vitepress/source-layout.ts'
-import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
-
-/** An error whose message this file composed, its outside values escaped; `messageAfter` prints it as it is (0012, D18). */
-const ownError = (message: string): Error => Object.assign(new Error(message), { isOwnText: true })
+import { errorText, jsonStringifyEscaped, messageLines, ownTextError, plainForm, relayedLines } from '../.vitepress/layout-error.ts'
 
 /**
  * A short-link form: the rule source prefix and the locale whose page it opens. `null` is the
@@ -357,7 +354,7 @@ function numericRules(root: string, primary: Locale, options: GenerateOptions = 
   const numbers = new Map<string, number>()
   for (const e of entries) if (isChallengeNumber(e.value)) numbers.set(e.slug, e.value)
   const slugLines = slugFaults(names, numbers)
-  if (slugLines.length > 0) throw ownError(slugLines.join('\n'))
+  if (slugLines.length > 0) throw ownTextError(slugLines.join('\n'))
 
   const failures = checkChallengeNumbers(entries).filter((c) => !c.passed).map((c) => c.message)
   const declared = new Set(entries.map((e) => e.slug))
@@ -367,12 +364,12 @@ function numericRules(root: string, primary: Locale, options: GenerateOptions = 
       if (briefs.get(locale)?.has(slug)) {
         const brief = ['platform', locale, 'challenge', slug, 'index.md'].join('/')
         const declaration = ['platform', 'challenge', slug, 'challenge.yaml'].join('/')
-        failures.push(`${slug} (${brief}) has no declaration ${declaration}, so no number`)
+        failures.push(plainForm(`${slug} (${brief}) has no declaration ${declaration}, so no number`))
       }
     }
   }
   if (failures.length > 0) {
-    throw ownError(
+    throw ownTextError(
       'Cannot generate _redirects: the challenge tree is inconsistent.\n' +
         failures.map((f) => `  - ${f}`).join('\n'),
     )
@@ -425,10 +422,10 @@ export function generateRedirects(root: string, options: GenerateOptions = {}): 
 function refuseLinkedTarget(root: string): void {
   const publicDir = lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false })
   if (publicDir === undefined) return
-  if (!publicDir.isDirectory()) throw ownError('redirects: platform/public is not a directory')
+  if (!publicDir.isDirectory()) throw ownTextError('redirects: platform/public is not a directory')
   const target = lstatSync(join(root, 'platform', 'public', '_redirects'), { throwIfNoEntry: false })
   if (target !== undefined && !target.isFile()) {
-    throw ownError('redirects: platform/public/_redirects is not a regular file')
+    throw ownTextError('redirects: platform/public/_redirects is not a regular file')
   }
 }
 
@@ -679,16 +676,26 @@ const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('generate-redirects.ts') ||
   process.argv[1].endsWith('generate-redirects.js')
 )
+/** The command line's flags. One it does not know ends the run as an uncaught error does (0012, X22). */
+function flagsGiven() {
+  try {
+    return parseArgs({
+      options: {
+        staged: { type: 'boolean' },
+        root: { type: 'string' },
+        'describe-untracked': { type: 'string' },
+        'challenge-trees': { type: 'boolean' },
+        'plain-form': { type: 'boolean' },
+        relayed: { type: 'boolean' },
+      },
+    }).values
+  } catch (err) {
+    console.error(errorText(err))
+    process.exit(1)
+  }
+}
 if (isDirectRun) {
-  const { values } = parseArgs({
-    options: {
-      staged: { type: 'boolean' },
-      root: { type: 'string' },
-      'describe-untracked': { type: 'string' },
-      'challenge-trees': { type: 'boolean' },
-      'plain-form': { type: 'boolean' },
-    },
-  })
+  const values = flagsGiven()
   const root = values.root !== undefined ? resolve(values.root) : resolve(dirname(__filename_), '..')
   try {
     if (values['challenge-trees']) {
@@ -700,10 +707,26 @@ if (isDirectRun) {
       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
     } else if (values['plain-form']) {
-      // A path that is not UTF-8 fails the whole call, before anything is printed: U+FFFD would name another place.
-      const paths = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(0)).split('\0')
-      if (paths.at(-1) === '') paths.pop()
-      for (const p of paths) console.log(plainForm(p))
+      // One line for each path. One that is not UTF-8 is an empty line, and the call then fails at its end: U+FFFD
+      // would name another place (0012, R10).
+      const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+      const input = readFileSync(0)
+      let printed = ''
+      for (let from = 0; from < input.length; ) {
+        const nul = input.indexOf(0, from)
+        const end = nul === -1 ? input.length : nul
+        try {
+          printed += plainForm(decoder.decode(input.subarray(from, end)))
+        } catch {
+          process.exitCode = 1
+        }
+        printed += '\n'
+        from = end + 1
+      }
+      process.stdout.write(printed)
+    } else if (values.relayed) {
+      // git's own text, for the hook (0012, X25).
+      console.log(relayedLines(readFileSync(0, 'utf8')))
     } else if (values.staged) {
       const primary = readIndexPrimaryLocale(root)
       // A folder above the challenges that is a link in the index holds none of their files there, so nothing below
@@ -732,14 +755,15 @@ if (isDirectRun) {
       readPrimaryLocale(join(root, 'range.json'))
       // `lstat`, so a dangling link is not taken for a missing folder: `writeRedirects` refuses it (D24).
       if (lstatSync(join(root, 'platform', 'public'), { throwIfNoEntry: false }) === undefined) {
-        console.error(`platform/public not found under ${root}`)
+        console.error(`platform/public not found under ${plainForm(root)}`)
         process.exit(1)
       }
       const target = writeRedirects(root)
-      console.log(`✓ Wrote ${target}`)
+      console.log(`✓ Wrote ${plainForm(target)}`)
     }
   } catch (err) {
-    console.error((err as Error).message)
+    // The message without a stack (0012, X15): as it is where this file or the layout check composed it, else marked.
+    console.error(messageLines(err))
     process.exit(1)
   }
 }

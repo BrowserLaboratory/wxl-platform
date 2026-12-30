@@ -1048,10 +1048,14 @@ describe('--plain-form (0012 R10)', () => {
     expect(plainForm(input)).toMatchObject({ status: 0, stdout })
   })
 
+  const BAD = Buffer.from([0x2f, 0x61, 0xff, 0x62, 0])
   it.each([
-    ['one', [Buffer.from('/tmp/a'), Buffer.from([0xff]), Buffer.from('b\0')]],
-    ['after a good one', [Buffer.from('good\0/tmp/a'), Buffer.from([0xff]), Buffer.from('b\0')]],
-  ])('a path that is not UTF-8 (%s): fails and prints none', (_what, parts) => {
-    expect(plainForm(Buffer.concat(parts))).toMatchObject({ status: 1, stdout: '' })
+    ['alone', [BAD], '\n'],
+    ['after a good one', [Buffer.from('good\0'), BAD], 'good\n\n'],
+    ['between two', [Buffer.from('a\0'), BAD, Buffer.from('b\0')], 'a\n\nb\n'],
+    ['two at the end', [Buffer.from('a\0'), BAD, BAD], 'a\n\n\n'],
+    ['the last one without its NUL', [Buffer.from('a\0'), BAD.subarray(0, 4)], 'a\n\n'],
+  ])('a path that is not UTF-8 (%s): an empty line in its place, and the call fails', (_what, parts, stdout) => {
+    expect(plainForm(Buffer.concat(parts))).toMatchObject({ status: 1, stdout })
   })
 })

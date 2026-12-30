@@ -47,6 +47,8 @@ import {
   type PerAgentOutcome,
 } from './wxl-solver/aggregate-cross-agent.ts'
 
+import { errorText, messageAfter, plainForm } from '../.vitepress/layout-error.ts'
+
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 export const PROJECT_ROOT = resolve(__dirname, '..')
@@ -335,7 +337,7 @@ async function cleanupQuietly(workDir: string): Promise<void> {
   // inspect `tmp/wxl-verify/<slug>/run.log`. Default behaviour (Decision 6)
   // is best-effort removal — failures warn but never change the exit code.
   if (process.env.WXL_VERIFY_KEEP_ARTEFACTS === '1') {
-    process.stderr.write(`debug: WXL_VERIFY_KEEP_ARTEFACTS=1 — leaving ${workDir} in place\n`)
+    process.stderr.write(`debug: WXL_VERIFY_KEEP_ARTEFACTS=1 — leaving ${plainForm(workDir)} in place\n`)
     return
   }
   try {
@@ -343,7 +345,7 @@ async function cleanupQuietly(workDir: string): Promise<void> {
       rmSync(workDir, { recursive: true, force: true })
     }
   } catch (err) {
-    process.stderr.write(`warning: failed to remove ${workDir}: ${(err as Error).message}\n`)
+    process.stderr.write(`warning: failed to remove ${plainForm(workDir)}: ${messageAfter(err)}\n`)
   }
 }
 
@@ -377,7 +379,7 @@ async function main(): Promise<void> {
         : result.verdict === 'fail'
           ? `failed-blind: ${slug} — ${result.reason}`
           : `inconclusive-blind: ${slug} — ${result.reason}`
-    process.stdout.write(last + '\n')
+    process.stdout.write(plainForm(last) + '\n')
   }
   process.exit(result.exitCode)
 }
@@ -387,7 +389,7 @@ const isMainModule =
   process.argv[1]?.endsWith('challenge-verify-blind.ts')
 
 if (isMainModule) {
-  void main()
+  main().catch((err) => { console.error(errorText(err)); process.exit(1) })
 }
 
 // Silence unused-import warning — `resolveRuntime` is preserved as a back-compat export

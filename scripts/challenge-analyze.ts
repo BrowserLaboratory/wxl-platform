@@ -26,7 +26,7 @@ import { byCodeUnit, parseYamlStrict, stateOf } from './challenge-validate.ts'
 import { parseFsIgnore } from './fsignore.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { errorText, plainForm, relayedText, SiteLayoutError } from '../.vitepress/layout-error.ts'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -125,7 +125,7 @@ function readDeclaration(declarationPath: string): { value: unknown } | { error:
     raw = readFileSync(declarationPath, 'utf-8')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { error: 'No challenge.yaml found' }
-    return { error: `Cannot read file: ${declarationPath}` }
+    return { error: `Cannot read file: ${plainForm(declarationPath)}` }
   }
   const parsed = parseYamlStrict(raw)
   if (!parsed.ok) return { error: `Invalid YAML in challenge.yaml: ${parsed.message}` }
@@ -143,7 +143,7 @@ function readBriefTitle(briefPath: string): string | undefined {
   }
   const parsed = parseMd(raw)
   if (!parsed) return undefined
-  const doc = parseDocument(parsed.fmRaw)
+  const doc = parseDocument(parsed.fmRaw, { logLevel: 'error' })
   if (doc.errors.length > 0) return undefined
   const title = (doc.toJS() as Record<string, unknown> | null)?.title
   return typeof title === 'string' ? title : undefined
@@ -152,7 +152,8 @@ function readBriefTitle(briefPath: string): string | undefined {
 // ─── Validation ─────────────────────────────────────────────────────────────
 
 /**
- * Validate a single challenge. Returns an array of error messages.
+ * Validate a single challenge. Returns an array of error messages. A value in one is in plain form; the YAML
+ * library's text, which may hold lines of the file, is as it came, and whoever prints it relays it (0012, D18).
  * Empty array means the challenge is valid.
  */
 export function validateChallenge(challenge: ChallengeFile): string[] {
@@ -183,11 +184,11 @@ export function validateChallenge(challenge: ChallengeFile): string[] {
   const isMissing = stateOf(srcDir) === 'absent'
   const { app, flag } = declaredFiles(declaration, srcDir)
   if (app.at.state === 'refused') errors.push(app.at.reason)
-  else if (app.at.state === 'absent' && !isMissing) errors.push(`App file not found: ${resolve(srcDir, app.ref)}`)
+  else if (app.at.state === 'absent' && !isMissing) errors.push(`App file not found: ${plainForm(resolve(srcDir, app.ref))}`)
   if (flag.at.state === 'refused') errors.push(flag.at.reason)
-  else if (flag.at.state === 'absent' && !isMissing) errors.push(`Flag file not found: ${resolve(srcDir, flag.ref)}`)
+  else if (flag.at.state === 'absent' && !isMissing) errors.push(`Flag file not found: ${plainForm(resolve(srcDir, flag.ref))}`)
   if (isMissing) {
-    errors.push(`src/ directory not found: ${srcDir}`)
+    errors.push(`src/ directory not found: ${plainForm(srcDir)}`)
     return errors
   }
 
@@ -358,17 +359,17 @@ function listed(texts: string[]): string[] {
 export function formatAnalysis(result: AnalysisResult): string {
   const lines: string[] = []
 
-  lines.push(`=== ${result.title} ===`)
-  lines.push(`Backend:    ${result.backend}`)
-  lines.push(`Difficulty: ${result.difficulty}`)
-  lines.push(`Category:   ${result.category}`)
-  lines.push(`Tags:       ${result.tags.length > 0 ? result.tags.join(', ') : '(none)'}`)
+  lines.push(`=== ${plainForm(result.title)} ===`)
+  lines.push(`Backend:    ${plainForm(result.backend)}`)
+  lines.push(`Difficulty: ${plainForm(result.difficulty)}`)
+  lines.push(`Category:   ${plainForm(result.category)}`)
+  lines.push(`Tags:       ${result.tags.length > 0 ? plainForm(result.tags.join(', ')) : '(none)'}`)
   lines.push('')
 
   lines.push('Files in src/:')
   for (const f of result.files) {
     const size = formatBytes(f.sizeBytes)
-    lines.push(`  ${f.name.padEnd(16)} ${size}`)
+    lines.push(`  ${plainForm(f.name).padEnd(16)} ${size}`)
   }
   lines.push('  ' + '\u2500'.repeat(19))
   lines.push(`  Total:  ${result.totalFiles} files, ${formatBytes(result.totalSizeBytes)}`)
@@ -403,9 +404,9 @@ export function formatSummaryTable(results: AnalysisResult[]): string {
 
   for (const r of results) {
     const row = [
-      r.slug.padEnd(25),
-      r.backend.padEnd(10),
-      r.difficulty.padEnd(8),
+      plainForm(r.slug).padEnd(25),
+      plainForm(r.backend).padEnd(10),
+      plainForm(r.difficulty).padEnd(8),
       String(r.totalFiles).padEnd(6),
       formatBytes(r.totalSizeBytes).padEnd(10),
       [
@@ -447,7 +448,7 @@ async function main(): Promise<void> {
   const challenges = discoverChallenges(root, primary, target)
 
   if (challenges.length === 0) {
-    console.error(target ? `Challenge not found: ${target}` : 'No challenge files found')
+    console.error(target ? `Challenge not found: ${plainForm(target)}` : 'No challenge files found')
     process.exit(1)
   }
 
@@ -465,9 +466,9 @@ async function main(): Promise<void> {
   if (validationErrors.length > 0) {
     console.error('Validation failed:\n')
     for (const v of validationErrors) {
-      console.error(`  ${v.slug}:`)
+      console.error(`  ${plainForm(v.slug)}:`)
       for (const e of v.errors) {
-        console.error(`    - ${e}`)
+        console.error(`    - ${relayedText(e)}`)
       }
     }
     process.exit(1)
@@ -496,5 +497,5 @@ const isDirectRun = process.argv[1] && (
   process.argv[1].endsWith('challenge-analyze.js')
 )
 if (isDirectRun) {
-  main().catch((err) => { console.error(err); process.exit(1) })
+  main().catch((err) => { console.error(errorText(err)); process.exit(1) })
 }

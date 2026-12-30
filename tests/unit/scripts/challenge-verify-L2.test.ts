@@ -97,6 +97,7 @@ describe('L2 layer (task 4.3)', () => {
       layer: 'L2',
       status: 'fail',
       reason: "analyze errors: app in challenge.yaml leads out of src/: \"../../../outside.py\". Name a file inside the challenge's own src/ folder, by its path from there, such as app.py.",
+      isRelayed: true,
     })
     expect(calls).toEqual([])
   })
@@ -222,15 +223,19 @@ describe('L2 layer (task 4.3)', () => {
     expect(calls).toEqual([])
   })
 
-  it('TQ16 (0012): what the analysis says is printed in plain form, and no other reason is touched', () => {
-    const shown = (layer: 'L2' | 'L4', reason: string, hints?: string[]): string[] =>
-      formatHuman({ slug: 's', layersRun: [layer], results: [{ layer, status: 'fail', reason, ...(hints ? { hints } : {}) }], summary: 'failed', failedAt: layer, exitCode: 1 }).slice(0, -1)
+  it('TQ16 (0012): what the analysis says is in plain form; what a child or the YAML library said is relayed, whatever it begins with', () => {
+    const shown = (layer: 'L2' | 'L4', reason: string, extra: { hints?: string[]; isRelayed?: true } = {}, status: 'fail' | 'inconclusive' = 'fail'): string[] =>
+      formatHuman({ slug: 's', layersRun: [layer], results: [{ layer, status, reason, ...extra }], summary: 'failed', failedAt: layer, exitCode: 1 }).slice(0, -1)
     const raw = 'a\nb\u001bc.py'
-    expect(shown('L2', `analyze: ${va1(raw, 1, 'app.run(')}`, [va2(raw)])).toEqual([
+    expect(shown('L2', `analyze: ${va1(raw, 1, 'app.run(')}`, { hints: [va2(raw)] })).toEqual([
       `✗ L2 failed: analyze: ${va1('a\\nb\\u001bc.py', 1, 'app.run(')}`, `  hint: ${va2('a\\nb\\u001bc.py')}`,
     ])
-    for (const reason of ['keygen exit 1: one\ntwo\u001b[0m', 'analyze errors: one\ntwo']) expect(shown('L2', reason)).toEqual([`✗ L2 failed: ${reason}`])
-    expect(shown('L4', 'analyze: one\ntwo\u001b')).toEqual(['✗ L4 failed: analyze: one\ntwo\u001b'])
+    for (const [reason, text] of [['keygen exit 1: one\ntwo\u001b[0m', 'keygen exit 1: one\n  | two\\u001b[0m'], ['analyze errors: one\ntwo', 'analyze errors: one\n  | two']]) {
+      expect(shown('L2', reason, { isRelayed: true })).toEqual([`✗ L2 failed: ${text}`])
+    }
+    expect(shown('L4', 'analyze: one\ntwo\u001b', { isRelayed: true })).toEqual(['✗ L4 failed: analyze: one\n  | two\\u001b'])
+    expect(shown('L4', 'one\n[pre-commit] ✓ demo', { isRelayed: true }, 'inconclusive')).toEqual(['? L4 inconclusive: one\n  | [pre-commit] ✓ demo'])
+    expect(shown('L2', 'runtime.wasm not produced at /a\nb')).toEqual(['✗ L2 failed: runtime.wasm not produced at /a\\nb'])
   })
 
   it.skipIf(platform() === 'win32')('V11 (0012): the runner keeps the names as they are, and --json gives them back', async () => {

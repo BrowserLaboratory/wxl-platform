@@ -13,6 +13,7 @@
  * `divergent` is true iff per-agent verdicts are not all equal.
  */
 
+import { jsonLine, plainForm } from '../../.vitepress/layout-error.ts'
 import type { RuntimeName } from './spawn-runtime.ts'
 import type { Verdict } from './extract-flag.ts'
 
@@ -56,7 +57,7 @@ export function renderCrossAgentReport(
   opts: RenderOptions,
 ): string {
   if (opts.json) {
-    return JSON.stringify({
+    return jsonLine({
       perAgent: result.perAgent.map((p) => ({
         runtime: p.runtime,
         verdict: p.verdict,
@@ -75,7 +76,7 @@ export function renderCrossAgentReport(
   for (const p of result.perAgent) {
     const flagPart = p.flag === null ? '(no flag)' : p.flag
     const reasonPart = p.reason ? ` — ${p.reason}` : ''
-    lines.push(`${p.runtime}: ${p.verdict}  ${flagPart}${reasonPart}`)
+    lines.push(plainForm(`${p.runtime}: ${p.verdict}  ${flagPart}${reasonPart}`))
   }
   lines.push(
     `Aggregate: ${result.aggregateVerdict} (divergent: ${result.divergent ? 'true' : 'false'})`,

@@ -96,6 +96,12 @@ function messageOf(err: unknown): { text: string; isOwn: boolean } {
   return { text: err.message, isOwn: (err as { isOwnText?: unknown }).isOwnText === true }
 }
 
+/** An error with a message that this repository composed, its outside values escaped. The property is hidden from a
+ *  comparison of the two errors' own keys, as `name` and `message` are. */
+export function ownTextError(message: string): Error {
+  return Object.defineProperty(new Error(message), 'isOwnText', { value: true })
+}
+
 /** The message of `err`, to be printed after the tool's own words on the same line. */
 export function messageAfter(err: unknown): string {
   const { text, isOwn } = messageOf(err)

@@ -62,7 +62,7 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { t
     // Both follow a link at the file they write, as the real ones do (measure-T-0101.md).
     lab.script('bin/which', 'IFS=:; for d in $PATH; do [ -x "$d/$1" ] && exit 0; done; exit 1')
     tool('wasm-tools', 'in="$2"; while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done; /bin/cat "$in" > "$out"')
-    tool('pnpm', `exec ${JSON.stringify(process.execPath)} --experimental-strip-types scripts/challenge-keygen.ts "$2"`)
+    tool('pnpm', `exec ${JSON.stringify(process.execPath)} --experimental-strip-types scripts/challenge-keygen.ts "\${@: -1}"`)
   })
   afterEach(() => {
     // The working folder of a keygen that was refused, or that failed, is gone as well.
@@ -508,14 +508,14 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { t
       chmodSync(join(root, path), 0o000)
       const r = retype(...args)
       chmodSync(join(root, path), 0o644)
-      expect([r.status, r.stderr[0].startsWith('Error: EACCES')]).toEqual([3, true])
+      expect([r.status, r.stderr[0].startsWith('  | Error: EACCES')]).toEqual([3, true])
       expect(snapshot(join(root, 'platform'))).toEqual(before)
       expect(ran()).toEqual([])
     }
     put(MODULE(), 'an earlier module')
     chmodSync(join(root, MODULE()), 0o000)
     const r = keygen('x')
-    expect([r.status, r.stderr.some((l) => l.startsWith('Error: [x] EACCES'))]).toEqual([1, true])
+    expect([r.status, r.stderr.some((l) => l.startsWith('  | Error: [x] EACCES'))]).toEqual([1, true])
     expect(readFileSync(join(root, YAML()), 'utf8')).toContain('wasmModule:')
   })
 

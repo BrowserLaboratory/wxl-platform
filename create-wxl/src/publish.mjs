@@ -350,7 +350,7 @@ export async function checkPublish({ root, module, runGit, archive, env }) {
   let yamlVersion, resolvedYamlVersion
   try {
     yamlVersion = createWxlPkg.dependencies?.yaml
-    const lockfileDoc = parseYaml(await readFile(join(repoRoot, 'pnpm-lock.yaml'), 'utf8'))
+    const lockfileDoc = parseYaml(await readFile(join(repoRoot, 'pnpm-lock.yaml'), 'utf8'), { logLevel: 'error' })
     resolvedYamlVersion = resolvedLockfileVersion(lockfileDoc, 'yaml')
   } catch {
     throw new PublishError(['X5'])

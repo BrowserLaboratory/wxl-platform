@@ -1089,6 +1089,7 @@ describe('the check `git` (0012 D7), what is said', () => {
 
   it.each([
     ['a rule from above, together with others', [rule('a', 'global', '/g'), rule('b', 'outer', '/up/.gitignore')], `git ignores a (/g:1: p); b (/up/.gitignore:1: p)${OUTER_WHY}`],
+    ['0012 N25: a direction mark in each part', [rule('a\u202e', 'global', '/g\u2028')], `git ignores a\\u202e (/g\\u2028:1: p)${WHY('change the rule in /g\\u2028')}`],
     ['a global rule', [rule('a', 'global', '/g')], `git ignores a (/g:1: p)${WHY('change the rule in /g')}`],
     ['a rule from above alone', [rule('a', 'outer', '/up/.gitignore')], `git ignores a (/up/.gitignore:1: p)${OUTER_WHY}`],
     ["the range's own rule in someone else's repository", [rule('a', 'own', 'sub/.gitignore')], `git ignores a (sub/.gitignore:1: p)${WHY()}`],

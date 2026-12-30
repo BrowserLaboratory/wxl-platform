@@ -24,6 +24,7 @@ import {
   padChallengeNumber,
 } from '../.vitepress/challenge/shortLink.ts'
 import { challengeNameFault } from '../.vitepress/challenge/challengeName.ts'
+import { plainForm, quotedForm } from '../.vitepress/layout-error.ts'
 
 // Re-exported so callers walking the tree get the number helpers from one
 // import. The definitions live in `.vitepress/challenge/` because the site
@@ -92,7 +93,7 @@ function textOf(yamlPath: string): string | undefined {
 function numberIn(text: string | undefined): unknown {
   let doc: unknown
   try {
-    doc = parseYaml(text ?? '')
+    doc = parseYaml(text ?? '', { logLevel: 'error' })
   } catch {
     return undefined
   }
@@ -111,7 +112,7 @@ function readLegacyRetiredNumber(mdPath: string): unknown {
   if (!m) return undefined
   let fm: unknown
   try {
-    fm = parseYaml(m[1])
+    fm = parseYaml(m[1], { logLevel: 'error' })
   } catch {
     return undefined
   }
@@ -205,8 +206,8 @@ export function checkChallengeNumbers(entries: ChallengeNumberEntry[]): NumberCh
     for (const e of malformed) {
       const what = e.value === undefined
         ? 'has no `number` in its declaration'
-        : `has number ${JSON.stringify(e.value)}, which is not an integer greater than zero`
-      results.push({ label: 'number', passed: false, message: `${e.slug} (${e.path}) ${what}` })
+        : `has number ${quotedForm(e.value)}, which is not an integer greater than zero`
+      results.push({ label: 'number', passed: false, message: `${plainForm(e.slug)} (${plainForm(e.path)}) ${what}` })
     }
   }
 
@@ -235,7 +236,7 @@ export function checkChallengeNumbers(entries: ChallengeNumberEntry[]): NumberCh
       results.push({
         label: 'number-unique',
         passed: false,
-        message: `number ${value} is held by more than one challenge: ${holders.sort().join(', ')}`,
+        message: `number ${value} is held by more than one challenge: ${plainForm(holders.sort().join(', '))}`,
       })
     }
   }
