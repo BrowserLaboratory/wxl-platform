@@ -40,7 +40,7 @@ digraph mutate {
 
   Inspect the exit code:
   - **0** → mutation succeeded; go to Step 3.
-  - **1** → user input error (unknown slug or invalid flag value). Surface stderr and stop.
+  - **1** → user input error (unknown slug, a name that is not a challenge folder's, or invalid flag value), or a link or something else in the way of a file the script or its keygen would write. Surface stderr and stop.
   - **2** (`manual retype required`) → the script could not preserve the vuln body automatically (typically a cross-language backend swap such as `python` ↔ `php`). Surface the reason verbatim, explain a manual rewrite is required, and abort without retrying.
   - **3** → internal error (IO / keygen). Surface stderr; the maintainer needs to debug.
 - **Verification**: `pnpm challenge:retype` exited 0 (or the non-zero case was surfaced and the stage aborted as specified). Skill prose did not edit the four retype-owned keys of `challenge.yaml` directly or rename source files.
