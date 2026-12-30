@@ -49,16 +49,17 @@ Settled on 2026-12-30: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/t
 
 ## Coverage report (stage 5)
 
-Statement coverage was not measured. 56 mutations were tried, each listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0101.md`; the numbers below are those of that list. On CI's Linux job (`654ea96`) all 63 and 37 cases ran; on Windows 35 of the 37, two skipped by name.
+Statement coverage was not measured. 64 mutations were tried, each listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0101.md`; the numbers below are those of that list. On CI's Linux job (`654ea96`, 63 and 37 cases before the twenty-fourth resolution) all ran; on Windows 35 of the 37, two skipped by name.
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|
 | the look (F1–F3) | `tests/unit/scripts/write-path.test.ts` | not measured | N52, N53; AC-26 | red first but F3, which holds what was right before; 1–13. A socket and a device go through the same test as a FIFO and have no case |
 | the name (F4) | the same | not measured | N53; AC-26 | red first; 14–20. Windows' own aliases (`x.`, `NUL`) stay below `platform/challenge/` |
-| keygen (K1–K7) | `tests/unit/scripts/write-path-commands.test.ts` | not measured | N52; AC-26 | red first but K7; 21–35, 53–55. The template and the programs are made by the test, so `.vitepress/wasm/` is not needed, unlike in the plan; the real ones are stage 8's |
-| `challenge:retype` (T1–T4) | the same, `challenge-retype-errors.test.ts` | not measured | N53; AC-26 | red first; 36–47. The root its own keygen runs in has no case |
-| `create:challenge` (C1) | the same, `create-challenge-run.test.ts` | not measured | N52; AC-26 | red first; 48–52, 56. 0011 L13's case is rewritten |
+| keygen (K1–K7) | `tests/unit/scripts/write-path-commands.test.ts` | not measured | N52; AC-26 | red first but K7; 21–35, 53–59, 63. The template and the programs are made by the test, so `.vitepress/wasm/` is not needed, unlike in the plan; the real ones are stage 8's |
+| `challenge:retype` (T1–T4) | the same, `challenge-retype-errors.test.ts` | not measured | N53; AC-26 | red first; 36–47, 60–62 |
+| `create:challenge` (C1) | the same, `create-challenge-run.test.ts` | not measured | N52; AC-26 | red first; 48–52, 64. 0011 L13's case is rewritten |
 | a file that may not be read (U1) | `write-path-commands.test.ts` | not measured | N52, last sentence | holds what is so today |
+| wxl-create's new branch | `tests/unit/site/challenge-tools-upstream.test.ts`; agent runs at stage 8 | not measured | N52 | red first. The test holds words; ten runs hold the behaviour, of the English file and one model |
 | the Windows job (P1) | `write-path.test.ts`, a step of its own, held by `upstream-only-jobs.test.ts` | not measured | N52, N53 | the three commands on Windows |
 
 Not covered by any test: what the test plan lists under 「不由測試涵蓋」.
@@ -83,4 +84,4 @@ Not covered by any test: what the test plan lists under 「不由測試涵蓋」
 
 **2026-12-30**：委員會第二十二次會議定案範圍、Q1–Q8 與字樣（`committee/session22/decision-22.md`）。`wasm-pack` 與 VitePress 的連結不在這張票，也不另開票。
 
-**2026-12-30，第 5 到第 8 階段**：CI 紅過一次，因為既有測試固定了跨平台 job 其中一步的指令，已改成獨立的一步。審查留下兩件要決定的事，在 PR 的「待委員會決定」。
+**2026-12-30，第 5 到第 8 階段**：CI 紅過一次，因為既有測試固定了跨平台 job 其中一步的指令，已改成獨立的一步。審查留下的兩件事由委員會第二十四次會議決定（都選 A）並已完成：keygen 建議 `wasm:build` 之前先看它的輸出資料夾；wxl-create 遇到路徑被擋時照訊息停下，agent 執行 21 次沒有違反。

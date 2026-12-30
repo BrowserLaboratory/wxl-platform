@@ -2,9 +2,7 @@
 
 日期：2026-12-30。程式是 code review 修正之後的版本（`scripts/` 與 `654ea96` 相同），macOS、Node 24。腳本是 [`mutate-T-0101.py`](mutate-T-0101.py)：四份拋棄式複本，**每一份先確認沒有改時全綠**，再每次改壞一處、執行應該發現的測試檔、改回來。一出現失敗就停，所以「抓到的案例」是第一個變紅的。
 
-**結果**：56 種都變紅，沒有存活，也沒有套用失敗。第一輪在 `114ba04` 跑過前 52 種，也全部變紅；第 52～55 項是 code review 之後補的。
-
-**沒有 mutation 的改動**：`challenge:retype` 預設的 keygen 改在檢查過的根目錄執行（安全審查 C12）。指令測試裡兩個根目錄相同，所以改壞了不會有測試變紅。
+**結果**：64 種都變紅，沒有存活，也沒有套用失敗。第一輪在 `114ba04` 跑過前 52 種，也全部變紅；第 52～54、63 項是 code review 之後補的；第 55～62 項是第二十四次會議之後補的，在 `474232a` 跑（同樣先確認三份複本沒改時全綠），其中 55、56、60、61 由 opus 找到，補測試之前會存活。其餘各項沒有在 `474232a` 重跑。
 
 | # | 改壞的地方 | 結果 | 抓到的案例 |
 |---|---|---|---|
@@ -62,5 +60,13 @@
 | 52 | create: looked at before the layout check | red | write-path-commands.test.ts: C1: a name that is taken, and the layout, are said first |
 | 53 | K4 by itself: module looked at after [skip] | red | write-path-commands.test.ts: K4: a link to a module that is newer than everything |
 | 54 | keygen: the refusals of a challenge one at a time | red | write-path-commands.test.ts: K3: a text for the app and one for the module; no last line; another challenge by its name is built |
-| 55 | keygen: goes on after the template is refused | red | write-path-commands.test.ts: K5: template.wasm a link, with wasm-tools |
-| 56 | create: looked at before the collision | red | write-path-commands.test.ts: C1: a name that is taken, and the layout, are said first |
+| 55 | keygen: module not looked at with --force | red | write-path-commands.test.ts: K1: the same with --force |
+| 56 | keygen: module not looked at for a challenge that is named | red | write-path-commands.test.ts: K1: the same with the challenge named: ["x"]; the others are not touched |
+| 57 | keygen: wasm-pack's folders not looked at before the advice | red | write-path-commands.test.ts: K5: where wasm-pack would write, virtual-fs a link to an empty folder: no advice to build through it |
+| 58 | keygen: only virtual-fs looked at before the advice | red | write-path-commands.test.ts: K5: where wasm-pack would write, asgi-bridge a link, and no virtual-fs yet: no advice to build through it |
+| 59 | keygen: the folders themselves taken for files | red | write-path-commands.test.ts: K5: with no link, a missing output of wasm-pack is said as before |
+| 60 | retype: nothing refused from fastapi to flask | red | write-path-commands.test.ts: T3: from fastapi to flask, and with --difficulty beside --backend, the same |
+| 61 | retype: nothing refused with --difficulty beside it | red | write-path-commands.test.ts: T3: from fastapi to flask, and with --difficulty beside --backend, the same |
+| 62 | retype: keygen started where the script lies | red | write-path-commands.test.ts: T3: keygen is started in the range that was looked at, not in the one the script lies in |
+| 63 | keygen: goes on after the template is refused | red | write-path-commands.test.ts: K5: template.wasm a link, with wasm-tools |
+| 64 | create: looked at before the collision | red | write-path-commands.test.ts: C1: a name that is taken, and the layout, are said first |

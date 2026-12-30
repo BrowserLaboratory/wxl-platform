@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """T-0101, stage 8: the commands as a teacher types them, with the real wasm-tools and wasm-opt, on N52 and N53.
 
-usage: stage-8-T-0101.py <lab> [<words of the cases to run>]
+usage: stage-8-T-0101.py <lab> [<regular expression: the cases whose name it matches>]
 <lab>/range is a throwaway clone of the head with node_modules/ and .vitepress/wasm/ in it. Everything outside the range
 that a case touches is in <lab>/outside. WASM_OPT names the folder that holds wasm-opt.
 """
-import hashlib, os, shutil, stat, subprocess, sys
+import hashlib, os, re, shutil, stat, subprocess, sys
 
 B = os.path.realpath(sys.argv[1]); SRC = f'{B}/range'; R = f'{B}/r'; O = f'{B}/outside'
 SLUG = 'door-is-open'; M = f'platform/public/challenge/{SLUG}/runtime.wasm'; T = '.vitepress/wasm/template.wasm'
@@ -54,6 +54,9 @@ cases = [
     ('N52', 'template.wasm.opt -> file outside', lambda: link(T + '.opt', f'{O}/file'), FORCE, 1, f'{T}.opt is a symbolic link'),
     ('N52', 'template.wasm a FIFO', lambda: fifo(T), KEYGEN, 1, f'{T} is not a regular file'),
     ('N52', '.vitepress/wasm -> empty folder', lambda: link('.vitepress/wasm', f'{O}/folder'), KEYGEN, 1, '.vitepress/wasm is a symbolic link'),
+    ('N52', 'runtime.wasm -> file outside, by name and --force', lambda: link(M, f'{O}/file'), FORCE + [SLUG], 1, f'[{SLUG}] {M} is a symbolic link'),
+    ('N52', 'virtual-fs -> empty folder', lambda: link('.vitepress/wasm/virtual-fs', f'{O}/folder'), KEYGEN, 1, '.vitepress/wasm/virtual-fs is a symbolic link'),
+    ('N52', 'asgi-bridge -> empty folder, virtual-fs missing', lambda: (remove('.vitepress/wasm/virtual-fs'), link('.vitepress/wasm/asgi-bridge', f'{O}/folder')), KEYGEN, 1, '.vitepress/wasm/asgi-bridge is a symbolic link'),
     ('N52', 'dist: challenge.yaml moved outside', lambda: (dist(), out('platform/challenge/dist/challenge.yaml')), KEYGEN, 1, '[dist] platform/challenge/dist/challenge.yaml is a symbolic link'),
     ('N52', 'dist: challenge.yaml -> nothing', lambda: (dist(), link('platform/challenge/dist/challenge.yaml', f'{O}/gone')), KEYGEN, 1, '[dist] platform/challenge/dist/challenge.yaml is a symbolic link'),
     ('N52', 'create: no link (control)', lambda: None, CREATE, 0, ''),
@@ -72,7 +75,7 @@ cases = [
 ]
 bad = 0
 print('| 列 | 狀態 | 指令 | 結束碼 | 靶場外 | 靶場裡 | 那一句 |\n|---|---|---|---|---|---|---|')
-cases = [case for case in cases if len(sys.argv) < 3 or sys.argv[2] in case[1]]
+cases = [case for case in cases if len(sys.argv) < 3 or re.search(sys.argv[2], case[1])]
 for row, name, make, command, status, words in cases:
     fresh(); make(); before = snap(R), snap(O)
     try:
