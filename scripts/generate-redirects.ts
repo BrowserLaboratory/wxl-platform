@@ -61,6 +61,7 @@ import {
   challengeFolderNames,
   collectChallengeNumbers,
   checkChallengeNumbers,
+  indexLinks,
   indexPaths,
   padChallengeNumber,
   isChallengeNumber,
@@ -69,7 +70,7 @@ import { challengePagePath, SLUG_GRAMMAR } from '../.vitepress/challenge/shortLi
 import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
 import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
+import { checkSourceLayout, classifySourcePath, legacyPageLine, linkedPathsError } from '../.vitepress/source-layout.ts'
 import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
 
 /**
@@ -702,6 +703,12 @@ if (isDirectRun) {
       for (const p of paths) console.log(plainForm(p))
     } else if (values.staged) {
       const primary = readIndexPrimaryLocale(root)
+      // A folder above the challenges that is a link in the index holds none of their files there, so nothing below
+      // would see it; the build refuses it with the same words (0012 N50). These few paths, not the whole layout.
+      const above = ['platform/challenge', ...LOCALES.flatMap((locale) => [`platform/${locale}`, `platform/${locale}/challenge`])]
+      const links = new Set(indexLinks(root))
+      const linked = above.filter((path) => links.has(path))
+      if (linked.length > 0) throw linkedPathsError(linked)
       const paths = indexPaths(root)
       const trees = indexTrees(paths)
       const faults = briefFaults(trees, primary)

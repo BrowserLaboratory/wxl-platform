@@ -123,6 +123,11 @@ function hasPrimaryHome(srcDir: string, primary: Locale): boolean {
   }
 }
 
+/** PL-E07 for these paths, `platform/`-prefixed: the layout check's, and the pre-commit hook's for the index (0012 N50). */
+export function linkedPathsError(paths: readonly string[]): SiteLayoutError {
+  return pathList('PL-E07', PL_E07_FIRST_LINE, [...paths].sort())
+}
+
 /**
  * The layout check (D1, D5, D6, D20): throws `SiteLayoutError` (PL-E07–PL-E10) on the first rule
  * a source tree violates, in that order; returns otherwise. Paths in every thrown list are
@@ -131,11 +136,11 @@ function hasPrimaryHome(srcDir: string, primary: Locale): boolean {
  */
 export function checkSourceLayout(srcDir: string, primary: Locale): void {
   if (lstatSync(srcDir).isSymbolicLink()) {
-    throw pathList('PL-E07', PL_E07_FIRST_LINE, ['platform'])
+    throw linkedPathsError(['platform'])
   }
   const v: Violations = { e07: [], e08: [], e09: [] }
   walkSourceTree(srcDir, srcDir, '', primary, v)
-  if (v.e07.length > 0) throw pathList('PL-E07', PL_E07_FIRST_LINE, v.e07.map((p) => `platform/${p}`).sort())
+  if (v.e07.length > 0) throw linkedPathsError(v.e07.map((p) => `platform/${p}`))
   if (v.e08.length > 0) throw pathList('PL-E08', PL_E08_FIRST_LINE, v.e08.map((p) => `platform/${p}`).sort())
   if (v.e09.length > 0) throw pathList('PL-E09', PL_E09_FIRST_LINE, v.e09.map((p) => `platform/${p}`).sort())
   if (!hasPrimaryHome(srcDir, primary)) {

@@ -7,8 +7,9 @@
 # and range.json (D65, D66, D126), and a page (.md) added, deleted or changed in type under a listed
 # locale's folder platform/<L>/ (D154: the old-address rules follow the primary folder's top-level
 # entries, so the committed file must follow them). Editing an existing page's content does not
-# trigger. A page added in a folder that already holds pages, or on a range whose primary locale is
-# not zh-TW, regenerates a file equal to the committed one: exit 0, no diff. The bash here knows no
+# trigger. A new link in the place of a folder above the challenges (platform/challenge, platform/<L> or
+# platform/<L>/challenge) triggers too, and the generator refuses it (0012 N50). A page added in a
+# folder that already holds pages, or on a range whose primary locale is not zh-TW, regenerates a file equal to the committed one: exit 0, no diff. The bash here knows no
 # locale name. A glob pre-filter starts no Node, so a commit that has nothing to do with challenges
 # (README.md, platform/public/other.txt) stays a plain git command. A commit that passes it gets the
 # exact list from the generator (`--challenge-trees`, the locale list's own folders), and the
@@ -23,7 +24,7 @@
 # When it triggers:
 # 1. Puts the staged snapshot in the working tree under platform/: every other
 #    unstaged change and untracked file under platform/ goes into a stash entry
-#    of the hook's own. _redirects never enters that entry. When the working tree under platform/
+#    of the hook's own, whose message starts with a mark of this run. _redirects never enters that entry. When the working tree under platform/
 #    already equals HEAD (a cached-only `git rm -r --cached`), git's push stops on an empty
 #    patch after it saved its entry; the hook finishes that step itself and goes on (S50 clause 3).
 # 2. Validates the staged paths under the challenge trees that the ACMRD filter
@@ -78,7 +79,13 @@
 #    SIGHUP and SIGQUIT end it with 128 + the signal's number once the foreground
 #    command, which got the same signal, has ended. A run that ends once the
 #    stash push has started, before the hook recorded its entry, reads
-#    refs/stash again at the end and claims the entry it gained. While
+#    refs/stash again at the end and claims the entry it gained. An entry is
+#    the hook's own only when it is a stash of this run: made on this HEAD, its
+#    subject ending with this run's mark and the hook's words (0012 D28). Where
+#    there is none, git answers alike for a push that took nothing and for a
+#    refs/stash it cannot read; so the hook compares what the push may take with
+#    a record from before it, and stops with HK9 when something is gone or
+#    cannot be compared. When that record cannot be made, there is no push. While
 #    restoring, the hook ignores them. An output that nobody reads any more
 #    changes nothing but that its messages are lost. When the restore fails, or
 #    stops partway, the entry stays and the hook prints its id, `git stash
@@ -121,6 +128,10 @@ PRESCREEN=(platform/challenge/ ':(glob)platform/*/challenge/**' "$REDIRECTS" ran
 # the old-address rules follow the primary folder's top-level pages and folders (D154). Editing a
 # page's content (M) does not, so an edit stays a plain git command.
 PAGES=(':(glob)platform/*/**/*.md')
+# A folder above the challenges that becomes a link holds no file there, so neither list above matches it (0012
+# N50). `T` too: the link may stand where a file was. Asked for as git's raw lines, which hold the mode.
+ABOVE=(':(glob)platform/*' ':(glob)platform/*/challenge')
+links_above() { git diff --cached --raw --no-renames --diff-filter=AT -- "${ABOVE[@]}"; }
 # Everything under platform/ except _redirects: what the hook stashes and restores.
 REST=(platform/ ":(exclude)$REDIRECTS")
 
@@ -132,7 +143,10 @@ case $changed in
     pages=0
     git diff --cached --quiet --no-renames --diff-filter=ADT -- "${PAGES[@]}" || pages=$?
     case $pages in
-      0) exit 0 ;;
+      0)
+        LINKS=$(links_above)
+        case $LINKS in *' 120000 '*) ;; *) exit 0 ;; esac
+        ;;
       1) ;;
       *) exit "$pages" ;;
     esac
@@ -168,7 +182,15 @@ case $changed in
       git diff --cached --quiet --no-renames --diff-filter=ADT -- "${PAGES_OF_LOCALES[@]}" || pages=$?
     fi
     case $pages in
-      0) exit 0 ;;
+      0)
+        # The pre-filter may have matched something else beside a link.
+        LINKS=$(links_above)
+        above=false
+        for tree in "${TREES[@]}"; do
+          case $LINKS$'\n' in *$'\t'"${tree%/}"$'\n'* | *$'\t'"${tree%/challenge/}"$'\n'*) above=true ;; esac
+        done
+        [ "$above" = true ] || exit 0
+        ;;
       1) ;;
       *) exit "$pages" ;;
     esac

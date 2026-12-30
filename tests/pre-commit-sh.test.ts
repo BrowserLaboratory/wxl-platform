@@ -5860,3 +5860,155 @@ describe('pre-commit.sh: a temporary folder whose name is not UTF-8 (0012 R10, D
     if (which === 'HK9') mend()
   }, TIMEOUT)
 })
+
+describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
+  const PL_E07 = (...paths: string[]) => ['PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:', ...paths.map((path) => `  "${path}"`)]
+  /** What the hook and its helpers print, without Node's warnings. */
+  const said = (run: Run) => lines(run.stderr).filter((l) => !/ExperimentalWarning|trace-warnings/.test(l))
+  /** `HEAD` without this folder; then a link there, staged. Returns what the link points to. */
+  function linkAt(path: string, target?: string): string {
+    git(repo, ['rm', '-rq', path])
+    rmSync(join(repo.dir, path), { recursive: true, force: true })
+    write(repo, REDIRECTS, expectedRedirects(repo))
+    git(repo, ['add', REDIRECTS])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'without'])
+    mkdirSync(join(repo.dir, path, '..'), { recursive: true })
+    symlinkSync(target ?? 'nowhere', join(repo.dir, path))
+    git(repo, ['add', path])
+    return path
+  }
+  const headOf = () => git(repo, ['rev-parse', 'HEAD'])
+  function refused(...text: string[]): void {
+    const [before, head] = [snapshot(repo), headOf()]
+    const run = commit(repo, ['-m', 'x'])
+    expect([said(run), headOf()]).toEqual([text, head])
+    expectNothingChanged(before, snapshot(repo))
+  }
+  function accepted(): Run {
+    const head = headOf()
+    const run = commit(repo, ['-m', 'x'])
+    expect(headOf(), run.stderr).not.toBe(head)
+    return run
+  }
+
+  it.skipIf(NO_LINKS)('E1: only a new link at a locale’s challenges is staged: PL-E07, nothing changed', () => {
+    linkAt('platform/zh-TW/challenge')
+    dirty()
+    refused(...PL_E07('platform/zh-TW/challenge'))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS).each(['platform/zh-TW', 'platform/zh-TW/challenge'])('E1: %s to a folder outside, which stays as it is', (path) => {
+    const outside = outsideFolder()
+    linkAt(path, outside.dir)
+    refused(...PL_E07(path))
+    outside.unchanged()
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E1: to a folder inside', () => {
+    linkAt('platform/zh-TW/challenge', '../en/challenge')
+    refused(...PL_E07('platform/zh-TW/challenge'))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E1: platform/challenge, before what is wrong with the briefs left behind; two at once, sorted', () => {
+    git(repo, ['rm', '-rq', 'platform/challenge', 'platform/zh-TW/challenge'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'without'])
+    mkdirSync(join(repo.dir, 'platform/zh-TW'), { recursive: true })
+    for (const path of ['platform/zh-TW/challenge', 'platform/challenge']) symlinkSync('nowhere', join(repo.dir, path))
+    git(repo, ['add', 'platform/zh-TW/challenge', 'platform/challenge'])
+    refused(...PL_E07('platform/challenge', 'platform/zh-TW/challenge'))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E1: core.symlinks false: the index says it is a link, whatever the disk shows', () => {
+    const path = linkAt('platform/zh-TW/challenge')
+    git(repo, ['config', 'core.symlinks', 'false'])
+    replaceBy(path, (full) => writeFileSync(full, 'nowhere'))
+    refused(...PL_E07(path))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E2: taking the link away alone, and with a sound change of a challenge', () => {
+    const path = linkAt('platform/zh-TW/challenge')
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'link'])
+    git(repo, ['rm', '-q', path])
+    accepted()
+    git(repo, ['reset', '-q', '--hard', 'HEAD~1'])
+    git(repo, ['rm', '-q', path])
+    stageDoorChange()
+    accepted()
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E2: a link where no listed locale is', () => {
+    symlinkSync('nowhere', join(repo.dir, 'platform/ja'))
+    git(repo, ['add', 'platform/ja'])
+    accepted()
+  }, TIMEOUT)
+
+  it.each<[string, () => void]>([
+    ['a new brief', () => { writeBrief(repo, 'zh-TW', 'test-chall'); git(repo, ['add', 'platform/zh-TW']) }],
+    ['a changed brief', () => { writeBrief(repo, 'en', 'door', 'another title'); git(repo, ['add', 'platform/en']) }],
+    ['a challenge deleted', () => { git(repo, ['rm', '-rq', ...['platform/challenge', 'platform/en/challenge', 'platform/zh-TW/challenge'].map((tree) => `${tree}/door`)]) }],
+  ])('E2: %s goes through', (_what, make) => {
+    make()
+    const run = accepted()
+    expect(run.stderr).not.toContain('PL-E')
+    expect(git(repo, ['show', `HEAD:${REDIRECTS}`])).toBe(expectedRedirects(repo))
+  }, TIMEOUT)
+
+  it('E2: a file added right under platform/ changes no _redirects', () => {
+    const before = git(repo, ['rev-parse', `HEAD:${REDIRECTS}`])
+    write(repo, 'platform/robots.txt', 'x\n')
+    git(repo, ['add', 'platform/robots.txt'])
+    accepted()
+    expect(git(repo, ['rev-parse', `HEAD:${REDIRECTS}`])).toBe(before)
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E3: the link is in HEAD already: validation names it where a challenge changes, and otherwise PL-E07', () => {
+    linkAt('platform/zh-TW/challenge')
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'link'])
+    write(repo, 'platform/challenge/test-chall/src/more.py', 'x = 1\n')
+    git(repo, ['add', 'platform/challenge/test-chall'])
+    const head = headOf()
+    const run = commit(repo, ['-m', 'x'])
+    expect([run.status, headOf()]).toEqual([1, head])
+    expect(run.stderr).toContain('platform/zh-TW/challenge is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there')
+    expect(run.stderr).not.toContain('PL-E07')
+    git(repo, ['reset', '-q', '--hard'])
+    write(repo, REDIRECTS, MINE)
+    git(repo, ['add', REDIRECTS])
+    refused(...PL_E07('platform/zh-TW/challenge'))
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('E3: beside a page of a folder off the list, which the pre-filter lets through', () => {
+    linkAt('platform/zh-TW/challenge')
+    write(repo, 'platform/elsewhere/page.md', '# Page\n')
+    git(repo, ['add', 'platform/elsewhere'])
+    refused(...PL_E07('platform/zh-TW/challenge'))
+  }, TIMEOUT)
+
+  /** `--staged` by itself, in the case's repository. */
+  const staged = () => spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/generate-redirects.ts', '--staged', '--root', repo.dir], { cwd: repo.dir, env: repo.env, encoding: 'utf8' })
+
+  it.skipIf(NO_LINKS)('E4: --staged prints nothing to stdout, and a link listed at several stages once', () => {
+    linkAt('platform/zh-TW/challenge')
+    const blob = git(repo, ['rev-parse', ':platform/zh-TW/challenge']).trim()
+    expect(gitRun(repo, ['update-index', '--index-info'], {}, `0 ${'0'.repeat(40)}\tplatform/zh-TW/challenge\n${[1, 2, 3].map((n) => `120000 ${blob} ${n}\tplatform/zh-TW/challenge\n`).join('')}`).status).toBe(0)
+    expect(lines(git(repo, ['ls-files', '-s', 'platform/zh-TW/challenge']))).toHaveLength(3)
+    const run = staged()
+    expect([run.status, run.stdout, lines(run.stderr).filter((l) => !/Warning|trace-warnings/.test(l))]).toEqual([1, '', PL_E07('platform/zh-TW/challenge')])
+  }, TIMEOUT)
+
+  it('E5: a commit that has nothing to do with challenges: three git calls, no Node', () => {
+    write(repo, 'README.md', 'x\n')
+    git(repo, ['add', 'README.md'])
+    const [git_, node] = [fakeTool(repo, 'git', [{ args: '', prefix: true }]), fakeTool(repo, 'node', [{ args: '', prefix: true }])]
+    const run = runHook(repo, { PATH: [node.env.PATH!.split(':')[0], git_.env.PATH].join(':') })
+    expect([run.status, git_.calls().length, node.calls()]).toEqual([0, 3, []])
+  }, TIMEOUT)
+
+  it('E5: where the hook finds its own entry, it makes one record, not two', () => {
+    stageDoorChange()
+    dirty()
+    const git_ = fakeTool(repo, 'git', [{ args: '', prefix: true }])
+    const run = runHook(repo, git_.env)
+    expect([run.status, git_.calls().filter((call) => call.includes('--full-index')).length]).toEqual([0, 1])
+  }, TIMEOUT)
+})
