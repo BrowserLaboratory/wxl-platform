@@ -323,6 +323,15 @@ OWN_ENTRY=""
 # Set once the stash push may have started, with refs/stash as it was before.
 PUSH_STARTED=false
 before=""
+# How the message the hook gives its stash ends; HK9 tells the teacher to look for it. In front stands the mark
+# of this run, the random part of its folder's name: it tells the entry from one that another worktree's hook, or
+# an earlier run, made on the same HEAD (0012 D28).
+STASH_WORDS='pre-commit: stash unstaged changes'
+STASH_SUBJECT="${WORK##*.} $STASH_WORDS"
+HEAD_ID=''
+# Where the push left no entry of the hook's: `yes` when what it may take is not all where it was, or the hook
+# cannot tell; `no`; empty while that is not judged.
+TAKEN=''
 WROTE=false
 STAGED=false
 WT_EXISTED=false
@@ -385,6 +394,56 @@ restore_entry() {
   done < "$WORK/copied" || return 1
   return "$result"
 }
+
+# True when this id is the entry this run made: not what refs/stash named before the push; a stash, so a commit
+# with two parents or more; the first of them HEAD as it was; and a subject that ends with this run's. git's own
+# format would follow the teacher's settings, so the commit is read as it is stored.
+own_entry() {
+  [ -n "$1" ] && [ "$1" != "$before" ] || return 1
+  local text line parents=0 in_message=false
+  text=$(git cat-file commit "$1" 2>/dev/null) || return 1
+  while IFS= read -r line; do
+    if [ "$in_message" = true ]; then
+      # The first line of the message, and no other.
+      [ "$parents" -ge 2 ] || return 1
+      case $line in *": $STASH_SUBJECT") return 0 ;; *) return 1 ;; esac
+    fi
+    case $line in
+      'parent '*)
+        parents=$((parents + 1))
+        [ "$parents" -gt 1 ] || [ "$line" = "parent $HEAD_ID" ] || return 1
+        ;;
+      '') in_message=true ;;
+    esac
+  done <<< "$text"
+  return 1
+}
+
+# What the push may take, in three files named after $1: the working tree's difference from the index (with the
+# full ids, so that a changed binary file differs too), the untracked files, and the index's entries. Not the
+# bytes of the index file, which git writes anew when it refreshes what it knows of the files. Fails with git's
+# exit status.
+record() {
+  git diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return
+  git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$WORK/$1.untracked" || return
+  git ls-files -s -z -- "${REST[@]}" > "$WORK/$1.index"
+}
+
+# True when all that the push may take is where it was. git's answers do not show a change of line ends alone,
+# so where they are the same, every copy is compared with its file, through no link and waiting for no FIFO.
+# What cannot be compared counts as gone (ADR-0011).
+as_before_push() {
+  local part path
+  record after 2>/dev/null || return 1
+  for part in diff untracked index; do
+    cmp -s -- "$WORK/before.$part" "$WORK/after.$part" || return 1
+  done
+  while IFS= read -r -d '' path; do
+    [ ! -L "$path" ] && [ -f "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 1
+  done < "$WORK/copied" || return 1
+}
+# Set at the end only: a signal in between leaves it empty, and the way out judges then.
+judge_taken() { if as_before_push; then TAKEN=no; else TAKEN=yes; fi; }
 
 # Drop the hook's own entry, found by its commit id. Fails when git's list cannot be read or does not hold it.
 # git drops by name, not by id, so the name is asked for its id once more just before. Should another program
@@ -475,6 +534,17 @@ keep_and_show() {
   [ -n "$SHOWN" ] || SHOWN="$(LC_ALL=C; printf '%q' "$WORK/$1") (bash-quoted; paste it whole into bash or zsh)"
 }
 
+# HK9: the push left no entry of the hook's, and what it may take is not all where it was. The folder of the
+# copies is asked for, not their list: the list may be what is gone.
+say_taken() {
+  local ending=" The hook has no copies of them: none of them left a regular file to copy."
+  if [ -d "$WORK/raw" ]; then
+    keep_and_show raw
+    ending=" The hook's copies of the regular files among those changes are in $SHOWN; nothing else, such as a link or a deletion, is among them."
+  fi
+  say "[pre-commit] ✗ The hook started git stash push for your unstaged changes under platform/ other than $REDIRECTS and then found no stash entry of its own, so it put nothing back; some of those changes may be missing from the working tree, and what was staged there may have changed too. Before you change anything under platform/, look for an entry whose subject ends with \"$STASH_WORDS\": first in git stash list, then among the commits that git fsck --no-reflogs lists. Earlier runs leave commits with that subject too, so look at each one's date and changes with git show --format='%ci %s' <id>, and use git stash apply <id> only if you can tell that it is from this commit; otherwise leave it. git stash apply may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.$ending"
+}
+
 # HK3: the version from before the commit is not in the working tree.
 keep_saved() {
   keep_and_show saved
@@ -555,13 +625,21 @@ finish() {
   trap '' INT TERM HUP QUIT PIPE
   set +e
   # A signal, or a failed read of refs/stash, can end the run after the push
-  # started and before the entry was recorded. The entry refs/stash gained
-  # across the push is still the hook's own; refs/stash unread leaves none,
-  # and then the hook does not know of it and says nothing (T-0100).
+  # started and before the entry was recorded. The entry of this run that
+  # refs/stash gained is still the hook's own. Where there is none, git answers
+  # the same for no stash and for a broken refs/stash, so the hook looks at
+  # what the push may have taken instead (0012 D28).
   if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
-    local top
-    top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
-    if [ -n "$top" ] && [ "$top" != "$before" ]; then OWN_ENTRY=$top; fi
+    # Once judged, an entry on top is someone else's.
+    if [ -z "$TAKEN" ]; then
+      local top
+      top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
+      if own_entry "$top"; then OWN_ENTRY=$top; else judge_taken; fi
+    fi
+    if [ "$TAKEN" = yes ]; then
+      say_taken
+      [ "$status" -ne 0 ] || status=1
+    fi
   fi
   if [ -n "$OWN_ENTRY" ]; then
     # The hook never drops its entry when the index is missing: git removes its
@@ -753,18 +831,23 @@ if rest_dirty; then
     EMPTY_PATCH=true
   fi
   pushed=0
+  # Complete before the push counts as started; where it cannot be made, the run ends here, nothing changed.
+  HEAD_ID=$(git rev-parse HEAD)
+  record before
   PUSH_STARTED=true
   if [ "$EMPTY_PATCH" = true ]; then
-    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "pre-commit: stash unstaged changes" -- "${REST[@]}" 2> "$WORK/push-err" || pushed=$?
+    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "$STASH_SUBJECT" -- "${REST[@]}" 2> "$WORK/push-err" || pushed=$?
   else
-    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "pre-commit: stash unstaged changes" -- "${REST[@]}" || pushed=$?
+    git -c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m "$STASH_SUBJECT" -- "${REST[@]}" || pushed=$?
   fi
   after=$(stash_top)
-  # The hook's own entry is the one refs/stash gained, even when the push then
-  # reported a failure; a push that saved nothing leaves refs/stash alone, and
-  # then there is nothing to restore.
-  if [ -n "$after" ] && [ "$after" != "$before" ]; then
+  # The hook's own entry is the one of this run that refs/stash gained, even
+  # when the push then reported a failure. A push that saved nothing leaves refs/stash alone, and
+  # then there is nothing to restore; but a broken refs/stash looks the same.
+  if own_entry "$after"; then
     OWN_ENTRY=$after
+  else
+    judge_taken
   fi
   if [ "$pushed" -ne 0 ] && [ "$EMPTY_PATCH" = true ] && [ -n "$OWN_ENTRY" ] && git diff-index --quiet --cached HEAD -- "${REST[@]}"; then
     git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
@@ -774,6 +857,8 @@ if rest_dirty; then
     if [ "$EMPTY_PATCH" = true ]; then ( cat "$WORK/push-err" >&2 ) || :; fi
     exit "$pushed"
   fi
+  # The way out says HK9.
+  [ "$TAKEN" != yes ] || exit 1
 fi
 
 # ── Validate ────────────────────────────────────────────────────────────────

@@ -737,6 +737,9 @@ function shQuote(s: string): string {
  * joined with spaces, equal `args` (or start with it, with `prefix`). Every
  * other invocation runs git unchanged.
  */
+/** An argument list as a shell pattern; `<run>` is any six characters. */
+const pattern = (args: string): string => shQuote(args).replace('<run>', "'??????'")
+
 export function gitWrapper(repo: Repo, args: string, mode: WrapperMode, prefix = false): Wrapper {
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { env: repo.env, encoding: 'utf8' }).stdout.trim()
   if (!realGit.startsWith('/')) throw new Error(`git not found: ${realGit}`)
@@ -744,7 +747,7 @@ export function gitWrapper(repo: Repo, args: string, mode: WrapperMode, prefix =
   const dir = join(repo.base, 'wrapper 標記')
   mkdirSync(bin, { recursive: true })
   mkdirSync(dir, { recursive: true })
-  const test = prefix ? `case "$*" in ${shQuote(args)}*) true ;; *) false ;; esac` : `[ "$*" = ${shQuote(args)} ]`
+  const test = prefix ? `case "$*" in ${shQuote(args)}*) true ;; *) false ;; esac` : `case "$*" in ${pattern(args)}) true ;; *) false ;; esac`
   const wait = `: > ${shQuote(join(dir, 'blocked'))}
   while [ ! -e ${shQuote(join(dir, 'release'))} ]; do sleep 0.05; done`
   const block = `${wait}
@@ -847,8 +850,8 @@ export interface FakeTool {
   calls(): string[]
 }
 
-/** git's own argument list for the hook's push, and for its last `git add`. */
-export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
+/** git's own argument list for the hook's push, and for its last `git add`. `<run>` stands for the mark of the run (D28), which differs each time. */
+export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m <run> pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
 export const GIT_ADD = `add -- ${REDIRECTS}`
 
 /**
@@ -868,7 +871,7 @@ export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook' 
     if (existsSync(join(execPath, 'git'))) real = join(execPath, 'git')
   }
   const cases = rules.map(({ args, prefix, before = ':', after = ':', instead }) => `
-  ${shQuote(args)}${prefix ? '*' : ''})
+  ${pattern(args)}${prefix ? '*' : ''})
     printf '%s\\n' "$*" >> ${shQuote(log)}
     ${instead ?? `${before}
     status=0; ${shQuote(real)} "$@" || status=$?
@@ -876,5 +879,5 @@ export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook' 
     exit "$status"`} ;;`)
   writeFileSync(join(bin, name), `#!/bin/bash\ncase "$*" in${cases.join('')}\nesac\nexec ${shQuote(real)} "$@"\n`, { mode: 0o755 })
   const env = name === 'git' && under === 'commit' ? { GIT_EXEC_PATH: bin } : { PATH: `${bin}:${repo.env.PATH ?? ''}` }
-  return { env, calls: () => lines(readFileSync(log, 'utf8')) }
+  return { env, calls: () => lines(readFileSync(log, 'utf8').replace(/(?<= -m )\S{6}(?= pre-commit: )/g, '<run>')) }
 }

@@ -3247,7 +3247,7 @@ const REST = `platform/ :(exclude)${REDIRECTS}`
 /** The hook's challenge-tree pathspecs, as the generator lists them (D126). */
 const TREES = 'platform/challenge/ platform/en/challenge/ platform/zh-TW/challenge/'
 /** The hook's stash push, as the git wrapper matches it. */
-const PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- ${REST}`
+const PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m <run> pre-commit: stash unstaged changes -- ${REST}`
 
 describe('pre-commit.sh: a git command that fails where set -e cannot see it (O5)', () => {
   it.each([
@@ -5265,5 +5265,598 @@ describe('pre-commit.sh: failures while the stash is taken and put back (0012 L3
     expect(bytesAndMode(NOTE)).toEqual(seen)
     chmodSync(join(repo.dir, NOTE), 0o644)
     expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+})
+
+/** HK9, word for word as the committee settled it; `at` is where the copies are, null where there are none. */
+const HK9 = (at: string | null) => `[pre-commit] ${HK9_TEXT}${at === null ? NO_COPIES : COPIES.replace('<folder>', () => at)}`
+const HK9_TEXT = `✗ The hook started git stash push for your unstaged changes under platform/ other than platform/public/_redirects and then found no stash entry of its own, so it put nothing back; some of those changes may be missing from the working tree, and what was staged there may have changed too. Before you change anything under platform/, look for an entry whose subject ends with "pre-commit: stash unstaged changes": first in git stash list, then among the commits that git fsck --no-reflogs lists. Earlier runs leave commits with that subject too, so look at each one's date and changes with git show --format='%ci %s' <id>, and use git stash apply <id> only if you can tell that it is from this commit; otherwise leave it. git stash apply may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.`
+const COPIES = ` The hook's copies of the regular files among those changes are in <folder>; nothing else, such as a link or a deletion, is among them.`
+const NO_COPIES = ` The hook has no copies of them: none of them left a regular file to copy.`
+
+/** `refs/stash` as a fake git leaves it right after the push; `mend` puts it back, for what a case looks at next. */
+const BROKEN = {
+  garbage: 'cp .git/refs/stash .git/was-stash; echo garbage > .git/refs/stash',
+  unreadable: 'cp .git/refs/stash .git/was-stash; chmod 000 .git/refs/stash',
+  gone: 'mv .git/refs/stash .git/was-stash',
+}
+function mend(): void {
+  rmSync(join(repo.dir, '.git/refs/stash'), { force: true })
+  renameSync(join(repo.dir, '.git/was-stash'), join(repo.dir, '.git/refs/stash'))
+}
+const broken = (shell = BROKEN.garbage): Rule => ({ args: STASH_PUSH, after: shell })
+/** The push says that it went well and took nothing. */
+const tookNothing = (shell = ':'): Rule => ({ args: STASH_PUSH, instead: `${shell}; exit 0` })
+/** The bytes of every copy the hook kept, by path. */
+function copies(raw: string): Record<string, string> {
+  const found: Record<string, string> = {}
+  for (const entry of readdirSync(raw, { recursive: true, withFileTypes: true })) {
+    const full = join(entry.parentPath, entry.name)
+    if (!entry.isDirectory()) found[full.slice(raw.length + 1)] = entry.isFile() ? readFileSync(full, 'utf8') : 'no regular file'
+  }
+  return found
+}
+/** HK9 alone, the commit stopped, what was staged and `_redirects` as before; the push's entry is there once the
+ *  ref is mended, above the teacher's. `kept_` holds the copies the hook must have, by path. */
+function expectHK9(run: Run, before: Snapshot, kept_: Record<string, string> | null, status = 1): void {
+  const raw = kept_ === null ? null : keptFile('raw')
+  expect([run.status, hookLines(run)]).toEqual([status, [HK9(raw)]])
+  if (raw !== null) expect(copies(raw)).toEqual(kept_)
+  mend()
+  const after = snapshot(repo)
+  expect(after.index).toEqual(before.index)
+  expect([after.files.get(REDIRECTS), after.modes.get(REDIRECTS)]).toEqual([before.files.get(REDIRECTS), before.modes.get(REDIRECTS)])
+  expect(ids(after).slice(1)).toEqual(ids(before))
+  expect(after.stash[0]).toMatch(/pre-commit: stash unstaged changes$/)
+  // The files that are not in that entry are as they were.
+  const own = ids(after)[0]
+  const inEntry = [...entryTracked(own), ...entryUntracked(own)]
+  for (const [path, was] of before.files) if (!inEntry.includes(path)) expect([path, after.files.get(path)]).toEqual([path, was])
+}
+
+describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', () => {
+  it('A1: refs/stash is garbage after the push of a real git commit: HK9, no commit', () => {
+    stageDoorChange()
+    write(repo, NOTE, 'unstaged\n')
+    const before = snapshot(repo)
+    const run = commitWith([broken()])
+    expect(run.committed).toBe(false)
+    expectHK9(run, before, { [NOTE]: 'unstaged\n' })
+  }, TIMEOUT)
+
+  it.skipIf(NO_MODES).each(Object.entries(BROKEN).flatMap(([name, shell]) => [[name, true, shell], [name, false, shell]] as const))(
+    'A1: refs/stash is %s; an entry before it: %s', (_name, entry, shell) => {
+      if (!entry) {
+        git(repo, ['stash', 'clear'])
+        repo = { ...repo, preexisting: null }
+      }
+      stageDoorChange()
+      write(repo, NOTE, 'unstaged\n')
+      const before = snapshot(repo)
+      expectHK9(hookWith([fakeTool(repo, 'git', [broken(shell)])]), before, { [NOTE]: 'unstaged\n' })
+    }, TIMEOUT)
+
+  /** A file whose committed bytes end in CRLF though its attribute says LF: git calls it changed whatever is done. */
+  function alwaysChanged(onDisk: string): string {
+    const path = 'platform/crlf/a.txt'
+    write(repo, 'platform/crlf/.gitattributes', '* -text\n')
+    write(repo, path, 'x\r\n')
+    git(repo, ['add', 'platform/crlf'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'crlf'])
+    write(repo, 'platform/crlf/.gitattributes', 'a.txt text eol=lf\n')
+    git(repo, ['add', 'platform/crlf/.gitattributes'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'attributes'])
+    write(repo, path, onDisk)
+    expect(git(repo, ['diff', '--name-only', '--', path])).toBe(`${path}\n`)
+    return path
+  }
+  /** An untracked repository with a commit: git's stash passes it over, so it is there before and after. */
+  function nested(): void {
+    mkdirSync(join(repo.dir, 'platform/nested'))
+    const inner = { ...repo, dir: join(repo.dir, 'platform/nested') }
+    git(inner, ['init', '-q'])
+    git(inner, ['commit', '-q', '--allow-empty', '-m', 'inner'])
+  }
+  /** A tracked link. */
+  function linked(): string {
+    symlinkSync('notes.md', join(repo.dir, 'platform/en/guide/link'))
+    git(repo, ['add', 'platform/en/guide/link'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'link'])
+    return 'platform/en/guide/link'
+  }
+  const relink = (path: string) => replaceBy(path, (full) => symlinkSync('elsewhere', full))
+  const remove = (path: string) => unlinkSync(join(repo.dir, path))
+
+  it.skipIf(NO_LINKS).each<[string, () => Record<string, string> | null, string?]>([
+    ['a deletion beside a file git always calls changed', () => { const path = alwaysChanged('x\r\n'); remove(NOTE); return { [path]: 'x\r\n' } }],
+    ['a deletion beside an untracked repository', () => (nested(), remove(NOTE), null)],
+    ['a mode and a link beside an untracked repository', () => { const link = linked(); nested(); relink(link); chmodSync(join(repo.dir, NOTE), 0o755); return { [NOTE]: '# Notes\n' } }],
+    ['a deletion, and a file another program adds after the push', () => (remove(NOTE), null), 'echo n > platform/another.txt'],
+  ])('A2: what was taken shows though something else stays: %s', (_name, make, also = ':') => {
+    const kept_ = make()
+    stageDoorChange()
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; ${also}`)])]), before, kept_)
+  }, TIMEOUT)
+
+  const SETTINGS = [['core.autocrlf', 'true'], ['core.autocrlf', 'input'], ['core.fileMode', 'false'], ['core.quotePath', 'false'], ['status.showUntrackedFiles', 'no']]
+  it.each(SETTINGS)('A2, A5: with %s=%s, what was taken shows, and nothing taken is no difference', (key, value) => {
+    git(repo, ['config', key, value])
+    stageDoorChange()
+    write(repo, other, 'other, unstaged\n')
+    write(repo, 'platform/筆記.txt', 'new\n')
+    remove(NOTE)
+    const before = snapshot(repo)
+    const untouched = hookWith([fakeTool(repo, 'git', [tookNothing()])])
+    expect([untouched.status, hookLines(untouched)]).toEqual([0, []])
+    expect(withoutRedirects(snapshot(repo).index)).toEqual(withoutRedirects(before.index))
+    rmSync(join(repo.base, '假 git'), { recursive: true })
+    const again = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), again, { [other]: 'other, unstaged\n', 'platform/筆記.txt': 'new\n' })
+  }, TIMEOUT)
+
+  it('A3: only the list of untracked files differs', () => {
+    stageDoorChange()
+    write(repo, 'platform/new.txt', 'new\n')
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, { 'platform/new.txt': 'new\n' })
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('A3: only the difference from the index differs: a link’s target', () => {
+    const link = linked()
+    stageDoorChange()
+    relink(link)
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, null)
+  }, TIMEOUT)
+
+  it('A3: only the index’s entries differ', () => {
+    stageDoorChange()
+    write(repo, 'platform/new.txt', 'new\n')
+    // Staged and on the disk alike, so that the difference between the two stays what it was.
+    const both = `printf 'staged by the push\\n' > ${NOTE}; git add ${NOTE}`
+    const run = hookWith([fakeTool(repo, 'git', [tookNothing(both)])])
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+  }, TIMEOUT)
+
+  it('A4: only line ends were changed, which git does not see', () => {
+    const path = alwaysChanged('x\n')
+    stageDoorChange()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [broken()])])
+    expect(read(repo, path)).toBe('x\r\n')
+    expectHK9(run, before, { [path]: 'x\n' })
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('A4: a link to the same bytes stands where the push took an untracked file', () => {
+    stageDoorChange()
+    write(repo, 'platform/new.txt', 'OUTSIDE\n')
+    const outside = outsideFolder()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; ln -s '${outside.file}' platform/new.txt`)])])
+    expect(readlinkSync(join(repo.dir, 'platform/new.txt'))).toBe(outside.file)
+    unlinkSync(join(repo.dir, 'platform/new.txt'))
+    expectHK9(run, before, { 'platform/new.txt': 'OUTSIDE\n' })
+    outside.unchanged()
+  }, TIMEOUT)
+
+  it.skipIf(NO_FIFOS)('A4: a FIFO stands there: not waited for', () => {
+    stageDoorChange()
+    write(repo, NOTE, 'unstaged\n')
+    const fake = fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; rm ${NOTE}; mkfifo ${NOTE}`)])
+    const run = spawnSync('bash', [HOOK], { cwd: repo.dir, env: { ...repo.env, ...fake.env }, encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL' })
+    expect(fake.calls()).toHaveLength(1)
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+    mend()
+  }, TIMEOUT)
+
+  it('A4: the list of the copies is gone: not comparable, and the copies are not denied', () => {
+    stageDoorChange()
+    dirty()
+    const run = hookWith([fakeTool(repo, 'git', [tookNothing('rm "$TMPDIR"/*/copied')])])
+    const raw = keptFile('raw')
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
+    expect([copies(raw), read(repo, other)]).toEqual([{ [other]: 'other, unstaged\n' }, 'other, unstaged\n'])
+  }, TIMEOUT)
+
+  it.each([['nothing', ':'], ['nothing, though git wrote its index anew', `touch ${NOTE} ${other}; git status > /dev/null`]])('A5: the push took %s: the hook goes on', (_what, shell) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [tookNothing(shell)])])
+    expect(hookLines(run)).toEqual([])
+    expectO2(run, before, snapshot(repo), stagedRedirects(repo)!)
+  }, TIMEOUT)
+
+  it('A5: the push took nothing: a real git commit goes through', () => {
+    stageDoorChange()
+    dirty()
+    const run = commitWith([tookNothing()])
+    expect([run.committed, hookLines(run), read(repo, other)]).toEqual([true, [], 'other, unstaged\n'])
+  }, TIMEOUT)
+
+  it('A6: only a deletion: no copies, and the hook’s folder is gone', () => {
+    stageDoorChange()
+    remove(NOTE)
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, null)
+  }, TIMEOUT)
+
+  it.skipIf(NO_MODES)('A6: only a mode: the copy has it', () => {
+    stageDoorChange()
+    chmodSync(join(repo.dir, NOTE), 0o755)
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [broken()])])
+    expect(lstatSync(join(keptFile('raw'), NOTE)).mode & 0o777).toBe(0o755)
+    expectHK9(run, before, { [NOTE]: '# Notes\n' })
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('A6: a link and a regular file: the link is not among the copies', () => {
+    const link = linked()
+    stageDoorChange()
+    relink(link)
+    dirty()
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, { [other]: 'other, unstaged\n' })
+  }, TIMEOUT)
+
+  it.skipIf(process.platform === 'win32').each([true, false])('A6: where the copies are, TMPDIR holding a control character; Node runs: %s', (withNode) => {
+    const odd = join(repo.base, 'a b\u001b"')
+    mkdirSync(odd)
+    stageDoorChange()
+    dirty()
+    const [git_, node] = [fakeTool(repo, 'git', [broken()]), fakeTool(repo, 'node', [{ args: '--experimental-strip-types scripts/generate-redirects.ts --plain-form', instead: withNode ? undefined : 'exit 1' }])]
+    const run = runHook(repo, { PATH: [node.env.PATH!.split(':')[0], git_.env.PATH].join(':'), TMPDIR: odd })
+    expect([git_.calls().length, node.calls().length]).toEqual([1, 1])
+    const raw = join(odd, readdirSync(odd)[0], 'raw')
+    const note = ' (bash-quoted; paste it whole into bash or zsh)'
+    const at = hookLines(run)[0].match(/ those changes are in (.*); nothing else/)![1]
+    if (withNode) expect(at).toBe(raw.replace('\u001b', '\\u001b'))
+    else {
+      expect([at.endsWith(note), /^[\x20-\x7e]+$/.test(at)]).toEqual([true, true])
+      expect(spawnSync('bash', ['-c', `printf %s ${at.slice(0, -note.length)}`], { env: repo.env, encoding: 'utf8' }).stdout).toBe(raw)
+    }
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(at)]])
+    mend()
+  }, TIMEOUT)
+
+  it('A7: the push took the changes and then failed: its exit status', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; status=7`)])]), before, { [other]: 'other, unstaged\n' }, 7)
+  }, TIMEOUT)
+
+  it('A7: the push failed and took nothing: its exit status, no HK9', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, instead: 'exit 7' }])])
+    expect([run.status, hookLines(run)]).toEqual([7, []])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('A7: a cached-only removal, whose push stops on an empty patch: git’s words, then HK9', () => {
+    const brief = 'platform/zh-TW/challenge/door'
+    git(repo, ['rm', '-rq', '--cached', brief])
+    const run = hookWith([fakeTool(repo, 'git', [broken()])])
+    const raw = keptFile('raw')
+    expect(run.stderr).toContain('No valid patches in input')
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
+    expect(Object.keys(copies(raw))).toEqual([`${brief}/index.md`])
+    mend()
+  }, TIMEOUT)
+
+  it.skipIf(NO_MODES).each([['INT', 130], ['TERM', 143], ['HUP', 129], ['QUIT', 131]] as const)('A7: SIG%s during the push, refs/stash unreadable: the signal’s status', (signal, status) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.unreadable}; kill -${signal} "$PPID"`)])])
+    expectHK9(run, before, { [other]: 'other, unstaged\n' }, status)
+  }, TIMEOUT)
+
+  it('A7: refs/stash cannot be read after the push: git’s exit status', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    // Before the push, after it, and once more on the way out.
+    const git_ = fakeTool(repo, 'git', [broken('cp .git/refs/stash .git/was-stash'), { args: 'rev-parse -q --verify refs/stash', before: '[ ! -e .git/was-stash ] || exit 128' }])
+    const run = hookWith([git_], 4)
+    expectHK9(run, before, { [other]: 'other, unstaged\n' }, 128)
+  }, TIMEOUT)
+
+  it.each([['before the push stored its entry', true], ['after it did, the entry readable', false]] as const)('A8: git commit -a, SIGINT %s: git takes its index.lock away', async (_when, early) => {
+    write(repo, DOOR_APP, 'changed\n')
+    write(repo, 'platform/notes.txt', 'x\n')
+    const before = snapshot(repo)
+    const marker = join(markerDir(repo), 'pushing')
+    const wait = `trap 'exit 130' INT; : > '${marker}'; while :; do sleep 0.05; done`
+    const fake = fakeTool(repo, 'git', [early ? { args: STASH_PUSH, instead: wait } : { args: STASH_PUSH, after: wait }], 'commit')
+    const group = startGroup(repo, 'git', ['commit', '-a', '-m', 'x'], fake.env)
+    await waitForFile(marker)
+    expect(existsSync(join(repo.dir, '.git/index.lock'))).toBe(true)
+    group.kill('SIGINT')
+    const run = await group.done()
+    expect([fake.calls().length, existsSync(join(repo.dir, '.git/index.lock'))]).toEqual([1, false])
+    expectFailed(run, 'SIGINT')
+    if (early) {
+      // A false alarm, as settled: nothing was taken.
+      expect(hookLines(run)).toEqual([HK9(keptFile('raw'))])
+      expectNothingChanged(before, snapshot(repo))
+    } else {
+      expect(hookLines(run)).toHaveLength(1)
+      expect(ids(snapshot(repo))).toEqual([expectW9(run), ...ids(before)])
+    }
+  }, TIMEOUT)
+
+  it('A9: HK9, then HK3; one folder holds the copies and the old _redirects', () => {
+    stageDoorChange()
+    write(repo, REDIRECTS, MINE)
+    dirty()
+    const run = hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; ${WRITE_NEWER}`)])])
+    const [raw, saved] = [keptFile('raw'), keptFile('saved')]
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw), HK3(REDIRECTS, CHANGED, saved)]])
+    expect([copies(raw), readFileSync(saved, 'utf8'), read(repo, REDIRECTS)]).toEqual([{ [other]: 'other, unstaged\n' }, MINE, NEWER])
+    mend()
+  }, TIMEOUT)
+
+  it('A9: no copies, but HK3: the folder stays for it, and HK9 still says there are none', () => {
+    stageDoorChange()
+    write(repo, REDIRECTS, MINE)
+    remove(NOTE)
+    const run = hookWith([fakeTool(repo, 'git', [broken(`${BROKEN.garbage}; ${WRITE_NEWER}`)])])
+    const saved = keptFile('saved')
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(null), HK3(REDIRECTS, CHANGED, saved)]])
+    mend()
+  }, TIMEOUT)
+
+  const RECORDS = [`diff --no-ext-diff --no-textconv --full-index -- ${REST}`, `ls-files -z --others --exclude-standard -- ${REST}`, `ls-files -s -z -- ${REST}`]
+  it.each(RECORDS)('A10: the first record cannot be made (`git %s`): git’s exit status, no push, nothing changed', (args) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    // The hook asks for the untracked files twice before, for other ends: only the call after it read refs/stash is meant.
+    const git_ = fakeTool(repo, 'git', [
+      { args: 'rev-parse -q --verify refs/stash', after: ': > .git/asked' },
+      { args, before: '[ ! -e .git/asked ] || exit 128' },
+      { args: STASH_PUSH },
+    ])
+    const run = runHook(repo, git_.env)
+    expect(git_.calls()).toContain(args)
+    expect(git_.calls()).not.toContain(STASH_PUSH)
+    expect([run.status, hookLines(run)]).toEqual([128, []])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('A10: the first record cannot be written (a full disk): no push, nothing changed', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const [text, at] = [readFileSync(HOOK, 'utf8'), '  record before\n']
+    expect(text.split(at)).toHaveLength(2)
+    const copy = join(repo.base, 'hook.sh')
+    writeFileSync(copy, text.replace(at, () => `  ulimit -S -f 0\n${at}`))
+    const git_ = fakeTool(repo, 'git', [{ args: RECORDS[0] }, { args: STASH_PUSH }])
+    const run = spawnSync('bash', ['-c', `trap '' XFSZ; exec bash "$0"`, copy], { cwd: repo.dir, env: { ...repo.env, ...git_.env, GIT_TRACE: '0' }, encoding: 'utf8' })
+    expect(git_.calls()).not.toContain(STASH_PUSH)
+    expect(run.status).not.toBe(0)
+    expect(hookLines(run)).toEqual([])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('A10: SIGINT while the first record is half made: 130, no push, no HK9', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const git_ = fakeTool(repo, 'git', [{ args: RECORDS[0], after: 'kill -INT "$PPID"' }, { args: STASH_PUSH }])
+    const run = hookWith([git_])
+    expect([run.status, hookLines(run)]).toEqual([130, []])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it.each(RECORDS)('A10: the second record cannot be made (`git %s`): HK9, although nothing was taken', (args) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const git_ = fakeTool(repo, 'git', [tookNothing(': > .git/pushed'), { args, before: '[ ! -e .git/pushed ] || exit 128' }])
+    const run = runHook(repo, git_.env)
+    expect(git_.calls().slice(-2)).toEqual([STASH_PUSH, args])
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it.each([
+    ['another program changes a file', 'echo theirs > platform/en/index.md'],
+    ['another program stashes', 'echo theirs > README.md; git stash push -q -m theirs -- README.md'],
+  ])('A11: judged once: the push took nothing, and while validation runs and refuses, %s', (_what, shell) => {
+    stageBroken()
+    dirty()
+    const before = stashList(repo)
+    const fakes = [fakeTool(repo, 'git', [tookNothing()]), fakeTool(repo, 'node', [{ ...LINT, before: shell }])]
+    const run = hookWith(fakes)
+    expect([run.status, hookLines(run), read(repo, other)]).toEqual([1, [], 'other, unstaged\n'])
+    // Theirs, where there is one, is still there.
+    expect(stashList(repo).slice(-before.length).map((l) => l.split(' ')[0])).toEqual(before.map((l) => l.split(' ')[0]))
+    expect(stashList(repo)).toHaveLength(before.length + (shell.includes('stash') ? 1 : 0))
+  }, TIMEOUT)
+
+  it('A11: SIGINT while it compares, the push having taken nothing: 130, no HK9', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const git_ = fakeTool(repo, 'git', [tookNothing(': > .git/pushed'), { args: RECORDS[2], after: '[ ! -e .git/pushed ] || { rm .git/pushed; kill -INT "$PPID"; }' }])
+    const run = runHook(repo, git_.env)
+    // The first record, the push, the look that the signal cut off, and the one on the way out.
+    expect(git_.calls()).toEqual([RECORDS[2], STASH_PUSH, RECORDS[2], RECORDS[2]])
+    expect([run.status, hookLines(run)]).toEqual([130, []])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('A11: another program changes a file between the two records: HK9, a known false alarm', () => {
+    stageDoorChange()
+    dirty()
+    const run = hookWith([fakeTool(repo, 'git', [tookNothing('echo theirs > platform/en/index.md')])])
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+    expect([read(repo, other), read(repo, 'platform/en/index.md')]).toEqual(['other, unstaged\n', 'theirs\n'])
+  }, TIMEOUT)
+
+  it('A12: HK9’s advice, followed after a real git commit, brings every file back; two older entries have the same subject', () => {
+    for (const old of ['first\n', 'second\n']) {
+      write(repo, NOTE, old)
+      git(repo, ['stash', 'push', '-q', '-m', 'pre-commit: stash unstaged changes', '--', NOTE], { GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z' })
+      git(repo, ['stash', 'drop', '-q'])
+    }
+    stageDoorChange()
+    dirty()
+    write(repo, 'platform/new.txt', 'new\n')
+    const before = snapshot(repo)
+    const run = commitWith([broken()])
+    expect(run.committed).toBe(false)
+    keptFile('raw')
+    expect(git(repo, ['stash', 'list'])).toBe('')
+    // git exits with an error for the broken ref, and lists all the same.
+    const listed = gitRun(repo, ['fsck', '--no-reflogs']).stdout.split('\n').flatMap((l) => l.match(/ commit ([0-9a-f]+)$/)?.[1] ?? [])
+    const seen = listed.map((id) => [id, git(repo, ['show', '-s', '--format=%ci %s', id]).trim()]).filter(([, line]) => line.endsWith('pre-commit: stash unstaged changes'))
+    expect(seen).toHaveLength(3)
+    const own = seen.filter(([, line]) => !line.startsWith('2020-'))
+    expect(own).toHaveLength(1)
+    expect(git(repo, ['show', '--format=%ci %s', own[0][0]])).toContain('other, unstaged')
+    git(repo, ['stash', 'apply', '-q', own[0][0]])
+    const after = snapshot(repo)
+    expect([after.files, after.modes]).toEqual([before.files, before.modes])
+    mend()
+  }, TIMEOUT)
+})
+
+describe('pre-commit.sh: which entry is the hook’s own (0012 L35, D28, B)', () => {
+  /** A commit on top of refs/stash whether or not git would call it a stash. */
+  const put = (commitTree: string) => `git update-ref --create-reflog -m theirs refs/stash "$(git commit-tree ${commitTree} "HEAD^{tree}")"`
+  /** In the fake git's shell, the message the hook gave its stash; another program's entry, as a stash or not. */
+  const OWN = '"On main: $9"'
+  const FOREIGN: Array<[string, string]> = [
+    ['one parent only, being HEAD, and the hook’s own subject', put(`-p HEAD -m ${OWN}`)],
+    ['HEAD as the second parent, not the first', put(`-p "$(git commit-tree -m other "HEAD^{tree}")" -p HEAD -m ${OWN}`)],
+    ['the hook’s words in the last line of the message, not in its subject', put(`-p HEAD -p 'stash@{0}^2' -m theirs -m ${OWN}`)],
+    ['the subject without this run’s mark', put(`-p HEAD -p 'stash@{0}^2' -m 'On main: pre-commit: stash unstaged changes'`)],
+    ['the subject with another run’s mark', put(`-p HEAD -p 'stash@{0}^2' -m 'On main: AAAAAA pre-commit: stash unstaged changes'`)],
+    ['no such object', `printf '%040d\\n' 1 > .git/refs/stash`],
+  ]
+  /** HK9; the entry on top is neither applied nor dropped, and the hook's own is still there below it. */
+  function expectNotTaken(run: Run, before: Snapshot, top: string | null, kept_: Record<string, string>): void {
+    const raw = keptFile('raw')
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(raw)]])
+    expect(copies(raw)).toEqual(kept_)
+    const after = snapshot(repo)
+    expect(after.index).toEqual(before.index)
+    for (const [path, was] of before.files) if (!(path in kept_)) expect([path, after.files.get(path)]).toEqual([path, was])
+    for (const path of Object.keys(kept_)) expect(git(repo, ['diff', '--name-only', '--', path])).toBe('')
+    const [first, own, ...rest] = after.stash
+    if (top !== null) expect(first).toContain(top)
+    expect(own).toMatch(/: [A-Za-z0-9]{6} pre-commit: stash unstaged changes$/)
+    expect(rest.map((l) => l.split(' ')[0])).toEqual(ids(before))
+  }
+
+  it.each(FOREIGN)('B1, B2: what stands on top after the push has %s', (what, shell) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const missing = what === 'no such object'
+    const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: `cp .git/refs/stash .git/was-stash; ${shell}` }])])
+    if (missing) expectHK9(run, before, { [other]: 'other, unstaged\n' })
+    else expectNotTaken(run, before, 'theirs', { [other]: 'other, unstaged\n' })
+  }, TIMEOUT)
+
+  /** Another worktree on the same HEAD, which stashes a file nobody touched here. */
+  function otherWorktree(subject: string): string {
+    const worktree = addWorktree(repo)
+    expect(git(worktree, ['rev-parse', 'HEAD'])).toBe(git(repo, ['rev-parse', 'HEAD']))
+    // Another program: without what git commit hands to the hook.
+    return `(unset GIT_INDEX_FILE GIT_DIR GIT_PREFIX; cd '${worktree.dir}' && echo theirs > platform/en/index.md && git stash push -q -m '${subject}')`
+  }
+  it.each(['pre-commit: stash unstaged changes', 'AAAAAA pre-commit: stash unstaged changes'])('B1: another worktree on the same HEAD stashes as "%s", under a real git commit', (subject) => {
+    const shell = otherWorktree(subject)
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = commitWith([{ args: STASH_PUSH, after: shell }])
+    expect(run.committed).toBe(false)
+    expectNotTaken(run, before, subject, { [other]: 'other, unstaged\n' })
+  }, TIMEOUT)
+
+  it('B1: the same, with a signal before the hook looked for its entry', () => {
+    const shell = otherWorktree('pre-commit: stash unstaged changes')
+    stageDoorChange()
+    dirty()
+    const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: `${shell}; kill -TERM "$PPID"` }])])
+    expect([run.status, hookLines(run)]).toEqual([143, [HK9(keptFile('raw'))]])
+    expect(read(repo, 'platform/en/index.md')).toBe('---\ntitle: Home\n---\n')
+    expect(stashList(repo)).toHaveLength(3)
+  }, TIMEOUT)
+
+  it.skipIf(NO_MODES).each([['the teacher’s', false], ['an earlier hook’s on the same HEAD', true]])('B2: refs/stash unreadable, the push fails, readable again: %s entry on top is left alone', (_whose, earlier) => {
+    if (earlier) {
+      write(repo, 'platform/en/index.md', 'earlier\n')
+      git(repo, ['stash', 'push', '-q', '-m', 'pre-commit: stash unstaged changes', '--', 'platform/en/index.md'])
+    }
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    chmodSync(join(repo.dir, '.git/refs/stash'), 0)
+    const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, instead: 'chmod 644 .git/refs/stash; exit 1' }])])
+    expect([run.status, hookLines(run)]).toEqual([1, []])
+    expectNothingChanged(before, snapshot(repo))
+  }, TIMEOUT)
+
+  it('B2: another program dropped the hook’s entry: HK9', () => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: 'git stash drop -q' }])])
+    expect([run.status, hookLines(run)]).toEqual([1, [HK9(keptFile('raw'))]])
+    expect(snapshot(repo).stash).toEqual(before.stash)
+  }, TIMEOUT)
+
+  it.each<[string, () => string[]]>([
+    ['a branch whose name holds shell characters', () => (git(repo, ['switch', '-q', '-c', "a'$b!(c)：暫存"]), ['-m', 'x'])],
+    ['a detached HEAD', () => (git(repo, ['switch', '-q', '--detach']), ['-m', 'x'])],
+    ['--amend', () => ['--amend', '-m', 'x']],
+    ['a merge under way', () => {
+      git(repo, ['switch', '-q', '-c', 'side'])
+      write(repo, 'README.md', 'side\n')
+      git(repo, ['commit', '-q', '--no-verify', '-am', 'side'])
+      git(repo, ['switch', '-q', 'main'])
+      git(repo, ['merge', '-q', '--no-ff', '--no-commit', 'side'])
+      return ['-m', 'x']
+    }],
+  ])('B3: its own entry is known on %s', (_what, make) => {
+    const args = make()
+    stageDoorChange()
+    dirty()
+    remove(NOTE)
+    const before = stashList(repo)
+    const run = commitWith([{ args: STASH_PUSH }], args)
+    expect([run.committed, hookLines(run)]).toEqual([true, []])
+    expect([read(repo, other), existsSync(join(repo.dir, NOTE)), stashList(repo)]).toEqual(['other, unstaged\n', false, before])
+  }, TIMEOUT)
+  const remove = (path: string) => unlinkSync(join(repo.dir, path))
+})
+
+describe('pre-commit.sh: a temporary folder whose name is not UTF-8 (0012 R10, D2)', () => {
+  // macOS's file system refuses such a name; CI's Linux makes it, which the case after this one checks.
+  it.skipIf(process.platform !== 'linux').each(['HK3 and HK6', 'HK9'])('%s: bash-quoted, and pasted back it is the place', (which) => {
+    stageDoorChange()
+    write(repo, REDIRECTS, MINE)
+    if (which === 'HK9') dirty()
+    const rules = which === 'HK9' ? [broken()] : [{ args: 'diff --cached --name-only -z --diff-filter=T -- platform/challenge/', after: WRITE_NEWER }, { args: GIT_ADD, instead: `${linkTo('nowhere')}; exit 1` }]
+    const git_ = fakeTool(repo, 'git', rules)
+    // Node cannot hand such a name over, so the shell makes it.
+    const run = spawnSync('bash', ['-c', `export TMPDIR="$1"/$'odd\\377'; mkdir "$TMPDIR"; bash "$0"; status=$?; ls -d "$TMPDIR"/*/ | wc -l >&2; exit $status`, HOOK, repo.base], { cwd: repo.dir, env: { ...repo.env, ...git_.env }, encoding: 'utf8' })
+    expect(git_.calls()).toHaveLength(rules.length)
+    expect(run.status, run.stderr).toBe(1)
+    const at = [...run.stderr.matchAll(/ (?:in|kept at) (\S+) \(bash-quoted; paste it whole into bash or zsh\)/g)].map((m) => m[1])
+    expect(at).toHaveLength(which === 'HK9' ? 1 : 2)
+    for (const place of at) expect(spawnSync('bash', ['-c', `[ -e ${place} ] && [[ ${place} == *$'\\377'* ]]`], { env: { ...repo.env, LC_ALL: 'C' } }).status).toBe(0)
+    expect(run.stderr).not.toContain('\ufffd')
+    if (which === 'HK9') mend()
   }, TIMEOUT)
 })
