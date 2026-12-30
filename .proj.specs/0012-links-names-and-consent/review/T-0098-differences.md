@@ -39,7 +39,7 @@ B 模式裡會讓人或 agent 去改 `range.json`、寫或刪說明頁的地方�
 - **Q-cost 的條件**照字面也包括「設回舊的主語系」，和現 87「不用重做上面四步」相反（問題 Q4）。
 - 現 107 的「使用者要你代勞時」與 S2 的「每一次都要問」不相衝，草稿把兩句接在一起。
 
-釘住的四句（`create-wxl/test/upstream-config.test.mjs:405-410`）在草稿裡都沒有變。~~所以這張票不必改測試~~：**錯了**，`tests/unit/site/sentence-map.test.ts` 也釘住這份 skill 的一句（0007 的 Z1），和 S8 相衝，見 [`T-0098-questions-4.md`](T-0098-questions-4.md)。
+釘住的四句（`create-wxl/test/upstream-config.test.mjs:405-410`）在草稿裡都沒有變。~~所以這張票不必改測試~~：**錯了**，`tests/unit/site/sentence-map.test.ts` 也釘住這份 skill 的一句（0007 的 Z1），和 S8 相衝。是作者漏查，由 CI 抓到；第三十二次決議核准改測試，見 [`T-0098-questions-4.md`](T-0098-questions-4.md)。
 
 ## 規格沒講清楚的
 

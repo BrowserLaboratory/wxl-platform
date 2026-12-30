@@ -2,6 +2,8 @@
 
 日期：2026-12-30。[PR #156](https://github.com/BrowserLaboratory/wxl-platform/pull/156) 的 `test` 失敗：9,367 通過、11 略過、**2 失敗**，都在 `tests/unit/site/sentence-map.test.ts`。其他 9 項檢查通過。
 
+**已決定**：第三十二次決議（[`../committee/session32/decision-32.md`](../committee/session32/decision-32.md)）全票選 A，已套用；下文是提出時的樣子。
+
 **事實**
 
 - 規格 0007 的標準句 Z1 由這個測試釘在五個檔案裡，其中兩個是 `wxl-fork-init/SKILL.md`。它的最後一句是「如果 CI 回報它過期，執行 `pnpm redirects:generate` 再 commit 結果。」

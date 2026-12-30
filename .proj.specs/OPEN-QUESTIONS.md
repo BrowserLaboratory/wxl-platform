@@ -1620,9 +1620,9 @@ configuration; or keep the limit as a sentence in every record of a run.
 ## OQ-040 — Where is it written that pasting printed text into a shell is outside the threat model?
 
 **Deferred on:** 2026-12-28
-**Status:** closed (2026-12-30, epic 0012)
+**Status:** resolved
 
-**Closed by spec 0012 (D27).** Its section on trust boundaries carries the sentence below for every boundary whose content reaches a
+**Resolved on 2026-12-30 by spec 0012 (D27).** Its section on trust boundaries carries the sentence below for every boundary whose content reaches a
 terminal, TB2 to TB5: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, "Trust boundaries". What an agent may
 do with a folder's name (X4) is settled there too: TB3, and no locale change by wxl-fork-init while a range is renamed.
 

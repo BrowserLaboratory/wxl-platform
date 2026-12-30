@@ -12,7 +12,7 @@
 
 | # | 接縫 | 測試意圖 | 做法 | AC | 邊界條件 | 標記 |
 |---|---|---|---|---|---|---|
-| C1 | 兩棵樹的 `SKILL.md` | 逐位元組相同；`verify-project.py` 通過 | `cmp`；`python3 scripts/verify-project.py`；既有的 `upstream-config.test.mjs` | AC-13 | `upstream-config` 釘住的四句不變。**更正**：`tests/unit/site/sentence-map.test.ts` 也釘住一句，要改，等委員會核准（`T-0098-questions-4.md`） | |
+| C1 | 兩棵樹的 `SKILL.md` | 逐位元組相同；`verify-project.py` 通過 | `cmp`；`python3 scripts/verify-project.py`；既有的 `upstream-config.test.mjs` | AC-13 | `upstream-config` 釘住的四句不變。**更正**：`tests/unit/site/sentence-map.test.ts` 也釘住一句，由第三十二次決議核准改寫：這兩個檔案改用只有最後一句不同的 Z1F | ✎ |
 | C2 | 「Questions」每一列 | 每一題的區塊、算數的字、其他回覆、什麼不算同意，都在文字裡 | `checks-T-0098.py` 比對區塊與反引號裡的字；其餘逐列閱讀，寫下符合的那一行 | AC-13 | 六題加兩句拒絕；大小寫不拘、更早的回答不算，適用每一題；設回舊主語系不問代價；寫到一半停下的第一行；改過名的靶場一律不帶參數 | ★（Q3、Q4、Q5） |
 | C3 | 「Sentences」S1～S10 | 每一句都在 | 同上 | AC-13 | S7 是 A0～A11 全部，不是舉例的三個；S3 七樣都點名；S9 是「不在」 | |
 | C4 | B 模式的文字 | 沒有叫 agent 寫、刪說明頁或改 `range.json` | 腳本列出每一行提到 B 模式、`range.json`、說明頁的句子，逐行閱讀 | AC-13 | 舊的三處都不在（現 87、111、118）；否定句不算 | |
@@ -45,7 +45,7 @@
 ## 數量
 
 - **20 列**：文字 5 列，行為 15 列，共 **86 次**執行（規格的下限是 74 次；多的 12 次見 Q7）。
-- ★ 4 列：C2、C10、C12、C15c。✎ **0 列**。⛔ 5 列：C7、C8、C9、C10、C12。
+- ★ 4 列：C2、C10、C12、C15c。✎ 1 列：C1（`sentence-map.test.ts` 改寫一處）。原本寫 0 列是**漏查**，由 CI 抓到，第三十二次決議核准。⛔ 5 列：C7、C8、C9、C10、C12。
 - ⛔ 的寫入與刪除都只發生在拋棄式靶場裡；這張票不改任何指令的行為。
 
 ## 時間與費用
@@ -74,7 +74,7 @@
 4. 逐次閱讀，寫 `stage-8-T-0098.md`；紀錄放 `runs-T-0098/`。
 5. 出現違反就停下回報。改字之後，次數從頭算。
 
-RP0 目前不適用（改了 `sentence-map.test.ts` 就適用）：沒有動 `create-wxl/`、`.github/workflows/`、`tests/`、`scripts/`。
+RP0 適用，因為改了 `tests/unit/site/sentence-map.test.ts`；三項紀錄在票裡。`create-wxl/`、`.github/workflows/` 與 `scripts/` 沒有動。
 
 ## 不由這份計畫涵蓋
 
