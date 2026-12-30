@@ -41,7 +41,8 @@
  * The working tree, in which the hook has put the staged snapshot under `platform/`, supplies only
  * the declaration contents; ignored directories stay on disk, so a file counts only when git's index
  * lists it. The old-address section's entries are the index's paths under `platform/zh-TW/`, never
- * the tree's. The briefs the index holds are checked first (`briefFaults`, D64): a fault prints one
+ * the tree's. First, a link in the index at a folder above the challenges stops it with PL-E07, in the build's
+ * words (0012 N50). Then the briefs the index holds are checked (`briefFaults`, D64): a fault prints one
  * `[pre-commit] ✗ …` line each (W6a-W6d) and the remedy once (W6r) to stderr, exits 1 and writes
  * nothing to stdout. Otherwise the file goes to stdout; the hook writes and stages it only once
  * generation succeeded.
@@ -49,7 +50,7 @@
  * `--describe-untracked <file>` words the hook's W4a and W4b for the untracked folders the hook
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches. `--plain-form`
  * escapes paths for the hook's messages (0012 R10): each ends with a NUL, a last one without it counts too.
- * It reads neither `range.json` nor the index, which may be gone when the hook puts things back.
+ * Where one is not UTF-8 it fails and prints none. `--plain-form` reads neither `range.json` nor the index, which may be gone when the hook puts things back.
  */
 
 import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'
@@ -60,6 +61,7 @@ import {
   challengeFolderNames,
   collectChallengeNumbers,
   checkChallengeNumbers,
+  indexLinks,
   indexPaths,
   padChallengeNumber,
   isChallengeNumber,
@@ -68,7 +70,7 @@ import { challengePagePath, SLUG_GRAMMAR } from '../.vitepress/challenge/shortLi
 import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
 import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
+import { checkSourceLayout, classifySourcePath, legacyPageLine, linkedPathsError } from '../.vitepress/source-layout.ts'
 import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
 
 /**
@@ -695,11 +697,18 @@ if (isDirectRun) {
       const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
       for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
     } else if (values['plain-form']) {
-      const paths = readFileSync(0, 'utf8').split('\0')
+      // A path that is not UTF-8 fails the whole call, before anything is printed: U+FFFD would name another place.
+      const paths = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(0)).split('\0')
       if (paths.at(-1) === '') paths.pop()
       for (const p of paths) console.log(plainForm(p))
     } else if (values.staged) {
       const primary = readIndexPrimaryLocale(root)
+      // A folder above the challenges that is a link in the index holds none of their files there, so nothing below
+      // would see it; the build refuses it with the same words (0012 N50). These few paths, not the whole layout.
+      const above = ['platform/challenge', ...LOCALES.flatMap((locale) => [`platform/${locale}`, `platform/${locale}/challenge`])]
+      const links = new Set(indexLinks(root))
+      const linked = above.filter((path) => links.has(path))
+      if (linked.length > 0) throw linkedPathsError(linked)
       const paths = indexPaths(root)
       const trees = indexTrees(paths)
       const faults = briefFaults(trees, primary)
