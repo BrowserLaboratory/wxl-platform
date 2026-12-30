@@ -25,12 +25,12 @@ Every exit of the frozen list shows such characters spelled out, and marks lines
 
 ## Acceptance criteria
 
-- [ ] AC-1: G8 as `traceability.md` states (closed here)
-- [ ] AC-4: N25 as `traceability.md` states (closed here)
-- [ ] AC-14: N25, E1–E7, E15, E17 as `traceability.md` states (closed here)
-- [ ] AC-15: E8–E9, E12, E16, E19–E20 as `traceability.md` states (closed here)
-- [ ] AC-16: E10–E11, E18 as `traceability.md` states (closed here)
-- [ ] AC-17: E13–E14 as `traceability.md` states (closed here)
+- [x] AC-1: G8 as `traceability.md` states (closed here)
+- [x] AC-4: N25 as `traceability.md` states (closed here)
+- [x] AC-14: N25, E1–E7, E15, E17 as `traceability.md` states (closed here)
+- [x] AC-15: E8–E9, E12, E16, E19–E20 as `traceability.md` states (closed here)
+- [x] AC-16: E10–E11, E18 as `traceability.md` states (closed here)
+- [x] AC-17: E13–E14 as `traceability.md` states (closed here)
 
 ## Notes
 
@@ -49,6 +49,28 @@ RP0 applies (`scripts/`, `tests/`, `create-wxl/`).
 ## Test plan (stage 5)
 
 `docs/reviews/test-plan-T-0097.md`, version 2, approved by the committee's twenty-sixth resolution (OQ-041). Measurements: `review/measure-T-0097.md`; questions: `review/T-0097-questions.md`.
+
+## Coverage report (stage 5)
+
+Statement coverage was not measured. Every call that escapes or relays a value was taken out once, and 41 more mutations were written by hand; each is listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0097.md`.
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| the set and the forms (A1–A5) | `layout-error.test.ts`, `escaping.test.mjs`, `fork-init.test.ts` | every code point; not measured by line | E1–E7, E15, E17; AC-14 | a newer Unicode than the Node that runs |
+| create-wxl (B1–B3) | `escaping`, `bin`, `failures`, `publish`, `upgrade-move-report` | not measured | E8, E13, E14; AC-15, AC-17 | a site name with U+00AD cannot be written: the engine refuses it |
+| `fork:init` (C1–C4) | `fork-init.test.ts` | not measured | E8, E9; AC-15 | — |
+| the YAML calls (D1, D2) | `yaml-calls.test.ts`, `terminal-output.test.ts`, `challenge-data-loaders.test.ts` | not measured | E10, E11, E18; AC-16 | the site's build prints through VitePress |
+| the commands (D3–D15) | `terminal-output.test.ts`, and the unit tests beside it | not measured | E8, E12, E19, E20; AC-15 | L3 and L4 with their real children; Windows |
+| the site's messages (D16) | `plugin`, `source-layout`, `home-links`, `primary-folder-links`, `primary-locale`, `config-base` | not measured | E8; AC-15 | the stack VitePress prints around them |
+| the hook (E-1–E-5) | `pre-commit-sh.test.ts`, `redirects.test.ts` | not measured | E16; AC-15 | a name that is not UTF-8 under the real hook runs on Linux only |
+| git's rules (F1) | `create-challenge-run`, `challenge-validate` | not measured | N25; AC-4, AC-14 | — |
+| a range (F2) | the whole root suite, by `review/stage-8-T-0097.md` | — | G8; AC-1 | — |
+
+## Records
+
+- Stage 6: `.proj.specs/0012-links-names-and-consent/review/code-review-T-0097.md`.
+- Stage 7: `review/security-T-0097.md`; one exit that this ticket had missed (C1), fixed.
+- Stage 8: `review/stage-8-T-0097.md`, with its scripts; before and after: `review/compare-T-0097.py`.
 
 ## 給使用者（zh-TW）
 
