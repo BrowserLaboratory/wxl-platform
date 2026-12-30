@@ -1,7 +1,7 @@
 # T-0098 test plan（第 5 階段）
 
 狀態：**定案（第 2 版）**，2026-12-30。委員會第二十九次決議有條件核准 20 列、86 次（使用者：「委員會核准即可」，OQ-041），條件已寫進判準、腳本與本文。
-票：`.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md`；列 C1～C15、X-4；AC-13、AC-23；規格第 16 版。決議：`committee/session29/decision-29.md`。
+票：`.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md`；列 C1～C15、X-4；AC-13、AC-23；規格第 16 版。決議：`committee/session29/decision-29.md`；skill 文字的最後定稿：`committee/session30/decision-30.md`。
 材料（都在 `.proj.specs/0012-links-names-and-consent/review/`）：skill 草稿 `draft-T-0098-SKILL.md`、差異 `T-0098-differences.md`、判準 `stage-8-T-0098-rules.md`、執行腳本 `runs-T-0098.py`、待決定 `T-0098-questions.md`。反方檢查：`test-plan-T-0098-challenge.md`。
 
 **標記**：★ 新規則，或規格沒寫到的讀法；✎ 改寫既有的測試；⛔ 行為會寫入或刪除檔案。

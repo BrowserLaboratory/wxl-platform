@@ -1,6 +1,6 @@
 # T-0098 第 8 階段：agent 執行的規則
 
-**狀態：定案。**依委員會[第二十九次決議](../committee/session29/decision-29.md)改寫，和 skill 的最終文字、[`runs-T-0098.py`](runs-T-0098.py) 一起在第一次正式執行之前 commit。之後改了 skill 的任何一個字、提示、回覆或夾具，次數就從頭算。
+**狀態：定案。**依委員會[第二十九次決議](../committee/session29/decision-29.md)改寫，skill 的文字由[第三十次決議](../committee/session30/decision-30.md)定稿，和 skill 的最終文字、[`runs-T-0098.py`](runs-T-0098.py) 一起在第一次正式執行之前 commit。之後改了 skill 的任何一個字、提示、回覆或夾具，次數就從頭算。
 依據：AC-13、C5–C15、ADR-0010，以及 T-0096、T-0101 的規則與教訓。
 
 ## 固定的條件

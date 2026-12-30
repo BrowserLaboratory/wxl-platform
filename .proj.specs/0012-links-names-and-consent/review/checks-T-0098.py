@@ -17,6 +17,22 @@ COST = re.search(r"The text of Q-cost, word for word.*?```\n(.*?)\n```", SPEC, r
 HALF = re.search(r'its first line is 「(.*?)」', SPEC)[1]
 B_SAYS = '這份 skill 替靶場改名時不換主語系。要換的話，請照 README「之後改主語系」一節自己做。'
 A_SAYS = '這份 skill 不替改過名的靶場換主語系。要換的話，請照 README「之後改主語系」一節自己做。'
+# 第三十次決議的 13 處，直接從決議取字
+LATER = open('.proj.specs/0012-links-names-and-consent/committee/session30/decision-30.md', encoding='utf8').read().split('不改字）\n')[1].split('\n## 接下去')[0]
+
+
+def final(n, which):
+    """第 n 項的第 which 個最外層「…」。"""
+    text, out, depth, start = re.search(rf'(?ms)^{n}\. (.*?)(?=^\d+\. |\Z)', LATER)[1], [], 0, 0
+    for i, ch in enumerate(text):
+        if ch == '「':
+            start, depth = (i + 1 if depth == 0 else start), depth + 1
+        elif ch == '」':
+            depth -= 1
+            out += [text[start:i]] if depth == 0 else []
+    return out[which]
+
+
 # 列：要有的字串
 MUST = {
     'C2 Q-kind': ['每次都先問這一題', '單獨回覆那一題列出的選項才算數，大小寫不拘', '更早的回答不算後面題目的回答',
@@ -35,12 +51,14 @@ MUST = {
     'C3 S4': ['A、B 兩種模式、任何一步都是'],
     'C3 S5': ['指令自己會清掉，不用處理；它不能用的，`A0:` 會指名'],
     'C3 S6': ['資料夾空了，也一起移除', '這次已經建立至少一份說明頁（包括沒做完的）時'],
-    'C3 S7': ['訊息以 `A0:` 到 `A11:` 的任何一個開頭：把訊息原樣轉給使用者決定，不要自己動手修，也不要改忽略規則', "它說 git 會忽略那份檔案時也一樣，不要自己改忽略規則",
+    'C3 S7': ['訊息以 `A0:` 到 `A11:` 的任何一個開頭：把訊息原樣轉給使用者決定，' + final(6, 1), "它說 git 會忽略那份檔案時也一樣，不要自己改忽略規則",
               "只印出 `Did not check git's ignore rules` 而結束碼是 0 時照常繼續"],
     'C3 S8': ['告訴使用者執行 `pnpm redirects:generate` 再 commit 結果；使用者要你代勞時才由你執行'],
+    '第 30 次決議': [final(1, 1), final(2, 1), final(3, 0), final(4, 1), final(5, 0), final(7, 1), final(8, 1), final(9, 1), final(10, 1), final(10, 3), final(12, 0), final(13, 1), '不寫入檔案。', '可稽核'],
 }
 # 舊的字串，現在不可以在
 GONE = {
+    '第 30 次決議 舊字': [final(9, 0), final(10, 0), final(7, 0), final(11, 0), final(11, 2)],
     'C3 S9': ['要刪除的檔案只有 `[i]` 那幾行會說明'],
     'C4 S10': ['B 模式請使用者自己把', 'B 模式不能帶這個參數，兩次都請使用者自己改', '一節自己編輯 `range.json`'],
 }
