@@ -1,5 +1,7 @@
 # T-0100 送委員會的問題
 
+> **已由委員會第二十三次會議決定**（[`committee/session23/decision-23.md`](../committee/session23/decision-23.md)）：TQ25 A 加這次執行的識別碼、TQ26 A、TQ27 A、TQ28 B、TQ29 照建議。下面是送審時的原稿。
+
 日期：2026-12-30。事實的出處是 [`measure-T-0100.md`](measure-T-0100.md)（macOS、git 2.54.0、bash 3.2.57），test plan 是 [`docs/reviews/test-plan-T-0100.md`](../../../docs/reviews/test-plan-T-0100.md)，反方檢查在 [`docs/reviews/test-plan-T-0100-challenge.md`](../../../docs/reviews/test-plan-T-0100-challenge.md)。編號接在 TQ24 之後。
 
 **沒有新的訊息字樣要定稿**：HK9 照抄（已用程式比對，規格裡的三段和第十七次決議逐字相同），其餘用既有的句子。只有 TQ27 選 B 時才需要一句新的，草稿附在那裡。

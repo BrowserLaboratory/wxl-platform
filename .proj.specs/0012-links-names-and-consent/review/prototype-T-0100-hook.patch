@@ -1,5 +1,21 @@
+diff --git a/.vitepress/source-layout.ts b/.vitepress/source-layout.ts
+index 4194e2d..1d12302 100644
+--- a/.vitepress/source-layout.ts
++++ b/.vitepress/source-layout.ts
+@@ -129,6 +129,11 @@ function hasPrimaryHome(srcDir: string, primary: Locale): boolean {
+  * repository-relative, `platform/`-prefixed (the root itself, when it is the violation, is
+  * reported as bare `platform`, B91).
+  */
++/** PL-E07 for these paths, `platform/`-prefixed: the layout check's, and the hook's for the index (0012 N50). */
++export function linkedPathsError(paths: readonly string[]): SiteLayoutError {
++  return pathList('PL-E07', PL_E07_FIRST_LINE, [...paths].sort())
++}
++
+ export function checkSourceLayout(srcDir: string, primary: Locale): void {
+   if (lstatSync(srcDir).isSymbolicLink()) {
+     throw pathList('PL-E07', PL_E07_FIRST_LINE, ['platform'])
 diff --git a/scripts/generate-redirects.ts b/scripts/generate-redirects.ts
-index 65e90b9..d5b218a 100644
+index 65e90b9..e86c358 100644
 --- a/scripts/generate-redirects.ts
 +++ b/scripts/generate-redirects.ts
 @@ -61,6 +61,7 @@ import {
@@ -10,7 +26,16 @@ index 65e90b9..d5b218a 100644
    padChallengeNumber,
    isChallengeNumber,
  } from './challenge-numbers.ts'
-@@ -695,12 +696,18 @@ if (isDirectRun) {
+@@ -68,7 +69,7 @@ import { challengePagePath, SLUG_GRAMMAR } from '../.vitepress/challenge/shortLi
+ import { challengeNameFault, renameText, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
+ import { DEFAULT_PRIMARY_LOCALE, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from '../.vitepress/locales.ts'
+ import { readIndexPrimaryLocale, readPrimaryLocale } from '../.vitepress/primary-locale.ts'
+-import { checkSourceLayout, classifySourcePath, legacyPageLine } from '../.vitepress/source-layout.ts'
++import { checkSourceLayout, classifySourcePath, legacyPageLine, linkedPathsError } from '../.vitepress/source-layout.ts'
+ import { jsonStringifyEscaped, plainForm } from '../.vitepress/layout-error.ts'
+ 
+ /**
+@@ -695,12 +696,15 @@ if (isDirectRun) {
        const dirs = readFileSync(values['describe-untracked'], 'utf8').split('\0').filter((d) => d !== '')
        for (const line of untrackedLines(dirs, readIndexPrimaryLocale(root))) console.error(`[pre-commit] ${line}`)
      } else if (values['plain-form']) {
@@ -22,48 +47,52 @@ index 65e90b9..d5b218a 100644
        const primary = readIndexPrimaryLocale(root)
        const paths = indexPaths(root)
 +      const above = ['platform/challenge', ...LOCALES.flatMap((l) => [`platform/${l}`, `platform/${l}/challenge`])]
-+      const linked = indexLinks(root).filter((p) => above.includes(p)).sort()
-+      if (linked.length > 0) {
-+        console.error(`PL-E07: these paths are symbolic links where the build looks for pages; replace each with the file or folder itself:\n${linked.map((p) => `  ${jsonStringifyEscaped(p)}`).join('\n')}`)
-+        process.exit(1)
-+      }
++      const linked = [...new Set(indexLinks(root))].filter((path) => above.includes(path))
++      if (linked.length > 0) throw linkedPathsError(linked)
        const trees = indexTrees(paths)
        const faults = briefFaults(trees, primary)
        if (faults.length > 0) {
 diff --git a/scripts/pre-commit.sh b/scripts/pre-commit.sh
-index 2a14803..dfe73cc 100755
+index 2a14803..aaf0e88 100755
 --- a/scripts/pre-commit.sh
 +++ b/scripts/pre-commit.sh
-@@ -125,6 +125,8 @@ PAGES=(':(glob)platform/*/**/*.md')
+@@ -121,6 +121,8 @@ PRESCREEN=(platform/challenge/ ':(glob)platform/*/challenge/**' "$REDIRECTS" ran
+ # the old-address rules follow the primary folder's top-level pages and folders (D154). Editing a
+ # page's content (M) does not, so an edit stays a plain git command.
+ PAGES=(':(glob)platform/*/**/*.md')
++# A folder above the challenges, itself: a new link there holds no file, so nothing else sees it.
++ABOVE=(':(glob)platform/*' ':(glob)platform/*/challenge')
+ # Everything under platform/ except _redirects: what the hook stashes and restores.
  REST=(platform/ ":(exclude)$REDIRECTS")
  
- # ── Trigger ─────────────────────────────────────────────────────────────────
-+LINKS=$(git diff --cached --raw --no-renames --diff-filter=AT -- ':(glob)platform/*' ':(glob)platform/*/challenge' | sed -n $'s/^:[0-7]* 120000 [^\t]*\t//p')
-+if [ -z "$LINKS" ]; then
- changed=0
- git diff --cached --quiet --no-renames -- "${PRESCREEN[@]}" || changed=$?
- case $changed in
-@@ -140,6 +142,7 @@ case $changed in
-   1) ;;
-   *) exit "$changed" ;;
- esac
-+fi
- # The pre-filter matched. The second step reads the challenge trees from the generator, which holds
- # the locale list: platform/challenge/ and platform/<L>/challenge/ for each locale L on it (D126).
- # The list is written to a variable by an assignment, where `set -e` sees node fail; it is split with
-@@ -159,6 +162,11 @@ for tree in "${TREES[@]}"; do
+@@ -132,7 +134,9 @@ case $changed in
+     pages=0
+     git diff --cached --quiet --no-renames --diff-filter=ADT -- "${PAGES[@]}" || pages=$?
+     case $pages in
+-      0) exit 0 ;;
++      0)
++        case $(git diff --cached --raw --no-renames --diff-filter=AT -- "${ABOVE[@]}") in *' 120000 '*) ;; *) exit 0 ;; esac
++        ;;
+       1) ;;
+       *) exit "$pages" ;;
+     esac
+@@ -159,6 +163,15 @@ for tree in "${TREES[@]}"; do
      */challenge/) PAGES_OF_LOCALES+=(":(glob)${tree%challenge/}**/*.md") ;;
    esac
  done
++LINKS=$(git diff --cached --raw --no-renames --diff-filter=AT -- "${ABOVE[@]}")
 +above=false
-+for tree in "${TREES[@]}"; do
-+  case $'\n'$LINKS$'\n' in *$'\n'"${tree%/}"$'\n'* | *$'\n'"${tree%/challenge/}"$'\n'*) above=true ;; esac
-+done
++while IFS= read -r line; do
++  case $line in :*' 120000 '*) ;; *) continue ;; esac
++  for tree in "${TREES[@]}"; do
++    case ${line#*$'\t'} in "${tree%/}" | "${tree%/challenge/}") above=true ;; esac
++  done
++done <<< "$LINKS"
 +if [ "$above" = false ]; then
  changed=0
  git diff --cached --quiet --no-renames -- "${WATCHED[@]}" || changed=$?
  case $changed in
-@@ -177,6 +185,7 @@ case $changed in
+@@ -177,6 +190,7 @@ case $changed in
    *) exit "$changed" ;;
  esac
  
@@ -71,46 +100,55 @@ index 2a14803..dfe73cc 100755
  # ── Commit forms ────────────────────────────────────────────────────────────
  # git hands the hook the index it commits from in GIT_INDEX_FILE. The index is
  # the repository's own when the variable is unset, or names the same file as
-@@ -323,6 +332,9 @@ OWN_ENTRY=""
+@@ -323,6 +337,10 @@ OWN_ENTRY=""
  # Set once the stash push may have started, with refs/stash as it was before.
  PUSH_STARTED=false
  before=""
-+STASH_SUBJECT='pre-commit: stash unstaged changes'
++# The mark of this run, from the name of its folder, tells its entry from that of another run on the same HEAD.
++STASH_SUBJECT="${WORK##*.} pre-commit: stash unstaged changes"
 +# Whether what the push may take is gone though no entry of the hook's is found: `yes`, `no`, or empty, not looked yet.
 +TAKEN=''
  WROTE=false
  STAGED=false
  WT_EXISTED=false
-@@ -386,6 +398,38 @@ restore_entry() {
+@@ -386,6 +404,46 @@ restore_entry() {
    return "$result"
  }
  
 +# What the push may take, as three files: the working tree's difference from the index, the untracked files, the index's entries.
 +record() {
-+  git diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return 1
-+  git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$WORK/$1.others" || return 1
++  git diff --no-ext-diff --no-textconv --full-index -- "${REST[@]}" > "$WORK/$1.diff" || return
++  git ls-files -z --others --exclude-standard -- "${REST[@]}" > "$WORK/$1.others" || return
 +  git ls-files -s -z -- "${REST[@]}" > "$WORK/$1.index"
 +}
-+look_whether_taken() {
++as_before() {
 +  local part path
-+  TAKEN=yes
-+  record after 2>/dev/null || return 0
-+  for part in diff others index; do cmp -s -- "$WORK/before.$part" "$WORK/after.$part" || return 0; done
++  record after 2>/dev/null || return 1
++  for part in diff others index; do cmp -s -- "$WORK/before.$part" "$WORK/after.$part" || return 1; done
 +  while IFS= read -r -d '' path; do
-+    [ -f "$path" ] && [ ! -L "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 0
-+  done < "$WORK/copied" || return 0
-+  TAKEN=no
++    [ -f "$path" ] && [ ! -L "$path" ] && cmp -s -- "$WORK/raw/$path" "$path" || return 1
++  done < "$WORK/copied" || return 1
 +}
++look_whether_taken() { if as_before; then TAKEN=no; else TAKEN=yes; fi; }
++# Whether this id is the entry of this run: a stash (two parents or more) on the HEAD of before the push, whose
++# subject ends with this run's mark and the hook's words.
 +own_entry() {
 +  [ -n "$1" ] && [ "$1" != "$before" ] || return 1
-+  case $(git cat-file commit "$1" 2>/dev/null) in
-+    *$'\nparent '"$HEAD_ID"$'\nparent '*$'\n\n'*": $STASH_SUBJECT") ;;
-+    *) return 1 ;;
-+  esac
++  local text line parents=0 subject=''
++  text=$(git cat-file commit "$1" 2>/dev/null) || return 1
++  while IFS= read -r line; do
++    if [ -n "$subject" ]; then subject=$line; break; fi
++    case $line in
++      'parent '*) parents=$((parents + 1)); [ "$parents" -gt 1 ] || [ "$line" = "parent $HEAD_ID" ] || return 1 ;;
++      '') subject=next ;;
++    esac
++  done <<< "$text" || return 1
++  [ "$parents" -ge 2 ] || return 1
++  case $subject in *": $STASH_SUBJECT") ;; *) return 1 ;; esac
 +}
 +say_taken() {
 +  local ending=' The hook has no copies of them: none of them left a regular file to copy.'
-+  if [ -s "$WORK/copied" ]; then
++  if [ -d "$WORK/raw" ]; then
 +    keep_and_show raw
 +    ending=" The hook's copies of the regular files among those changes are in $SHOWN; nothing else, such as a link or a deletion, is among them."
 +  fi
@@ -120,7 +158,7 @@ index 2a14803..dfe73cc 100755
  # Drop the hook's own entry, found by its commit id. Fails when git's list cannot be read or does not hold it.
  # git drops by name, not by id, so the name is asked for its id once more just before. Should another program
  # stash in the instant between that and the drop, its entry goes and the hook's stays, with no word (TB1).
-@@ -561,7 +605,14 @@ finish() {
+@@ -561,7 +619,14 @@ finish() {
    if [ -z "$OWN_ENTRY" ] && [ "$PUSH_STARTED" = true ]; then
      local top
      top=$(git rev-parse -q --verify refs/stash 2>/dev/null) || top=""
@@ -136,7 +174,7 @@ index 2a14803..dfe73cc 100755
    fi
    if [ -n "$OWN_ENTRY" ]; then
      # The hook never drops its entry when the index is missing: git removes its
-@@ -753,18 +804,22 @@ if rest_dirty; then
+@@ -753,18 +818,22 @@ if rest_dirty; then
      EMPTY_PATCH=true
    fi
    pushed=0
@@ -162,7 +200,7 @@ index 2a14803..dfe73cc 100755
    fi
    if [ "$pushed" -ne 0 ] && [ "$EMPTY_PATCH" = true ] && [ -n "$OWN_ENTRY" ] && git diff-index --quiet --cached HEAD -- "${REST[@]}"; then
      git checkout --quiet --no-overlay "$OWN_ENTRY^2" -- "${REST[@]}"
-@@ -774,6 +829,7 @@ if rest_dirty; then
+@@ -774,6 +843,7 @@ if rest_dirty; then
      if [ "$EMPTY_PATCH" = true ]; then ( cat "$WORK/push-err" >&2 ) || :; fi
      exit "$pushed"
    fi
@@ -170,3 +208,64 @@ index 2a14803..dfe73cc 100755
  fi
  
  # ── Validate ────────────────────────────────────────────────────────────────
+diff --git a/tests/__helpers__/preCommitRepo.ts b/tests/__helpers__/preCommitRepo.ts
+index e150f11..ecce864 100644
+--- a/tests/__helpers__/preCommitRepo.ts
++++ b/tests/__helpers__/preCommitRepo.ts
+@@ -744,7 +744,7 @@ export function gitWrapper(repo: Repo, args: string, mode: WrapperMode, prefix =
+   const dir = join(repo.base, 'wrapper 標記')
+   mkdirSync(bin, { recursive: true })
+   mkdirSync(dir, { recursive: true })
+-  const test = prefix ? `case "$*" in ${shQuote(args)}*) true ;; *) false ;; esac` : `[ "$*" = ${shQuote(args)} ]`
++  const test = prefix ? `case "$*" in ${shQuote(args)}*) true ;; *) false ;; esac` : `case "$*" in ${pattern(args)}) true ;; *) false ;; esac`
+   const wait = `: > ${shQuote(join(dir, 'blocked'))}
+   while [ ! -e ${shQuote(join(dir, 'release'))} ]; do sleep 0.05; done`
+   const block = `${wait}
+@@ -841,6 +841,9 @@ export interface Rule {
+   instead?: string
+ }
+ 
++/** An argument list as a shell pattern: `<run>` stands for the mark of one run in the hook's stash subject. */
++const pattern = (args: string): string => shQuote(args).replace('<run>', "'??????'")
++
+ export interface FakeTool {
+   env: NodeJS.ProcessEnv
+   /** The argument lists the rules matched, in order. A case with a fake tool asserts them. */
+@@ -848,7 +851,7 @@ export interface FakeTool {
+ }
+ 
+ /** git's own argument list for the hook's push, and for its last `git add`. */
+-export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
++export const STASH_PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m <run> pre-commit: stash unstaged changes -- platform/ :(exclude)${REDIRECTS}`
+ export const GIT_ADD = `add -- ${REDIRECTS}`
+ 
+ /**
+@@ -868,7 +871,7 @@ export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook'
+     if (existsSync(join(execPath, 'git'))) real = join(execPath, 'git')
+   }
+   const cases = rules.map(({ args, prefix, before = ':', after = ':', instead }) => `
+-  ${shQuote(args)}${prefix ? '*' : ''})
++  ${pattern(args)}${prefix ? '*' : ''})
+     printf '%s\\n' "$*" >> ${shQuote(log)}
+     ${instead ?? `${before}
+     status=0; ${shQuote(real)} "$@" || status=$?
+@@ -876,5 +879,5 @@ export function fakeTool(repo: Repo, name: string, rules: Rule[], under: 'hook'
+     exit "$status"`} ;;`)
+   writeFileSync(join(bin, name), `#!/bin/bash\ncase "$*" in${cases.join('')}\nesac\nexec ${shQuote(real)} "$@"\n`, { mode: 0o755 })
+   const env = name === 'git' && under === 'commit' ? { GIT_EXEC_PATH: bin } : { PATH: `${bin}:${repo.env.PATH ?? ''}` }
+-  return { env, calls: () => lines(readFileSync(log, 'utf8')) }
++  return { env, calls: () => lines(readFileSync(log, 'utf8').replace(/ -m \S{6} (?=pre-commit: )/g, ' -m <run> ')) }
+ }
+diff --git a/tests/pre-commit-sh.test.ts b/tests/pre-commit-sh.test.ts
+index f5a5599..2abdfaa 100644
+--- a/tests/pre-commit-sh.test.ts
++++ b/tests/pre-commit-sh.test.ts
+@@ -3247,7 +3247,7 @@ const REST = `platform/ :(exclude)${REDIRECTS}`
+ /** The hook's challenge-tree pathspecs, as the generator lists them (D126). */
+ const TREES = 'platform/challenge/ platform/en/challenge/ platform/zh-TW/challenge/'
+ /** The hook's stash push, as the git wrapper matches it. */
+-const PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m pre-commit: stash unstaged changes -- ${REST}`
++const PUSH = `-c core.safecrlf=false stash push --keep-index --include-untracked --quiet -m <run> pre-commit: stash unstaged changes -- ${REST}`
+ 
+ describe('pre-commit.sh: a git command that fails where set -e cannot see it (O5)', () => {
+   it.each([

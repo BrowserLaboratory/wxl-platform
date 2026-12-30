@@ -14,7 +14,7 @@ release are the committee's (`committee/decision.md`, D1): six tickets, and the 
 | T-0097 | What a tool prints from a file is escaped at every exit | F5 | T-0094, T-0095, T-0096 | E1–E20, N25, G8 |
 | T-0098 | wxl-fork-init asks for the cost by itself and leaves a renamed range alone | F4 | T-0095, T-0097 | C1–C15, X-4 |
 | T-0099 | An app or a flag stays inside the challenge | thirteenth resolution, V4, V11, V12 | T-0094, T-0096 | N49–N51 |
-| T-0100 | The hook says when it cannot find its own stash entry | seventeenth resolution, F4, F5, F7 | T-0095 | L35 |
+| T-0100 | The hook says when it cannot find its own stash entry | seventeenth resolution, F4, F5, F7; twenty-third, TQ25–TQ29 | T-0095 | L35 |
 | T-0101 | A file that is written is not written through a link | twenty-first resolution, W1 | T-0099 | N52–N53 |
 
 T-0096's edge to T-0093 is the committee's amendment of its D1 (`committee/session5/decision-5.md`, Q12): both edit `GLOSSARY.md` (`docs/agents/workflow.md`, stage 4).

@@ -65,11 +65,56 @@ it.each(mine(STATES))('%s', async (name, setup, rules, noStash) => {
   } finally { removeRepo(r) }
 }, 60_000)
 
+// ─── 第二十三次決議：哪個 entry 是自己的 ───
+// 在假 git 裡，$9 是 hook 交給 stash 的主旨。
+const store = (parents: string, message: string, tree = 'HEAD^{tree}') => `git stash store -m x "$(git commit-tree ${parents} -m ${message} "${tree}")"`
+const OLD = '"On main: pre-commit: stash unstaged changes"'
+const OWN: State[] = [
+  ['別的 worktree，同 HEAD、同一句主旨（沒有識別碼）', (r) => write(r, NOTE, 'w\n'), [push('(cd ../wt && echo theirs > platform/en/index.md && git stash push -q -m "pre-commit: stash unstaged changes")')]],
+  ['別的 worktree，同 HEAD、另一次執行的識別碼', (r) => write(r, NOTE, 'w\n'), [push('(cd ../wt && echo theirs > platform/en/index.md && git stash push -q -m "AAAAAA pre-commit: stash unstaged changes")')]],
+  ['同 HEAD 的舊 hook entry，push 之前讀不到、push 失敗、之後讀得到', (r) => { write(r, 'platform/en/index.md', 'old\n'); git(r, ['stash', 'push', '-q', '-m', 'pre-commit: stash unstaged changes', '--', 'platform/en/index.md']); write(r, NOTE, 'w\n'); chmodSync(join(r.dir, '.git/refs/stash'), 0) }, [{ args: PUSH, prefix: true, instead: 'chmod 600 .git/refs/stash; exit 1' }]],
+  ['只違反結構：一個上一代，是 HEAD，主旨相符', (r) => write(r, NOTE, 'w\n'), [push('git update-ref --create-reflog refs/stash "$(git commit-tree -p HEAD -m "On main: $9" "HEAD^{tree}")"')]],
+  ['只違反上一代：第二個才是 HEAD', (r) => write(r, NOTE, 'w\n'), [push(store('-p "$(git commit-tree -m other "HEAD^{tree}")" -p HEAD', '"On main: $9"'))]],
+  ['只違反主旨：相符的字樣在內文最後一行', (r) => write(r, NOTE, 'w\n'), [push(store('-p HEAD -p "stash@{0}^2"', '"theirs" -m "On main: $9"'))]],
+  ['只違反識別碼', (r) => write(r, NOTE, 'w\n'), [push(store('-p HEAD -p "stash@{0}^2"', OLD))]],
+  ['比較途中 SIGINT，push 什麼都沒收', (r) => write(r, NOTE, 'w\n'), [{ args: PUSH, prefix: true, instead: ': > "$TMPDIR/pushed"; exit 0' }, { args: 'ls-files -s -z -- ', prefix: true, after: '[ ! -e "$TMPDIR/pushed" ] || { rm "$TMPDIR/pushed"; kill -INT "$PPID"; }' }]],
+  ['第一份紀錄做不出來（128）', (r) => write(r, NOTE, 'w\n'), [{ args: 'ls-files -s -z -- ', prefix: true, instead: 'exit 128' }, { args: PUSH, prefix: true }]],
+  ['assume-unchanged 的檔案改過，另有一個未暫存的變更', (r) => { git(r, ['update-index', '--assume-unchanged', NOTE]); write(r, NOTE, 'hidden\n'); write(r, 'platform/public/other.txt', 'w\n') }, [push(':')]],
+]
+it.each(mine(OWN))('自己的：%s', async (name, setup, rules) => {
+  const r = cloneFixture(fixture)
+  try {
+    stageDoor(r); setup(r)
+    git(r, ['worktree', 'add', '-q', '-b', 'wt', join(r.base, 'wt')])
+    const index = git(r, ['ls-files', '-s'])
+    const fake = fakeTool(r, 'git', rules)
+    const run = runHook(r, fake.env)
+    const subjects = gitRun(r, ['stash', 'list', '--format=%gs']).stdout.split('\n').filter(Boolean).map((l) => l.replace(/^On \w+: /, '').replace(/^\w{6} (?=pre-commit)/, '<識別碼> '))
+    const w9 = /Could not put your/.test(run.stderr) ? 'W9' : ''
+    const hk9 = /found no stash entry|HK9/.test(run.stderr) ? 'HK9' : ''
+    out(`自己的：${name}`, `- 結束碼 ${run.status}；假 git ${fake.calls().length} 次；notes.md ${JSON.stringify(readFileSync(join(r.dir, NOTE), 'utf8'))}；index.md ${git(r, ['diff', '--name-only', '--', 'platform/en/index.md']) === '' ? '沒變' : '**變成別人的內容**'}；index 除 _redirects 外${index === git(r, ['ls-files', '-s']) ? '相同' : '不同'}；訊息：${[w9, hk9].filter(Boolean).join('、') || '沒有'}；清單：${subjects.join('｜')}`)
+  } finally { removeRepo(r) }
+}, 60_000)
+
+// ─── git 呼叫次數 ───
+it.each(mine([['只改 README.md', 'none'], ['觸發，沒有要 stash 的', 'staged'], ['觸發，有要 stash 的', 'dirty']] as const))('次數：%s', async (name, kind) => {
+  const r = cloneFixture(fixture)
+  try {
+    if (kind === 'none') { write(r, 'README.md', 'x\n'); git(r, ['add', 'README.md']) } else stageDoor(r)
+    if (kind === 'dirty') write(r, NOTE, 'w\n')
+    const [g, n] = [fakeTool(r, 'git', [{ args: '', prefix: true }]), fakeTool(r, 'node', [{ args: '', prefix: true }])]
+    const run = runHook(r, { PATH: [n.env.PATH!.split(':')[0], g.env.PATH].join(':') })
+    const calls = g.calls()
+    out(`次數：${name}`, `- 結束碼 ${run.status}；git ${calls.length} 次，node ${n.calls().length} 次；紀錄用的 git diff ${calls.filter((c) => c.includes('--full-index')).length} 次`)
+  } finally { removeRepo(r) }
+}, 60_000)
+
 // ─── 善後中沒被看見的失敗（第十九次決議） ───
 const UNSEEN: [name: string, tool: string, rules: Rule[]][] = [
   ['還原時 cp -p 失敗', 'cp', [{ args: '-p -- ', prefix: true, instead: 'case "$3" in */raw/*) exit 1 ;; esac; exec /bin/cp "$@"' }]],
   ['還原時 copied 不見', 'git', [{ args: 'restore --source=', prefix: true, after: 'rm -f "$TMPDIR"/*/copied' }]],
   ['還原時 deleted 不見', 'git', [{ args: 'restore --source=', prefix: true, after: 'rm -f "$TMPDIR"/*/deleted' }]],
+  ['備份時 cp -p 寫出一個位元組就失敗', 'cp', [{ args: '-p -- platform/', prefix: true, instead: 'case "$4" in */raw/*) printf l > "$4"; exit 1 ;; esac; exec /bin/cp "$@"' }]],
   ['push 之前 to-copy 不見', 'git', [{ args: 'ls-files -z --others --exclude-standard -- platform/ :(exclude)platform/public/_redirects', after: 'rm -f "$TMPDIR"/*/to-copy' }]],
   ['驗證之前 validate 不見，stage 的題目少了 flag.txt', 'git', [{ args: 'diff --cached --name-only -z --diff-filter=T -- platform/challenge/', after: 'rm -f "$TMPDIR"/*/validate' }]],
   ['還原的子行程收到 SIGINT', 'git', [{ args: 'restore --source=', prefix: true, before: 'kill -INT $$; sleep 0.1' }]],

@@ -13,6 +13,7 @@
 | `--plain-form` 遇到不是 UTF-8 的輸入 | 印 U+FFFD、結束碼 0。改用會失敗的解碼後結束碼 1，hook 落到 `printf %q` |
 | 不靠名稱刪 stash entry | **沒有**。但 `git stash drop` 會印出它刪了哪個 id，可以事後發現刪錯並放回 |
 | `git commit -a` 的 `index.lock` | git 刪掉它之後三份紀錄都不同，印 HK9，即使什麼都沒收走；是預期中的誤報 |
+| 這次執行的識別碼（第二十三次決議的條件 1） | 可行，沒有副作用；HK8、HK9、W9、README 都不用改字 |
 | 沒有人要求、但量到的 | 別的程式在 push 之後也 stash 時，**現在的 hook 把那個 entry 當成自己的，套用並刪掉它** |
 
 ## 1. 紀錄（F5）
@@ -54,7 +55,7 @@
 | **別的程式也 stash，它的在最上面** | **回傳 0，把別人的 entry 套用到工作目錄，再刪掉它；hook 自己的留在清單，沒有訊息** | HK9，兩個 entry 都在清單裡 |
 | push 之前讀不到 `refs/stash`、push 失敗、之後又讀得到 | 把老師原有的 entry 當成自己的，套用到工作目錄，W9 說錯話 | push 的結束碼，什麼都沒變 |
 
-最後兩列的原型作法：把 id 當成自己的之前，用 `git cat-file commit` 確認它有兩個以上的上一代、第一個是現在的 `HEAD`、主旨以 hook 的字樣結尾。只看「是不是 stash 的結構」擋不住這兩列，因為別人的 entry 也是。linked worktree 共用 `refs/stash`，所以別的 worktree 的 stash 也算「別的程式」（git 的文件；沒有另外量）。
+最後兩列的原型作法是先確認 id 的四項條件，見第 8 節。只看「是不是 stash 的結構」擋不住這兩列，因為別人的 entry 也是。linked worktree 共用 `refs/stash`，所以別的 worktree 的 stash 也算「別的程式」（第 8 節實測）。
 
 **`git commit -a`，SIGINT**：`index.lock` 在送訊號之前在、之後不在。entry 還沒存時，原型印 HK9 而檔案都在；entry 已存而且讀得到時，和現在一樣是 W9。
 
@@ -119,7 +120,36 @@ astra 的推論成立。
 
 ## 7. 既有測試
 
-`tests/pre-commit-sh.test.ts` 的 438 個案例在原型上全部通過（macOS，拆成 7 份跑，各份聯集涵蓋整個檔案）。原型的觸發條件、認領 entry 的三個條件與兩份紀錄都在內；第 6 節的修正與 TQ27 的 B 不在內。
+`tests/pre-commit-sh.test.ts` 的 438 個案例在兩版原型上都全部通過（macOS，拆開跑，各份聯集涵蓋整個檔案）。第 2 版含識別碼與四項條件，測試只改兩個常數。第 6 節的修正不在內。
+
+## 8. 第二十三次決議之後補量的
+
+**識別碼**：stash 的主旨改成 `<暫存資料夾名稱的隨機六字> pre-commit: stash unstaged changes`。`git stash list` 顯示 `On main: zkWW3s pre-commit: stash unstaged changes`。
+
+| 引用 stash 的地方 | 還成立嗎 |
+|---|---|
+| HK9 的「subject ends with "pre-commit: stash unstaged changes"」 | 成立，仍是結尾 |
+| HK8、W9 三種 | 成立，只用 id，不引用主旨 |
+| README 兩份 | 成立，沒有引用主旨 |
+| 測試的兩個常數 | 要改，識別碼每次不同；改法在 test plan |
+
+| 狀態 | 現在的 hook | 原型第 2 版 |
+|---|---|---|
+| 另一個 linked worktree，同 `HEAD`，主旨沒有識別碼 | **它的檔案寫進這邊的工作目錄**，W9 | HK9，兩個 entry 都在，工作目錄沒有它的檔案 |
+| 同上，另一次執行的識別碼 | 同上 | 同上 |
+| 同 `HEAD` 的舊 hook entry，push 之前讀不到、push 失敗、之後讀得到 | **套用它的內容並刪掉它**，沒有訊息 | push 的結束碼，entry 還在，什麼都沒套用 |
+| 各只違反一項：一個上一代；第二個上一代才是 `HEAD`；相符的字樣在內文最後一行；沒有識別碼 | — | 都是 HK9 |
+
+mutation（原型上先確認沒改時的結果）：拿掉結構、拿掉上一代、把主旨改成跨行比對，各只讓對應的那一例改變；拿掉識別碼讓兩個 worktree 的例子、舊 entry 與「沒有識別碼」四例改變；整個拿掉主旨的條件時，主旨與識別碼有關的例子都改變。
+
+| 其他條件 | 結果 |
+|---|---|
+| push 什麼都沒收，比較途中 SIGINT | 130，沒有 HK9 |
+| 第一份紀錄的 `git ls-files -s` 以 128 失敗 | 結束碼 128，push 沒有執行，什麼都沒變 |
+| 備份的 `cp -p` 寫出一個位元組就失敗 | 現在與原型都是結束碼 1，原檔沒變，沒有多的 entry |
+| 標了 `assume-unchanged` 的檔案改過，另有一個未暫存的變更 | 現在與原型都回傳 0、沒有訊息，那個檔案變回 `HEAD` 的內容（和 opus 的實測相同） |
+| `core.autocrlf` true 與 input、`core.fileMode=false`、`status.showUntrackedFiles=no` | 沒動時紀錄相同，收走時不同 |
+| git 呼叫次數，現在 → 原型 | 只改 `README.md`：2 → 3，Node 0 次；觸發、沒有要 stash 的：24 → 26；有要 stash 的：39 → 46，`--full-index` 的 diff 只有一次 |
 
 ## HK9 的建議走得通嗎
 

@@ -31,6 +31,14 @@ epic 結案時列給使用者挑選。前面幾項從 [`review/disposition-round
 
 - **hook 沒有在 Windows 上驗證**（sol 的少數意見）。hook 是 bash，Windows 的老師用 Git Bash 執行；T-0095 加的檢查沒有一道在 Windows 跑過。至少要驗證基本的連結與 junction。
 
+## 第二十三次會議
+
+- **（高優先）hook 的清單檔開不了時沒有停下**（T-0100 的 TQ28）。macOS 的 bash 3.2 在 `set -e` 之下，`while … done < 檔案` 開不了檔會繼續往下走，共五處：`untracked-dirs`、`tree-files`、`deleted-all`、`to-copy`、`validate`。`validate` 不見時跳過驗證、回傳 0；`to-copy` 不見時沒有備份、換行停在 git 轉換過的樣子（都是實測）。要有人在執行中刪掉暫存資料夾裡的檔案才會發生；bash 5.2 會停。
+  - **警告：不可以在迴圈後面接 `|| exit 1`**（opus 實測）。那會關掉迴圈裡的 `set -e`：備份的 `cp` 只寫出一個位元組就失敗時，hook 回傳 0、commit 可以成立，老師的檔案只剩那一個位元組，entry 已刪。要在迴圈之前用獨立的一行檢查，或讓迴圈裡每個指令各自處理。
+  - 驗收：五個清單、兩種 bash，加上迴圈裡 `mkdir`、`cp`、`printf`、git 各自失敗。
+  - 少數意見（sol）：該在 T-0100 處理，因為老師可能得到沒有經過驗證的 commit。
+- **標了 `assume-unchanged` 的檔案，改過的內容會消失**（opus 實測，作者重測相同）。同時另有一個未暫存的變更時，hook 的 `git stash push` 讓那個檔案變回 `HEAD` 的內容，stash 與 `.git` 裡都找不到原本的，沒有訊息。這是 git 的行為，單獨用 `git stash push` 也一樣。
+
 ## T-0099 的安全審查
 
 都在這張票之前就有，見 [`review/security-T-0099.md`](review/security-T-0099.md)。

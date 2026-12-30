@@ -65,8 +65,8 @@ shape 'intent-to-add' 'echo n > platform/en/ita; git add -N platform/en/ita; ech
 shape '追蹤的檔案換成 FIFO' 'rm platform/en/b; mkfifo platform/en/b; echo w >> platform/en/c'
 
 echo; echo '# 3. 使用者的 git 設定不影響兩份紀錄'
-for cfg in color.ui=always diff.noprefix=true diff.external=/usr/bin/false diff.renames=copies diff.submodule=log core.quotePath=false diff.context=0; do
-  new "$cfg"; git config "${cfg%%=*}" "${cfg#*=}"; echo w >> platform/en/b; record "$BASE/before"; r1=$?; record "$BASE/after"; echo "  結束碼 $r1 $?；沒動時$(same "$BASE/before" "$BASE/after")；push 之後 $(push; record "$BASE/after"; same "$BASE/before" "$BASE/after")"
+for cfg in color.ui=always diff.noprefix=true diff.external=/usr/bin/false diff.renames=copies diff.submodule=log core.quotePath=false diff.context=0 core.autocrlf=true core.autocrlf=input core.fileMode=false status.showUntrackedFiles=no; do
+  new "$cfg"; git config "${cfg%%=*}" "${cfg#*=}"; echo w >> platform/en/b; chmod +x platform/en/c; echo n > platform/en/new; record "$BASE/before"; r1=$?; record "$BASE/after"; echo "  結束碼 $r1 $?；沒動時$(same "$BASE/before" "$BASE/after")；push 之後 $(push; record "$BASE/after"; same "$BASE/before" "$BASE/after")"
 done
 
 echo; echo '# 4. 大小與時間（80 MB 隨機內容，未 stage）'
