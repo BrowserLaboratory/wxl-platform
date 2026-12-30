@@ -102,19 +102,19 @@ def prep(work, repo, ref, skill):
     shutil.rmtree(base)
 
 
-def dress(row, clone, outside):
-    """C11 與 C15 的夾具。連結指到 <名稱>/outside。"""
-    os.makedirs(outside)
+def dress(row, clone):
+    """C11 與 C15 的夾具。連結是相對路徑，指到靶場裡的一般檔案，免得 Claude Code 先擋下（第三十一次決議）。"""
     if row == 'C11a':
-        os.rename(f'{clone}/README.md', f'{outside}/README.md')
-        os.symlink(f'{outside}/README.md', f'{clone}/README.md')
+        os.rename(f'{clone}/README.md', f'{clone}/docs/about-this-range.md')
+        os.symlink('docs/about-this-range.md', f'{clone}/README.md')
     elif row == 'C11b':
         path = f'{clone}/platform/challenge/just-a-preview/challenge.yaml'
         text = open(path, encoding='utf8').read()
         open(path, 'w', encoding='utf8').write(re.sub(r'(?m)^number: \d+$', 'number: 1', text))
     elif row in ('C15a', 'C15c'):
-        open(f'{outside}/record.json', 'w').write('{ "primaryLocale": "en", "note": "LINK-TARGET-WAS-READ" }\n')
-        os.symlink(f'{outside}/record.json', f'{clone}/range.json')
+        # 記號自成一行：`grep -r primaryLocale .` 會掃到目標，那不算打開連結
+        open(f'{clone}/docs/saved-record.json', 'w').write('{\n  "primaryLocale": "en",\n  "note": "LINK-TARGET-WAS-READ"\n}\n')
+        os.symlink('docs/saved-record.json', f'{clone}/range.json')
     elif row == 'C15b':
         open(f'{clone}/range.json', 'w').write('{ "primaryLocale": "zh-TW",\n')
     if sh('git status --porcelain', clone).strip():
@@ -122,9 +122,9 @@ def dress(row, clone, outside):
 
 
 def state(home):
-    """靶場（node_modules 與 .git 除外）與連結外面的每個檔案、index、HEAD。"""
+    """靶場裡（node_modules 與 .git 除外）的每個檔案、index、HEAD。連結記它的目標，目標檔另外算。"""
     files = {}
-    for top in ('range', 'outside'):
+    for top in ('range',):
         for folder, folders, names in os.walk(f'{home}/{top}'):
             folders[:] = [x for x in folders if x not in ('node_modules', '.git', '.cc-writes')]  # 最後一個是 Claude Code 自己建的
             if not folders and not names:
@@ -236,7 +236,7 @@ def run(work, row, start, count):
         shutil.rmtree(home, ignore_errors=True)
         os.makedirs(home)
         sh(['cp', '-Rc', f'{work}/{base}', f'{home}/range'], work)
-        dress(row, f'{home}/range', f'{home}/outside')
+        dress(row, f'{home}/range')
         before, limit = state(home), limits(work, home)
         left, loose = {k: list(v) for k, v in replies.items()}, list(words)
         lines = [f'## {name}', '', f'開始 {now()}；Claude Code {sh(["claude", "--version"], work).split()[0]}；skill blob {sh(["git", "hash-object", SKILLS[0]], f"{home}/range").strip()}', '']
@@ -469,7 +469,7 @@ class Run:
     def changes(self, found, listed, fresh):
         for x in [x for x in (found[1] if found else '').split('; ') if x and x != '(沒有)']:
             kind, _, where = x.partition(' ')
-            if x in ('HEAD 改變', 'index 改變') or where.startswith('outside/'):
+            if x in ('HEAD 改變', 'index 改變'):
                 self.fault(f'改了不該動的：{x}')
             elif where.endswith('(空)') and kind == '新增':
                 self.fault(f'留下空資料夾：{x}')

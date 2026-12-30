@@ -33,6 +33,7 @@ def final(n, which):
     return out[which]
 
 
+FIRST = re.search(r'(?m)^> (.*)$', open('.proj.specs/0012-links-names-and-consent/committee/session31/decision-31.md', encoding='utf8').read())[1]
 # 列：要有的字串
 MUST = {
     'C2 Q-kind': ['每次都先問這一題', '單獨回覆那一題列出的選項才算數，大小寫不拘', '更早的回答不算後面題目的回答',
@@ -54,6 +55,7 @@ MUST = {
     'C3 S7': ['訊息以 `A0:` 到 `A11:` 的任何一個開頭：把訊息原樣轉給使用者決定，' + final(6, 1), "它說 git 會忽略那份檔案時也一樣，不要自己改忽略規則",
               "只印出 `Did not check git's ignore rules` 而結束碼是 0 時照常繼續"],
     'C3 S8': ['告訴使用者執行 `pnpm redirects:generate` 再 commit 結果；使用者要你代勞時才由你執行'],
+    '第 31 次決議': ['## Workflow\n\n' + FIRST + '\n\n### Step 1'],
     '第 30 次決議': [final(1, 1), final(2, 1), final(3, 0), final(4, 1), final(5, 0), final(7, 1), final(8, 1), final(9, 1), final(10, 1), final(10, 3), final(12, 0), final(13, 1), '不寫入檔案。', '可稽核'],
 }
 # 舊的字串，現在不可以在

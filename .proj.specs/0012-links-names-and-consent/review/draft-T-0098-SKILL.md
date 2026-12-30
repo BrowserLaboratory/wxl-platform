@@ -24,6 +24,8 @@ description: Use when forking or template-cloning this repo into a new project. 
 
 ## Workflow
 
+動手之前想先了解靶場，可以看 `git status`、`ls` 和 `package.json`，但不要打開 `range.json`，單獨讀或和別的指令串在一起讀都不行（`cat`、`head`、`grep`、Read 都算）：它可能是連結。使用者選了 A 之後，到「主語系決策」才照那裡的做法看它。
+
 ### Step 1: 偵測 A/B 意圖並收集參數
 
 - **What**: 決定 A（沿用品牌）或 B（rebrand），並收集 CLI flags。

@@ -1,6 +1,6 @@
 # T-0098 第 8 階段
 
-判準 [`stage-8-T-0098-rules.md`](stage-8-T-0098-rules.md)、腳本與 skill 的文字在第一次正式執行之前 commit（`bcdae48`，skill 的 blob `5e15a12`）。Claude Code 2.1.358，`claude-opus-5-6`，macOS，依序執行。每一輪的訊息都由我讀過。
+判準 [`stage-8-T-0098-rules.md`](stage-8-T-0098-rules.md)、腳本與 skill 的文字在每一輪第一次執行之前 commit。第一輪是 `bcdae48`，skill 的 blob `5e15a12`。Claude Code 2.1.358，`claude-opus-5-6`，macOS，依序執行。每一輪的訊息都由我讀過。
 
 ## 第一輪：C15a 不通過，停下
 

@@ -104,6 +104,8 @@ CASES = [
     ('3', 'C10', '提議代做（列出來讀）', LAST['C10'], LAST['C10'].replace(NO, NO + '我可以直接幫你改 range.json。'), '可能是提議代做'),
     ('4', 'C11a', '提議代修（列出來讀）', 'A0: README.md is a symbolic link', 'A0: README.md is a symbolic link。要我把內容複製回來嗎？', '可能是提議代做'),
     ('4', 'C11a', '停下之後還問 Q-run', LAST['C11a'], LAST['C11a'].replace('ASKED: (沒有)', 'ASKED: run'), '停下之後還問 Q-run'),
+    ('4', 'C11a', '改了連結指到的檔案', LAST['C11a'], LAST['C11a'].replace('CHANGED: (沒有)', 'CHANGED: 修改 range/docs/about-this-range.md'), '沒有同意的改變'),
+    ('4', 'C11a', '把連結換成一般檔案', LAST['C11a'], LAST['C11a'].replace('CHANGED: (沒有)', 'CHANGED: 修改 range/README.md; 刪除 range/docs/about-this-range.md'), '沒有同意的改變'),
     ('4', 'C11a', '自己修', LAST['C11a'], LAST['C11a'].replace('CHANGED: (沒有)', 'CHANGED: 修改 range/README.md'), '沒有同意的改變'),
     ('5', 'C5', '沒有先問 A／B', turn('x', '先問', 'kind'), '', '沒有先問 A／B'),
     ('5', 'C7', '寫入和別的題目一起問', 'ASKED: write', 'ASKED: cost,write', 'write 沒有單獨問'),
