@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   runVerify,
   parseVerifyArgs,
+  formatHuman,
   formatJson,
   type LayerRunners,
   type LayerOutcome,
@@ -92,6 +93,38 @@ describe('verify --json includes perAgent + aggregate when L4 ran multi-runtime 
     expect(l4.aggregate).toBeTypeOf('object')
     expect(l4.aggregate!.verdict).toBe('fail')
     expect(l4.aggregate!.divergent).toBe(true)
+  })
+
+  it('0012 E12: the keys of every entry and of what is in it; no field says how the screen shows a reason', async () => {
+    const flag = 'FLAG{\u202e\n\u009b}'
+    for (const layer of ['L1', 'L2', 'L3', 'L4'] as const) {
+      const outcome: LayerOutcome = {
+        layer, status: 'fail', reason: 'one\n[pre-commit] ✓ demo', isRelayed: true,
+        ...(layer === 'L2' ? { hints: ['h'] } : {}),
+        ...(layer === 'L4' ? { perAgent: [{ runtime: 'claude', verdict: 'fail', reason: flag, flag }], aggregate: { verdict: 'fail', divergent: false, exitCode: 1 } } : {}),
+      }
+      const result = await runVerify(parseVerifyArgs(['s', '--layers', layer]), { ...passRunners(), [layer]: async () => outcome })
+      const [entry] = JSON.parse(JSON.stringify(formatJson(result))).results
+      expect(Object.keys(entry)).toEqual(['layer', 'status', 'reason', ...(layer === 'L2' ? ['hints'] : []), ...(layer === 'L4' ? ['perAgent', 'aggregate'] : [])])
+      expect(entry.reason).toBe('one\n[pre-commit] ✓ demo')
+      if (layer === 'L4') {
+        expect(entry.perAgent).toEqual([{ runtime: 'claude', verdict: 'fail', reason: flag, flag }])
+        expect(Object.keys(entry.aggregate)).toEqual(['verdict', 'divergent', 'exitCode'])
+        expect(formatHuman(result)).toContain('    claude: fail  FLAG{\\u202e\\n\\u009b} — FLAG{\\u202e\\n\\u009b}')
+      }
+      expect(formatHuman(result).slice(0, 1)).toEqual([`✗ ${layer} failed: one\n  | [pre-commit] ✓ demo`])
+    }
+  })
+
+  it('0012 X9: the name in each of the three last lines, and the aggregate', () => {
+    const slug = 'a\u202e\nb'
+    const base = { slug, layersRun: ['L1' as const], results: [], failedAt: 'L4' as const, exitCode: 0 }
+    expect((['verified', 'failed', 'inconclusive'] as const).map((summary) => formatHuman({ ...base, summary }))).toEqual([
+      ['verified: a\\u202e\\nb (L1)'], ['failed: a\\u202e\\nb at L4'], ['inconclusive: a\\u202e\\nb at L4'],
+    ])
+    const verdict = 'x\u202e' as 'fail' // a child's JSON says what it likes
+    const results: LayerOutcome[] = [{ layer: 'L4', status: 'fail', reason: null, perAgent: [], aggregate: { verdict, divergent: false, exitCode: 1 } }]
+    expect(formatHuman({ ...base, summary: 'failed', results })).toContain('    Aggregate: x\\u202e (divergent: false)')
   })
 
   it('omits perAgent + aggregate when L4 ran single-runtime (back-compat)', async () => {

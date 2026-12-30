@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { plainForm, SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { errorText, jsonLine, plainForm, relayedText, SiteLayoutError } from '../.vitepress/layout-error.ts'
 import type { Locale } from '../.vitepress/locales.ts'
 import type { AskGit } from './ask-git.ts'
 import { isDeclarationLinked, validateChallenge as l1Validate } from './challenge-validate.ts'
@@ -60,7 +60,10 @@ export interface L4Aggregate {
 export interface LayerOutcome {
   layer: LayerName
   status: LayerStatus
+  /** Unescaped, but for the values that its text held in escaped form when it was composed (0012, "Schemas"). */
   reason: string | null
+  /** The reason carries lines this repository did not write: a child's or the YAML library's. Not in the JSON. */
+  isRelayed?: true
   /** L2 only, when the content analysis has something to point out; it changes no status. Unescaped. */
   hints?: string[]
   /** Populated only on multi-runtime L4 outcomes. */
@@ -121,7 +124,7 @@ function parseAgentsList(raw: string): RuntimeName[] {
   for (const tok of tokens) {
     if (!(KNOWN_RUNTIMES as readonly string[]).includes(tok)) {
       throw new VerifyArgError(
-        `Invalid --agents entry "${tok}". Accepted: ${KNOWN_RUNTIMES.join(', ')}.`,
+        `Invalid --agents entry "${plainForm(tok)}". Accepted: ${KNOWN_RUNTIMES.join(', ')}.`,
         1,
       )
     }
@@ -164,7 +167,7 @@ export function parseVerifyArgs(argv: string[]): VerifyArgs {
     for (const l of layers) {
       if (!(ALL_LAYERS as readonly string[]).includes(l)) {
         throw new VerifyArgError(
-          `Invalid --layers entry "${l}". Accepted: ${ALL_LAYERS.join(', ')}.`,
+          `Invalid --layers entry "${plainForm(l)}". Accepted: ${ALL_LAYERS.join(', ')}.`,
           1,
         )
       }
@@ -236,6 +239,7 @@ export function resolveAgentsForL4(
     return resolveRuntimes(fromEnv)
   } catch (err) {
     if (err instanceof UnknownRuntimeError) {
+      // As it is: it becomes L4's reason, which `--json` gives back and the screen escapes (0012, "Schemas").
       throw new VerifyArgError(err.message, 1)
     }
     throw err
@@ -286,8 +290,11 @@ function readPrimary(projectRoot: string): { primary: Locale } | { fault: string
   }
 }
 
-/** What begins L2's reason when the content analysis found a problem; no other reason of L2 begins so (0012, TQ16). */
+/** What begins L2's reason when the content analysis found a problem (0012, VA3). */
 const ANALYZE = 'analyze: '
+
+/** What a child printed, without the empty lines around it. Its first line keeps its beginning, which may be a mark. */
+const outputOf = (text: string | Buffer): string => String(text).replace(/^\s*\n/, '').trimEnd()
 
 export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): LayerRunners {
   const projectRoot = deps.projectRoot ?? PROJECT_ROOT
@@ -297,10 +304,10 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
   const buildRuntime = (slug: string): LayerOutcome => {
     const keygen = spawn('pnpm', ['challenge:keygen', slug], { cwd: projectRoot, encoding: 'utf8' })
     if (keygen.error) {
-      return { layer: 'L2', status: 'fail', reason: `keygen spawn error: ${keygen.error.message}` }
+      return { layer: 'L2', status: 'fail', reason: `keygen spawn error: ${keygen.error.message}`, isRelayed: true }
     }
     if ((keygen.status ?? 1) !== 0) {
-      return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${String(keygen.stderr).trim()}` }
+      return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${outputOf(keygen.stderr)}`, isRelayed: true }
     }
 
     // wasm-tools validate — keygen writes to platform/public/challenge/<slug>/runtime.wasm
@@ -310,10 +317,10 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
     }
     const wasmTools = spawn('wasm-tools', ['validate', wasmPath], { cwd: projectRoot, encoding: 'utf8' })
     if (wasmTools.error) {
-      return { layer: 'L2', status: 'fail', reason: `wasm-tools spawn error: ${wasmTools.error.message}` }
+      return { layer: 'L2', status: 'fail', reason: `wasm-tools spawn error: ${wasmTools.error.message}`, isRelayed: true }
     }
     if ((wasmTools.status ?? 1) !== 0) {
-      return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${String(wasmTools.stderr).trim()}` }
+      return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${outputOf(wasmTools.stderr)}`, isRelayed: true }
     }
 
     return { layer: 'L2', status: 'pass', reason: null }
@@ -348,7 +355,7 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       // What the rest of L2 cannot do without: a usable declaration, src/, the app and the flag.
       const contentErrors = analyzeValidate(challenges[0])
       if (contentErrors.length > 0) {
-        return { layer: 'L2', status: 'fail', reason: `analyze errors: ${contentErrors.join('; ')}` }
+        return { layer: 'L2', status: 'fail', reason: `analyze errors: ${contentErrors.join('; ')}`, isRelayed: true }
       }
       // The hook calls the same function (0012 D22): a problem fails, a hint is carried along.
       const { problems, hints } = analyzeChallenge(challenges[0])
@@ -369,11 +376,11 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
         { cwd: projectRoot, encoding: 'utf8' },
       )
       if (playwright.error) {
-        return { layer: 'L3', status: 'fail', reason: `playwright spawn error: ${playwright.error.message}` }
+        return { layer: 'L3', status: 'fail', reason: `playwright spawn error: ${playwright.error.message}`, isRelayed: true }
       }
       if ((playwright.status ?? 1) !== 0) {
         const stderr = String(playwright.stderr).trim().split('\n').slice(-3).join(' | ')
-        return { layer: 'L3', status: 'fail', reason: `playwright exit ${playwright.status}: ${stderr || 'see stdout'}` }
+        return { layer: 'L3', status: 'fail', reason: `playwright exit ${playwright.status}: ${stderr || 'see stdout'}`, isRelayed: true }
       }
       return { layer: 'L3', status: 'pass', reason: null }
     },
@@ -417,6 +424,7 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
           layer: 'L4',
           status: 'inconclusive',
           reason: `blind spawn error: ${child.error.message}`,
+          isRelayed: true,
         }
       }
 
@@ -428,12 +436,14 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
           return {
             layer: 'L4',
             status: 'inconclusive',
-            reason: String(child.stderr).trim() || 'see run.log',
+            reason: outputOf(child.stderr) || 'see run.log',
+            isRelayed: true,
           }
         return {
           layer: 'L4',
           status: 'fail',
-          reason: String(child.stderr).trim() || `blind exit ${code}`,
+          reason: outputOf(child.stderr) || `blind exit ${code}`,
+          isRelayed: true,
         }
       }
 
@@ -517,6 +527,12 @@ export async function runVerify(args: VerifyArgs, runners: LayerRunners): Promis
 
 // ─── Output formatting ──────────────────────────────────────────────────────
 
+/** A reason after the layer's words: a value stays on its line, lines from elsewhere are marked (0012, X9, X10). */
+function shownReason({ reason, isRelayed }: LayerOutcome): string {
+  if (reason === null) return '(no reason)'
+  return isRelayed ? relayedText(reason) : plainForm(reason)
+}
+
 export function formatHuman(result: VerifyResult): string[] {
   const lines: string[] = []
   for (const r of result.results) {
@@ -525,11 +541,9 @@ export function formatHuman(result: VerifyResult): string[] {
     } else if (r.status === 'skip') {
       lines.push(`- ${r.layer} skipped`)
     } else if (r.status === 'inconclusive') {
-      lines.push(`? ${r.layer} inconclusive: ${r.reason ?? '(no reason)'}`)
+      lines.push(`? ${r.layer} inconclusive: ${shownReason(r)}`)
     } else {
-      // Only the analysis's own reason is escaped here, as the hook does; L4's may begin with the same word.
-      const isAnalysis = r.layer === 'L2' && r.reason?.startsWith(ANALYZE)
-      lines.push(`✗ ${r.layer} failed: ${isAnalysis ? plainForm(r.reason as string) : (r.reason ?? '(no reason)')}`)
+      lines.push(`✗ ${r.layer} failed: ${shownReason(r)}`)
     }
     for (const hint of r.hints ?? []) lines.push(`  hint: ${plainForm(hint)}`)
     // Surface per-agent breakdown when L4 ran multi-runtime.
@@ -538,17 +552,17 @@ export function formatHuman(result: VerifyResult): string[] {
       for (const p of r.perAgent) {
         const flag = p.flag ?? '(no flag)'
         const reason = p.reason ? ` — ${p.reason}` : ''
-        lines.push(`    ${p.runtime}: ${p.verdict}  ${flag}${reason}`)
+        lines.push(plainForm(`    ${p.runtime}: ${p.verdict}  ${flag}${reason}`))
       }
-      lines.push(`    Aggregate: ${r.aggregate.verdict} (divergent: ${r.aggregate.divergent})`)
+      lines.push(plainForm(`    Aggregate: ${r.aggregate.verdict} (divergent: ${r.aggregate.divergent})`))
     }
   }
   if (result.summary === 'verified') {
-    lines.push(`verified: ${result.slug} (${result.layersRun.join(' ')})`)
+    lines.push(`verified: ${plainForm(result.slug)} (${result.layersRun.join(' ')})`)
   } else if (result.summary === 'failed') {
-    lines.push(`failed: ${result.slug} at ${result.failedAt}`)
+    lines.push(`failed: ${plainForm(result.slug)} at ${result.failedAt}`)
   } else {
-    lines.push(`inconclusive: ${result.slug} at ${result.failedAt}`)
+    lines.push(`inconclusive: ${plainForm(result.slug)} at ${result.failedAt}`)
   }
   return lines
 }
@@ -577,7 +591,7 @@ async function main(): Promise<void> {
     const runners = makeDefaultRunners()
     const result = await runVerify(args, runners)
     if (args.json) {
-      process.stdout.write(JSON.stringify(formatJson(result)) + '\n')
+      process.stdout.write(jsonLine(formatJson(result)) + '\n')
     } else {
       for (const line of formatHuman(result)) {
         process.stdout.write(line + '\n')
@@ -593,7 +607,7 @@ async function main(): Promise<void> {
       }
       process.exit(err.exitCode)
     }
-    console.error((err as Error).stack ?? String(err))
+    console.error(errorText(err))
     process.exit(1)
   }
 }

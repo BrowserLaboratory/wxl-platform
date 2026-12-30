@@ -38,7 +38,7 @@ import { nextChallengeNumber } from './challenge-numbers.ts'
 import { writeRedirects } from './generate-redirects.ts'
 import { challengeNameFault, reservedNameText } from '../.vitepress/challenge/challengeName.ts'
 import { readPrimaryLocale } from '../.vitepress/primary-locale.ts'
-import { SiteLayoutError } from '../.vitepress/layout-error.ts'
+import { SiteLayoutError, errorText, messageAfter, messageLines, ownTextError, plainForm, relayedLines } from '../.vitepress/layout-error.ts'
 import { checkSourceLayout } from '../.vitepress/source-layout.ts'
 import { LOCALES, type Locale } from '../.vitepress/locales.ts'
 
@@ -122,29 +122,29 @@ export function getTitle(slug: string, title: string | undefined, locale: Locale
  */
 export function validateArgs(args: RawArgs): ScaffoldArgs {
   if (!args.name) {
-    throw new Error('Missing required argument: --name <slug>')
+    throw ownTextError('Missing required argument: --name <slug>')
   }
 
   const slug = args.name
   const fault = challengeNameFault(slug)
-  if (fault === 'reserved') throw new Error(`Invalid --name "${slug}". ${reservedNameText(slug)}`)
+  if (fault === 'reserved') throw ownTextError(`Invalid --name "${plainForm(slug)}". ${reservedNameText(slug)}`)
   if (fault === 'grammar') {
-    throw new Error(
-      `Invalid --name "${slug}". Must be kebab-case (lowercase alphanumeric and hyphens only).`,
+    throw ownTextError(
+      `Invalid --name "${plainForm(slug)}". Must be kebab-case (lowercase alphanumeric and hyphens only).`,
     )
   }
 
   const backend = (args.backend ?? 'flask') as Backend
   if (!(VALID_BACKENDS as readonly string[]).includes(backend)) {
-    throw new Error(
-      `Invalid --backend "${backend}". Must be one of: ${VALID_BACKENDS.join(', ')}.`,
+    throw ownTextError(
+      `Invalid --backend "${plainForm(backend)}". Must be one of: ${VALID_BACKENDS.join(', ')}.`,
     )
   }
 
   const difficulty = args.difficulty ?? 'easy'
   if (!(VALID_DIFFICULTIES as readonly string[]).includes(difficulty)) {
-    throw new Error(
-      `Invalid --difficulty "${difficulty}". Must be one of: ${VALID_DIFFICULTIES.join(', ')}.`,
+    throw ownTextError(
+      `Invalid --difficulty "${plainForm(difficulty)}". Must be one of: ${VALID_DIFFICULTIES.join(', ')}.`,
     )
   }
   const title = args.title
@@ -297,7 +297,7 @@ export function generateBrief(opts: ScaffoldOptions, locale: Locale): string {
 
 // ─── Entry (exported for testing) ──────────────────────────────────────────
 
-/** What a keygen runner reports. `output` is what keygen printed. */
+/** What a keygen runner reports. `output` is what keygen printed: printed on as it is after a success, else relayed (0012, X2, X23). */
 export interface KeygenResult {
   ok: boolean
   output: string
@@ -345,7 +345,8 @@ export function run(argv: string[], deps: RunDeps): number {
     })
     args = validateArgs(values as RawArgs)
   } catch (e) {
-    err(`Error: ${(e as Error).message}\n${USAGE}\n`)
+    // Node's own words, of several lines at times, are relayed; `validateArgs` marks its errors as this file's text.
+    err(`Error: ${messageAfter(e)}\n${USAGE}\n`)
     return 1
   }
 
@@ -371,7 +372,7 @@ export function run(argv: string[], deps: RunDeps): number {
   try {
     checkCollision(slug, root)
   } catch (e) {
-    err(`Error: ${(e as Error).message}\n`)
+    err(`Error: ${plainForm((e as Error).message)}\n`)
     return 1
   }
 
@@ -445,7 +446,7 @@ export function run(argv: string[], deps: RunDeps): number {
     // W2. Status 3, not 1: the scaffold is on disk, so re-asking the name
     // would collide with it (D13).
     err(
-      `Error: keygen failed after the scaffold was written:\n${keygen.output.trimEnd()}\n\n` +
+      `Error: keygen failed after the scaffold was written:\n${relayedLines(keygen.output.trimEnd())}\n\n` +
       `The challenge was created at platform/challenge/${slug}/ ` +
       `with its brief at ${briefRel}. ` +
       `Fix the cause above, then run:\n` +
@@ -466,7 +467,7 @@ export function run(argv: string[], deps: RunDeps): number {
     // file is behind (D8). A generator refusal throws before anything is
     // written, so the file on disk is as it was.
     err(
-      `Error: platform/public/_redirects was not regenerated:\n${(e as Error).message}\n\n` +
+      `Error: platform/public/_redirects was not regenerated:\n${messageLines(e)}\n\n` +
       `The challenge was created at platform/challenge/${slug}/ ` +
       `with its brief at ${briefRel}, and keygen ran. ` +
       `Fix the cause above; git commit of the challenge then regenerates ` +
@@ -482,13 +483,13 @@ export function run(argv: string[], deps: RunDeps): number {
 // ─── CLI guard (only runs when executed directly) ──────────────────────────
 
 /**
- * Runs `pnpm challenge:keygen <slug>` in `root`. Its stdout becomes the
+ * Runs `pnpm challenge:keygen <slug>` in `root`, without the lines pnpm adds of its own. Its stdout becomes the
  * result's output; on success its warnings go to stderr as they happen today,
  * and on failure both streams go into the output W2 prints.
  */
 function runKeygenCli(slug: string, root: string): KeygenResult {
   // The slug is kebab-case by now (validateArgs), so it is safe in a shell string.
-  const r = spawnSync(`pnpm challenge:keygen ${slug}`, { cwd: root, encoding: 'utf-8', shell: true })
+  const r = spawnSync(`pnpm --silent challenge:keygen ${slug}`, { cwd: root, encoding: 'utf-8', shell: true })
   if (r.status === 0) {
     if (r.stderr) process.stderr.write(r.stderr)
     return { ok: true, output: r.stdout }
@@ -502,5 +503,10 @@ if (
   fileURLToPath(import.meta.url) === resolve(process.argv[1])
 ) {
   // exitCode, not exit(): exit() can cut off output still queued for a pipe.
-  process.exitCode = run(process.argv.slice(2), { root: ROOT, runKeygen: runKeygenCli })
+  try {
+    process.exitCode = run(process.argv.slice(2), { root: ROOT, runKeygen: runKeygenCli })
+  } catch (err) {
+    console.error(errorText(err))
+    process.exitCode = 1
+  }
 }

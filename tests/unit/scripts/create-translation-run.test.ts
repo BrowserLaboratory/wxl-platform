@@ -429,7 +429,8 @@ refuses('T1 (9): reason 1: --name without a value', {
 
 refuses('T1 (9): reason 1: --name followed by a flag', {
   argv: ['--name', '--locale', 'en'],
-  err: `Error: ${parseMessage(['--name', '--locale', 'en'])}\n${USAGE}`,
+  // Node's three lines are not the tool's own: the later ones are marked (0012, X24).
+  err: `Error: ${parseMessage(['--name', '--locale', 'en']).replaceAll('\n', '\n  | ')}\n${USAGE}`,
 })
 
 refuses('T1 (10): reason 2: no --name', {
@@ -1241,12 +1242,12 @@ leavesRedirects('T8 (25): P = en: another challenge has no number', {
 
 leavesRedirects('T8 (25): _redirects cannot be opened for writing', {
   mode: [REDIRECTS, 0o444],
-  message: (root) => messageOf(() => writeFileSync(join(root, REDIRECTS), 'x')),
+  message: (root) => `  | ${messageOf(() => writeFileSync(join(root, REDIRECTS), 'x'))}`, // the system's words (0012, D18)
 })
 
 leavesRedirects('T8 (25): there is no platform/public/', {
   prepare: (root) => rmSync(join(root, 'platform/public'), { recursive: true }),
-  message: (root) => messageOf(() => writeFileSync(join(root, REDIRECTS), 'x')),
+  message: (root) => `  | ${messageOf(() => writeFileSync(join(root, REDIRECTS), 'x'))}`, // the system's words (0012, D18)
 })
 
 leavesRedirects('D16 (21): a declaration that is not YAML: the brief is copied, the generator refuses', {

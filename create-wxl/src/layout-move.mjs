@@ -106,7 +106,7 @@ function hasNonScalarKey(doc) {
 function parseStrict(text) {
   let doc
   try {
-    doc = parseDocument(text, { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false })
+    doc = parseDocument(text, { schema: 'core', merge: false, uniqueKeys: true, resolveKnownTags: false, logLevel: 'error' })
   } catch {
     return { ok: false }
   }

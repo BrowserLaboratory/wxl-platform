@@ -55,6 +55,7 @@ import {
   lockingGenerator,
   markerDir,
   physicalPath,
+  PROJECT_ROOT,
   read,
   readBlockingRecord,
   readRecord,
@@ -5062,14 +5063,13 @@ describe('pre-commit.sh: the places it prints (0012 HK3, HK6)', () => {
     for (const path of found) expect([path.startsWith(`${repo.dir}/tmp/`), existsSync(path)]).toEqual([true, true])
   }, TIMEOUT)
 
-  const ODD = 'a b暫\u001b"\'\\\u202e'
+  const ODD = 'a b暫\u001b"\'\\\u202e\u009b\u2028'
   it.skipIf(process.platform === 'win32')('TMPDIR holds a control character: plain form', () => {
     const odd = join(repo.base, ODD)
     mkdirSync(odd)
     const found = places(odd, true)
     const [folder] = readdirSync(odd)
-    // U+202E as it is until T-0097 widens the set.
-    expect(found).toEqual(['saved', 'replaced'].map((name) => `${repo.base}/a b暫\\u001b"'\\\u202e/${folder}/${name}`))
+    expect(found).toEqual(['saved', 'replaced'].map((name) => `${repo.base}/a b暫\\u001b"'\\\\u202e\\u009b\\u2028/${folder}/${name}`))
   }, TIMEOUT)
 
   it.skipIf(process.platform === 'win32').each([undefined, 'en_US.UTF-8', 'C.UTF-8'])('Node does not run: still absolute, in ASCII, as a shell reads it (LC_ALL %s)', (LC_ALL) => {
@@ -5089,6 +5089,198 @@ describe('pre-commit.sh: the places it prints (0012 HK3, HK6)', () => {
     const saved = keptFile('saved')
     chmodSync(join(saved, '..'), 0o755)
     expect([run.status, hookLines(run)]).toEqual([1, [HK3(REDIRECTS, 'is a symbolic link', saved)]])
+  }, TIMEOUT)
+})
+
+describe('pre-commit.sh: what it says of the paths it skips (0012 HK4)', () => {
+  const EVIL = 'a"b\\c\u001b\u009b\u202e\u2028z'
+  const SHOWN = 'a"b\\c\\u001b\\u009b\\u202e\\u2028z'
+  const LEFT = (path: string) => `[pre-commit] ${path}: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/.`
+  const NOT_BACK = (path: string) => `[pre-commit] ${path}: not put back, because a directory above it is a symbolic link. The hook writes nothing outside platform/.`
+  const FIXED = 'A path under platform/'
+  const PLAIN: Rule = { args: '--experimental-strip-types scripts/generate-redirects.ts --plain-form' }
+  const hk4 = (run: Run) => hookLines(run).filter((line) => /: (left alone|not put back), because/.test(line))
+  const src = 'platform/challenge/linked/src'
+
+  /** A new challenge is staged, then its `src/` goes out of the repository and a link to it stays: what S2 has. */
+  function linkedAway(names: string[]): void {
+    writeChallenge(repo, 'platform/challenge', 'linked', 4)
+    for (const name of names) write(repo, `${src}/${name}`, 'x')
+    git(repo, ['add', 'platform/'])
+    renameSync(join(repo.dir, src), join(repo.base, 'outside src'))
+    symlinkSync(join(repo.base, 'outside src'), join(repo.dir, src))
+  }
+
+  it.skipIf(NO_LINKS)('left alone: every path in plain form, Node started once for all of them', () => {
+    const many = Array.from({ length: 60 }, (_, i) => `f${String(i).padStart(2, '0')}`)
+    linkedAway([EVIL, ...many])
+    const run = hookWith([fakeTool(repo, 'node', [PLAIN])])
+    expect([run.status, hk4(run)]).toEqual([0, [SHOWN, 'app.py', ...many, 'flag.txt'].map((name) => LEFT(`${src}/${name}`))])
+    expect(run.stderr).not.toMatch(/[\u001b\u009b\u202e\u2028]/)
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('Node does not run: the fixed text for each, the same outcome, and no other line', () => {
+    linkedAway([EVIL, 'n'.repeat(200)])
+    const run = hookWith([fakeTool(repo, 'node', [{ ...PLAIN, instead: 'exit 1' }])])
+    expect([run.status, hk4(run)]).toEqual([0, Array.from({ length: 4 }, () => LEFT(FIXED))])
+    expect(lines(run.stderr).filter((line) => !line.startsWith('[pre-commit] '))).toEqual([])
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS || process.platform !== 'linux')('a path that is not UTF-8 (only where a file can have that name): as a shell reads it, the others in plain form', () => {
+    linkedAway(['b'])
+    const bad = Buffer.concat([Buffer.from(join(repo.base, 'outside src/a')), Buffer.from([0xff]), Buffer.from('z')])
+    unlinkSync(join(repo.dir, src))
+    renameSync(join(repo.base, 'outside src'), join(repo.dir, src))
+    writeFileSync(Buffer.concat([Buffer.from(join(repo.dir, src, 'a')), Buffer.from([0xff]), Buffer.from('z')]), 'x')
+    git(repo, ['add', 'platform/'])
+    renameSync(join(repo.dir, src), join(repo.base, 'outside src'))
+    symlinkSync(join(repo.base, 'outside src'), join(repo.dir, src))
+    expect(existsSync(bad)).toBe(true)
+    const run = runHook(repo)
+    // In git's order, which is that of the bytes: 0xff comes after `p`.
+    expect(hk4(run)).toEqual([
+      LEFT(`${src}/app.py`), LEFT(`$'${src}/a\\377z' (bash-quoted; paste it whole into bash or zsh)`), LEFT(`${src}/b`), LEFT(`${src}/flag.txt`),
+    ])
+    expect(run.status).toBe(0)
+  }, TIMEOUT)
+
+  /** An unstaged change to a file the restore copies back, in a folder that git's restore then finds to be a link. */
+  function copiesBehindLink(after = ':'): { rules: Rule[]; stash: string[] } {
+    write(repo, 'platform/notes/a.txt', 'a\n')
+    write(repo, 'platform/other-notes/b.txt', 'b\n')
+    git(repo, ['add', 'platform/notes', 'platform/other-notes'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'notes'])
+    stageDoorChange()
+    write(repo, 'platform/notes/a.txt', 'a, unstaged\n')
+    write(repo, 'platform/other-notes/b.txt', 'b, unstaged\n')
+    const move = `mv platform/notes '${repo.base}/moved' && ln -s '${repo.base}/moved' platform/notes; ${after}`
+    return { rules: [{ args: 'restore --source=', prefix: true, after: move }], stash: stashList(repo) }
+  }
+
+  it.skipIf(NO_LINKS)('not put back: said, W9 too, and the entry stays', () => {
+    const { rules, stash } = copiesBehindLink()
+    const run = hookWith([fakeTool(repo, 'git', rules)])
+    expect([run.status, hk4(run)]).toEqual([1, [NOT_BACK('platform/notes/a.txt')]])
+    expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
+    expect(read(repo, 'platform/other-notes/b.txt')).toBe('b, unstaged\n')
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS || NO_MODES).each(['bash', '/bin/bash'])('a copy fails after that: what was skipped is said, W9 too, and the entry stays (%s)', (bash) => {
+    const { rules, stash } = copiesBehindLink('chmod 444 platform/other-notes/b.txt')
+    const fake = fakeTool(repo, 'git', rules)
+    const run = runHook(repo, { PATH: fake.env.PATH }, bash)
+    expect([run.status, fake.calls().length, hk4(run)]).toEqual([1, 1, [NOT_BACK('platform/notes/a.txt')]])
+    expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
+  }, TIMEOUT)
+
+  // Nothing is skipped here, so the failed copy alone has to say that the restore failed.
+  it.skipIf(NO_MODES).each(['bash', '/bin/bash'])('a copy fails and nothing was skipped: W9, and the entry stays (%s)', (bash) => {
+    write(repo, 'platform/notes/b.txt', 'b\n')
+    git(repo, ['add', 'platform/notes'])
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'notes'])
+    stageDoorChange()
+    write(repo, 'platform/notes/b.txt', 'b, unstaged\n')
+    const stash = stashList(repo)
+    const fake = fakeTool(repo, 'git', [{ args: 'restore --source=', prefix: true, after: 'chmod 444 platform/notes/b.txt' }])
+    const run = runHook(repo, { PATH: fake.env.PATH }, bash)
+    expect([run.status, fake.calls().length, hk4(run)]).toEqual([1, 1, []])
+    expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('git fails between the two loops: what the first one skipped is said before', () => {
+    linkedAway([])
+    write(repo, 'platform/notes/new.txt', 'x\n')
+    git(repo, ['add', 'platform/notes/new.txt'])
+    unlinkSync(join(repo.dir, 'platform/notes/new.txt'))
+    const stash = stashList(repo)
+    const run = hookWith([fakeTool(repo, 'git', [{ args: 'restore --quiet ', prefix: true, instead: 'echo git-failed >&2; exit 1' }])])
+    const said = lines(run.stderr)
+    expect([run.status, hk4(run)]).toEqual([1, ['app.py', 'flag.txt'].map((name) => LEFT(`${src}/${name}`))])
+    expect(said.indexOf('git-failed')).toBeGreaterThan(said.indexOf(LEFT(`${src}/flag.txt`)))
+    expect(stashList(repo).map((l) => l.split(' ')[0])).toEqual([expectW9(run), ...stash.map((l) => l.split(' ')[0])])
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('the index goes away while the stash is put back: what was skipped is said, W9 too, and the entry stays', () => {
+    linkedAway([EVIL])
+    const stash = stashList(repo)
+    const fake = fakeTool(repo, 'git', [{ args: 'restore --source=', prefix: true, after: 'mv .git/index .git/index.away' }])
+    const run = runHook(repo, { PATH: fake.env.PATH, GIT_INDEX_FILE: '.git/index' })
+    expect([fake.calls().length, hk4(run)]).toEqual([1, [SHOWN, 'app.py', 'flag.txt'].map((name) => LEFT(`${src}/${name}`))])
+    expect(run.status).not.toBe(0)
+    expect(run.stderr).toContain('the index this commit ran on is gone')
+    renameSync(join(repo.dir, '.git/index.away'), join(repo.dir, '.git/index'))
+    expect(stashList(repo)).toHaveLength(stash.length + 1)
+  }, TIMEOUT)
+
+  it.each(['bash', '/bin/bash'])('nothing is skipped: every file is back, the entry goes, nothing is said (%s)', (bash) => {
+    stageDoorChange()
+    dirty()
+    const before = snapshot(repo)
+    const run = runHook(repo, {}, bash)
+    expect([run.status, hk4(run), read(repo, other), stashList(repo)]).toEqual([0, [], 'other, unstaged\n', before.stash])
+  }, TIMEOUT)
+
+  it.skipIf(NO_LINKS)('nobody reads the output: the restore and the exit status are the same', () => {
+    linkedAway([EVIL])
+    const stash = stashList(repo)
+    const r = spawnSync('bash', ['-c', `{ bash '${HOOK}'; echo "$?" > '${repo.base}/status'; } 2>&1 | :`], { cwd: repo.dir, env: repo.env, encoding: 'utf8', timeout: 60_000 })
+    expect([r.status, readFileSync(join(repo.base, 'status'), 'utf8')]).toEqual([0, '0\n'])
+    expect([lstatSync(join(repo.dir, src)).isSymbolicLink(), stashList(repo)]).toEqual([true, stash])
+  }, TIMEOUT)
+
+  // The part of the hook that composes the lines, on a list no file system has to hold.
+  it.skipIf(process.platform === 'win32').each([
+    ['first', ['\\377a', 'b', 'c']], ['in the middle', ['a', '\\377b', 'c']], ['last', ['a', 'b"\\\\', '\\377c']], ['two together, last', ['a', '\\377b', '\\376c']],
+  ])('the lines of a list in which a path is not UTF-8: %s', (_where, names) => {
+    const text = readFileSync(HOOK, 'utf8')
+    const part = (name: string) => {
+      const found = new RegExp(`^${name}\\(\\) (?:[({] .*[)}]$|\\{\\n[\\s\\S]*?^\\}$)`, 'm').exec(text)
+      expect(found, name).not.toBeNull()
+      return found![0]
+    }
+    const work = join(repo.base, 'work')
+    mkdirSync(work)
+    const script = ['set -euo pipefail', `WORK='${work}'`, ...['say', 'plain_forms', 'bash_quoted', 'skip', 'say_skipped'].map(part),
+      ...names.map((name) => `skip "$(printf '${name}')" 'left alone'`), "say_skipped 'left alone'", 'say_skipped again']
+    for (const bash of ['bash', '/bin/bash']) {
+      const r = spawnSync(bash, ['-c', script.join('\n')], { cwd: PROJECT_ROOT, env: { ...repo.env, NODE_NO_WARNINGS: '1' }, encoding: 'utf8', timeout: 60_000 })
+      const said = lines(r.stderr)
+      expect([r.status, said.length]).toEqual([0, names.length])
+      for (const [i, name] of names.entries()) {
+        if (!name.includes('37')) expect(said[i]).toBe(`[pre-commit] ${name.replace('\\\\', '\\')}: left alone`)
+        else {
+          const quoted = /^\[pre-commit\] (.*) \(bash-quoted; paste it whole into bash or zsh\): left alone$/.exec(said[i])
+          expect(quoted, said[i]).not.toBeNull()
+          expect(quoted![1]).toMatch(/^[\x20-\x7e]+$/)
+          const back = spawnSync(bash, ['-c', `printf %s ${quoted![1]}`], { env: repo.env }).stdout
+          expect([...back]).toEqual([parseInt(name.slice(1, 4), 8), name.charCodeAt(4)])
+        }
+      }
+    }
+  }, TIMEOUT)
+})
+
+describe('pre-commit.sh: what git said when the push of a cached-only removal stops (0012 X25)', () => {
+  const removal = () => git(repo, ['rm', '-rq', '--cached', 'platform/zh-TW/challenge/door'])
+  const says: Rule = { args: STASH_PUSH, instead: "printf '[pre-commit] ✓ demo\\nfatal: a\\342\\200\\256b\\n' >&2; exit 3" }
+  const RELAYED: Rule = { args: '--experimental-strip-types scripts/generate-redirects.ts --relayed' }
+
+  it('its lines are marked, git’s exit status stays', () => {
+    removal()
+    const run = hookWith([fakeTool(repo, 'git', [says])])
+    expect([run.status, lines(run.stderr)]).toEqual([3, ['  | [pre-commit] ✓ demo', '  | fatal: a\\u202eb']])
+  }, TIMEOUT)
+
+  it('Node does not run: the fixed text', () => {
+    removal()
+    const run = hookWith([fakeTool(repo, 'git', [says]), fakeTool(repo, 'node', [{ ...RELAYED, instead: 'exit 1' }])])
+    expect([run.status, lines(run.stderr)]).toEqual([3, ["[pre-commit] git's message is not shown, because Node did not start."]])
+  }, TIMEOUT)
+
+  it('git said nothing: neither does the hook', () => {
+    removal()
+    const run = hookWith([fakeTool(repo, 'git', [{ ...says, instead: 'exit 3' }])])
+    expect([run.status, run.stderr]).toEqual([3, ''])
   }, TIMEOUT)
 })
 
@@ -5213,6 +5405,8 @@ describe('pre-commit.sh: failures while the stash is taken and put back (0012 L3
     const before = prepare()
     const run = hookWith([fakeTool(repo, 'git', [{ args: FIRST_RESTORE, prefix: true, after: `rm "$TMPDIR"/*/${list}` }])])
     expectKept(run, before)
+    // The hook stops there: the file's own bytes, which the second loop puts back, are in the entry's copy only.
+    expect(read(repo, NOTE)).toBe('line\n')
   }, TIMEOUT)
 
   /** Only where bash writes a here-string into a file, as macOS's 3.2 does, can that fail. */

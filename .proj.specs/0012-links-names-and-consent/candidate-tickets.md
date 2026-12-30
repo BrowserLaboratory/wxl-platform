@@ -69,6 +69,18 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **`challenge:retype` 的名稱和磁碟上只差大小寫時**（安全審查 M2；第二十四次會議 opus 實測）：在不分大小寫的檔案系統，例如 macOS 的預設，`challenge:retype DOOR-IS-OPEN --backend fastapi` 會改宣告，但 keygen 說找不到，結束碼 3。只差 NFC、NFD 時也一樣（推論）。
 - **只記錄事實，不是這個 epic 要解的**：頁面能在建置時由 Node 執行程式，題目的說明頁用 `{{ }}` 的運算式，一般頁面也可以用 `<script setup>`；`challenge:validate` 全數通過（實測）。
 
+## 第二十六次會議（T-0097 的量測）
+
+- **`number: &a [*a]`（指回自己的 YAML）沒有像樣的訊息**：`challenge:validate` 以 `Converting circular structure to JSON` 的堆疊結束（實測）。`source_visible`、`source_files` 同理。要新的字樣。
+- **keygen 沒有接住 `wasm-tools` 的 stderr**：直接印到終端機；經 `create:challenge` 時混在 keygen 的輸出裡轉印。內容是工具的說明與暫存路徑，不含題目的值（讀碼）。
+- **題目資料夾名稱含反斜線時，hook 不驗證那一題**（實測，以前就是）：`challenge-lint-staged.ts` 的 `deriveSlugs` 把 `\` 當成 `/`。重現：把 `platform/challenge/a\b/` 加進 index 再 commit，印出 `⊘ a (removed)` 與 `✓ a`，沒有檢查 `a\b`。
+- **`challenge:retype`、`challenge:verify`、`redirects:generate` 把打錯的旗標印成堆疊**（以前就是；第二十七次會議）。
+- **已下架題目的 `number` 不是整數時沒有任何提示**（安全審查 C7）：例如 `number: !foo 12` 會解析成文字而不計入，之後可能重發 12，印在講義上的短連結就指到別題。以前 YAML 套件會印一行警告，T-0097 之後不印；`number: "12"` 則從來沒有。
+- **hook 印不出 git 的訊息時（X25），那段訊息就丟了**（安全審查 C5）：可以保留暫存檔並印出位置，要新的字樣。
+- **`difficulty: {toString: 1}` 這種宣告讓指令印堆疊結束**（安全審查 C10，讀碼，以前就是）。
+- **兩個元件的警告可能在建置時印到終端機**：`HomeContent.vue`、`ChallengeList.vue` 在少了 `lists` 時印出頁面路徑，沒有跳脫（讀碼，沒有量）。
+- **`fork-init.ts` 的 `stateOf` 印出的系統代碼沒有套 plain form**（第二十八次會議）：代碼由作業系統給，沒有實質風險，只是和其他地方不一致。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
@@ -82,4 +94,9 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **用過連結的題目要重建一次模組**（T-0099）：`pnpm challenge:keygen <slug> --force`。用 `mv` 或 `cp -p` 把檔案放回來時，keygen 會以為模組還是新的而略過。
 - **keygen、`create:challenge` 與 `challenge:retype` 不再經過連結寫檔案**（T-0101）：要寫的檔案或上層資料夾是連結時停下、說明是哪一個，結束碼 1。刻意用連結把 `platform/public` 或 `.vitepress/wasm` 放到別處的靶場，要把檔案或資料夾本身放回來。`pnpm build` 的 `wasm-pack` 與 VitePress 仍會跟著連結走。
 - **`challenge:retype` 只收題目資料夾的名稱**（T-0101）：結尾多一個 `/`（例如用 Tab 補出來的）也會被拒絕。
+- **印到終端機的檔名、標題與宣告的值，怪字元寫成代碼**（T-0097）：控制字元、方向字元與看不見的格式字元印成 `\u202e` 這種樣子。中文、引號與一般 emoji 不變；英格蘭、蘇格蘭、威爾斯的旗幟會變成黑旗加代碼。
+- **從別處轉送來的行前面有 `  | `**（T-0097）：YAML、git、keygen 失敗時的輸出，以及沒接住的錯誤。會解析這些輸出的腳本要跟著改；`challenge:verify --json` 沒有這個標記。
+- **沒接住的錯誤只印堆疊**（T-0097）：不再印 `{ code, path }`、`[cause]` 與 Node 自己的原始碼框；結束碼不變。
+- **YAML 套件的 `(node:…)` 警告不再出現；`create:challenge` 不再印 pnpm 的兩行**（T-0097）。
+- **create-wxl 對更多種字元不印可複製的指令**（T-0097）：資料夾名稱或答案含看不見的格式字元時，改印說明。
 - **`challenge:retype --backend` 說 keygen 失敗時**（T-0101 寫明，行為和以前一樣）：檔案已經改了；修好原因後執行 `pnpm challenge:keygen <slug>`，不要重跑 `challenge:retype`。

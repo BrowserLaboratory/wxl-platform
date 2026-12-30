@@ -834,6 +834,12 @@ describe('run: what is said of git\'s answer (0012 GI1-GI3)', () => {
     expect(answered({ state: 'ignored', ignored }).err).toBe(`${GI1_HEAD}  a\\nb (/g\\u001b:1: "\\u0009")\n${LAST.global('/g\\u001b')}`)
   })
 
+  it('0012 N25: direction marks, separators and format characters too', () => {
+    const ignored = [{ path: 'a\u202eb', source: '/g\u2028', line: '1', pattern: '*\u00ad\u200b', owner: 'global' as const }]
+    expect(answered({ state: 'ignored', ignored }).err).toBe(`${GI1_HEAD}  a\\u202eb (/g\\u2028:1: *\\u00ad\\u200b)\n${LAST.global('/g\\u2028')}`)
+    expect(answered({ state: 'failed', text: 'fatal: a\u202e\n[pre-commit] ✓ demo' }).err).toBe('Error: git could not say whether it ignores the files this command would write: fatal: a\\u202e\n  | [pre-commit] ✓ demo\nNothing was written.\n')
+  })
+
   const GI2 = 'Error: git could not say whether it ignores the files this command would write: '
   it.each([
     ['one line', { state: 'failed', text: 'git was ended by SIGTERM' }, `${GI2}git was ended by SIGTERM\nNothing was written.\n`],

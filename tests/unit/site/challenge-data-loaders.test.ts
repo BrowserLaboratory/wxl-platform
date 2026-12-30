@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -64,6 +64,18 @@ describe.each(PRIMARIES)('loadChallengeLists, P = %s', (P) => {
     }
     expect(lists[P][0]).toMatchObject({ url: '/challenge/x/', title: 'Primary X', locale: P })
     expect(lists[T][0]).toMatchObject({ url: `/${T}/challenge/x/`, title: 'Translated X', locale: T })
+  })
+
+  it('0012 E10: a brief with an unknown tag and a collection as a key: listed, and the YAML library says nothing by itself', async () => {
+    const tree = makeTree({
+      [`platform/${P}/challenge/x/index.md`]: '---\ntitle: X\nlayout: challenge\nt: !foo x\n? [a, b]\n: 1\n---\n',
+      'platform/challenge/x/challenge.yaml': 'number: 1\nbackend: flask\napp: app.py\n',
+    })
+    const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    try {
+      const lists = await loadChallengeLists(tree.srcDir, tree.files, { locales: LOCALES, primary: P })
+      expect([lists[P][0].title, warned.mock.calls]).toEqual(['X', []])
+    } finally { warned.mockRestore() }
   })
 
   // L6 (D56): a listed challenge whose declaration cannot be read fails the loader with the same

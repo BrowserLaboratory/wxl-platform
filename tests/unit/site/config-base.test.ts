@@ -125,6 +125,10 @@ describe('site base from SITE_BASE', () => {
     ])
   })
 
+  it('0012 X17: SITE_BASE is shown in quoted form', async () => {
+    await expect(loadConfig('/a"\u202e\u2028\u001b/')).rejects.toThrow('SITE_BASE must be "/" or a path like "/my-repo/", got "/a\\"\\u202e\\u2028\\u001b/"')
+  })
+
   it.each(['/sub', 'sub/', '/../', '/./', '/a/../', '/a b/'])(
     'refuses SITE_BASE %j, naming the variable',
     async (siteBase) => {

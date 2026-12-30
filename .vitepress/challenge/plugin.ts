@@ -1,6 +1,6 @@
 import { validateChallengeBrief, validateChallengeDeclaration, LEGACY_FIELDS, BRIEF_KEYS } from './config'
 import { declarationReadError, type DeclarationResult } from './declaration'
-import { SiteLayoutError } from '../layout-error'
+import { SiteLayoutError, plainForm } from '../layout-error'
 
 /**
  * Strip YAML frontmatter from raw Markdown content and return the body.
@@ -127,14 +127,14 @@ export function assembleChallengeFrontmatter(
     if (frontmatter.layout === 'challenge') {
       throw new SiteLayoutError(
         'PL-E18',
-        `PL-E18: platform/${sourcePath}: layout: challenge is only for platform/<locale>/challenge/<slug>/index.md`,
+        plainForm(`PL-E18: platform/${sourcePath}: layout: challenge is only for platform/<locale>/challenge/<slug>/index.md`),
       )
     }
     return null
   }
 
   if (frontmatter.layout !== 'challenge') {
-    throw new SiteLayoutError('PL-E17', `PL-E17: platform/${sourcePath}: a brief must set layout: challenge`)
+    throw new SiteLayoutError('PL-E17', plainForm(`PL-E17: platform/${sourcePath}: a brief must set layout: challenge`))
   }
 
   const declResult = readDeclaration(slug)
@@ -147,7 +147,7 @@ export function assembleChallengeFrontmatter(
   if (unknownBriefKeys.length > 0) {
     throw new SiteLayoutError(
       'PL-E15',
-      `PL-E15: platform/${sourcePath}: a brief may carry only title, description and layout, found ${unknownBriefKeys.join(', ')}`,
+      plainForm(`PL-E15: platform/${sourcePath}: a brief may carry only title, description and layout, found ${unknownBriefKeys.join(', ')}`),
     )
   }
 
@@ -157,7 +157,7 @@ export function assembleChallengeFrontmatter(
   if (declarationBriefKeys.length > 0) {
     throw new SiteLayoutError(
       'PL-E16',
-      `PL-E16: platform/challenge/${slug}/challenge.yaml: carries brief key(s) ${declarationBriefKeys.join(', ')}`,
+      plainForm(`PL-E16: platform/challenge/${slug}/challenge.yaml: carries brief key(s) ${declarationBriefKeys.join(', ')}`),
     )
   }
 

@@ -195,7 +195,7 @@ describe('prepareDist: the redirects generator (spec 0011 L6)', () => {
     '.vitepress/locales.mjs': [],
     '.vitepress/primary-locale.mjs': ['./locales', './layout-error'],
     '.vitepress/source-layout.mjs': ['./locales', './layout-error', './challenge/challengeName'],
-    'scripts/challenge-numbers.mjs': ['../.vitepress/challenge/shortLink', '../.vitepress/challenge/challengeName'],
+    'scripts/challenge-numbers.mjs': ['../.vitepress/challenge/shortLink', '../.vitepress/challenge/challengeName', '../.vitepress/layout-error'],
     'scripts/generate-redirects.mjs': [
       './challenge-numbers',
       '../.vitepress/challenge/shortLink',

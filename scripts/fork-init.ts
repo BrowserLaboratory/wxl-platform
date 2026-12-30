@@ -113,18 +113,45 @@ function isListed(value: unknown): value is Locale {
 
 // ─── printing (spec 0012, D17, D18) ─────────────────────────────────────────
 
-/** Plain form: a value from outside, printed without quotes. A line feed is `\\n`, any other control
- *  character or lone surrogate `\\uXXXX`. Copied from `.vitepress/layout-error.ts` for the reason `LOCALES`
- *  is; a test compares the two over every code point. */
+// Copied from `.vitepress/layout-error.ts` for the reason `LOCALES` is; tests compare the escapes over every code
+// point and the marks on texts of each shape. That file says what each is for.
+const ESCAPE_SET = /(?![\u200c\u200d])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Cf}]/gu
+
+function escapeCodePoints(text: string): string {
+  return text.replace(ESCAPE_SET, (ch) => {
+    let out = ''
+    for (let i = 0; i < ch.length; i++) out += `\\u${ch.charCodeAt(i).toString(16).padStart(4, '0')}`
+    return out
+  })
+}
+
+/** Plain form: a value from outside, printed without quotes. */
 export function plainForm(value: string): string {
-  let out = ''
-  for (const ch of value) {
-    const code = ch.codePointAt(0)!
-    const escaped = code < 0x20 || (code >= 0x7f && code <= 0x9f) || (code >= 0xd800 && code <= 0xdfff)
-    if (ch === '\n') out += '\\n'
-    else out += escaped ? `\\u${code.toString(16).padStart(4, '0')}` : ch
-  }
-  return out
+  return value.split('\n').map(escapeCodePoints).join('\\n')
+}
+
+/** Quoted form: a string from outside as a JSON literal. For messages alone: what is written to a file is
+ *  `JSON.stringify`'s. */
+export function quotedForm(value: string): string {
+  const short: Record<string, string> = { b: '0008', f: '000c', r: '000d', t: '0009' }
+  return escapeCodePoints(JSON.stringify(value).replace(/\\(.)/g, (pair, c: string) => (c in short ? `\\u${short[c]}` : pair)))
+}
+
+/** Text this repository did not write, on lines of its own. */
+export function relayedLines(text: string): string {
+  return text.replace(/\n$/, '').split('\n').map((line) => `  | ${plainForm(line)}`).join('\n')
+}
+
+/** The same after the tool's own words: the first line has no mark. */
+export function relayedText(text: string): string {
+  return relayedLines(text).slice('  | '.length)
+}
+
+/** The message of an error after the tool's own words: as it is where the error says that it is this
+ *  repository's own text, which the redirects generator's do, else relayed. */
+export function messageAfter(err: unknown): string {
+  if (!(err instanceof Error)) return relayedText(String(err))
+  return (err as { isOwnText?: unknown }).isOwnText === true ? err.message : relayedText(err.message)
 }
 
 // ─── args ────────────────────────────────────────────────────────────────────
@@ -192,7 +219,7 @@ function validateOriginValue(raw: string, host: 'github-pages' | 'cloudflare-pag
     throw new ForkInitArgError(
       `--origin must be https://<hostname>[/path] (no userinfo, port, query, fragment or trailing slash)${
         reason ? ` (${reason})` : ''
-      }, got: ${JSON.stringify(raw)}`,
+      }, got: ${quotedForm(raw)}`,
     )
   }
   if (!raw.startsWith('https://')) fail()
@@ -215,7 +242,7 @@ function validateOriginValue(raw: string, host: 'github-pages' | 'cloudflare-pag
     }
   }
   if (host === 'cloudflare-pages' && pathPart !== '') {
-    throw new ForkInitArgError(`--origin must have no path when --host is cloudflare-pages, got: ${JSON.stringify(raw)}`)
+    throw new ForkInitArgError(`--origin must have no path when --host is cloudflare-pages, got: ${quotedForm(raw)}`)
   }
   return `https://${hostPart.toLowerCase()}${pathPart}`
 }
@@ -249,7 +276,7 @@ function validateRepoValue(value: string): void {
     name !== '..' &&
     !/\.git$/i.test(name)
   if (!ok) {
-    throw new ForkInitArgError(`--repo must be in owner/repo form, got: ${JSON.stringify(value)}`)
+    throw new ForkInitArgError(`--repo must be in owner/repo form, got: ${quotedForm(value)}`)
   }
 }
 
@@ -273,7 +300,7 @@ function validateCharacterRuleValue(trimmed: string, flag: string, rawForMessage
   // `reason` says what was wrong (too long, which character, or only joiners) so the message is
   // actionable, not just a bare rejection.
   const fail = (reason: string): never => {
-    throw new ForkInitArgError(`${flag} rejected (${reason}), got: ${JSON.stringify(rawForMessage)}`)
+    throw new ForkInitArgError(`${flag} rejected (${reason}), got: ${quotedForm(rawForMessage)}`)
   }
   if (codePoints.length < 1) fail('empty')
   if (codePoints.length > maxLength) fail('too long')
@@ -300,7 +327,7 @@ function validateSiteNameValue(raw: string): string {
   validateCharacterRuleValue(trimmed, '--site-name', raw, 60)
   for (const ch of Array.from(trimmed)) {
     if (ch === '<' || ch === '>' || ch === '&') {
-      throw new ForkInitArgError(`--site-name rejected (disallowed character ${JSON.stringify(ch)}), got: ${JSON.stringify(raw)}`)
+      throw new ForkInitArgError(`--site-name rejected (disallowed character ${quotedForm(ch)}), got: ${quotedForm(raw)}`)
     }
   }
   return trimmed
@@ -315,7 +342,7 @@ function validateSiteNameValue(raw: string): string {
  *  seen, so a non-match throws a `ForkInitArgError` instead of crashing on a null regex match. */
 function flagFromParseArgsMessage(message: string): string {
   const m = /^Option '([^ ']+)/.exec(message)
-  if (!m) throw new ForkInitArgError(`invalid arguments: ${JSON.stringify(message)}`)
+  if (!m) throw new ForkInitArgError(`invalid arguments: ${quotedForm(message)}`)
   return m[1]
 }
 
@@ -332,8 +359,7 @@ function inlineValueFor(argv: string[], flag: string): string | undefined {
  * Rebuild one of Node's `util.parseArgs` errors into a `ForkInitArgError` with our own message:
  * Node's own text for an unknown option appends a "place it at the end after '--'" hint that does
  * not apply here (this CLI takes no positionals), and never runs an echoed flag/value through
- * `JSON.stringify`. Every message here names the flag; every echoed value is
- * `JSON.stringify`-quoted.
+ * `quotedForm`. Every message here names the flag; every echoed value is in quoted form.
  */
 function rewrapParseArgsError(err: Error & { code?: string }, argv: string[]): ForkInitArgError {
   const message = err.message
@@ -341,12 +367,12 @@ function rewrapParseArgsError(err: Error & { code?: string }, argv: string[]): F
     const m = /^Unknown option '([^]*?)'\. To specify/.exec(message)
     // Every current Node message for an unknown option matches; this branch exists only for a
     // future Node message format this code has not seen.
-    if (!m) throw new ForkInitArgError(`invalid arguments: ${JSON.stringify(message)}`)
-    return new ForkInitArgError(`unknown flag: ${JSON.stringify(m[1])}`)
+    if (!m) throw new ForkInitArgError(`invalid arguments: ${quotedForm(message)}`)
+    return new ForkInitArgError(`unknown flag: ${quotedForm(m[1])}`)
   }
   const flag = flagFromParseArgsMessage(message)
   if (/does not take an argument/.test(message)) {
-    return new ForkInitArgError(`${flag} takes no value, got: ${JSON.stringify(inlineValueFor(argv, flag))}`)
+    return new ForkInitArgError(`${flag} takes no value, got: ${quotedForm(inlineValueFor(argv, flag) ?? '')}`)
   }
   // "argument missing" (the flag is the last token) and "argument is ambiguous" (the next known
   // flag ate the value) are both, from the caller's point of view, this flag not getting a value.
@@ -374,7 +400,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     // This CLI takes no positional arguments; the first one found is itself the rejection.
     const positional = tokens.find((t) => t.kind === 'positional')
     if (positional) {
-      throw new ForkInitArgError(`unexpected positional argument: ${JSON.stringify(positional.value)}`)
+      throw new ForkInitArgError(`unexpected positional argument: ${quotedForm(positional.value)}`)
     }
 
     // parseArgs silently keeps only the last value of a repeated flag; detect it ourselves.
@@ -393,13 +419,13 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
       throw new ForkInitArgError('missing required flag: --author <name>')
     }
     if (authorRaw.trim() === '') {
-      throw new ForkInitArgError(`--author must not be empty, got: ${JSON.stringify(authorRaw)}`)
+      throw new ForkInitArgError(`--author must not be empty, got: ${quotedForm(authorRaw)}`)
     }
     if (repoRaw === undefined) {
       throw new ForkInitArgError('missing required flag: --repo <owner/repo>')
     }
     if (repoRaw.trim() === '') {
-      throw new ForkInitArgError(`--repo must not be empty, got: ${JSON.stringify(repoRaw)}`)
+      throw new ForkInitArgError(`--repo must not be empty, got: ${quotedForm(repoRaw)}`)
     }
 
     const hostRaw = values.host
@@ -428,7 +454,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     // before either value is judged on its own.
     if (hostRaw !== undefined && baseRaw !== undefined) {
       throw new ForkInitArgError(
-        `--host decides the workflow and cannot be combined with --base (which only applies without --host), got --base: ${JSON.stringify(baseRaw)}`,
+        `--host decides the workflow and cannot be combined with --base (which only applies without --host), got --base: ${quotedForm(baseRaw)}`,
       )
     }
     // T16: --host must be one of the two known values.
@@ -436,7 +462,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     if (hostRaw !== undefined) {
       if (hostRaw !== 'github-pages' && hostRaw !== 'cloudflare-pages') {
         throw new ForkInitArgError(
-          `--host must be "github-pages" or "cloudflare-pages", got: ${JSON.stringify(hostRaw)}`,
+          `--host must be "github-pages" or "cloudflare-pages", got: ${quotedForm(hostRaw)}`,
         )
       }
       host = hostRaw
@@ -460,12 +486,12 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
       // allowed for the brand short-name and sanitized to `_` when building that identifier.)
       if (!/^[A-Za-z][A-Za-z0-9._-]*$/.test(rebrandRaw)) {
         throw new ForkInitArgError(
-          `--rebrand must start with a letter and contain only [A-Za-z0-9._-] (no spaces/quotes/$), got: ${JSON.stringify(rebrandRaw)}`,
+          `--rebrand must start with a letter and contain only [A-Za-z0-9._-] (no spaces/quotes/$), got: ${quotedForm(rebrandRaw)}`,
         )
       }
       if (rebrandRaw.toLowerCase().includes('wxl')) {
         throw new ForkInitArgError(
-          `--rebrand name must not contain "wxl" (case-insensitive; would reintroduce the token and break idempotent rename), got: ${JSON.stringify(rebrandRaw)}`,
+          `--rebrand name must not contain "wxl" (case-insensitive; would reintroduce the token and break idempotent rename), got: ${quotedForm(rebrandRaw)}`,
         )
       }
     }
@@ -476,7 +502,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     else {
       if (!BASE_RE.test(baseRaw)) {
         throw new ForkInitArgError(
-          `--base must be an absolute URL path like /myfork/ (letters, digits, . _ ~ - and slashes), or "none"; got: ${JSON.stringify(baseRaw)}`,
+          `--base must be an absolute URL path like /myfork/ (letters, digits, . _ ~ - and slashes), or "none"; got: ${quotedForm(baseRaw)}`,
         )
       }
       base = baseRaw
@@ -496,7 +522,7 @@ export function parseForkInitArgs(argv: string[]): ForkInitArgs {
     const primaryLocale = values['primary-locale']
     if (primaryLocale !== undefined && !isListed(primaryLocale)) {
       throw new ForkInitArgError(
-        `--primary-locale must be one of: ${LOCALES.join(', ')}, got: ${JSON.stringify(primaryLocale)}`,
+        `--primary-locale must be one of: ${LOCALES.join(', ')}, got: ${quotedForm(primaryLocale)}`,
       )
     }
 
@@ -761,7 +787,7 @@ function writeAnchorFile(absPath: string, content: string, encoding: BufferEncod
 class AnchorWriteError extends Error {
   readonly rel: string
   constructor(rel: string, cause: Error, op: 'write' | 'remove' = 'write') {
-    super(`failed to ${op} ${rel} (${(cause as NodeJS.ErrnoException).code ?? 'unknown'})`, { cause })
+    super(`failed to ${op} ${rel} (${plainForm((cause as NodeJS.ErrnoException).code ?? 'unknown')})`, { cause })
     this.rel = rel
   }
 }
@@ -1044,7 +1070,7 @@ export function isJsStringLiteral(s: string): boolean {
 }
 
 /** Decodes a JS string literal already known (by its caller, via `isJsStringLiteral`) to parse —
- *  used only to compare an EXISTING A8 value against the upstream origin and the new one (T81). */
+ *  used to compare an EXISTING A8 value against the upstream origin and the new one (T81), and to show it. */
 export function evalJsStringLiteral(literal: string): string {
   const result = parseJsStringLiteral(literal)
   if (result === null) {
@@ -1590,7 +1616,7 @@ export function runForkInit(
           // T82/AC-H2: resetting a literal A9 under --host warns with the old line and the
           // upstream form it is about to become.
           warnings.push(
-            `A9: ${CONFIG_REL} line \`${originalA9Line}\` ${inTense('would be reset', 'reset')} to the upstream form \`${A9_UPSTREAM_LINE}\` — ` +
+            `A9: ${CONFIG_REL} line \`${plainForm(originalA9Line ?? '')}\` ${inTense('would be reset', 'reset')} to the upstream form \`${A9_UPSTREAM_LINE}\` — ` +
               `--host decides the base from deployment, not from source.`,
           )
         }
@@ -1771,7 +1797,7 @@ export function runForkInit(
             const exists = statSync(abs(file), { throwIfNoEntry: false }) !== undefined
             if (exists) raw = readFileSync(abs(file)).toString('latin1')
           } catch (err) {
-            return treeError(`A7: ${file} could not be read (${(err as NodeJS.ErrnoException).code ?? 'unknown'})`)
+            return treeError(`A7: ${file} could not be read (${plainForm((err as NodeJS.ErrnoException).code ?? 'unknown')})`)
           }
           if (raw === null) {
             if (locale !== primary) continue // a translation's: there is nothing to rename
@@ -1825,8 +1851,10 @@ export function runForkInit(
             // keeps no state, so it cannot otherwise tell a fork's own custom domain from one that
             // should be silently kept. Compares the DECODED value: a line rewritten only to
             // normalise its quoting (the same value, differently quoted) never warns.
+            // The line was read as latin1, one character a byte; what is shown is the text.
+            const shownValue = evalJsStringLiteral(Buffer.from(valueMatch[1], 'latin1').toString('utf8'))
             warnings.push(
-              `A8: ${SHORT_LINK_REL} changes from ${JSON.stringify(oldValue)} to ${JSON.stringify(finalOrigin)} — ` +
+              `A8: ${SHORT_LINK_REL} changes from ${quotedForm(shownValue)} to ${quotedForm(finalOrigin)} — ` +
                 `a custom range address (SITE_ORIGIN, the origin of every copied link) is replaced only when ` +
                 `--origin (or a derived GitHub Pages origin) says so.`,
             )
@@ -1845,7 +1873,7 @@ export function runForkInit(
         try {
           redirectsNext = utf8AsLatin1(redirectsFor!(root, args.primaryLocale))
         } catch (err) {
-          return treeError(`A11: ${REDIRECTS_REL}: ${(err as Error).message}`)
+          return treeError(`A11: ${REDIRECTS_REL}: ${messageAfter(err)}`)
         }
         if (existsSync(abs(REDIRECTS_REL))) redirectsRaw = readFileSync(abs(REDIRECTS_REL)).toString('latin1')
       }
@@ -2104,7 +2132,7 @@ async function main() {
     try {
       ;({ redirectsFor } = await import('./generate-redirects.ts'))
     } catch (err) {
-      console.error(`✗ scripts/generate-redirects.ts could not be loaded: ${(err as Error).message}`)
+      console.error(`✗ scripts/generate-redirects.ts could not be loaded: ${messageAfter(err)}`)
       process.exit(1)
     }
   }
@@ -2125,11 +2153,11 @@ async function main() {
   }
   if (result.sensitiveKeys.length) {
     console.log(`\n[!] Runtime-sensitive keys ${preview ? 'that would be renamed' : 'renamed'} (verify storage/env/release impact):`)
-    for (const k of result.sensitiveKeys) console.log(`  ${k.key} -> in ${k.files.join(', ')}`)
+    for (const k of result.sensitiveKeys) console.log(`  ${k.key} -> in ${plainForm(k.files.join(', '))}`)
   }
   if (result.residualFiles.length) {
     console.log(`\n[!] ${result.residualFiles.length} file(s) ${preview ? 'would still' : 'still'} contain a case-insensitive "wxl" (NOT auto-renamed — finish manually):`)
-    for (const f of result.residualFiles) console.log(`  ${f}`)
+    for (const f of result.residualFiles) console.log(`  ${plainForm(f)}`)
     console.log('    Run `git grep -in wxl` to review each; decide brand vs wxlsh-subsystem vs skill/spec dir per occurrence.')
   }
   if (result.skippedLinks.length) {
@@ -2143,7 +2171,8 @@ async function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === __filename) {
   main().catch((err: unknown) => {
-    console.error(err)
+    // Relayed (spec 0012, X22); here and not in `main`, so that importing this file installs nothing.
+    console.error(relayedLines(err instanceof Error ? (err.stack ?? String(err)) : String(err)))
     process.exit(1)
   })
 }

@@ -3,15 +3,17 @@
 // copyable commands withheld when a value to place in one holds a control character.
 
 import { describe, it, expect } from 'vitest'
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
 import { makeIo } from './helpers/io.mjs'
 import { makeTmpRoot } from './helpers/tmp.mjs'
-import { jsonValue } from '../src/text.mjs'
+import { messages } from '../src/messages.mjs'
+import { hasControlChar, jsonStringifyEscaped, jsonValue, posixCommand } from '../src/text.mjs'
 import { makeFetchArchive, buildArchiveRaw } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE, CHANGELOG_CONTENT, OPEN_QUESTIONS_CONTENT, PACKAGE_JSON_CONTENT } from './helpers/fixtures.mjs'
+import { ENGINE_READY_FIXTURE, PRISTINE_FIXTURE, CHANGELOG_CONTENT, OPEN_QUESTIONS_CONTENT, PACKAGE_JSON_CONTENT } from './helpers/fixtures.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
 import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
@@ -108,6 +110,25 @@ describe('JSON string literals', () => {
   })
 })
 
+describe('0012 E6: this module and the site’s copy', () => {
+  it('agree on every code point, and jsonValue with jsonStringifyEscaped on every string', async () => {
+    const site = await import('../../.vitepress/layout-error.ts')
+    const wrong = []
+    for (let code = 0; code <= 0x10ffff; code++) {
+      const text = `a${String.fromCodePoint(code)}b`
+      const quoted = jsonStringifyEscaped(text)
+      if (quoted !== site.jsonStringifyEscaped(text) || quoted !== jsonValue(text)) wrong.push(code.toString(16))
+      if (hasControlChar(text) !== (site.plainForm(text) !== text)) wrong.push(`hasControlChar ${code.toString(16)}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it.each([['a\u202eb'], ['"\\'], [1], [null], [['a\u202e', '\u{e0001}']], [{ 'k\u2028': '\t' }], [1n], [undefined]])('give the same for %o', async (value) => {
+    const site = await import('../../.vitepress/layout-error.ts')
+    expect(jsonStringifyEscaped(value)).toBe(site.jsonStringifyEscaped(value))
+  })
+})
+
 describe('jsonValue (D10)', () => {
   it('escapes tab, CR, backspace and form feed as \\uXXXX, not the JSON short escape', () => {
     expect(jsonValue('a\tb')).toBe('"a\\u0009b"')
@@ -179,6 +200,50 @@ describe('copyable commands', () => {
       }
     },
   )
+
+  const NOTICE = {
+    en: (value) => `(this value contains control characters or invisible formatting characters, so the command is not printed: ${value})`,
+    'zh-TW': (value) => `（這個值含控制字元或看不見的格式字元，不印出指令：${value}）`,
+  }
+  describe.each([['en', messages.en], ['zh-TW', messages['zh-TW']]])('0012 E13, CX1 (%s)', (lang, t) => {
+    const finishing = (directory, siteName) =>
+      t['CW-E12']({ message: 'boom', directory, argv: ['--site-name', siteName], version: '1.0.0' }).split('\n')
+
+    it.each([['\u202e', '\\u202e'], ['\u200b', '\\u200b'], ['\u001b', '\\u001b'], ['\ud800', '\\ud800']])('a directory or an answer that holds %j: no command, the value quoted', (ch, escape) => {
+      expect(t.N1({ directory: `r${ch}x` })).toBe(`${lang === 'en' ? 'Next: ' : '下一步：'}${NOTICE[lang](`"r${escape}x"`)}`)
+      expect(finishing(`r${ch}x`, 'S8').slice(1, 4)).toEqual([NOTICE[lang](`"r${escape}x"`), 'pnpm install', 'pnpm fork:init --site-name S8'])
+      expect(finishing('r', `s${ch}`).slice(1, 4)).toEqual(['cd r', 'pnpm install', NOTICE[lang](`"s${escape}"`)])
+    })
+
+    it.each(['a\u200db', '我的靶場', 'it\'s "x"', '👨‍👩‍👧‍👦'])('%s: the commands are printed', (value) => {
+      expect(finishing(value, value).slice(1, 4)).toEqual([posixCommand(['cd', value]), 'pnpm install', posixCommand(['pnpm', 'fork:init', '--site-name', value])])
+    })
+  })
+
+  it('0012 E8: an argument with a direction mark is shown escaped', async () => {
+    const ioHelper = makeIo()
+    expect(await run(['--a\u202e\u2028b', 'dir'], ioHelper.io, makeDeps({ cwd: '/' }))).toBe(1)
+    expect(ioHelper.stderrText).toMatch(/^CW-E02: "--a\\u202e\\u2028b" is not a valid argument\./)
+  })
+
+  it('0012 E8: a warning of the engine is quoted on its line; a site name it refuses is shown escaped, a joined emoji is accepted', async () => {
+    const tmpRoot = await makeTmpRoot()
+    try {
+      const deps = makeDeps({ cwd: tmpRoot, fetchArchive: makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT }) })
+      const { runForkInit } = deps.engine
+      deps.engine = { ...deps.engine, runForkInit: (...args) => ({ ...runForkInit(...args), warnings: ['a\u202e\nb'] }) }
+      const setup = ['--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages', '--site-name']
+      const refused = makeIo()
+      expect(await run(['d', ...setup, 'soft\u00adhyphen'], refused.io, deps)).toBe(1)
+      expect(refused.stderrText).toContain('U+00AD), got: \\"soft\\\\u00adhyphen\\"')
+      const done = makeIo()
+      expect(await run(['d', ...setup, '👨‍👩‍👧‍👦'], done.io, deps), done.stderrText).toBe(0)
+      expect(done.stdoutText.split('\n')).toContain('"a\\u202e\\nb"')
+      expect(await readFile(join(tmpRoot, 'd/.vitepress/config.mts'), 'utf8')).toContain('👨‍👩‍👧‍👦')
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true })
+    }
+  })
 
   const ESC_SITE_NAME_ARGV =
     process.platform === 'win32'

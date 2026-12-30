@@ -44,7 +44,7 @@ function frontmatterOf(text: string): Record<string, unknown> {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
   if (!match) return {}
   try {
-    const value: unknown = parse(match[1], { schema: 'core' })
+    const value: unknown = parse(match[1], { schema: 'core', logLevel: 'error' })
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
   } catch {
     return {}

@@ -109,13 +109,13 @@ function cwE05Text(lang, missing) {
 }
 
 /** traceability.md "Error and warning codes": "When a value to be placed in such a command
- * contains a C0, DEL or C1 character, the command is not printed; the message says the value
- * contains control characters and shows it escaped." One wording, shared by every withheld line
+ * contains a C0, DEL or C1 character, the command is not printed"; spec 0012 D20 widens that to the
+ * escape set, and CX1 is the wording: the message shows the value escaped. One wording, shared by every withheld line
  * (N1's `cd`, CW-E12/CW-W05's `cd` and `pnpm fork:init`). */
 function controlCharNotice(lang, value) {
   return lang === 'zh-TW'
-    ? `（這個值含控制字元，不印出指令：${jsonValue(value)}）`
-    : `(this value contains control characters, so the command is not printed: ${jsonValue(value)})`
+    ? `（這個值含控制字元或看不見的格式字元，不印出指令：${jsonValue(value)}）`
+    : `(this value contains control characters or invisible formatting characters, so the command is not printed: ${jsonValue(value)})`
 }
 
 /** The `cd <directory>` line all of N1/CW-E12/CW-W05 print, or the withheld notice. One function

@@ -484,7 +484,7 @@ describe('B95: control characters in a path are escaped in PL-E07–PL-E10', () 
     }
   }
 
-  it.each(['\u001b', '\u009b'])('PL-E07: a symbolic link named with %j', (ch, ctx) => {
+  it.each(['\u001b', '\u009b', '\u202e', '\u2028'])('PL-E07: a symbolic link named with %j', (ch, ctx) => {
     if (platform() === 'win32') return ctx.skip('symbolic links need privileges on Windows')
     const root = controlTree(VALID_FILES, ctx)
     const outside = mkdtempSync(join(tmpdir(), 'wxl-layout-target-'))
@@ -501,7 +501,7 @@ describe('B95: control characters in a path are escaped in PL-E07–PL-E10', () 
     expect(linesClean(error)).toBe(true)
   })
 
-  it.each(['\u001b', '\u009b'])('PL-E08: a page outside the locale folders named with %j', (ch, ctx) => {
+  it.each(['\u001b', '\u009b', '\u202e', '\u2028'])('PL-E08: a page outside the locale folders named with %j', (ch, ctx) => {
     const root = controlTree([...VALID_FILES, `gui${ch}de/x.md`], ctx)
     const error = errorOf(() => checkSourceLayout(root, 'en'))
     expect(error.code).toBe('PL-E08')
@@ -509,7 +509,7 @@ describe('B95: control characters in a path are escaped in PL-E07–PL-E10', () 
     expect(linesClean(error)).toBe(true)
   })
 
-  it.each(['\u001b', '\u009b'])('PL-E09: an entry beneath a locale-named folder named with %j', (ch, ctx) => {
+  it.each(['\u001b', '\u009b', '\u202e', '\u2028'])('PL-E09: an entry beneath a locale-named folder named with %j', (ch, ctx) => {
     const root = controlTree([...VALID_FILES, `en/zh-TW/a${ch}.md`], ctx)
     const error = errorOf(() => checkSourceLayout(root, 'en'))
     expect(error.code).toBe('PL-E09')

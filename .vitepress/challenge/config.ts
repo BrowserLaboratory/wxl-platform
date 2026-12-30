@@ -1,3 +1,5 @@
+import { plainForm, quotedForm } from '../layout-error.ts'
+
 export type BackendType = 'flask' | 'fastapi' | 'php'
 
 export const LEGACY_FIELDS = ['fs', 'fs_key', 'fsKeyParts', 'encryptedFs', 'flag_verifier'] as const
@@ -77,7 +79,7 @@ export function validateChallengeDeclaration(raw: unknown): ChallengeDeclaration
   }
 
   if (!VALID_BACKENDS.includes(obj.backend as BackendType)) {
-    throw new Error(`backend must be one of ${VALID_BACKENDS.join(', ')}, got: ${obj.backend}`)
+    throw new Error(`backend must be one of ${VALID_BACKENDS.join(', ')}, got: ${plainForm(String(obj.backend))}`)
   }
 
   if (typeof obj.app !== 'string') {
@@ -105,7 +107,7 @@ export function validateChallengeDeclaration(raw: unknown): ChallengeDeclaration
         ? ' (a bare `source_visible:` line with no value parses as null)'
         : ''
     throw new Error(
-      `source_visible must be a boolean, got ${value === null ? 'null' : typeof value}: ${JSON.stringify(value)}${hint}`,
+      `source_visible must be a boolean, got ${value === null ? 'null' : typeof value}: ${quotedForm(value)}${hint}`,
     )
   }
 
@@ -131,7 +133,7 @@ export function validateChallengeDeclaration(raw: unknown): ChallengeDeclaration
     }
     for (const tool of obj.tools as string[]) {
       if (!(VALID_TOOLS as readonly string[]).includes(tool)) {
-        throw new Error(`invalid tools entry: ${tool}. Must be one of ${VALID_TOOLS.join(', ')}`)
+        throw new Error(`invalid tools entry: ${plainForm(String(tool))}. Must be one of ${VALID_TOOLS.join(', ')}`)
       }
     }
   }

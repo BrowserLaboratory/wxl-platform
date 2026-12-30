@@ -41,6 +41,7 @@ describe('N49: what the string alone says', () => {
     ['../src-old/app.py', AF2, '"../src-old/app.py"'],
     ['sub/../../x.py', AF2, '"sub/../../x.py"'],
     ['../a\n\u001b.py', AF2, '"../a\\n\\u001b.py"'],
+    ['../a\u202e\u2028\u009b.py', AF2, '"../a\\u202e\\u2028\\u009b.py"'],
     ['/x.py', AF1, '"/x.py"'],
     ['C:/x.py', AF1, '"C:/x.py"'],
     ['C:\\x.py', AF1, '"C:\\\\x.py"'],
@@ -168,6 +169,9 @@ describe('N49: what stands on the disk', () => {
   it.skipIf(WINDOWS)('a name with a control character is printed in plain form', () => {
     mkdirSync(join(src, 'a\n\u001b.py'))
     expect(refusal('a\n\u001b.py')).toBe(AF6('src/a\\n\\u001b.py'))
+    // Both spellings of AF7 are quoted, each once.
+    writeFileSync(join(src, 'B\u202e.py'), '')
+    expect(refusal('b\u202e.py')).toContain('is "b\\u202e.py", but the file in src/ is named "B\\u202e.py": ')
   })
 })
 

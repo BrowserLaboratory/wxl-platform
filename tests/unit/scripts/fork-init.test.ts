@@ -55,7 +55,11 @@ import {
   type ForkInitResult,
   LOCALES,
   DEFAULT_PRIMARY_LOCALE,
+  messageAfter,
   plainForm,
+  quotedForm,
+  relayedLines,
+  relayedText,
   type Locale,
 } from '../../../scripts/fork-init'
 import { generateRedirects, redirectsFor as generatedFor } from '../../../scripts/generate-redirects'
@@ -1020,10 +1024,10 @@ describe('parseForkInitArgs — argument rules', () => {
     // branch, carrying the flag and the JSON-quoted (now-empty-looking) value — not through the
     // character-rejection branch that handles every other disallowed code point.
     expect(argError(['--repo', 'me/myfork', '--author', '\u2028']).message).toBe(
-      `--author must not be empty, got: ${JSON.stringify('\u2028')}`,
+      '--author must not be empty, got: "\\u2028"',
     )
     expect(argError(['--repo', 'me/myfork', '--author', '\u2029']).message).toBe(
-      `--author must not be empty, got: ${JSON.stringify('\u2029')}`,
+      '--author must not be empty, got: "\\u2029"',
     )
     expect(argError(['--author', 'me']).message).toBe('missing required flag: --repo <owner/repo>')
     expect(argError(['--author', 'me', '--repo', '\u3000']).message).toBe(
@@ -1119,7 +1123,7 @@ describe('parseForkInitArgs — argument rules', () => {
     for (const value of bad) {
       const err = argError(['--author', value, '--repo', 'me/myfork', ...rebrand])
       expect(err.message).toContain('--author')
-      expect(err.message).toContain(JSON.stringify(value))
+      expect(err.message).toContain(siteForms.jsonStringifyEscaped(value)!)
     }
   })
 
@@ -6602,6 +6606,24 @@ it('0012 E17: the copy of the plain form equals the site module, over every code
   for (const mixed of ['\ud800x', 'x\udc00', 'a\r\n\tb', '\u{1f468}\u200d\u{1f469}']) expect(plainForm(mixed)).toBe(siteForms.plainForm(mixed))
 })
 
+it('0012 E17: the copies of the other forms equal the site module', () => {
+  const different: string[] = []
+  for (let code = 0; code <= 0x10ffff; code++) {
+    const text = `a${String.fromCodePoint(code)}b`
+    if (quotedForm(text) !== siteForms.quotedForm(text)) different.push(code.toString(16))
+  }
+  expect(different).toEqual([])
+  const own = Object.assign(new Error('a\n  "b"'), { isOwnText: true })
+  for (const text of ['x', 'a\n\nb', 'a\r\nb', 'a\rb', 'x\n', '\tx', '', '"\\\b\f\u202e\u{e0001}']) {
+    expect(relayedText(text)).toBe(siteForms.relayedText(text))
+    expect(relayedLines(text)).toBe(siteForms.relayedLines(text))
+    expect(quotedForm(text)).toBe(siteForms.quotedForm(text))
+    expect(messageAfter(new Error(text))).toBe(siteForms.messageAfter(new Error(text)))
+  }
+  expect([messageAfter(own), messageAfter('x\u202e')]).toEqual([siteForms.messageAfter(own), siteForms.messageAfter('x\u202e')])
+  expect(quotedForm('a\u202e"')).toBe('"a\\u202e\\""')
+})
+
 it('0012 E17: the engine imports only node:* and yaml', () => {
   const source = readFileSync(join(CLI_REPO_ROOT, 'scripts/fork-init.ts'), 'utf8')
   const from = [...source.matchAll(/^(?:import|\} from|export .* from)\b[^'\n]*'([^']+)'/gm)].map((m) => m[1])
@@ -6802,6 +6824,110 @@ it.skipIf(NO_MODES)('0004 T2: a file B mode\'s walk finds and cannot read still 
   const root = localeFixture({ 'docs/a.md': '' })
   chmodSync(join(root, 'docs/a.md'), 0o000)
   expect(() => fork(root, REBRAND)).toThrow(/EACCES/)
+})
+
+// ─── what is printed of a value from outside (spec 0012, area E) ─────────────
+
+/** A quote, a backslash, ESC, a C1 control, a direction mark and a line separator; then how each form writes it. */
+const EVIL = 'a"b\\c\u001b\u009b\u202e\u2028z'
+const EVIL_PLAIN = 'a"b\\c\\u001b\\u009b\\u202e\\u2028z'
+const EVIL_QUOTED = '"a\\"b\\\\c\\u001b\\u009b\\u202e\\u2028z"'
+/** The code points of the escape set, but for the line feed. */
+const rawIn = (printed: string) => [...printed].filter((ch) => ch !== '\n' && siteForms.plainForm(ch) !== ch)
+
+it.each([
+  ['--author', ['--author', EVIL, '--repo', 'o/n'], `--author rejected (disallowed character U+001B), got: ${EVIL_QUOTED}`],
+  ['--repo', ['--author', 'a', '--repo', EVIL], `--repo must be in owner/repo form, got: ${EVIL_QUOTED}`],
+  ['--repo, nothing but a separator', ['--author', 'a', '--repo', '\u2028'], '--repo must not be empty, got: "\\u2028"'],
+  ['--origin', [...LOCALE_BASE, '--host', 'github-pages', '--origin', EVIL], EVIL_QUOTED],
+  ['--origin on Cloudflare', [...LOCALE_BASE, '--host', 'cloudflare-pages', '--origin', 'https://e.example/x'], 'got: "https://e.example/x"'],
+  ['--host', [...LOCALE_BASE, '--host', EVIL], `--host must be "github-pages" or "cloudflare-pages", got: ${EVIL_QUOTED}`],
+  ['--host with --base', [...LOCALE_BASE, '--host', 'github-pages', '--base', EVIL], `got --base: ${EVIL_QUOTED}`],
+  ['--base', [...LOCALE_BASE, '--base', EVIL], `got: ${EVIL_QUOTED}`],
+  ['--site-name', [...LOCALE_BASE, '--site-name', EVIL], `--site-name rejected (disallowed character U+001B), got: ${EVIL_QUOTED}`],
+  ['--site-name, a bracket', [...LOCALE_BASE, '--site-name', 'a<"'], '--site-name rejected (disallowed character "<"), got: "a<\\""'],
+  // Trimmed, this value holds no character of the set; what is shown is the value as it was given.
+  ['--site-name, a separator that is trimmed, and a bracket', [...LOCALE_BASE, '--site-name', '\u2028a<'], '--site-name rejected (disallowed character "<"), got: "\\u2028a<"'],
+  ['--rebrand', [...LOCALE_BASE, '--rebrand', EVIL], `got: ${EVIL_QUOTED}`],
+  ['--primary-locale', [...LOCALE_BASE, '--primary-locale', EVIL], `--primary-locale must be one of: en, zh-TW, got: ${EVIL_QUOTED}`],
+  ['a flag it does not know', [...LOCALE_BASE, `--${EVIL}`], `unknown flag: "--${EVIL_QUOTED.slice(1)}`],
+  ['a value for a flag that takes none', [...LOCALE_BASE, `--dry-run=${EVIL}`], `--dry-run takes no value, got: ${EVIL_QUOTED}`],
+  ['an argument too many', [...LOCALE_BASE, EVIL], `unexpected positional argument: ${EVIL_QUOTED}`],
+])('0012 E8, X18: %s: the value in quoted form', (_flag, argv, message) => {
+  const err = argError(argv)
+  expect(err.message.endsWith(message)).toBe(true)
+  expect(rawIn(err.message)).toEqual([])
+})
+
+it.skipIf(NO_LINKS)('0012 E8, X18: B mode names files in both of its lists, the old lines and the links in plain form', () => {
+  const root = localeCliFixture({ [`docs/${EVIL}.md`]: 'wxl-locale and wxl\n' })
+  linkAt(root, `docs/${EVIL}.link`, 'nowhere')
+  const { stdout, stderr, status } = runCli(root, [...LOCALE_BASE, ...REBRAND, '--dry-run'])
+  expect([status, filterExperimentalWarnings(stderr), rawIn(stdout)]).toEqual([0, '', []])
+  const found = stdout.split('\n')
+  expect(found).toContain(`  change  docs/${EVIL_PLAIN}.md`)
+  expect(found.find((line) => line.startsWith('  wxl-locale -> in '))).toMatch(/docs\/a"b\\c\\u001b\\u009b\\u202e\\u2028z\.md(,|$)/)
+  expect(found).toContain(`  docs/${EVIL_PLAIN}.md`)
+  expect(found).toContain(`  docs/${EVIL_PLAIN}.link`)
+}, 60_000)
+
+it('0012 E8, X18: the old values of A9 and A8, in both tenses', () => {
+  const root = localeFixture()
+  const config = '.vitepress/config.mts'
+  const link = '.vitepress/challenge/shortLink.ts'
+  put(root, {
+    [config]: text(root, config).replace(/^const siteBase = .*$/m, "const siteBase = '/\u202e\u009b/'"),
+    [link]: text(root, link).replace(/^export const SITE_ORIGIN = .*$/m, "export const SITE_ORIGIN = 'https://a\u202e\"'"),
+  })
+  for (const dryRun of [['--dry-run'], []]) {
+    const { warnings } = fork(root, ['--host', 'github-pages', ...dryRun])
+    expect(warnings.find((w) => w.startsWith('A9: '))).toContain("line `const siteBase = '/\\u202e\\u009b/'`")
+    expect(warnings.find((w) => w.startsWith('A8: '))).toContain('changes from "https://a\\u202e\\"" to "https://')
+  }
+})
+
+it.skipIf(NO_LINKS)('0012 E8, FA0: several paths stay on lines of their own', () => {
+  const root = localeCliFixture()
+  for (const rel of ['README.md', 'CONTRIBUTE.md']) {
+    unlinkSync(join(root, rel))
+    linkAt(root, rel, 'nowhere')
+  }
+  const { stderr } = runCli(root, LOCALE_BASE)
+  expect(filterExperimentalWarnings(stderr).split('\n').slice(1, 3)).toEqual(['  CONTRIBUTE.md is a symbolic link', '  README.md is a symbolic link'])
+}, 60_000)
+
+describe('0012 D18: what the generator says, after A11', () => {
+  const thrown = (err: unknown) => runForkInit(parseForkInitArgs([...LOCALE_BASE, '--primary-locale', 'en']), {
+    projectRoot: localeFixture(), redirectsFor: () => { throw err },
+  })
+  const BEGIN = 'A11: platform/public/_redirects: '
+
+  it('a message that is not the generator’s: no mark on the first line, one on every other', () => {
+    expect(thrown(new Error('[pre-commit] ✓ demo\nEACCES a\u202eb\n'))).toMatchObject({ exitCode: 1, message: `${BEGIN}[pre-commit] ✓ demo\n  | EACCES a\\u202eb`, actions: [] })
+    expect(thrown('a\u202e')).toMatchObject({ exitCode: 1, message: `${BEGIN}a\\u202e` })
+  })
+  it('its own lines, byte for byte', () => {
+    const own = 'PL-E07: these paths …:\n  "platform/a\\u202e"\n  "platform/b"'
+    expect(thrown(new siteForms.SiteLayoutError('PL-E07', own))).toMatchObject({ exitCode: 1, message: `${BEGIN}${own}` })
+  })
+  it('the generator cannot be loaded, on the command line', () => {
+    const root = localeCliFixture({ 'scripts/generate-redirects.ts': "throw new Error('[pre-commit] ✓ demo\\na\\u202eb')\n" })
+    const res = runCli(root, [...LOCALE_BASE, '--primary-locale', 'en'])
+    expect([res.status, res.stdout, filterExperimentalWarnings(res.stderr)]).toEqual([
+      1, '', '✗ scripts/generate-redirects.ts could not be loaded: [pre-commit] ✓ demo\n  | a\\u202eb',
+    ])
+  }, 60_000)
+})
+
+it('0012 E9: what is written to a file keeps its characters', () => {
+  const root = localeFixture()
+  const name = '👨‍👩‍👧‍👦 "靶場"'
+  const result = fork(root, ['--site-name', name, '--description', 'soft\u00adhyphen\u202e'])
+  expect(result.exitCode, result.message).toBe(0)
+  expect(JSON.parse(text(root, 'package.json')).description).toBe('soft\u00adhyphen\u202e')
+  expect(text(root, 'package.json')).toContain('soft\u00adhyphen\u202e')
+  expect(text(root, '.vitepress/config.mts')).toContain(`title: ${JSON.stringify(name)},`)
+  expect(homeName(root, 'zh-TW')).toBe(JSON.stringify(name))
 })
 
 // ─── a write that fails partway (spec 0012, L19; 0004 T55) ──────────────────

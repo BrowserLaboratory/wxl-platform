@@ -125,6 +125,8 @@ describe('primaryFolderLinks (0010-S6)', () => {
       ['page', 'zh-TW/a\u001b.md', '/en/x'],
       ['page', 'zh-TW/a\u009b.md', '/en/x'],
       ['link', 'zh-TW/a.md', '/en/\u009b'],
+      ['page', 'zh-TW/a\u202e\u2028.md', '/en/x'],
+      ['link', 'zh-TW/a.md', '/en/\u202e'],
     ])('a control character in the %s (%j, %j)', async (_where, source, href) => {
       const error = await errorOf(renderLink('en', source, source, href))
       expect(error.code).toBe('PL-E11')
@@ -132,6 +134,7 @@ describe('primaryFolderLinks (0010-S6)', () => {
         const cp = ch.codePointAt(0)!
         expect(cp).toBeGreaterThanOrEqual(0x20)
         expect(cp >= 0x7f && cp <= 0x9f).toBe(false)
+        expect([0x202e, 0x2028]).not.toContain(cp)
       }
     })
   })
