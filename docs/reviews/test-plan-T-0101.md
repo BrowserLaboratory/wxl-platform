@@ -1,6 +1,6 @@
 # T-0101 test plan（第 5 階段）
 
-狀態：**第 2 版，等 master 核對後定案**，2026-12-30。由委員會定案（使用者：「委員會核准即可」，OQ-041）。定案之前不寫測試與產品程式。
+狀態：**定案（第 2 版）**，2026-12-30 由 master 依委員會第二十二次決議核對（`9eb7fab`）。由委員會定案（使用者：「委員會核准即可」，OQ-041）。
 決議：`committee/session22/decision-22.md`（範圍、Q1–Q8、字樣定稿、條件 1–10）。訊息全文只寫在規格的「Canonical strings」，下面用代號；**WP 的編號以規格為準**，和第 1 版不同。
 票：`.proj.tickets/0012-links-names-and-consent/T-0101-writes-stay-inside.md`；列 N52、N53，AC-26。量測：`review/measure-T-0101.md`；規格自審與作者的讀法：`review/disposition-T-0101.md`；反方檢查（對第 1 版）：`test-plan-T-0101-challenge.md`。
 
