@@ -5884,15 +5884,19 @@ describe('pre-commit.sh: which entry is the hook’s own (0012 L35, D28, B)', ()
 })
 
 describe('pre-commit.sh: a temporary folder whose name is not UTF-8 (0012 R10, D2)', () => {
-  // macOS's file system refuses such a name; CI's Linux makes it, which the case after this one checks.
+  // macOS's file system refuses such a name; Linux's takes it. There GNU's mktemp does too, while the one of a newer
+  // Ubuntu, CI's, refuses it, and the hook ends there with nothing changed: so the case brings one that does as told.
   it.skipIf(process.platform !== 'linux').each(['HK3 and HK6', 'HK9'])('%s: bash-quoted, and pasted back it is the place', (which) => {
     stageDoorChange()
     write(repo, REDIRECTS, MINE)
     if (which === 'HK9') dirty()
     const rules = which === 'HK9' ? [broken()] : [{ args: 'diff --cached --name-only -z --diff-filter=T -- platform/challenge/', after: WRITE_NEWER }, { args: GIT_ADD, instead: `${linkTo('nowhere')}; exit 1` }]
     const git_ = fakeTool(repo, 'git', rules)
+    const mktemp = fakeTool(repo, 'mktemp', [{ args: '-d ', prefix: true, instead: 'made=${2%XXXXXX}a1B2c3; mkdir -m 700 "$made" && printf "%s\\n" "$made"; exit' }])
+    const PATH = [mktemp.env.PATH!.split(':')[0], git_.env.PATH].join(':')
     // Node cannot hand such a name over, so the shell makes it.
-    const run = spawnSync('bash', ['-c', `export TMPDIR="$1"/$'odd\\377'; mkdir "$TMPDIR"; exec bash "$0"`, HOOK, repo.base], { cwd: repo.dir, env: { ...repo.env, ...git_.env }, encoding: 'utf8' })
+    const run = spawnSync('bash', ['-c', `export TMPDIR="$1"/$'odd\\377'; mkdir "$TMPDIR"; exec bash "$0"`, HOOK, repo.base], { cwd: repo.dir, env: { ...repo.env, PATH }, encoding: 'utf8' })
+    expect(mktemp.calls()).toHaveLength(1)
     expect(git_.calls(), `${run.status}: ${run.stderr}`).toHaveLength(rules.length)
     expect(run.status, run.stderr).toBe(1)
     const at = [...run.stderr.matchAll(/ (?:in|kept at) (\S+) \(bash-quoted; paste it whole into bash or zsh\)/g)].map((m) => m[1])

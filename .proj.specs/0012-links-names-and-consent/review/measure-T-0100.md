@@ -80,7 +80,7 @@
 
 ## 4. `--plain-form`
 
-`ok NUL a\377b NUL`：現在印 `ok`、`a` 加 U+FFFD 加 `b`，結束碼 0。改成 `TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`：什麼都不印，結束碼 1。開頭的 BOM 兩者都照印；少了 `ignoreBOM` 會吃掉它（推論，由 test plan 的案例守住）。bash 3.2 的 `printf %q` 在 C 語系把 `\377` 寫成 `$'…\377…'`。APFS 不能建立這種名稱的資料夾（`Illegal byte sequence`），所以經由 hook 的案例只能在 Linux 跑。
+`ok NUL a\377b NUL`：現在印 `ok`、`a` 加 U+FFFD 加 `b`，結束碼 0。改成 `TextDecoder('utf-8', { fatal: true, ignoreBOM: true })`：什麼都不印，結束碼 1。開頭的 BOM 兩者都照印；少了 `ignoreBOM` 會吃掉它（推論，由 test plan 的案例守住）。bash 3.2 的 `printf %q` 在 C 語系把 `\377` 寫成 `$'…\377…'`。APFS 不能建立這種名稱的資料夾（`Illegal byte sequence`），所以經由 hook 的案例只能在 Linux 跑。CI 的 Ubuntu 上，`mktemp` 自己就拒絕（`template contains invalid UTF-8`），hook 在第一步停下、什麼都沒改；GNU 的 `mktemp`（Debian 的容器）接受。
 
 一次給很多路徑時，一個解不開就全部失敗。HK3、HK6、HK9 每次只給一個；T-0097 要一次給全部，請它留意。
 
