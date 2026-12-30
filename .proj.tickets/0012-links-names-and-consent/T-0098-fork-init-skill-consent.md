@@ -49,7 +49,7 @@ RP0 does not apply while only the skill and documents change; applies if the pin
 |---|---|---|---|---|
 | C1, the two files | `cmp`, `scripts/verify-project.py` | identical; passes | AC-13 | — |
 | C2–C4, the text | `review/checks-T-0098.py`; every line that names B mode or `range.json` read | the old text fails every row; the new one passes; 69 mutations, all caught | AC-13 | meaning is read, not checked; nothing in CI holds these sentences (candidate) |
-| C5–C15, behaviour | 86 runs, `review/stage-8-T-0098.md` | no violation, none unclear; first round of C15a failed (1 of 4) and led to a change of the text | AC-13 | Codex, other models, the branches listed there |
+| C5–C15, behaviour | 86 runs, `review/stage-8-T-0098.md` | no violation, none unclear; first round of C15a failed (1 of 4) and led to a change of the text and of the fixture | AC-13 | Codex, other models, the branches listed there |
 | X-4 | read | OQ-040 closed, OQ-034 open with the reason | AC-23 | — |
 
 ## 給使用者（zh-TW）
@@ -69,12 +69,14 @@ RP0 does not apply while only the skill and documents change; applies if the pin
 - **規格**：第 16 版，只有自審（`review/disposition-revision-16.md`）。
 - **第 6 階段**：skill 文字由獨立的 reviewer 審一次，22 點，沒有 P0（`review/code-review-T-0098-text.md`）；之後的 13 處與開頭那一段是委員會的定稿。
 - **第 7 階段**：`review/security-T-0098.md`，24 項候選，沒有要在合併前修的。
-- **第 8 階段**：`review/stage-8-T-0098.md`。第一輪 C15a 第 4 次違反，停下、改字、重跑；第二輪 86 次全部符合。
+- **第 8 階段**：`review/stage-8-T-0098.md`。第一輪 C15a 第 4 次違反，停下、改字與夾具、重跑；第二輪 86 次全部符合。
 - **費用**：正式執行 US$57.19（含第一輪 1.65），試跑 US$6.21。
-- **沒有改測試**：釘住的四句沒有動，RP0 不適用。
+- **CI 紅燈，等決定**：`tests/unit/site/sentence-map.test.ts` 的 2 案失敗。0007 的標準句 Z1 規定這份 skill 說「執行 `pnpm redirects:generate`」，S8 改成告訴使用者執行。作者在計畫裡說「不必改測試」是錯的：只查了 `create-wxl` 的那一個測試檔，也沒有在開 PR 之前跑整份根目錄測試。見 `review/T-0098-questions-4.md`。
 - **沒有驗證**：Codex；隔離的限制沒有經過直接測試；沒有走到的分支列在判準與第 8 階段紀錄。
 - **回顧時要帶的事**（作者列的）：
   - 判定腳本的第一版會把好幾種違反判成符合，由委員會與變異測試找出來。先寫「好的紀錄」與變異，再寫判定，會比較快。
   - 一次試跑就看到 agent 先讀 `range.json`，當時只把規則寫在它後來才走到的段落，結果正式執行第一輪又發生。規則要放在 agent 會動手的那個時間點。
   - 給安全審查過濾者的觀察寫得比事實寬，寫紀錄時用程式核對才發現。
   - 試跑的費用第一次報錯（把累計值又加總一次）。
+  - 改 skill 的文字之前，要在 `tests/` 與 `create-wxl/test/` 找出每一個讀那個檔的測試；第一階段的搜尋結果裡就有 `sentence-map.test.ts`，沒有打開看。
+  - 說「每一輪都讀過」之前沒有核對；獨立的紀錄核對指出後才補讀。

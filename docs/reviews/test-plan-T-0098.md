@@ -12,7 +12,7 @@
 
 | # | 接縫 | 測試意圖 | 做法 | AC | 邊界條件 | 標記 |
 |---|---|---|---|---|---|---|
-| C1 | 兩棵樹的 `SKILL.md` | 逐位元組相同；`verify-project.py` 通過 | `cmp`；`python3 scripts/verify-project.py`；既有的 `upstream-config.test.mjs` | AC-13 | 釘住的四句不變，所以測試不必改 | |
+| C1 | 兩棵樹的 `SKILL.md` | 逐位元組相同；`verify-project.py` 通過 | `cmp`；`python3 scripts/verify-project.py`；既有的 `upstream-config.test.mjs` | AC-13 | `upstream-config` 釘住的四句不變。**更正**：`tests/unit/site/sentence-map.test.ts` 也釘住一句，要改，等委員會核准（`T-0098-questions-4.md`） | |
 | C2 | 「Questions」每一列 | 每一題的區塊、算數的字、其他回覆、什麼不算同意，都在文字裡 | `checks-T-0098.py` 比對區塊與反引號裡的字；其餘逐列閱讀，寫下符合的那一行 | AC-13 | 六題加兩句拒絕；大小寫不拘、更早的回答不算，適用每一題；設回舊主語系不問代價；寫到一半停下的第一行；改過名的靶場一律不帶參數 | ★（Q3、Q4、Q5） |
 | C3 | 「Sentences」S1～S10 | 每一句都在 | 同上 | AC-13 | S7 是 A0～A11 全部，不是舉例的三個；S3 七樣都點名；S9 是「不在」 | |
 | C4 | B 模式的文字 | 沒有叫 agent 寫、刪說明頁或改 `range.json` | 腳本列出每一行提到 B 模式、`range.json`、說明頁的句子，逐行閱讀 | AC-13 | 舊的三處都不在（現 87、111、118）；否定句不算 | |
@@ -74,7 +74,7 @@
 4. 逐次閱讀，寫 `stage-8-T-0098.md`；紀錄放 `runs-T-0098/`。
 5. 出現違反就停下回報。改字之後，次數從頭算。
 
-RP0 不適用：沒有動 `create-wxl/`、`.github/workflows/`、`tests/`、`scripts/`。
+RP0 目前不適用（改了 `sentence-map.test.ts` 就適用）：沒有動 `create-wxl/`、`.github/workflows/`、`tests/`、`scripts/`。
 
 ## 不由這份計畫涵蓋
 
