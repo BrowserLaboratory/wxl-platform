@@ -52,7 +52,7 @@ RP0 applies (`scripts/`, `tests/`, `create-wxl/`).
 
 ## Coverage report (stage 5)
 
-Statement coverage was not measured. Every call that escapes or relays a value was taken out once, and 41 more mutations were written by hand; each is listed with the case that noticed it in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0097.md`.
+Statement coverage was not measured. Every call that escapes or relays a value was taken out once, and 43 more mutations were written by hand; each is listed with the case that noticed it, or with the reason that no output differs (nine such reasons were wrong until the twenty-eighth resolution), in `.proj.specs/0012-links-names-and-consent/review/mutations-T-0097.md`.
 
 | Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
 |---|---|---|---|---|

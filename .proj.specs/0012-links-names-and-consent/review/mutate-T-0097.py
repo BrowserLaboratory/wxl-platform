@@ -124,6 +124,7 @@ HAND = [
     ("hook: git's message as it is", 'scripts/pre-commit.sh', 'relay "$WORK/push-err"', 'cat "$WORK/push-err" >&2', HOOK),
     ('hook: a path as it is', 'scripts/pre-commit.sh', '  ( plain_forms < "$WORK/skipped" > "$forms" )', "  ( tr '\\0' '\\n' < \"$WORK/skipped\" > \"$forms\" )", HOOK),
     ('hook: goes on after a loop that failed', 'scripts/pre-commit.sh', '  say_skipped "$LEFT_ALONE"\n  [ "$result" -eq 0 ] || return 1\n', '  say_skipped "$LEFT_ALONE"\n', HOOK_C2),
+    ('the L4 reason is escaped before the JSON', 'scripts/challenge-verify.ts', 'new VerifyArgError(err.message, 1)', 'new VerifyArgError(plainForm(err.message), 1)', OUTPUT),
 ]
 
 

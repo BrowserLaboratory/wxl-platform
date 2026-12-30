@@ -1,17 +1,30 @@
 # T-0097：mutation 的逐項清單
 
-日期：2026-12-30。程式是 `347c197`，macOS、Node 24。腳本是 [`mutate-T-0097.py`](mutate-T-0097.py)：四份拋棄式複本同時跑，每一種都先確認檔案真的變了。
+日期：2026-12-30。macOS、Node 24。腳本是 [`mutate-T-0097.py`](mutate-T-0097.py)：四份拋棄式複本（`git clone --shared`，不是 `git archive`，所以 `create-wxl/` 在裡面）同時跑，每一種都先確認檔案真的變了。
 
-**清單的來源**：前 195 種由程式產生，把每一處跳脫或轉送的呼叫各換成原值一次，不是照測試列出來的；後 41 種是手寫的，包含集合、形式、寫進檔案的值、結束碼與 hook 的控制流程。
+**清單的來源**：前 195 種由程式產生，把每一處跳脫或轉送的呼叫各換成原值一次，不是照測試列出來的；第 196 到 236 種是手寫的，包含集合、形式、寫進檔案的值、結束碼與 hook 的控制流程；第 237、238 種是 PR 審查之後加的。
 
-**結果**：236 種，204 種變紅，32 種是同義項（換掉之後輸出不會變，理由寫在同一列），沒有存活。
+**結果**：238 列。214 列變紅，23 列是同義（換掉之後輸出不會變，理由寫在同一列），1 列（第 119 種）的那個呼叫已經拿掉。
 
-跑了三次。第一次（`18b183a`，跑到第 182 種）與第二次（`e6aa3d2`）找到的缺口都補了案例，最重要的是 hook 的 `|| break`：原本的案例先有一條「沒放回去」，結果碼本來就是 1，抓不到。第 2 種在第二次是紅的，安全審查 C1 的修正讓外層再跳脫一次之後才成為同義項；清單上的判定是事後改的，沒有重跑。
+**這份清單原本寫錯過。** 第一版寫「236 種，204 種變紅，32 種同義，沒有存活」。委員會第二十八次會議查出其中 9 種不是同義，換掉之後輸出真的會變，只是沒有案例會抓到，也就是當時應該記成存活：
+
+- 第 24、27、51、54、81 種：名稱或路徑含換行時，會多印出一行。
+- 第 2、43 種：值含 TAB 時，印出 `\t` 而不是 `\u0009`。
+- 第 157 種：`--site-name` 的檢查看的是去掉頭尾空白之後的值，印出來的是原值，開頭的 U+2028 會原樣印出。
+- 第 119 種：不只是漏了案例，程式也不對。`--json` 讀回來的 `reason` 是代碼，不是原字元。已修正。
+
+前 8 種補了案例，現在變紅。第 119 種的呼叫拿掉了，把它放回去的是第 238 種，變紅。
+
+第 237 種是主控 session 核對 `5dc8b4e` 時找到的存活：拿掉第一個迴圈失敗之後的 `return 1`，44 個案例都不會紅。那時結果碼仍是 1、stash entry 還在，不會弄丟檔案，但 hook 會拿不完整的清單繼續還原。C2 的案例多一個斷言之後變紅。
+
+**各列是在哪個 commit 跑的**：第 2、24、27、43、51、54、81、156、157、237、238 列在 `b80c586`；其餘各列在 `347c197`，之後**沒有重跑**，產品程式只差第 119 種那一處。編號與行號照 `347c197`；現在的腳本少了第 119 種，之後的編號各少 1。
+
+**其餘 23 種同義項**逐項再問過一次：值含換行、含 TAB、經由 `--json`、去掉頭尾空白之前的原值，輸出會不會不同。都不會：那些位置只收得到系統代碼、固定的路徑、已經通過文法檢查的名稱或網址，或已經做過百分號編碼的連結。這是讀碼與試 Node 的錯誤訊息得到的，不是測試。
 
 | # | 改壞的地方 | 結果 | 抓到的案例，或同義的理由 |
 |---|---|---|---|
 | 1 | .vitepress/challenge/config.ts:82 plainForm: throw new Error(`backend must be one of ${VALID_BACKENDS.join(', ')}, got: ${plainForm(Str | red | 0012 E8: the commands challenge:validate (X5, X6) backend |
-| 2 | .vitepress/challenge/config.ts:110 quotedForm: `source_visible must be a boolean, got ${value === null ? 'null' : typeof value}: ${quoted | equivalent | escaped again where it is printed, since the fix of C1; that it throws has a case |
+| 2 | .vitepress/challenge/config.ts:110 quotedForm: `source_visible must be a boolean, got ${value === null ? 'null' : typeof value}: ${quoted | red | 0012 E8: the commands the rest of the places, one by one a TAB in a quoted value is spelled as every other control character, where the text |
 | 3 | .vitepress/challenge/config.ts:136 plainForm: throw new Error(`invalid tools entry: ${plainForm(String(tool))}. Must be one of ${VALID_T | red | 0012 E8: the commands challenge:validate (X5, X6) tools |
 | 4 | .vitepress/challenge/declaration.ts:54 plainForm: plainForm(`PL-E13: platform/${briefSourcePath}: no platform/challenge/${slug}/challenge.ya | red | assembleChallengeFrontmatter (0010-S33) 0012 X16: paths, names and keys are in plain form, a line feed too |
 | 5 | .vitepress/challenge/declaration.ts:59 plainForm: plainForm(`PL-E14: platform/challenge/${slug}/challenge.yaml: not one YAML mapping (${reas | red | assembleChallengeFrontmatter (0010-S33) 0012 X16: paths, names and keys are in plain form, a line feed too |
@@ -33,10 +46,10 @@
 | 21 | scripts/ask-git.ts:293 plainForm: `${plainForm(path)} (${plainForm(source)}:${line}: ${plainForm(pattern)})` | red | run: what is said of git's answer (0012 GI1-GI3) names, sources and patterns are in plain form |
 | 22 | scripts/ask-git.ts:308 relayedText: return `Error: git could not say whether it ignores the files this command would write: ${ | red | run: what is said of git's answer (0012 GI1-GI3) 0012 N25: direction marks, separators and format characters too |
 | 23 | scripts/ask-git.ts:321 plainForm: return `The rule is in ${plainForm(global.source)}: change it there, or ${creating ? 'choo | red | run: what is said of git's answer (0012 GI1-GI3) names, sources and patterns are in plain form |
-| 24 | scripts/challenge-analyze.ts:128 plainForm: return { error: `Cannot read file: ${plainForm(declarationPath)}` } | equivalent | escaped again where it is printed; it only differs for a line feed in a folder name |
+| 24 | scripts/challenge-analyze.ts:128 plainForm: return { error: `Cannot read file: ${plainForm(declarationPath)}` } | red | 0012 E8: the commands the rest of the places, one by one a line feed in a name or a path stays on its line, where the text is relayed |
 | 25 | scripts/challenge-analyze.ts:187 plainForm: else if (app.at.state === 'absent' && !isMissing) errors.push(`App file not found: ${plain | red | 0012 E8: the commands challenge:analyze (X7) X7: a file name with a line feed stays on its line, and the lines of the YAML library are marke |
 | 26 | scripts/challenge-analyze.ts:189 plainForm: else if (flag.at.state === 'absent' && !isMissing) errors.push(`Flag file not found: ${pla | red | 0012 E8: the commands the rest of the places, one by one analysis: names in its lists, what is not there and what cannot be read |
-| 27 | scripts/challenge-analyze.ts:191 plainForm: errors.push(`src/ directory not found: ${plainForm(srcDir)}`) | equivalent | as above |
+| 27 | scripts/challenge-analyze.ts:191 plainForm: errors.push(`src/ directory not found: ${plainForm(srcDir)}`) | red | 0012 E8: the commands the rest of the places, one by one a line feed in a name or a path stays on its line, where the text is relayed |
 | 28 | scripts/challenge-analyze.ts:356 plainForm: return texts.length === 0 ? ['  (none)'] : texts.map((text) => `  - ${plainForm(text)}`) | red | formatAnalysis V12: shows problems and hints, names in plain form |
 | 29 | scripts/challenge-analyze.ts:362 plainForm: lines.push(`=== ${plainForm(result.title)} ===`) | red | 0012 E8: the commands challenge:analyze (X7) the title, every field, the files and the table |
 | 30 | scripts/challenge-analyze.ts:363 plainForm: lines.push(`Backend:    ${plainForm(result.backend)}`) | equivalent | validated: one of three words |
@@ -52,7 +65,7 @@
 | 40 | scripts/challenge-analyze.ts:471 relayedText: console.error(`    - ${relayedText(e)}`) | red | 0012 E8: the commands challenge:validate (X5, X6) a key on the way of a value that holds itself: in the system’s message, escaped and marked |
 | 41 | scripts/challenge-analyze.ts:500 errorText: main().catch((err) => { console.error(errorText(err)); process.exit(1) }) | red | 0012 E8: the commands E20: an error that no command catches (X22) challenge-analyze: the stack on stderr, every line marked, the exit status |
 | 42 | scripts/challenge-keygen.ts:455 relayedText: console.warn(`[warn]  wasm-opt failed (${relayedText(detail)}) — keeping the stripped temp | red | 0012 E8: the commands challenge:keygen (X14) a name that is not there; wasm-opt fails; no template |
-| 43 | scripts/challenge-keygen.ts:575 quotedForm: `source_files must be an array of virtual paths, got ${fm.source_files === null ? 'null' : | equivalent | escaped again with the stack; that it throws has a case |
+| 43 | scripts/challenge-keygen.ts:575 quotedForm: `source_files must be an array of virtual paths, got ${fm.source_files === null ? 'null' : | red | 0012 E8: the commands the rest of the places, one by one a TAB in a quoted value is spelled as every other control character, where the text |
 | 44 | scripts/challenge-keygen.ts:624 plainForm: for (const fault of faults) console.error(`[${plainForm(slug)}] ${fault}`) | red | 0012 E8: the commands challenge:keygen (X14) an app that is refused (refuseChallenge) |
 | 45 | scripts/challenge-keygen.ts:635 plainForm: console.warn(`[skip] ${plainForm(slug)}: declaration unreadable (${declaration.reason})`) | red | 0012 E8: the commands the rest of the places, one by one analysis: names in its lists, what is not there and what cannot be read |
 | 46 | scripts/challenge-keygen.ts:640 plainForm: console.error(`[${plainForm(slug)}] ${declarationReadError('', slug, declaration.reason).m | red | 0012 E8: the commands challenge:keygen (X14) a declaration that cannot be read as one |
@@ -60,10 +73,10 @@
 | 48 | scripts/challenge-keygen.ts:666 plainForm: console.log(`[stale] ${plainForm(slug)}: tracked inputs changed — rebuilding`) | red | 0012 E8: the commands challenge:keygen (X14) built, passed over, built again: the name in each line; the file keeps its characters |
 | 49 | scripts/challenge-keygen.ts:677 plainForm: console.warn(plainForm(`[skip] ${slug}: app file not found: ${resolve(srcDir, app.ref)}`)) | red | 0012 E8: the commands challenge:keygen (X14) the app is not there |
 | 50 | scripts/challenge-keygen.ts:701 plainForm: console.warn(plainForm(`[skip] ${slug}: flag file not found: ${resolve(srcDir, flag.ref)}` | red | 0012 E8: the commands challenge:keygen (X14) the flag is not there |
-| 51 | scripts/challenge-keygen.ts:740 plainForm: throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err }) | equivalent | escaped again with the stack |
+| 51 | scripts/challenge-keygen.ts:740 plainForm: throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err }) | red | 0012 E8: the commands the rest of the places, one by one a line feed in a name or a path stays on its line, where the text is relayed |
 | 52 | scripts/challenge-keygen.ts:748 plainForm: `[warn] ${plainForm(slug)}: source_files lists ${fm.source_files.length} path(s) but sourc | red | 0012 E8: the commands challenge:keygen (X14) paths to show, and no source |
 | 53 | scripts/challenge-keygen.ts:758 plainForm: `[redact] ${plainForm(slug)}: ${displaySource.redactedCount} flag occurrence(s) redacted f | red | 0012 E8: the commands challenge:keygen (X14) the flag in the source shown |
-| 54 | scripts/challenge-keygen.ts:812 plainForm: throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err }) | equivalent | escaped again with the stack |
+| 54 | scripts/challenge-keygen.ts:812 plainForm: throw new Error(`[${plainForm(slug)}] ${detail}`, { cause: err }) | red | 0012 E8: the commands the rest of the places, one by one a line feed in a name or a path stays on its line, where the text is relayed |
 | 55 | scripts/challenge-keygen.ts:817 plainForm: console.log(`[done]  ${plainForm(slug)}`) | red | 0012 E8: the commands challenge:keygen (X14) built, passed over, built again: the name in each line; the file keeps its characters |
 | 56 | scripts/challenge-keygen.ts:818 plainForm: console.log(`        wasmModule: /challenge/${plainForm(slug)}/runtime.wasm`) | red | 0012 E8: the commands challenge:keygen (X14) built, passed over, built again: the name in each line; the file keeps its characters |
 | 57 | scripts/challenge-keygen.ts:861 plainForm: console.error(`Template WASM not found: ${plainForm(templateWasmPath)}`) | red | 0012 E8: the commands challenge:keygen (X14) a name that is not there; wasm-opt fails; no template |
@@ -90,7 +103,7 @@
 | 78 | scripts/challenge-retype.ts:402 plainForm: message: `✓ Mutated ${plainForm(args.slug)}: ${changesSummary.join(', ')}`, | red | 0012 E8: the commands challenge:retype (X13) tags and a category: escapes on the screen, the characters themselves in the declaration |
 | 79 | scripts/challenge-retype.ts:440 errorText: console.error(errorText(err)) | red | 0012 E8: the commands E20: an error that no command catches (X22) challenge-retype: the stack on stderr, every line marked, the exit status  |
 | 80 | scripts/challenge-source-display.ts:185 plainForm: throw new Error(`source_files lists a path this challenge has no entry for: ${plainForm(pa | red | 0012 E8: the commands challenge:keygen (X14) source_files: a path it has no file for: the stack, marked, with the name in front of the messa |
-| 81 | scripts/challenge-source-display.ts:191 plainForm: throw new Error(`source_files lists a path whose content is not valid UTF-8: ${plainForm(p | equivalent | a line feed aside, escaped again with the stack |
+| 81 | scripts/challenge-source-display.ts:191 plainForm: throw new Error(`source_files lists a path whose content is not valid UTF-8: ${plainForm(p | red | 0012 E8: the commands the rest of the places, one by one a line feed in a name or a path stays on its line, where the text is relayed |
 | 82 | scripts/challenge-utils.ts:180 jsonStringifyEscaped: const value = jsonStringifyEscaped(ref) | red | N49: what the string alone says "../a‮ .py" |
 | 83 | scripts/challenge-utils.ts:198 plainForm: const shown = (name: string): string => plainForm(name === '' ? 'src' : `src/${name}`) | red | N49: what stands on the disk a name with a control character is printed in plain form |
 | 84 | scripts/challenge-utils.ts:238 jsonStringifyEscaped: const disk = jsonStringifyEscaped(name) | red | N49: what stands on the disk a name with a control character is printed in plain form |
@@ -128,7 +141,7 @@
 | 116 | scripts/challenge-verify-blind.ts:392 errorText: main().catch((err) => { console.error(errorText(err)); process.exit(1) }) | red | 0012 E8: the commands E20: an error that no command catches (X22) challenge-verify-blind: the stack on stderr, every line marked, the exit s |
 | 117 | scripts/challenge-verify.ts:127 plainForm: `Invalid --agents entry "${plainForm(tok)}". Accepted: ${KNOWN_RUNTIMES.join(', ')}.`, | red | 0012 E8: the commands challenge:verify and challenge:verify:blind (X9–X12) --agents |
 | 118 | scripts/challenge-verify.ts:170 plainForm: `Invalid --layers entry "${plainForm(l)}". Accepted: ${ALL_LAYERS.join(', ')}.`, | red | 0012 E8: the commands challenge:verify and challenge:verify:blind (X9–X12) --layers |
-| 119 | scripts/challenge-verify.ts:242 plainForm: throw new VerifyArgError(plainForm(err.message), 1) | equivalent | escaped again where it is printed |
+| 119 | scripts/challenge-verify.ts:242 plainForm: throw new VerifyArgError(plainForm(err.message), 1) | gone | wrongly called equivalent: `--json` gave the spelled value back. The call is taken out; #238 puts it back |
 | 120 | scripts/challenge-verify.ts:532 relayedText: return isRelayed ? relayedText(reason) : plainForm(reason) | red | verify --json includes perAgent + aggregate when L4 ran multi-runtime (task 4.1) 0012 E12: the keys of every entry and of what is in it; no  |
 | 121 | scripts/challenge-verify.ts:532 plainForm: return isRelayed ? relayedText(reason) : plainForm(reason) | red | L2 layer (task 4.3) TQ16 (0012): what the analysis says is in plain form; what a child or the YAML library said is relayed, whatever it begi |
 | 122 | scripts/challenge-verify.ts:547 plainForm: for (const hint of r.hints ?? []) lines.push(`  hint: ${plainForm(hint)}`) | red | L2 layer (task 4.3) TQ16 (0012): what the analysis says is in plain form; what a child or the YAML library said is relayed, whatever it begi |
@@ -165,8 +178,8 @@
 | 153 | scripts/fork-init.ts:245 quotedForm: throw new ForkInitArgError(`--origin must have no path when --host is cloudflare-pages, go | equivalent | inside the grammar of an address by then |
 | 154 | scripts/fork-init.ts:279 quotedForm: throw new ForkInitArgError(`--repo must be in owner/repo form, got: ${quotedForm(value)}`) | red | 0012 E8, X18: --repo: the value in quoted form |
 | 155 | scripts/fork-init.ts:303 quotedForm: throw new ForkInitArgError(`${flag} rejected (${reason}), got: ${quotedForm(rawForMessage) | red | parseForkInitArgs — argument rules rejects an invalid --author, message containing --author and the JSON-quoted value ('anchor') |
-| 156 | scripts/fork-init.ts:330 quotedForm: throw new ForkInitArgError(`--site-name rejected (disallowed character ${quotedForm(ch)}), | equivalent | the character rule before it refuses every character of the set |
-| 157 | scripts/fork-init.ts:330 quotedForm: throw new ForkInitArgError(`--site-name rejected (disallowed character ${quotedForm(ch)}), | equivalent | the character rule before it refuses every character of the set |
+| 156 | scripts/fork-init.ts:330 quotedForm: throw new ForkInitArgError(`--site-name rejected (disallowed character ${quotedForm(ch)}), | equivalent | the character itself is one of < > &; the value beside it has a case |
+| 157 | scripts/fork-init.ts:330 quotedForm: throw new ForkInitArgError(`--site-name rejected (disallowed character ${quotedForm(ch)}), | red | 0012 E8, X18: --site-name, a separator that is trimmed, and a bracket: the value in quoted form |
 | 158 | scripts/fork-init.ts:345 quotedForm: if (!m) throw new ForkInitArgError(`invalid arguments: ${quotedForm(message)}`) | equivalent | only if Node changes its messages |
 | 159 | scripts/fork-init.ts:370 quotedForm: if (!m) throw new ForkInitArgError(`invalid arguments: ${quotedForm(message)}`) | equivalent | only if Node changes its messages |
 | 160 | scripts/fork-init.ts:371 quotedForm: return new ForkInitArgError(`unknown flag: ${quotedForm(m[1])}`) | red | 0012 E8, X18: a flag it does not know: the value in quoted form |
@@ -246,3 +259,5 @@
 | 234 | hook: the list is not emptied after a loop | red | pre-commit.sh: what it says of the paths it skips (0012 HK4) left alone: every path in plain form, Node started once for all of them |
 | 235 | hook: git's message as it is | red | pre-commit.sh: what git said when the push of a cached-only removal stops (0012 X25) its lines are marked, git’s exit status stays |
 | 236 | hook: a path as it is | red | pre-commit.sh: what it says of the paths it skips (0012 HK4) left alone: every path in plain form, Node started once for all of them |
+| 237 | hook: goes on after a loop that failed | red | pre-commit.sh: failures while the stash is taken and put back (0012 L35, C1–C6) C2: the list `deleted` is gone by the time the files are put |
+| 238 | the L4 reason is escaped before the JSON | red | 0012 E8: the commands the rest of the places, one by one verify: an agent’s name from the environment; blind: a flag an agent printed |
