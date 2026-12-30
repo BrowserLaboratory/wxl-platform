@@ -134,9 +134,14 @@ PRESCREEN=(platform/challenge/ ':(glob)platform/*/challenge/**' "$REDIRECTS" ran
 # page's content (M) does not, so an edit stays a plain git command.
 PAGES=(':(glob)platform/*/**/*.md')
 # A folder above the challenges that becomes a link holds no file there, so neither list above matches it (0012
-# N50). `T` too: the link may stand where a file was. Asked for as git's raw lines, which hold the mode.
+# N50). `T` too: the link may stand where a file was. Prints the paths
+# whose new mode in git's raw lines is a link's, one a line; anything else there, such as a file or a submodule,
+# is none of them. In bytes: a name need not be UTF-8.
 ABOVE=(':(glob)platform/*' ':(glob)platform/*/challenge')
-links_above() { git diff --cached --raw --no-renames --diff-filter=AT -- "${ABOVE[@]}"; }
+links_above() {
+  git diff --cached --raw --no-renames --diff-filter=AT -- "${ABOVE[@]}" |
+    LC_ALL=C sed -n $'s/^:[0-7]* 120000 .*\t//p'
+}
 # Everything under platform/ except _redirects: what the hook stashes and restores.
 REST=(platform/ ":(exclude)$REDIRECTS")
 
@@ -149,9 +154,8 @@ case $changed in
     git diff --cached --quiet --no-renames --diff-filter=ADT -- "${PAGES[@]}" || pages=$?
     case $pages in
       0)
-        # The new mode, not a name that holds the same digits.
         LINKS=$(links_above)
-        case $'\n'$LINKS in *$'\n:'??????' 120000 '*) ;; *) exit 0 ;; esac
+        [ -n "$LINKS" ] || exit 0
         ;;
       1) ;;
       *) exit "$pages" ;;
@@ -170,7 +174,7 @@ while IFS= read -r tree; do
   [ -z "$tree" ] || TREES+=("$tree")
 done <<< "$TREE_LIST"
 WATCHED=("${TREES[@]}" "$REDIRECTS" range.json)
-# True when the only thing that triggers stands in the place of a folder above the challenges.
+# True when the only thing that triggers is a new link in the place of a folder above the challenges.
 above=false
 # Each locale's own folder, platform/<L>/, is its tree without the trailing challenge/; the bash
 # still knows no locale name. A page added, deleted or changed in type there triggers too (D154).
@@ -194,7 +198,7 @@ case $changed in
         # The pre-filter may have matched something else beside a link.
         LINKS=$(links_above)
         for tree in "${TREES[@]}"; do
-          case $LINKS$'\n' in *$'\t'"${tree%/}"$'\n'* | *$'\t'"${tree%/challenge/}"$'\n'*) above=true ;; esac
+          case $'\n'$LINKS$'\n' in *$'\n'"${tree%/}"$'\n'* | *$'\n'"${tree%/challenge/}"$'\n'*) above=true ;; esac
         done
         [ "$above" = true ] || exit 0
         ;;
@@ -563,7 +567,7 @@ keep_and_show() {
 # HK9: the push left no entry of the hook's, and what it may take is not all where it was. The folder of the
 # copies is asked for, not their list: the list may be what is gone.
 say_taken() {
-  local ending=" The hook has no copies of them: none of them left a regular file to copy."
+  local ending=" The hook has no copies of them."
   if [ -d "$WORK/raw" ]; then
     keep_and_show raw
     ending=" The hook's copies of the regular files among those changes are in $SHOWN; nothing else, such as a link or a deletion, is among them."
