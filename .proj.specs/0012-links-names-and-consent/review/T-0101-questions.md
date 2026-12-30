@@ -1,5 +1,7 @@
 # T-0101 送委員會的問題
 
+> **已由委員會第二十二次會議決定**（[`committee/session22/decision-22.md`](../committee/session22/decision-22.md)）。下面是送審時的原稿；字樣以規格的「Canonical strings」為準，**WP 的編號也不同**。原稿說 plain form 會跳脫引號，是錯的：引號與反斜線照原樣印。
+
 日期：2026-12-30。事實的出處是 [`measure-T-0101.md`](measure-T-0101.md)，test plan 草稿是 [`docs/reviews/test-plan-T-0101.md`](../../../docs/reviews/test-plan-T-0101.md)。編號用 `T0101-Q1`～`Q8`，不接 TQ24，因為 T-0100 同時在進行。反方檢查的摘錄與處置在 [`docs/reviews/test-plan-T-0101-challenge.md`](../../../docs/reviews/test-plan-T-0101-challenge.md)。**「訊息字樣」一節是草稿，沒有寫進規格。**
 
 ## T0101-Q1：`pnpm build` 裡排在 keygen 之前的 `wasm-pack`

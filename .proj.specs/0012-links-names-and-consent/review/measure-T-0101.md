@@ -2,7 +2,7 @@
 
 日期：2026-12-30。基準 `5ecbbde`，macOS（APFS，不分大小寫）、Node 24.22.3、wasm-tools、wasm-pack 0.14.0、vitepress 2.0.0-alpha.16（vite 7.3.3）。全部在暫存資料夾的拋棄式 clone 上做，「靶場外」的目標也在同一個暫存資料夾裡。產品程式與測試沒有改動。第 1～3 節可用 [`measure-T-0101.py`](measure-T-0101.py) 重跑；第 4、5 節是手動下指令。
 
-**沒有量**：Linux 與 Windows；CI 用的 binaryen 132（本機只有 wasm-pack 自帶的 117）；競態；硬連結。
+**第 5 節之前是第一次量測；第 6 節是第二十二次會議之後補的。沒有量**：Linux 與 Windows；CI 用的 binaryen 132（本機只有 wasm-pack 自帶的 117）；競態；硬連結。
 
 「一直等」是到時限（8 或 25 秒）仍沒有結束。靶場裡有 `a`、`x`、`z` 三題，問題放在 `x`。
 
@@ -100,4 +100,42 @@
 - `.gitignore` 的 `dist/`、`.vitepress/dist/`、`.vitepress/cache/`、`.vitepress/wasm/` 只比對資料夾，**不比對同名的連結**：`.vitepress/dist`、`.vitepress/cache` 與 `.vitepress/wasm` 是連結時，`git status` 會列出，普通的 `git add` 就能加入。`*.wasm` 才需要 `git add -f`。
 - 本機已經有被忽略的 `t.wasm` 與 `dist/`（裡面有檔案）時，合併帶著同名連結的分支：git 不警告，直接把它們換成連結（在小型 repository 實測）。
 
-**判斷嚴重性要一起看的事實**：說明頁的 `<!--@include: ../../../outside/secret.txt-->` 或 `<<<` 不需要連結，也會把靶場外的檔案內容放進網頁（實測，兩種寫法合在一頁）。說明頁裡的 `<script setup>` 在建置時由 Node 執行（讀 VitePress 的做法推論，沒有量）。所以能改說明頁的人，本來就有不經過連結的辦法；擋住 `platform/public/` 的連結，只會少掉審查時較不顯眼的那一種。
+**判斷嚴重性要一起看的事實**：說明頁的 `<!--@include: ../../../outside/secret.txt-->` 或 `<<<` 不需要連結，也會把靶場外的檔案內容放進網頁（實測，兩種寫法合在一頁）。頁面還能在建置時執行程式，見第 6 節。
+
+## 6. 第二十二次會議之後補量
+
+**頁面在建置時由 Node 執行程式**（這個 repository 的 clone，`docs:build`，用程式寫一個檔案到暫存資料夾）：
+
+| 放在哪裡 | 寫法 | 建置 | 檔案有沒有寫出去 |
+|---|---|---|---|
+| 一般頁面 `platform/zh-TW/plain.md` | `<script setup>`，`import.meta.env.SSR` 時用 `process.getBuiltinModule('node:fs')` | 0 | **有** |
+| 題目的說明頁 | 同上，放在檔頭或檔尾 | **1**，`Invalid end tag` | 沒有 |
+| 題目的說明頁 | `{{ }}` 裡的運算式，經由 `constructor` 取得 `process` | 0 | **有** |
+
+兩種說明頁的 `challenge:validate` 都全數通過。opus 在迷你網站量到的 `<script setup>`，**在這個 repository 的題目說明頁不成立**；原因推論是設定把說明頁原文放進頁面資料，原文的 `</script>` 提早結束了 script。結論不變：能放說明頁的人就能在建置時執行程式。這裡取代第 1 版的推論。
+
+**委員指出的情形**（委員實測過的項目結果都相同，其餘是委員讀碼指出、這裡第一次量）：
+
+| 情形 | 結果 |
+|---|---|
+| `.vitepress/wasm` 是連結，指到外面的空資料夾，或斷掉 | keygen 結束碼 1，``Run `pnpm wasm:build` first.`` |
+| `dist/challenge.yaml` 是斷掉的連結 | 不指名時悄悄略過、結束碼 0；指名 `dist` 時 `Challenge not found: dist` |
+| `retype --difficulty` 給相同的值，宣告是連結 | 外面的檔案位元組相同，**修改時間變了**：確實寫過 |
+| `retype --backend`，標頭比對不到，app 是連結 | 同上 |
+| `lstat('l/')`，`l` 是連結 | 不算連結；`lstat('l')` 才算 |
+| `mkdirSync('l/one/two', { recursive: true })` | 在外面建出兩層資料夾 |
+| `retype` 的名稱 `x/`、`a/../x` | 結束碼 0，改了 `x` |
+| 名稱 `C:foo`、`a\x`（macOS） | `not found`；在 Windows 會解析到別處（推論） |
+| `platform/challenge/x` 是一般檔案 | `retype` 說 `not found` |
+| fastapi 換成 php | 結束碼 2，什麼都沒改 |
+| keygen 因 `flag` 是連結而拒絕，修好後再跑同一個 `retype` | 第一次結束碼 3、檔案已改；第二次**結束碼 0**，印 `✓ Mutated x: `，**沒有模組** |
+
+**不可讀的一般檔案（mode 000）**：
+
+| 檔案 | 結束碼 | 有沒有改到東西 |
+|---|---|---|
+| `runtime.wasm`，keygen | 1，`EACCES` 與堆疊 | **宣告已改寫** |
+| `template.wasm`，keygen | 1，`EACCES` 與堆疊 | 沒有 |
+| `challenge.yaml`，keygen | **0**，當成沒有宣告而略過 | 沒有 |
+| `challenge.yaml`、`src/app.py`，`retype` | 3，`EACCES` 與堆疊 | 沒有 |
+| `dist` 資料夾 mode 000，keygen | 0，悄悄略過 | 沒有 |

@@ -56,6 +56,16 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **讀不了的 `flag` 或說明頁（mode 000）讓驗證以未處理的錯誤結束**（第二十一次會議，L2）。整棵樹驗證會停在那一題，後面的題目沒有結果（opus，推論）。
 - **只跑 `docs:build` 時會等一個是 FIFO 的 `challenge.yaml`**（第二十一次會議，L3，三比一）。`pnpm build` 與 `pnpm dev` 先跑 keygen，會先停下。少數意見（sol）：在 epic 內另開票。
 
+## 第二十二次會議（T-0101 的量測）
+
+量測在 [`review/measure-T-0101.md`](review/measure-T-0101.md)。
+
+- **`.vitepress/dist`、`.vitepress/.temp` 是連結時，建置會刪掉外面那個資料夾原有的內容**（實測）。`.gitignore` 的 `dist/` 不比對連結，所以普通的 `git add` 就能把它帶進 PR。防的是老師自己設連結的意外；能放這種連結的 PR 本來就能執行程式。TB1 已寫明不保護。
+- **`challenge:verify --blind` 在 `tmp/wxl-verify/<slug>` 寫入並刪除**：`tmp` 或 `tmp/wxl-verify` 是連結時會動到外面（讀碼，沒有量）。
+- **`challenge:retype --backend` 忽略自訂的 `app`**：宣告寫 `app: other.py` 時仍改 `src/app.py`，並把 `app` 換成 `app.py`（實測）。
+- **`challenge:retype --backend` 在 keygen 失敗後重跑會說成功**：檔案已經改過，第二次不會再啟動 keygen，模組仍是舊的或不存在（實測）。
+- **只記錄事實，不是這個 epic 要解的**：頁面能在建置時由 Node 執行程式，題目的說明頁用 `{{ }}` 的運算式，一般頁面也可以用 `<script setup>`；`challenge:validate` 全數通過（實測）。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
@@ -65,3 +75,6 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **預覽的字樣變了**（T-0095）：`fork:init` 的預覽改成「會做什麼」的時態，並列出每個要建立、改寫、刪除的檔案。
 - **`app`、`flag` 必須是題目自己 `src/` 裡的一般檔案，寫法和磁碟上相同**（T-0099）：指到 `src/` 外、用絕對路徑、經過連結、含反斜線、以 `/` 結尾（例如 `flag.txt/`）、以一個英文字母加 `:` 開頭（例如 `a:b.py`，在 macOS 與 Linux 上也是）、或大小寫和檔名不同時，驗證、commit 與 build 都會停下並說明要改什麼。完整清單在 `docs/reviews/test-plan-T-0099.md`「既有靶場會看到的改變」。
 - **用過連結的題目要重建一次模組**（T-0099）：`pnpm challenge:keygen <slug> --force`。用 `mv` 或 `cp -p` 把檔案放回來時，keygen 會以為模組還是新的而略過。
+- **keygen、`create:challenge` 與 `challenge:retype` 不再經過連結寫檔案**（T-0101）：要寫的檔案或上層資料夾是連結時停下、說明是哪一個，結束碼 1。刻意用連結把 `platform/public` 或 `.vitepress/wasm` 放到別處的靶場，要把檔案或資料夾本身放回來。`pnpm build` 的 `wasm-pack` 與 VitePress 仍會跟著連結走。
+- **`challenge:retype` 只收題目資料夾的名稱**（T-0101）：結尾多一個 `/`（例如用 Tab 補出來的）也會被拒絕。
+- **`challenge:retype --backend` 說 keygen 失敗時**（T-0101 寫明，行為和以前一樣）：檔案已經改了；修好原因後執行 `pnpm challenge:keygen <slug>`，不要重跑 `challenge:retype`。

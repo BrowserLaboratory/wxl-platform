@@ -14,11 +14,11 @@ Spec: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md
 
 ## Deliverable
 
-Keygen and `challenge:retype` refuse, before they write anything, when a path they write, or a folder above it in the range, is a link. The file outside is not touched.
+Keygen, `create:challenge` and `challenge:retype` refuse, before they write, when a path they write, or a folder above it in the range, is a link or anything else ADR-0011 does not let through. What is outside is not touched. Of `pnpm build` this covers the keygen step only: `wasm-pack` and VitePress are not covered, and TB1 says so (the committee's twenty-second resolution).
 
 ## Files
 
-- `scripts/challenge-keygen.ts`, `scripts/challenge-retype.ts`; one look at the path for both, in `scripts/challenge-utils.ts` if it fits; their tests.
+- `scripts/challenge-keygen.ts`, `scripts/challenge-retype.ts`, `scripts/create-challenge.ts`; one look at the path for all, in `scripts/challenge-utils.ts`; their tests; `.github/workflows/quality-gates.yml` (one more file in the Windows job).
 - `traceability.md` and both spec files: "Canonical strings" once the words are settled, TB1.
 
 ## Acceptance criteria
@@ -41,11 +41,11 @@ Keygen and `challenge:retype` refuse, before they write anything, when a path th
 
 ## Stage 8
 
-Commands in a terminal, on a throwaway clone: `challenge:keygen`, `pnpm build`, `create:challenge` and `challenge:retype` on N52 and N53, the file outside compared byte for byte, every FIFO case with a time limit; one built page of an ordinary challenge with its Browser panel open. RP0 applies (`scripts/`, `tests/`).
+Commands in a terminal, on a throwaway clone: `challenge:keygen`, `create:challenge` and `challenge:retype` on N52 and N53, and `pnpm build` for its keygen step only, what is outside compared by type, mode, bytes, modification time and inode, every FIFO case with a time limit; one built page of an ordinary challenge with its Browser panel open. RP0 applies (`scripts/`, `tests/`).
 
 ## Test plan (stage 5)
 
-Draft, not settled: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions and the draft of the words: `review/T-0101-questions.md`, both in the epic's spec folder.
+Revised for the twenty-second resolution, waiting for the master session's check: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions as they were sent: `review/T-0101-questions.md`; the self-check of the spec's changes: `review/disposition-T-0101.md`, all in the epic's spec folder.
 
 ## 給使用者（zh-TW）
 
@@ -58,3 +58,5 @@ Draft, not settled: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test
 ## Comments
 
 **2026-12-29**：由委員會第二十一次會議決定在 epic 0012 內另開（W1，4：0），master 轉述。
+
+**2026-12-30**：委員會第二十二次會議定案範圍、Q1–Q8 與字樣（`committee/session22/decision-22.md`）。`wasm-pack` 與 VitePress 的連結不在這張票，也不另開票。
