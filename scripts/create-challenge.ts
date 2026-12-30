@@ -15,7 +15,8 @@
  * Exit status:
  *   0  created, keygen ran, _redirects regenerated
  *   1  refused: invalid argument (a name the site cannot build included), unusable range.json,
- *      legacy-layout tree, name collision, or files that git ignores or cannot answer for;
+ *      legacy-layout tree, name collision, a link or something else in the way of what keygen will write
+ *      (spec 0012, N52), or files that git ignores or cannot answer for;
  *      nothing was written. A failure during the writes ends
  *      with 1 too, with Node's own error text, and may leave some of the files behind
  *   2  created and keygen ran, but _redirects was not regenerated (W1)
@@ -31,6 +32,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { stringify as yamlStringify } from 'yaml'
+import { keygenWriteFaults } from './challenge-utils.ts'
 import { askGit, notCheckedText, refusalText, type AskGit } from './ask-git.ts'
 import { nextChallengeNumber } from './challenge-numbers.ts'
 import { writeRedirects } from './generate-redirects.ts'
@@ -348,7 +350,7 @@ export function run(argv: string[], deps: RunDeps): number {
   }
 
   // ── 2. The primary locale (D123), then the layout check (D19) ─────────────
-  // Order: arguments, primary locale, layout check, collision, git, number, write (D82; 0012 D5).
+  // Order: arguments, primary locale, layout check, collision, keygen's paths, git, number, write (D82; 0012 D5, N52).
   let primary: Locale
   try {
     primary = readPrimaryLocale(resolve(root, 'range.json'))
@@ -373,7 +375,15 @@ export function run(argv: string[], deps: RunDeps): number {
     return 1
   }
 
-  // ── 4. git's ignore rules (0012 D5) ──────────────────────────────────────
+  // ── 4. What keygen will write (0012 N52) ─────────────────────────────────
+  // Asked here and not left to keygen, which runs when the scaffold is written.
+  const faults = keygenWriteFaults(root, slug)
+  if (faults.length > 0) {
+    err(`${faults.map((fault) => `Error: ${fault}\n`).join('')}Nothing was written.\n`)
+    return 1
+  }
+
+  // ── 5. git's ignore rules (0012 D5) ──────────────────────────────────────
   // Every source file about to be written: one that git ignores would never reach a commit.
   const appFile  = backend === 'php' ? 'index.php' : 'app.py'
   const briefRel = `platform/${primary}/challenge/${slug}/index.md`
@@ -398,7 +408,7 @@ export function run(argv: string[], deps: RunDeps): number {
     number: nextChallengeNumber(root),
   }
 
-  // ── 5. Create directories and write files ───────────────────────────────
+  // ── 6. Create directories and write files ───────────────────────────────
   const slugDir = resolve(challengesDir, slug)
   const srcDir = resolve(slugDir, 'src')
   const briefPath = resolve(root, briefRel)
@@ -423,7 +433,7 @@ export function run(argv: string[], deps: RunDeps): number {
     `  platform/challenge/${slug}/src/flag.txt\n`,
   )
 
-  // ── 6. Auto-run keygen ───────────────────────────────────────────────────
+  // ── 7. Auto-run keygen ───────────────────────────────────────────────────
   out(`\nRunning challenge:keygen ${slug} …\n`)
   let keygen: KeygenResult
   try {
@@ -448,7 +458,7 @@ export function run(argv: string[], deps: RunDeps): number {
   out(keygen.output)
   out(`✓ Keygen complete.\n`)
 
-  // ── 7. Regenerate _redirects over the whole working tree ─────────────────
+  // ── 8. Regenerate _redirects over the whole working tree ─────────────────
   try {
     writeRedirects(root)
   } catch (e) {

@@ -331,6 +331,12 @@ export function templateWriteFaults(root: string): string[] {
 /** Why keygen must not write the module of `slug`, or undefined (0012, N52). */
 export const moduleWriteFault = (root: string, slug: string): string | undefined => writeFault(root, moduleSteps(slug))
 
+/** Every reason why keygen must not write what it makes for `slug`: for the commands that start it later (0012, N52, N53). */
+export function keygenWriteFaults(root: string, slug: string): string[] {
+  const module = moduleWriteFault(root, slug)
+  return [...templateWriteFaults(root), ...(module === undefined ? [] : [module])]
+}
+
 /**
  * WP6: why `name` is not the name of one folder below platform/challenge/, or undefined (0012, N53). The string alone
  * decides, by no rule of the system this runs on, so that a path made with it stays there.

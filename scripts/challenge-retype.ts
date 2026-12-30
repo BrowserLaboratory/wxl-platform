@@ -13,9 +13,11 @@
  *
  * Exit codes:
  *   0  success
- *   1  user input error (unknown slug / invalid flag value / no flags)
+ *   1  user input error (unknown slug / not a folder's name / invalid flag value / no flags), or a file this
+ *      command or its keygen would write is a link or not a regular file (spec 0012, N53); nothing was changed
  *   2  vuln body cannot be auto-converted (cross-language backend swap)
- *   3  internal error (IO failure, keygen failure)
+ *   3  internal error (IO failure, keygen failure). When keygen failed, the app and the declaration are changed
+ *      already: put the cause right, then run `pnpm challenge:keygen <slug>`
  */
 
 import { parseArgs } from 'node:util'
@@ -29,6 +31,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { Document, parseDocument } from 'yaml'
+import { challengeFolderNameFault, keygenWriteFaults, writeFault } from './challenge-utils.ts'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -252,6 +255,13 @@ export function syncSpecExploitPath(
   return { kind: 'warning', reason: 'cross-family backend swap — EXPLOIT_PATH cannot be inferred automatically' }
 }
 
+/** A stop before the first write, a line for each reason. */
+const refused = (faults: readonly string[]): RetypeResult => ({
+  exitCode: 1,
+  message: [...faults, 'Nothing was changed.'].join('\n'),
+  warnings: [],
+})
+
 // ─── Main retype routine ────────────────────────────────────────────────────
 
 export function retypeChallenge(
@@ -259,6 +269,13 @@ export function retypeChallenge(
   opts: { projectRoot?: string; runKeygen?: (slug: string) => void } = {},
 ): RetypeResult {
   const root = opts.projectRoot ?? PROJECT_ROOT
+  const nameFault = challengeFolderNameFault(args.slug)
+  if (nameFault !== undefined) return refused([nameFault])
+  /** Why a file of the challenge, `rel` from its folder, must not be opened or written. */
+  const faultOf = (rel: string): string | undefined => writeFault(root, ['platform', 'challenge', args.slug, ...rel.split('/')], rel)
+  const declarationFault = faultOf('challenge.yaml')
+  if (declarationFault !== undefined) return refused([declarationFault])
+
   const slugDir = resolve(root, 'platform', 'challenge', args.slug)
   const declarationPath = resolve(slugDir, 'challenge.yaml')
 
@@ -297,6 +314,11 @@ export function retypeChallenge(
 
   // ── Same-family backend swap (app file rewrite + declaration) ──────────
   if (args.backend && oldBackend && args.backend !== oldBackend) {
+    // Keygen runs after the app and the declaration are written, so what it writes is looked at here as well.
+    const appFault = faultOf(appFileFor(args.backend))
+    const faults = [...(appFault === undefined ? [] : [appFault]), ...keygenWriteFaults(root, args.slug)]
+    if (faults.length > 0) return refused(faults)
+
     const oldAppFile = resolve(slugDir, appFileFor(oldBackend))
     const newAppFile = resolve(slugDir, appFileFor(args.backend))
 

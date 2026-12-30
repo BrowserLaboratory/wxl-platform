@@ -335,4 +335,155 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', () 
       expect(run()).toEqual(['0', '[skip] a: ', '[skip] x: ', '[skip] z: '])
     }
   })
+
+  // ── challenge:retype ──────────────────────────────────────────────────────
+  const retype = (...args: string[]): Ran => node([join(REPO_ROOT, 'node_modules/tsx/dist/cli.mjs'), 'scripts/challenge-retype.ts', ...args])
+  const DIFFICULTY = ['x', '--difficulty', 'hard']
+  const BACKEND = ['x', '--backend', 'fastapi']
+  const IR1 = (file: string) => `${file} is not, and does not lead to, a regular file. Put a regular file there.`
+  /** The whole range and what is outside stay as they were, and keygen is not started. */
+  function retypeRefuses(args: string[], texts: string[]): void {
+    const before = [snapshot(root), outsideNow()]
+    expect(retype(...args)).toEqual({ status: 1, stdout: [], stderr: [...texts, 'Nothing was changed.'] })
+    expect([snapshot(root), outsideNow()]).toEqual(before)
+    expect(ran()).toEqual([])
+  }
+
+  it('without a link challenge:retype changes the declaration, and with --backend the app and the module too', () => {
+    expect(retype(...DIFFICULTY).status).toBe(0)
+    expect(readFileSync(join(root, YAML()), 'utf8')).toContain('difficulty: hard')
+    expect(ran()).toEqual([])
+    expect(retype(...BACKEND).status).toBe(0)
+    expect(readFileSync(join(root, YAML()), 'utf8')).toContain('backend: fastapi')
+    expect(readFileSync(join(root, APP()), 'utf8')).toContain('from fastapi import')
+    expect([ran().includes('pnpm'), existsSync(join(root, MODULE()))]).toEqual([true, true])
+  })
+
+  it.each([['--difficulty', DIFFICULTY], ['--backend', BACKEND]])('T1: %s with a linked challenge.yaml, to a declaration outside and to nothing', (_flag, args) => {
+    moveOut(YAML())
+    retypeRefuses(args, [WP1(YAML())])
+    rmSync(outside('moved'))
+    retypeRefuses(args, [WP1(YAML())])
+  })
+  it.each(['platform/challenge/x', 'platform/challenge', 'platform'])('T1: %s a link', (folder) => {
+    moveOut(folder)
+    retypeRefuses(DIFFICULTY, [WP1(folder)])
+  })
+  it("T1: the challenge's folder a link to an empty one, or a file", () => {
+    link('platform/challenge/x', outside('folder'))
+    retypeRefuses(DIFFICULTY, [WP1('platform/challenge/x')])
+    rmSync(join(root, 'platform/challenge/x'))
+    put('platform/challenge/x', 'mine')
+    retypeRefuses(DIFFICULTY, [WP3('platform/challenge/x')])
+  })
+
+  it('T2: a linked app, or src: neither file is changed; --difficulty alone does not ask', () => {
+    moveOut(APP())
+    retypeRefuses(BACKEND, [WP1(APP())])
+    rmSync(outside('moved'))
+    retypeRefuses(BACKEND, [WP1(APP())])
+    const before = outsideNow()
+    expect(retype(...DIFFICULTY).status).toBe(0)
+    expect(retype('x', '--backend', 'flask').status).toBe(0)
+    expect(outsideNow()).toEqual(before)
+    rmSync(join(root, 'platform/challenge/x'), { recursive: true })
+    challenge('x', 2)
+    moveOut('platform/challenge/x/src')
+    retypeRefuses(BACKEND, [WP1('platform/challenge/x/src')])
+  })
+
+  it.each([
+    ['runtime.wasm a link', () => link(MODULE(), outside('file')), [WP2(MODULE())]],
+    ['template.wasm a link', () => link(TEMPLATE, outside('file')), [WP2(TEMPLATE)]],
+    ['template.wasm.opt a link', () => link(OPT, outside('file')), [WP2(OPT)]],
+    ['platform/public a file', () => put('platform/public', 'mine'), [WP3('platform/public')]],
+    ['the app and runtime.wasm', () => { moveOut(APP()); link(MODULE(), outside('file')) }, [WP1(APP()), WP2(MODULE())]],
+  ])('T3: %s: --backend stops before the app is changed', (_state, make, texts) => {
+    make()
+    retypeRefuses(BACKEND, texts)
+    expect(retype(...DIFFICULTY).status).toBe(0)
+  })
+  it('T3: another language is still refused first; keygen failing for another reason does not say that nothing was changed', () => {
+    link(MODULE(), outside('file'))
+    const php = retype('x', '--backend', 'php')
+    expect([php.status, php.stderr[0].slice(0, 22), php.stderr.length]).toEqual([2, 'manual retype required', 1])
+    rmSync(join(root, MODULE()))
+    link('platform/challenge/x/src/flag.txt', outside('file'))
+    const r = retype(...BACKEND)
+    expect([r.status, r.stderr.at(-1)]).toEqual([3, 'keygen failed for x: Command failed: pnpm challenge:keygen x'])
+    expect(readFileSync(join(root, YAML()), 'utf8')).toContain('backend: fastapi')
+  })
+
+  it.each([
+    ['challenge.yaml', YAML(), DIFFICULTY],
+    ['src/app.py', APP(), BACKEND],
+  ])('T4: %s a FIFO or a folder: IR1, without waiting', (name, path, args) => {
+    fifo(path)
+    retypeRefuses(args, [IR1(name)])
+    rmSync(join(root, path))
+    mkdirSync(join(root, path))
+    retypeRefuses(args, [IR1(name)])
+  })
+  it('T4: a challenge.yaml that leads to a FIFO is a link', () => {
+    execFileSync('mkfifo', [outside('fifo')])
+    link(YAML(), outside('fifo'))
+    // A FIFO outside is not in the snapshot's bytes, and nothing opens it.
+    retypeRefuses(DIFFICULTY, [WP1(YAML())])
+  })
+  it('T4: a name that leads elsewhere, or is more than a name', () => {
+    writeFileSync(outside('challenge.yaml'), readFileSync(join(root, YAML())))
+    for (const [name, quoted] of [['../../../outside', '"../../../outside"'], ['x/', '"x/"'], ['..', '".."'], ['a/../x', '"a/../x"'], ['a\\b', '"a\\\\b"'], ['C:foo', '"C:foo"']]) {
+      retypeRefuses([name, '--difficulty', 'hard'], [`${quoted} is not the name of a challenge folder. Give the folder's name alone, as it stands in platform/challenge/, with nothing before or after it.`])
+    }
+  })
+
+  // ── U1: a regular file that may not be read is no part of the look ────────
+  it.skipIf(NO_MODES)('U1: mode 000: retype changes nothing; keygen has written the declaration when the module fails', () => {
+    for (const [path, args] of [[YAML(), DIFFICULTY], [APP(), BACKEND]] as const) {
+      const before = ofChallenge('a')
+      chmodSync(join(root, path), 0o000)
+      const r = retype(...args)
+      chmodSync(join(root, path), 0o644)
+      expect([r.status, r.stderr[0].startsWith('Error: EACCES')]).toEqual([3, true])
+      expect(readFileSync(join(root, YAML()), 'utf8')).toContain('backend: flask\ndifficulty: easy')
+      expect(ofChallenge('a')).toEqual(before)
+    }
+    put(MODULE(), 'an earlier module')
+    chmodSync(join(root, MODULE()), 0o000)
+    const r = keygen('x')
+    expect([r.status, r.stderr.some((l) => l.startsWith('Error: [x] EACCES'))]).toEqual([1, true])
+    expect(readFileSync(join(root, YAML()), 'utf8')).toContain('wasmModule:')
+  })
+
+  // ── C1: create:challenge ──────────────────────────────────────────────────
+  const create = (name = 'new'): Ran => node(['--experimental-strip-types', 'scripts/create-challenge.ts', '--name', name, '--backend', 'flask', '--difficulty', 'easy', '--flag', 'FLAG{long_enough}'])
+  function createRefuses(texts: string[]): void {
+    const before = [snapshot(root), outsideNow()]
+    expect(create()).toEqual({ status: 1, stdout: [], stderr: [...texts.map((t) => `Error: ${t}`), 'Nothing was written.'] })
+    expect([snapshot(root), outsideNow()]).toEqual(before)
+    expect(ran()).toEqual([])
+  }
+  it('without a link create:challenge writes the challenge and its module', () => {
+    expect(create().status).toBe(0)
+    expect([YAML('new'), APP('new'), MODULE('new')].map((p) => existsSync(join(root, p)))).toEqual([true, true, true])
+  })
+  it.each([
+    ["the new challenge's runtime.wasm a link", () => link(MODULE('new'), outside('file')), [WP2(MODULE('new'))]],
+    ['platform/public/challenge a link', () => link('platform/public/challenge', outside('folder')), [WP1('platform/public/challenge')]],
+    ['platform/public a file', () => put('platform/public', 'mine'), [WP3('platform/public')]],
+    ['.vitepress/wasm a link to nothing', () => link('.vitepress/wasm', outside('gone')), [WP1('.vitepress/wasm')]],
+    ['template.wasm.opt a link', () => link(OPT, outside('file')), [WP2(OPT)]],
+    ['template.wasm a FIFO', () => fifo(TEMPLATE), [WP4(TEMPLATE)]],
+    ['template.wasm and runtime.wasm', () => { link(TEMPLATE, outside('file')); link(MODULE('new'), outside('file')) }, [WP2(TEMPLATE), WP2(MODULE('new'))]],
+  ])('C1: %s: nothing is written', (_state, make, texts) => {
+    make()
+    createRefuses(texts)
+  })
+  it('C1: a name that is taken, and the layout, are said first', () => {
+    link(MODULE(), outside('file'))
+    expect(create('x').stderr[0]).toMatch(/^Error: .*x/)
+    expect(create('x').stderr).not.toContain('Nothing was written.')
+    link('platform/zh-TW/linked.md', outside('file'))
+    expect(create().stderr[0].slice(0, 7)).toBe('PL-E07:')
+  })
 })
