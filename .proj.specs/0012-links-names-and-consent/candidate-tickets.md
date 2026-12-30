@@ -69,6 +69,12 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **`challenge:retype` 的名稱和磁碟上只差大小寫時**（安全審查 M2；第二十四次會議 opus 實測）：在不分大小寫的檔案系統，例如 macOS 的預設，`challenge:retype DOOR-IS-OPEN --backend fastapi` 會改宣告，但 keygen 說找不到，結束碼 3。只差 NFC、NFD 時也一樣（推論）。
 - **只記錄事實，不是這個 epic 要解的**：頁面能在建置時由 Node 執行程式，題目的說明頁用 `{{ }}` 的運算式，一般頁面也可以用 `<script setup>`；`challenge:validate` 全數通過（實測）。
 
+## 第二十六次會議（T-0097 的量測）
+
+- **`number: &a [*a]`（指回自己的 YAML）沒有像樣的訊息**：`challenge:validate` 以 `Converting circular structure to JSON` 的堆疊結束（實測）。`source_visible`、`source_files` 同理。要新的字樣。
+- **keygen 沒有接住 `wasm-tools` 的 stderr**：直接印到終端機；經 `create:challenge` 時混在 keygen 的輸出裡轉印。內容是工具的說明與暫存路徑，不含題目的值（讀碼）。
+- **兩個元件的警告可能在建置時印到終端機**：`HomeContent.vue`、`ChallengeList.vue` 在少了 `lists` 時印出頁面路徑，沒有跳脫（讀碼，沒有量）。
+
 ## 發布說明要寫的（結案時帶走，不是候選票）
 
 - **用舊樣板建立的 flask 題目，L2 會從通過變成失敗**（T-0096）。`app.py` 結尾還留著 `if __name__ == '__main__':` 與 `app.run(…)` 的題目，`challenge:verify` 與 commit 都會拒絕，並說明要拿掉哪一行。這種題目本來就跑不起來：Browser 面板是空的，頁面送不出請求。
