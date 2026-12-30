@@ -406,30 +406,71 @@ restore_entry() {
     GIT_INDEX_FILE="$WORK/untracked-index" git read-tree "$OWN_ENTRY^3" || return 1
     GIT_INDEX_FILE="$WORK/untracked-index" git checkout-index --all --force || return 1
   fi
-  local path result=0
+  local result=0
   ( : > "$WORK/remove" ) || return 1 # a subshell, for the reason given in look_at
-  while IFS= read -r -d '' path; do
-    if behind_link "$path"; then
-      say "[pre-commit] $path: left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/."
-    else
-      printf '%s\0' "$path" >> "$WORK/remove" || return 1
-    fi
-  done < "$WORK/deleted" || return 1
+  # What a loop skipped is said before anything else is done, also when the loop failed.
+  list_removed || result=1
+  say_skipped "$LEFT_ALONE"
+  [ "$result" -eq 0 ] || return 1
   # Restoring the listed paths from the empty tree removes them from the
   # working tree only. git reads each one as a literal path.
   if [ -s "$WORK/remove" ]; then
     GIT_LITERAL_PATHSPECS=1 git restore --quiet --source="$(git hash-object -t tree /dev/null)" --worktree \
       --pathspec-from-file="$WORK/remove" --pathspec-file-nul || return 1
   fi
+  put_copies || result=1
+  say_skipped "$NOT_PUT_BACK"
+  return "$result"
+}
+
+# The two loops of the restore. Functions of their own, so that `return 1` in the middle of one is its answer:
+# a `break` would end the loop with status 0, and the hook would drop an entry it had not put back.
+list_removed() {
+  local path
   while IFS= read -r -d '' path; do
     if behind_link "$path"; then
-      say "[pre-commit] $path: not put back, because a directory above it is a symbolic link. The hook writes nothing outside platform/."
+      skip "$path" "$LEFT_ALONE"
+    else
+      printf '%s\0' "$path" >> "$WORK/remove" || return 1
+    fi
+  done < "$WORK/deleted" || return 1
+}
+put_copies() {
+  local path result=0
+  while IFS= read -r -d '' path; do
+    if behind_link "$path"; then
+      skip "$path" "$NOT_PUT_BACK"
       result=1
       continue
     fi
     cp -p -- "$WORK/raw/$path" "$path" || return 1
   done < "$WORK/copied" || return 1
   return "$result"
+}
+
+# HK4, a line for each path that was skipped. The paths of one loop are collected in a file and said together,
+# so that Node, which puts them in plain form, starts once. A path that cannot be put on that list is said at once.
+LEFT_ALONE='left alone, because a directory above it is a symbolic link. The hook removes nothing outside platform/.'
+NOT_PUT_BACK='not put back, because a directory above it is a symbolic link. The hook writes nothing outside platform/.'
+skip() {
+  ( printf '%s\0' "$1" >> "$WORK/skipped" ) 2>/dev/null || say "[pre-commit] $(bash_quoted "$1"): $2"
+}
+say_skipped() {
+  [ -s "$WORK/skipped" ] || return 0
+  local path shown forms="$WORK/forms"
+  rm -f -- "$forms"
+  ( plain_forms < "$WORK/skipped" > "$forms" ) 2>/dev/null || :
+  [ -r "$forms" ] || forms=/dev/null
+  # A line for each path, in order: an empty one for a path that is not UTF-8, none where Node did not run.
+  while IFS= read -r -d '' path; do
+    if ! IFS= read -r shown <&3; then
+      shown='A path under platform/'
+    elif [ -z "$shown" ]; then
+      shown=$(bash_quoted "$path")
+    fi
+    say "[pre-commit] $shown: $1"
+  done < "$WORK/skipped" 3< "$forms"
+  rm -f -- "$WORK/skipped"
 }
 
 # True when this id is the entry this run made: not what refs/stash named before the push; a stash, so a commit
@@ -556,12 +597,28 @@ keep_entry_for_index() {
   say "[pre-commit] ✗ Could not put your staged changes under platform/ back: the stash push stopped partway and changed the index. Your unstaged changes and untracked files are back in the working tree, so git stash apply $OWN_ENTRY is not needed; stash entry $OWN_ENTRY keeps what was staged. The command below overwrites what is staged under platform/, so run it before you stage anything there; to put the index back without touching the working tree, run: git restore --staged --source=$OWN_ENTRY^2 -- $PRINTED_REST"
 }
 
-# The absolute path of something in the hook's folder, which then stays, in SHOWN: in plain form, through
-# Node; when Node cannot run, as bash or zsh would read it, in ASCII alone, and saying so.
+# The NUL separated paths on stdin in plain form, one a line (0012 R10).
+plain_forms() { node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null; }
+# A path as bash or zsh would read it, in ASCII alone, and saying so.
+bash_quoted() ( LC_ALL=C; printf '%q (bash-quoted; paste it whole into bash or zsh)' "$1" )
+
+# The absolute path of something in the hook's folder, which then stays, in SHOWN: in plain form, or, when Node
+# cannot run or the path is not UTF-8, as `bash_quoted` has it.
 keep_and_show() {
   KEEP_WORK=true
-  SHOWN=$(printf '%s\0' "$WORK/$1" | node --experimental-strip-types scripts/generate-redirects.ts --plain-form 2>/dev/null) || SHOWN=''
-  [ -n "$SHOWN" ] || SHOWN="$(LC_ALL=C; printf '%q' "$WORK/$1") (bash-quoted; paste it whole into bash or zsh)"
+  SHOWN=$(printf '%s\0' "$WORK/$1" | plain_forms) || SHOWN=''
+  [ -n "$SHOWN" ] || SHOWN=$(bash_quoted "$WORK/$1")
+}
+
+# X25: what git said, from a file. Its lines are marked, so that none can pass for one of the hook's.
+relay() {
+  [ -s "$1" ] || return 0
+  local text
+  if text=$(node --experimental-strip-types scripts/generate-redirects.ts --relayed < "$1" 2>/dev/null); then
+    say "$text"
+  else
+    say "[pre-commit] git's message is not shown, because Node did not start."
+  fi
 }
 
 # HK9: the push left no entry of the hook's, and what it may take is not all where it was. The folder of the
@@ -884,7 +941,7 @@ if rest_dirty; then
     pushed=0
   fi
   if [ "$pushed" -ne 0 ]; then
-    if [ "$EMPTY_PATCH" = true ]; then ( cat "$WORK/push-err" >&2 ) || :; fi
+    if [ "$EMPTY_PATCH" = true ]; then relay "$WORK/push-err"; fi
     exit "$pushed"
   fi
   # The way out says HK9.
