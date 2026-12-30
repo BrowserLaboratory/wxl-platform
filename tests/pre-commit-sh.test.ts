@@ -5402,6 +5402,13 @@ describe('pre-commit.sh: the hook does not find its own entry (0012 L35, A)', ()
     expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, { 'platform/new.txt': 'new\n' })
   }, TIMEOUT)
 
+  it.skipIf(NO_LINKS)('A3: the same, and no copy shows it either: an untracked link', () => {
+    stageDoorChange()
+    symlinkSync('nowhere', join(repo.dir, 'platform/new-link'))
+    const before = snapshot(repo)
+    expectHK9(hookWith([fakeTool(repo, 'git', [broken()])]), before, null)
+  }, TIMEOUT)
+
   it.skipIf(NO_LINKS)('A3: only the difference from the index differs: a link’s target', () => {
     const link = linked()
     stageDoorChange()
@@ -5939,6 +5946,9 @@ describe('pre-commit.sh: a link above the challenges (0012 N50, E)', () => {
   it.skipIf(NO_LINKS)('E2: a link where no listed locale is', () => {
     symlinkSync('nowhere', join(repo.dir, 'platform/ja'))
     git(repo, ['add', 'platform/ja'])
+    accepted()
+    // Again with a change the generator does run for: it looks at the few paths only.
+    stageDoorChange()
     accepted()
   }, TIMEOUT)
 
