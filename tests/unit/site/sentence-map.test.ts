@@ -18,12 +18,17 @@ const E1 =
   '`platform/public/_redirects` is generated from the challenges; do not edit it by hand. `pnpm create:challenge` and the pre-commit hook regenerate it when challenges change. Commit it together with them: GitHub Pages does not read it, but CI checks that it matches the challenges. If CI reports it stale, run `pnpm redirects:generate` and commit the result.'
 const Z1 =
   '`platform/public/_redirects` 由題目自動產生，不要手改；`pnpm create:challenge` 與 pre-commit hook 會在題目變動時重新產生它。它要跟題目一起 commit：GitHub Pages 不讀這個檔，但 CI 會檢查它和題目是否一致。如果 CI 回報它過期，執行 `pnpm redirects:generate` 再 commit 結果。'
+// Spec 0012, S8: wxl-fork-init has the teacher run the command, so its last sentence differs from Z1's.
+const Z1F = Z1.replace(
+  '執行 `pnpm redirects:generate` 再 commit 結果。',
+  '告訴使用者執行 `pnpm redirects:generate` 再 commit 結果；使用者要你代勞時才由你執行。',
+)
 const E2 =
   'The copy button beside each challenge copies a short link only on a range built by Cloudflare Pages; on any other range it copies the challenge page\'s URL. That URL stops working if the challenge is renamed, and it opens this range only while `SITE_ORIGIN` in `.vitepress/challenge/shortLink.ts` holds the range\'s address.'
 const Z2 =
   '每道題目旁的複製按鈕，只有在 Cloudflare Pages 建置的靶場上才會複製短連結；其他靶場複製的是題目頁的網址。題目改名之後這個網址就會失效；而且只有 `.vitepress/challenge/shortLink.ts` 的 `SITE_ORIGIN` 是靶場的網址時，它才會開到這個靶場。'
 
-const SENTENCES = { E1, Z1, E2, Z2 } as const
+const SENTENCES = { E1, Z1, Z1F, E2, Z2 } as const
 type SentenceId = keyof typeof SENTENCES
 
 const SENTENCE_MAP: ReadonlyArray<[string, ReadonlyArray<SentenceId>]> = [
@@ -35,8 +40,8 @@ const SENTENCE_MAP: ReadonlyArray<[string, ReadonlyArray<SentenceId>]> = [
   ['README.en.md', ['E1', 'E2']],
   ['platform/public/_redirects', ['E1']],
   ['README.md', ['Z1', 'Z2']],
-  ['.claude/skills/wxl-fork-init/SKILL.md', ['Z1', 'Z2']],
-  ['.agents/skills/wxl-fork-init/SKILL.md', ['Z1', 'Z2']],
+  ['.claude/skills/wxl-fork-init/SKILL.md', ['Z1F', 'Z2']],
+  ['.agents/skills/wxl-fork-init/SKILL.md', ['Z1F', 'Z2']],
 ]
 
 /** The match rule: drop each line's leading run of `#`, `>` and whitespace, join the lines, then
