@@ -372,6 +372,12 @@ export const WASM_PACK_OUT_DIRS = [
   '.vitepress/wasm/asgi-bridge',
 ]
 
+/** The module that each of them makes, from the repo root: looked at before `pnpm wasm:build` is advised (0012, N52). */
+const WASM_PACK_MODULES = [
+  `${WASM_PACK_OUT_DIRS[0]}/virtual_fs_bg.wasm`,
+  `${WASM_PACK_OUT_DIRS[1]}/asgi_bridge_bg.wasm`,
+]
+
 /**
  * Where the stripped/optimised template is staged, relative to the repo root.
  *
@@ -847,6 +853,11 @@ async function main(): Promise<void> {
   }
 
   if (!existsSync(templateWasmPath)) {
+    const faults = WASM_PACK_MODULES.map((path) => writeFault(root, path.split('/'))).filter((fault) => fault !== undefined)
+    if (faults.length > 0) {
+      for (const fault of faults) console.error(fault)
+      process.exit(1)
+    }
     console.error(`Template WASM not found: ${templateWasmPath}`)
     console.error('Run `pnpm wasm:build` first.')
     process.exit(1)

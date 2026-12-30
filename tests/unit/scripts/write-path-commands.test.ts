@@ -146,6 +146,25 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { t
     link(MODULE(), outside('file'))
     keygenStopsAtX([WP2(MODULE())])
   })
+  it('K1: the same with --force', () => {
+    link(MODULE(), outside('file'))
+    keygenStopsAtX([WP2(MODULE())], '--force')
+  })
+  it.each([[['x']], [['--force', 'x']]])('K1: the same with the challenge named: %j; the others are not touched', (args) => {
+    link(MODULE(), outside('file'))
+    const before = [snapshot(join(root, 'platform')), outsideNow()]
+    const r = keygen(...args)
+    expect([r.status, r.stderr.filter((l) => !l.startsWith('[warn]'))]).toEqual([1, [`[x] ${WP2(MODULE())}`]])
+    expect([snapshot(join(root, 'platform')), outsideNow()]).toEqual(before)
+  })
+  it('K1: a wasmModule that names another place does not lead the write there', () => {
+    put(YAML(), `${readFileSync(join(root, YAML()), 'utf8')}wasmModule: /../../../outside/file\n`)
+    const before = outsideNow()
+    expect(keygen('x').status).toBe(0)
+    expect(outsideNow()).toEqual(before)
+    expect(existsSync(join(root, MODULE()))).toBe(true)
+    expect(readFileSync(join(root, YAML()), 'utf8')).toContain('wasmModule: /challenge/x/runtime.wasm\n')
+  })
   it.each([
     ['to a name outside that is not there', () => outside('new')],
     ['to nothing', () => outside('no/folder/f')],
@@ -267,9 +286,25 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { t
     expect([ran(), existsSync(join(root, OPT))]).toEqual([['wasm-opt', 'wasm-tools'], false])
   })
   it('K5: with no link, a missing output of wasm-pack is said as before', () => {
+    const advice = { status: 1, stdout: [], stderr: [`Template WASM not found: ${join(root, WASM_PACK)}`, 'Run `pnpm wasm:build` first.'] }
+    rmSync(join(root, WASM_PACK))
+    mkdirSync(join(root, '.vitepress/wasm/asgi-bridge'))
+    expect(keygen()).toEqual(advice)
     rmSync(join(root, '.vitepress/wasm'), { recursive: true })
-    const r = keygen()
-    expect([r.status, r.stderr]).toEqual([1, [`Template WASM not found: ${join(root, WASM_PACK)}`, 'Run `pnpm wasm:build` first.']])
+    expect(keygen()).toEqual(advice)
+  })
+  const VIRTUAL_FS = '.vitepress/wasm/virtual-fs'
+  const ASGI_BRIDGE = '.vitepress/wasm/asgi-bridge'
+  it.each([
+    ['virtual-fs a link to an empty folder', () => link(VIRTUAL_FS, outside('folder')), [WP1(VIRTUAL_FS)]],
+    ['virtual-fs a link to nothing', () => link(VIRTUAL_FS, outside('gone')), [WP1(VIRTUAL_FS)]],
+    ['virtual-fs a file', () => { rmSync(join(root, VIRTUAL_FS), { recursive: true }); put(VIRTUAL_FS, 'mine') }, [WP3(VIRTUAL_FS)]],
+    ['its module a link to nothing', () => link(WASM_PACK, outside('gone')), [WP2(WASM_PACK)]],
+    ['asgi-bridge a link, and no virtual-fs yet', () => { rmSync(join(root, VIRTUAL_FS), { recursive: true }); link(ASGI_BRIDGE, outside('folder')) }, [WP1(ASGI_BRIDGE)]],
+    ['both', () => { link(VIRTUAL_FS, outside('folder')); link(ASGI_BRIDGE, outside('folder')) }, [WP1(VIRTUAL_FS), WP1(ASGI_BRIDGE)]],
+  ])('K5: where wasm-pack would write, %s: no advice to build through it', (_state, make, texts) => {
+    make()
+    keygenStopsAtTemplate(texts)
   })
 
   // ── K6: a declaration that the layout check passes over ───────────────────
@@ -413,6 +448,24 @@ describe.skipIf(process.platform === 'win32')('0012 N52, N53: the commands', { t
     make()
     retypeRefuses(BACKEND, texts)
     expect(retype(...DIFFICULTY).status).toBe(0)
+  })
+  it('T3: from fastapi to flask, and with --difficulty beside --backend, the same', () => {
+    link(MODULE(), outside('file'))
+    retypeRefuses([...DIFFICULTY, '--backend', 'fastapi'], [WP2(MODULE())])
+    put(YAML(), 'number: 2\nbackend: fastapi\ndifficulty: easy\napp: app.py\n')
+    put(APP(), 'from fastapi import FastAPI, Request\napp = FastAPI()\n')
+    retypeRefuses(['x', '--backend', 'flask'], [WP2(MODULE())])
+    moveOut(APP())
+    retypeRefuses(['x', '--backend', 'flask'], [WP1(APP()), WP2(MODULE())])
+  })
+  it('T3: keygen is started in the range that was looked at, not in the one the script lies in', () => {
+    // The script is this repository's; `pnpm` only says where it was started, so that nothing is built there.
+    tool('pnpm', `pwd -P > '${outside('where')}'`)
+    const script = pathToFileURL(join(REPO_ROOT, 'scripts/challenge-retype.ts')).href
+    const r = node(['--import', TSX, '--input-type=module', '-e', `import { retypeChallenge } from ${JSON.stringify(script)}
+      process.exitCode = retypeChallenge({ slug: 'x', backend: 'fastapi' }, { projectRoot: ${JSON.stringify(root)} }).exitCode`])
+    expect([r.status, r.stderr]).toEqual([0, []])
+    expect(readFileSync(outside('where'), 'utf8')).toBe(`${root}\n`)
   })
   it('T3: another language is still refused first; keygen failing for another reason does not say that nothing was changed', () => {
     link(MODULE(), outside('file'))
