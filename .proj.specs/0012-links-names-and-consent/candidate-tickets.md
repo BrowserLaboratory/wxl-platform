@@ -83,6 +83,7 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 - **`fork:init` 不擋改過名的靶場帶 `--primary-locale`**（T-0098，第二十九次會議建議優先）：只有 README 與 skill 說不行。實測結束碼 0，會建立 `range.json`、重寫 `_redirects`，還會把 `.vitepress/config.mts` 裡寫死的 base 改回上游那一行。
 - **`range.json` 是連結或壞掉時，`fork:init` 沒帶 `--site-name` 與 `--primary-locale` 就不提醒**（T-0098，實測，結束碼 0）。
 - **在 `tests/` 固定 wxl-fork-init 的關鍵句**（T-0098）：現在由一次性的 `review/checks-T-0098.py` 檢查，之後有人改掉，CI 不會發現。
+- **wxl-fork-init 沒寫 `fork:init` 沒有 A 編號的停下怎麼辦**（T-0098 文字審查 F7，讀碼）：參數錯誤、短連結模組載入失敗、B 模式寫到一半。`create:translation` 只留下空資料夾時（F13）也沒有寫。
 
 ## 發布說明要寫的（結案時帶走，不是候選票）
 

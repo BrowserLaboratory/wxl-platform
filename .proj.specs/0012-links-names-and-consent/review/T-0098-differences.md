@@ -1,7 +1,7 @@
 # T-0098：現在的 wxl-fork-init 與規格的差異
 
 日期：2026-12-30。對照 `7ec6e1a` 的 `.claude/skills/wxl-fork-init/SKILL.md`（兩棵樹逐位元組相同）與規格第 15 版的「Questions of wxl-fork-init」「Sentences of wxl-fork-init」。
-草稿：[`draft-T-0098-SKILL.md`](draft-T-0098-SKILL.md)。「現」是現在的行號，「稿」是草稿的行號。**真正的 skill 檔沒有動。**
+草稿：[`draft-T-0098-SKILL.md`](draft-T-0098-SKILL.md)。「現」是現在的行號，「稿」是草稿的行號。「稿」的行號指 `f968aee`；第二十九次決議之後草稿又改了 12 句，並已寫進兩份 skill。
 
 ## 要加的
 

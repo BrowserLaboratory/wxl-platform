@@ -3,6 +3,8 @@
 日期：2026-12-30。草稿：[`draft-T-0098-SKILL.md`](draft-T-0098-SKILL.md)；差異：[`T-0098-differences.md`](T-0098-differences.md)；計畫：[`../../../docs/reviews/test-plan-T-0098.md`](../../../docs/reviews/test-plan-T-0098.md)。
 標「實測」的是在 `7ec6e1a` 的拋棄式副本跑出來的；「讀碼」是讀程式。D14–D16、R7、R14、OQ-034、OQ-040 不重開。
 
+**已決定**：第二十九次決議（[`../committee/session29/decision-29.md`](../committee/session29/decision-29.md)）。Q1 逐句修改，Q2～Q10 照建議。Q2 選項 B 的說法不變；下文是當時提出的樣子，字樣以決議為準。
+
 ## Q1 代價題與兩句拒絕的中文
 
 **事實**：規格用英文定了內容與 `accept`／`none`，沒有中文全文。skill 是中文，現有三題的寫法是中文說明加英文的 `Please reply with …`。草稿照這個寫法：
