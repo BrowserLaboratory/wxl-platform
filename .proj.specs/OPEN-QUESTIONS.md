@@ -1429,6 +1429,10 @@ mechanical checks that the translation holds no flag
 `candidate-tickets.md`. T-0086 exported `checkBrief` from `scripts/challenge-validate.ts` without changing
 what it checks, and did not take this question up. The status stays open.
 
+**Update on 2026-12-30 (epic 0012, D26).** The status stays open. The check needs a rule of its own on what counts as the flag in a
+page and in any value of a declaration, and it has nothing to do with links, names or escaping, which is what that epic was about.
+T-0094, T-0096, T-0097 and T-0099 changed `challenge:validate` without taking it up, for the same reason.
+
 ---
 
 ## OQ-035 — Should CI build and test an English-primary site?
@@ -1616,7 +1620,11 @@ configuration; or keep the limit as a sentence in every record of a run.
 ## OQ-040 — Where is it written that pasting printed text into a shell is outside the threat model?
 
 **Deferred on:** 2026-12-28
-**Status:** open
+**Status:** closed (2026-12-30, epic 0012)
+
+**Closed by spec 0012 (D27).** Its section on trust boundaries carries the sentence below for every boundary whose content reaches a
+terminal, TB2 to TB5: `.proj.specs/0012-links-names-and-consent/spec.en.md` and `traceability.md`, "Trust boundaries". What an agent may
+do with a folder's name (X4) is settled there too: TB3, and no locale change by wxl-fork-init while a range is renamed.
 
 **Reason.** Epic 0010 asked the user whether a name or a message that a tool prints, and a teacher then pastes into a shell,
 belongs to the threat model (BA-1). Epic 0011 met it again (CB-7; X4 is its neighbour).
