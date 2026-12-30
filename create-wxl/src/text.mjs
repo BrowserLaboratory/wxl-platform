@@ -1,5 +1,5 @@
 // Shared text helpers: JSON string literals for named values (every character of the escape
-// set escaped per traceability.md "Error and warning codes", D10), and POSIX quoting for commands
+// set escaped per spec 0012 D17, in the spelling of spec 0005 D10), and POSIX quoting for commands
 // printed for copying (N1, N4, N5, N7, N8, CW-E12, CW-W05).
 
 /** The escape set (0012, D17): Unicode's control characters, lone surrogates, line and paragraph

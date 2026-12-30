@@ -83,7 +83,7 @@ function skeletonOf(source: Buffer, note: string): Buffer | undefined {
 
 /** The code of a file system error, or `unknown`. */
 function codeOf(e: unknown): string {
-  return plainForm((e as NodeJS.ErrnoException | undefined)?.code ?? 'unknown')
+  return (e as NodeJS.ErrnoException | undefined)?.code ?? 'unknown'
 }
 
 /**
@@ -173,7 +173,7 @@ export function run(argv: string[], deps: RunDeps): number {
     if (isTaken(join(root, folderRel))) return refuse(taken)
   } catch (e) {
     return refuse(
-      `Could not check for an existing translation (${codeOf(e)}): ${folderRel}. ` +
+      `Could not check for an existing translation (${plainForm(codeOf(e))}): ${folderRel}. ` +
       'Fix the cause, such as a missing permission on it or on the folders above it, then run the command again.',
     )
   }
@@ -184,7 +184,7 @@ export function run(argv: string[], deps: RunDeps): number {
     source = readFileSync(join(root, briefRel))
     check = checkBrief(join(root, briefRel), primary, slug)
   } catch (e) {
-    return refuse(`Challenge "${slug}" has a primary-locale brief that could not be read (${codeOf(e)}): ${briefRel}`)
+    return refuse(`Challenge "${slug}" has a primary-locale brief that could not be read (${plainForm(codeOf(e))}): ${briefRel}`)
   }
   if (!check.passed) return refuse(check.message)
   const skeleton = skeletonOf(source, SKELETON_NOTE[locale])
@@ -201,7 +201,7 @@ export function run(argv: string[], deps: RunDeps): number {
   const folder = join(root, folderRel)
   const failed = (e: unknown): number => {
     err(
-      `Error: ${folderRel}/index.md could not be written (${codeOf(e)}). ` +
+      `Error: ${folderRel}/index.md could not be written (${plainForm(codeOf(e))}). ` +
       `If ${folderRel}/ exists now, this run made it: delete it, fix the cause and run the command again.\n`,
     )
     return 3

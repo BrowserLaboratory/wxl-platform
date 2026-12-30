@@ -13,6 +13,8 @@
  *                                     # print the hook's trigger paths, one per line (internal)
  *   printf '%s\0' <path>... | node --experimental-strip-types scripts/generate-redirects.ts --plain-form
  *                                     # print the paths on stdin in plain form, one per line (internal)
+ *   node --experimental-strip-types scripts/generate-redirects.ts --relayed < <file>
+ *                                     # print git's text with a mark in front of each line (internal)
  *
  * The file used to be hand-edited. Nothing then kept it in step with the
  * challenge tree, and its contents are a public commitment — the paths in it
@@ -50,7 +52,8 @@
  * `--describe-untracked <file>` words the hook's W4a and W4b for the untracked folders the hook
  * listed in <file> (NUL separated); `--challenge-trees` lists the paths the hook watches. `--plain-form`
  * escapes paths for the hook's messages (0012 R10): each ends with a NUL, a last one without it counts too.
- * Where one is not UTF-8 it fails and prints none. `--plain-form` reads neither `range.json` nor the index, which may be gone when the hook puts things back.
+ * Where one is not UTF-8 its line is empty and the call fails at its end. `--relayed` marks and escapes git's text for
+ * the hook (0012 X25). Both read neither `range.json` nor the index, which may be gone when the hook puts things back.
  */
 
 import { writeFileSync, existsSync, lstatSync, statSync, readdirSync, readFileSync } from 'node:fs'

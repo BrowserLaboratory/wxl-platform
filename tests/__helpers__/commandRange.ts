@@ -1,12 +1,13 @@
 /**
  * A throwaway range whose commands run in processes of their own, for the tests that compare every byte a
  * command prints (spec 0012, area E). Nothing of the machine decides an answer: the module template is made
- * here, and PATH holds the lab's stand-ins for wasm-tools and pnpm, git, and nothing else.
+ * here, and wasm-tools and pnpm are the lab's stand-ins, first on a PATH that holds the system's own folders and nothing
+ * else of the machine's. The range's folder has a direction mark in its name, so every absolute path shows whether it is escaped.
  */
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { makeLab, type Lab } from './rangeGit'
+import { WINDOWS, makeLab, type Lab } from './rangeGit'
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..')
 
@@ -34,25 +35,29 @@ export interface Ran {
 export interface CommandRange {
   lab: Lab
   root: string
+  /** `root` as a command prints it, and its folder below the lab. */
+  shown: string
+  folder: string
   put(rel: string, text: string | Buffer): void
   read(rel: string): string
   /** A challenge that every command accepts, but for what `changes` puts in its place. */
   challenge(slug: string, changes?: { declaration?: string; brief?: string; app?: string }): void
-  /** Runs `scripts/<name>.ts` and checks that nothing it printed holds a raw code point of the set. */
-  /** `rawToo` leaves that check to the case: a child that the command lets print by itself. */
+  /** Runs `scripts/<name>.ts` and checks that nothing it printed holds a raw code point of the set. `rawToo` leaves
+   *  that check to the case: a child that the command lets print by itself. */
   run(name: string, args?: string[], extraEnv?: NodeJS.ProcessEnv, rawToo?: boolean): Ran
   remove(): void
 }
 
 /** A module with nothing in it but a custom section, large enough for keygen's look at its size. */
-const EMPTY_MODULE = Buffer.concat([Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 0, 102, 1, 0x70]), Buffer.alloc(100, 7)])
+export const EMPTY_MODULE = Buffer.concat([Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 0, 102, 1, 0x70]), Buffer.alloc(100, 7)])
 
 export const DECLARATION = 'number: 7\nbackend: flask\ndifficulty: easy\ncategory: web\napp: app.py\ntags: []\n'
 export const BRIEF = '---\ntitle: T\nlayout: challenge\n---\n\nText.\n'
 
 export function makeCommandRange(): CommandRange {
   const lab = makeLab('wxl-output-')
-  const root = join(lab.base, 'range')
+  const folder = WINDOWS ? 'range' : 'ran\u202ege'
+  const root = join(lab.base, folder)
   mkdirSync(join(lab.base, 'tmp'))
   const env: NodeJS.ProcessEnv = { ...lab.env, PATH: `${join(lab.base, 'bin')}:/usr/bin:/bin`, TMPDIR: join(lab.base, 'tmp') }
   for (const key of Object.keys(env)) if (/^(WXL_|GITHUB_|LC_)|^(LANG|NODE_OPTIONS)$/.test(key)) delete env[key]
@@ -68,6 +73,8 @@ export function makeCommandRange(): CommandRange {
   const range: CommandRange = {
     lab,
     root,
+    folder,
+    shown: root.replace('\u202e', '\\u202e'),
     put(rel, text) {
       mkdirSync(dirname(join(root, rel)), { recursive: true })
       writeFileSync(join(root, rel), text)

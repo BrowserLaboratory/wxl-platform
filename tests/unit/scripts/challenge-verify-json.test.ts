@@ -116,6 +116,17 @@ describe('verify --json includes perAgent + aggregate when L4 ran multi-runtime 
     }
   })
 
+  it('0012 X9: the name in each of the three last lines, and the aggregate', () => {
+    const slug = 'a\u202e\nb'
+    const base = { slug, layersRun: ['L1' as const], results: [], failedAt: 'L4' as const, exitCode: 0 }
+    expect((['verified', 'failed', 'inconclusive'] as const).map((summary) => formatHuman({ ...base, summary }))).toEqual([
+      ['verified: a\\u202e\\nb (L1)'], ['failed: a\\u202e\\nb at L4'], ['inconclusive: a\\u202e\\nb at L4'],
+    ])
+    const verdict = 'x\u202e' as 'fail' // a child's JSON says what it likes
+    const results: LayerOutcome[] = [{ layer: 'L4', status: 'fail', reason: null, perAgent: [], aggregate: { verdict, divergent: false, exitCode: 1 } }]
+    expect(formatHuman({ ...base, summary: 'failed', results })).toContain('    Aggregate: x\\u202e (divergent: false)')
+  })
+
   it('omits perAgent + aggregate when L4 ran single-runtime (back-compat)', async () => {
     const runners: LayerRunners = {
       L1: async () => ({ layer: 'L1', status: 'pass', reason: null }),

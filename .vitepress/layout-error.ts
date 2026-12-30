@@ -5,20 +5,25 @@
 
 export class SiteLayoutError extends Error {
   code: string
-  /** The message is this repository's own text, its outside values escaped when it was composed; see `messageAfter`. */
-  readonly isOwnText = true
 
   constructor(code: string, message: string) {
     super(message)
     this.name = 'SiteLayoutError'
     this.code = code
   }
+
+  /** The message is this repository's own text, its outside values escaped when it was composed; see `messageAfter`.
+   *  On the prototype, so that what prints an error's own properties shows no more than before. */
+  get isOwnText(): true {
+    return true
+  }
 }
 
 /**
  * The escape set (0012, Vocabulary): control characters, surrogates (alone, or `u` would read a pair), line and
  * paragraph separators and format characters, but for the two joiners that ordinary text and emoji need. The set is
- * decided here alone; `create-wxl/src/text.mjs` and `scripts/fork-init.ts` hold copies that tests compare with it.
+ * decided here alone; `create-wxl/src/text.mjs` and `scripts/fork-init.ts` hold copies that tests compare with it, and
+ * `create-wxl/bin/create-wxl.mjs` one for the case that nothing else can be loaded.
  */
 const ESCAPE_SET = /(?![\u200c\u200d])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Cf}]/gu
 

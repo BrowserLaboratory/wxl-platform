@@ -113,8 +113,8 @@ function isListed(value: unknown): value is Locale {
 
 // ─── printing (spec 0012, D17, D18) ─────────────────────────────────────────
 
-// Copied from `.vitepress/layout-error.ts` for the reason `LOCALES` is; tests compare the forms over every
-// code point. That file says what each is for.
+// Copied from `.vitepress/layout-error.ts` for the reason `LOCALES` is; tests compare the escapes over every code
+// point and the marks on texts of each shape. That file says what each is for.
 const ESCAPE_SET = /(?![\u200c\u200d])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Cf}]/gu
 
 function escapeCodePoints(text: string): string {
@@ -372,7 +372,7 @@ function rewrapParseArgsError(err: Error & { code?: string }, argv: string[]): F
   }
   const flag = flagFromParseArgsMessage(message)
   if (/does not take an argument/.test(message)) {
-    return new ForkInitArgError(`${flag} takes no value, got: ${quotedForm(inlineValueFor(argv, flag))}`)
+    return new ForkInitArgError(`${flag} takes no value, got: ${quotedForm(inlineValueFor(argv, flag) ?? '')}`)
   }
   // "argument missing" (the flag is the last token) and "argument is ambiguous" (the next known
   // flag ate the value) are both, from the caller's point of view, this flag not getting a value.
@@ -787,7 +787,7 @@ function writeAnchorFile(absPath: string, content: string, encoding: BufferEncod
 class AnchorWriteError extends Error {
   readonly rel: string
   constructor(rel: string, cause: Error, op: 'write' | 'remove' = 'write') {
-    super(`failed to ${op} ${rel} (${(cause as NodeJS.ErrnoException).code ?? 'unknown'})`, { cause })
+    super(`failed to ${op} ${rel} (${plainForm((cause as NodeJS.ErrnoException).code ?? 'unknown')})`, { cause })
     this.rel = rel
   }
 }
@@ -1070,7 +1070,7 @@ export function isJsStringLiteral(s: string): boolean {
 }
 
 /** Decodes a JS string literal already known (by its caller, via `isJsStringLiteral`) to parse —
- *  used only to compare an EXISTING A8 value against the upstream origin and the new one (T81). */
+ *  used to compare an EXISTING A8 value against the upstream origin and the new one (T81), and to show it. */
 export function evalJsStringLiteral(literal: string): string {
   const result = parseJsStringLiteral(literal)
   if (result === null) {
@@ -1797,7 +1797,7 @@ export function runForkInit(
             const exists = statSync(abs(file), { throwIfNoEntry: false }) !== undefined
             if (exists) raw = readFileSync(abs(file)).toString('latin1')
           } catch (err) {
-            return treeError(`A7: ${file} could not be read (${(err as NodeJS.ErrnoException).code ?? 'unknown'})`)
+            return treeError(`A7: ${file} could not be read (${plainForm((err as NodeJS.ErrnoException).code ?? 'unknown')})`)
           }
           if (raw === null) {
             if (locale !== primary) continue // a translation's: there is nothing to rename

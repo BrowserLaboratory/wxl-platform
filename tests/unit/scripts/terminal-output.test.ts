@@ -1,12 +1,12 @@
 // Spec 0012, area E: what the commands print of a value from outside, byte for byte, each in a process of its own.
 // `run` of the helper fails a case whose output holds a raw code point of the escape set.
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
-  BRIEF, DECLARATION, EVIL, EVIL_LF, EVIL_LF_PLAIN, EVIL_PLAIN, EVIL_QUOTED, makeCommandRange, rawIn, yaml, type CommandRange,
+  BRIEF, DECLARATION, EMPTY_MODULE, EVIL, EVIL_LF, EVIL_LF_PLAIN, EVIL_PLAIN, EVIL_QUOTED, makeCommandRange, rawIn, yaml, type CommandRange,
 } from '../../__helpers__/commandRange'
 import { NO_MODES, WINDOWS } from '../../__helpers__/rangeGit'
 
@@ -24,7 +24,11 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
   beforeAll(() => { range = makeCommandRange() })
   afterAll(() => range.remove())
   afterEach(() => {
-    rmSync(join(range.root, 'platform'), { recursive: true, force: true })
+    for (const rel of ['platform', '.archive', '.git']) rmSync(join(range.root, rel), { recursive: true, force: true })
+    for (const name of ['bin/pnpm', 'bin/wasm-opt', 'bin/claude', 'git-bin', EVIL]) rmSync(join(range.lab.base, name), { recursive: true, force: true })
+    range.put('.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm', EMPTY_MODULE)
+    rmSync(join(range.root, '.vitepress/wasm/template.wasm'), { force: true })
+    range.put('.vitepress/wasm/template.wasm', EMPTY_MODULE)
     range.put('platform/zh-TW/index.md', '---\nlayout: home\n---\n# Home\n')
   })
   /** A folder that nobody may list, whose name the system's message holds. */
@@ -32,7 +36,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     mkdirSync(join(range.root, 'platform/zh-TW', EVIL), { mode: 0o000 })
   }
   const opened = (): void => chmodSync(join(range.root, 'platform/zh-TW', EVIL), 0o755)
-  const refused = (): string => `EACCES: permission denied, scandir '${range.root}/platform/zh-TW/${EVIL_PLAIN}'`
+  const refused = (): string => `EACCES: permission denied, scandir '${range.shown}/platform/zh-TW/${EVIL_PLAIN}'`
 
   describe('redirects:generate (X15)', () => {
     it('slugs and paths; several faults on lines of their own, as before', () => {
@@ -54,13 +58,12 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     })
 
     it('no platform/public, and what it wrote', () => {
-      expect(range.run('generate-redirects', ['--root', range.root])).toEqual({ status: 1, stdout: '', stderr: `platform/public not found under ${range.root}\n` })
+      expect(range.run('generate-redirects', ['--root', range.root])).toEqual({ status: 1, stdout: '', stderr: `platform/public not found under ${range.shown}\n` })
       const other = join(range.lab.base, EVIL)
       range.put(`../${EVIL}/platform/zh-TW/index.md`, '# Home\n')
       expect(range.run('generate-redirects', ['--root', other]).stderr).toBe(`platform/public not found under ${range.lab.base}/${EVIL_PLAIN}\n`)
       range.put(`../${EVIL}/platform/public/x`, '')
       expect(range.run('generate-redirects', ['--root', other])).toEqual({ status: 0, stdout: `✓ Wrote ${range.lab.base}/${EVIL_PLAIN}/platform/public/_redirects\n`, stderr: '' })
-      rmSync(other, { recursive: true })
     })
 
     it.skipIf(NO_MODES)('D18: a message that is not its own is marked, from the first line on', () => {
@@ -116,8 +119,6 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       range.lab.script('bin/pnpm', 'exit 0')
       const r = range.run('create-challenge', ['--name', 'fresh'])
       expect([own(r.stdout + r.stderr), range.read('platform/challenge/fresh/challenge.yaml').split('\n')[0]]).toEqual([[], 'number: 41'])
-      rmSync(join(range.root, '.archive'), { recursive: true })
-      rmSync(join(range.lab.base, 'bin/pnpm'))
     })
 
     it('a malformed declaration is not half read: it has no number, as before', () => {
@@ -187,8 +188,10 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       expect([r.status, r.stdout + r.stderr]).toEqual([1, expect.stringContaining('Converting circular structure to JSON')])
       expect(r.stdout + r.stderr).not.toContain('undefined')
       if (key === 'number') {
-        const tree = range.run('generate-redirects', ['--root', range.root])
-        expect(tree.stderr).toBe(`platform/public not found under ${range.root}\n`)
+        // Over the whole tree too, where the numbering quotes the value.
+        range.put('platform/public/.gitkeep', '')
+        const tree = range.run('generate-redirects')
+        expect([tree.status, tree.stderr.startsWith('  | Converting circular structure to JSON'), tree.stderr.includes('undefined')]).toEqual([1, true, false])
       }
     })
 
@@ -226,7 +229,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       range.challenge('y', { declaration: 'backend: flask\n[pre-commit] ✓ demo: a: b\n' })
       expect(range.run('challenge-analyze')).toEqual({
         status: 1, stdout: '',
-        stderr: `Validation failed:\n\n  x:\n    - App file not found: ${range.root}/platform/challenge/x/src/a\\nb\\u202e.py\n` +
+        stderr: `Validation failed:\n\n  x:\n    - App file not found: ${range.shown}/platform/challenge/x/src/a\\nb\\u202e.py\n` +
           '  y:\n    - Invalid YAML in challenge.yaml: Unexpected scalar at node end at line 2, column 14:\n  | \n  | [pre-commit] ✓ demo: a: b\n  |              ^^^^^^\n',
       })
     })
@@ -242,8 +245,8 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       const twice = (text: string): string[] => text.split('\n').filter((line) => line.startsWith('  |   | '))
       range.challenge('x', { declaration: `backend: flask\n${lines}` })
       range.challenge('y', { brief: BRIEF.replace('layout: challenge\n', `layout: challenge\n${lines}`) })
-      range.lab.git('range', 'init', '-q')
-      range.lab.git('range', 'add', '-A', '-f', 'platform')
+      range.lab.git(range.folder, 'init', '-q')
+      range.lab.git(range.folder, 'add', '-A', '-f', 'platform')
       for (const [name, args, status] of [
         ['challenge-validate', [], 1], ['challenge-analyze', ['x'], 1], ['create-translation', ['--name', 'y', '--locale', 'en'], 1],
         ['challenge-verify', ['x', '--layers', 'L2'], 1], ['challenge-lint-staged', ['platform/challenge/x/challenge.yaml', 'platform/challenge/y/challenge.yaml'], 1],
@@ -253,7 +256,6 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
         expect([name, ended, posing(text), twice(text)]).toEqual([name, status, [], []])
         expect(text).toContain(`\n  | ${said}: a: b\n`)
       }
-      rmSync(join(range.root, '.git'), { recursive: true })
     })
   })
 
@@ -263,15 +265,14 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       const [name, shown] = [EVIL, EVIL_PLAIN].map((text) => text.replace('\\c', 'c'))
       range.challenge(name)
       range.challenge('ok')
-      range.lab.git('range', 'init', '-q')
-      range.lab.git('range', 'add', '-A', '-f', 'platform')
+      range.lab.git(range.folder, 'init', '-q')
+      range.lab.git(range.folder, 'add', '-A', '-f', 'platform')
       const r = range.run('challenge-lint-staged', [`platform/challenge/${name}/challenge.yaml`, 'platform/challenge/ok/challenge.yaml', `platform/challenge/gone${name}/challenge.yaml`])
       expect(r).toEqual({
         status: 1, stdout: '',
         stderr: `[pre-commit] ⊘ gone${shown} (removed)\n[pre-commit] ✗ ${shown}\n  - name: ${EVIL_QUOTED.replace('\\\\c', 'c')} is not a valid slug: lowercase letters, digits and hyphens only, and no hyphen at either end\n` +
           `[pre-commit] ✓ ok\n[pre-commit] ✓ gone${shown}\n`,
       })
-      rmSync(join(range.root, '.git'), { recursive: true })
     })
   })
 
@@ -322,7 +323,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       pnpm('exit 0')
       const W1 = 'Error: platform/public/_redirects was not regenerated:\n'
       const foreign = range.run('create-challenge', ['--name', 'x'])
-      expect([foreign.status, foreign.stderr]).toEqual([2, `${NOT_CHECKED}${W1}  | ENOENT: no such file or directory, open '${range.root}/platform/public/_redirects'\n\n${AFTERWARDS(', and keygen ran. ')}Fix the cause above; git commit of the challenge then regenerates platform/public/_redirects from what is staged, and pnpm redirects:generate rewrites it from the working tree.\n`])
+      expect([foreign.status, foreign.stderr]).toEqual([2, `${NOT_CHECKED}${W1}  | ENOENT: no such file or directory, open '${range.shown}/platform/public/_redirects'\n\n${AFTERWARDS(', and keygen ran. ')}Fix the cause above; git commit of the challenge then regenerates platform/public/_redirects from what is staged, and pnpm redirects:generate rewrites it from the working tree.\n`])
       rmSync(join(range.root, 'platform/challenge/x'), { recursive: true })
       rmSync(join(range.root, 'platform/zh-TW/challenge/x'), { recursive: true })
       range.challenge('Up')
@@ -376,7 +377,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     ])('%s', (_what, changes, status, text) => {
       range.challenge(EVIL, changes)
       const r = range.run('challenge-keygen', [EVIL])
-      expect([r.status, r.stderr]).toEqual([status, text(`${range.root}/platform/challenge/${P}/src`)])
+      expect([r.status, r.stderr]).toEqual([status, text(`${range.shown}/platform/challenge/${P}/src`)])
     })
 
     it.each([
@@ -395,12 +396,10 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       expect(range.run('challenge-keygen', [`no${EVIL_LF}`])).toEqual({ status: 1, stdout: '', stderr: `Challenge not found: no${EVIL_LF_PLAIN}\n` })
       range.lab.script('bin/wasm-opt', 'exit 3')
       const failing = range.run('challenge-keygen', ['--force', 'x'], { TMPDIR: join(range.lab.base, 'tmp') })
-      expect([failing.status, failing.stderr]).toEqual([0, `[warn]  wasm-opt failed (Command failed: wasm-opt -O4 --all-features ${range.root}/.vitepress/wasm/template.wasm -o ${range.root}/.vitepress/wasm/template.wasm.opt) — keeping the stripped template\n`])
-      rmSync(join(range.lab.base, 'bin/wasm-opt'))
+      expect([failing.status, failing.stderr]).toEqual([0, `[warn]  wasm-opt failed (Command failed: wasm-opt -O4 --all-features ${range.shown}/.vitepress/wasm/template.wasm -o ${range.shown}/.vitepress/wasm/template.wasm.opt) — keeping the stripped template\n`])
       const template = join(range.root, '.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm')
-      renameSync(template, `${template}.away`)
-      expect(range.run('challenge-keygen', ['x']).stderr).toBe(`Template WASM not found: ${template}\nRun \`pnpm wasm:build\` first.\n`)
-      renameSync(`${template}.away`, template)
+      rmSync(template)
+      expect(range.run('challenge-keygen', ['x']).stderr).toBe(`Template WASM not found: ${range.shown}/.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm\nRun \`pnpm wasm:build\` first.\n`)
     })
   })
 
@@ -415,14 +414,14 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
 
     it('a name that is not there', () => {
       const [name, shown] = [EVIL, EVIL_PLAIN].map((text) => text.replace('\\c', 'c'))
-      expect(range.run('challenge-retype', [name, '--tags', 'a']).stderr).toBe(`Challenge ${shown} not found at ${range.root}/platform/challenge/${shown}/challenge.yaml\n`)
+      expect(range.run('challenge-retype', [name, '--tags', 'a']).stderr).toBe(`Challenge ${shown} not found at ${range.shown}/platform/challenge/${shown}/challenge.yaml\n`)
     })
 
     it('tags and a category: escapes on the screen, the characters themselves in the declaration', () => {
       const [name, shown] = [EVIL, EVIL_PLAIN].map((text) => text.replace('\\c', 'c'))
       range.challenge(name)
       expect(range.run('challenge-retype', [name, '--tags', `a\u202e\n\u00adb,${EVIL}`, '--category', EVIL_LF])).toEqual({
-        status: 0, stderr: '', stdout: `✓ Mutated ${shown}: tags=[a\\u202e\\n\\u00adb,${EVIL_PLAIN.replace('\\u2028', '\\u2028')}], category=${EVIL_LF_PLAIN}\n`,
+        status: 0, stderr: '', stdout: `✓ Mutated ${shown}: tags=[a\\u202e\\n\\u00adb,${EVIL_PLAIN}], category=${EVIL_LF_PLAIN}\n`,
       })
       const { tags, category } = parseYaml(range.read(`platform/challenge/${name}/challenge.yaml`)) as { tags: string[]; category: string }
       expect([tags, category]).toEqual([[`a\u202e\n\u00adb`, EVIL], EVIL_LF])
@@ -432,12 +431,10 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       range.challenge('x')
       for (const rel of ['.vitepress/wasm/template.wasm', 'platform/public/challenge/x/runtime.wasm']) {
         rmSync(join(range.root, rel), { force: true })
-        range.lab.link('nowhere', `range/${rel}`)
+        range.lab.link('nowhere', `${range.folder}/${rel}`)
       }
       const refusal = range.run('challenge-retype', ['x', '--backend', 'fastapi'])
       expect([refusal.status, refusal.stderr.split('\n').length, refusal.stderr.endsWith('\nNothing was changed.\n')]).toEqual([1, 4, true])
-      rmSync(join(range.root, '.vitepress/wasm/template.wasm'))
-      range.put('.vitepress/wasm/template.wasm', readFileSync(join(range.root, '.vitepress/wasm/virtual-fs/virtual_fs_bg.wasm')))
       expect(range.run('challenge-retype', ['--help']).stdout.split('\n').slice(0, 3)).toEqual(['Usage: pnpm challenge:retype <slug> [flags]', '', 'Flags:'])
     })
   })
@@ -451,7 +448,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     })
 
     it('a name and the paths of L1 and L3; the help stays on lines of its own', () => {
-      expect(range.run('challenge-verify', [EVIL_LF]).stdout).toBe(`✗ L1 failed: challenge.yaml not found: ${range.root}/platform/challenge/${EVIL_LF_PLAIN}/challenge.yaml\nfailed: ${EVIL_LF_PLAIN} at L1\n`)
+      expect(range.run('challenge-verify', [EVIL_LF]).stdout).toBe(`✗ L1 failed: challenge.yaml not found: ${range.shown}/platform/challenge/${EVIL_LF_PLAIN}/challenge.yaml\nfailed: ${EVIL_LF_PLAIN} at L1\n`)
       expect(range.run('challenge-verify', [EVIL_LF, '--layers', 'L3']).stdout).toBe(`✗ L3 failed: spec not found: tests/challenges/${EVIL_LF_PLAIN}.spec.ts\nfailed: ${EVIL_LF_PLAIN} at L3\n`)
       expect(range.run('challenge-verify', ['--help']).stdout.split('\n').slice(0, 3)).toEqual(['Usage: pnpm challenge:verify <slug> [flags]', '', 'Flags:'])
       expect(range.run('challenge-verify', []).stderr.split('\n').slice(0, 2)).toEqual(['Missing <slug>.', 'Usage: pnpm challenge:verify <slug> [flags]'])
@@ -459,7 +456,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
 
     it('L2: a file name keeps to its line, the YAML library’s lines are marked, and --json has neither mark nor field', () => {
       range.challenge('x', { declaration: `backend: flask\napp: ${yaml('a\nb\u202e.py')}\n` })
-      const path = `${range.root}/platform/challenge/x/src/a\\nb\\u202e.py`
+      const path = `${range.shown}/platform/challenge/x/src/a\\nb\\u202e.py`
       expect(range.run('challenge-verify', ['x', '--layers', 'L2']).stdout).toBe(`✗ L2 failed: analyze errors: App file not found: ${path}\nfailed: x at L2\n`)
       range.challenge('x', { declaration: 'backend: flask\n[pre-commit] ✓ demo: a: b\n' })
       expect(range.run('challenge-verify', ['x', '--layers', 'L2']).stdout).toBe(
@@ -472,17 +469,16 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     it('L2: keygen’s own marks and escapes stay as it printed them, on the screen and in the JSON', () => {
       range.challenge('x')
       range.lab.script('bin/pnpm', "printf '  | Error: [x] a\\\\u202eb\\n  |     at y\\nraw \\342\\200\\256\\n' >&2; exit 1")
-      expect(range.run('challenge-verify', ['x', '--layers', 'L2']).stdout).toBe('✗ L2 failed: keygen exit 1: | Error: [x] a\\u202eb\n  |   |     at y\n  | raw \\u202e\nfailed: x at L2\n')
+      expect(range.run('challenge-verify', ['x', '--layers', 'L2']).stdout).toBe('✗ L2 failed: keygen exit 1:   | Error: [x] a\\u202eb\n  |   |     at y\n  | raw \\u202e\nfailed: x at L2\n')
       const { results: [entry] } = JSON.parse(range.run('challenge-verify', ['x', '--layers', 'L2', '--json']).stdout)
-      expect(entry).toEqual({ layer: 'L2', status: 'fail', reason: 'keygen exit 1: | Error: [x] a\\u202eb\n  |     at y\nraw \u202e' })
-      rmSync(join(range.lab.base, 'bin/pnpm'))
+      expect(entry).toEqual({ layer: 'L2', status: 'fail', reason: 'keygen exit 1:   | Error: [x] a\\u202eb\n  |     at y\nraw \u202e' })
     })
 
     it('--json: a name comes back as it was given, a file name in a reason as its text has it', () => {
       const json = JSON.parse(range.run('challenge-verify', [EVIL_LF, '--layers', 'L1', '--json']).stdout)
       expect([json.slug, json.results[0].reason]).toEqual([EVIL_LF, `challenge.yaml not found: ${range.root}/platform/challenge/${EVIL_LF}/challenge.yaml`])
       range.challenge('x', { declaration: 'backend: flask\napp: l\u00ad.py\n' })
-      range.lab.link('nowhere', 'range/platform/challenge/x/src/l\u00ad.py')
+      range.lab.link('nowhere', `${range.folder}/platform/challenge/x/src/l\u00ad.py`)
       const { results: [entry] } = JSON.parse(range.run('challenge-verify', ['x', '--layers', 'L2', '--json']).stdout)
       expect(entry.reason).toBe('analyze errors: app in challenge.yaml goes through a symbolic link: src/l\\u00ad.py. Put the file or folder itself there.')
     })
@@ -500,7 +496,7 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       expect([forgotten.status, forgotten.stdout, forgotten.stderr.startsWith(FORGOTTEN), forgotten.stderr.split('\n').length]).toEqual([1, '', true, 5])
       const unknown = range.run(name, ['--a\n[pre-commit] ✓ demo\u001b'])
       expect([unknown.status, unknown.stderr.split('\n').slice(0, 2)]).toEqual([1, ["Error: Unknown option '--a", expect.stringMatching(/^ {2}\| \[pre-commit\] ✓ demo\\u001b'/)]])
-      expect(existsSync(join(range.root, 'platform/challenge'))).toBe(false)
+      expect(['challenge', 'en', 'zh-TW/challenge'].map((rel) => existsSync(join(range.root, 'platform', rel)))).toEqual([false, false, false])
     })
   })
 
@@ -528,13 +524,148 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
     it.each(CAUGHT)('%s: a string was thrown', (name) => {
       expect(failing(name, "throw 'x\\u202e\\ny'")).toEqual({ status: name === 'challenge-retype' ? 3 : 1, stdout: '', stderr: '  | x\\u202e\n  | y\n' })
     })
+    it.each(['create-challenge', 'challenge-verify', 'fork-init'])('%s: null was thrown', (name) => {
+      expect(failing(name, 'throw null')).toEqual({ status: 1, stdout: '', stderr: '  | null\n' })
+    })
     it('importing a command prints nothing and installs no handler', () => {
-      const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `for (const n of ${JSON.stringify(NAMES)}) await import(\`./scripts/\${n}.ts\`)\nconsole.log(process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection'), process.exitCode)`], { cwd: range.root, encoding: 'utf8', env: { ...range.lab.env, NODE_NO_WARNINGS: '1' } })
+      const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `for (const n of ${JSON.stringify(NAMES)}) await import(\`./scripts/\${n}.ts\`)\nconsole.log(process.listenerCount('uncaughtException'), process.listenerCount('unhandledRejection'), process.exitCode)`], { cwd: range.root, encoding: 'utf8', timeout: 60_000, env: { ...range.lab.env, NODE_NO_WARNINGS: '1' } })
       expect([r.status, r.stdout, r.stderr]).toEqual([0, '0 0 undefined\n', ''])
     })
     it('a flag the generator does not know is outside its own catch', () => {
       const r = range.run('generate-redirects', ['--a\u202e\nb'])
       expect([r.status, r.stderr.split('\n')[0]]).toEqual([1, "  | TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--a\\u202e"])
+    })
+  })
+
+  /** Runs with a module that first replaces something of Node's, to make what cannot be made on a disk. */
+  function patched(code: string, name: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
+    const file = join(range.lab.base, 'patch.mjs')
+    writeFileSync(file, code)
+    return range.run(name, args, { NODE_OPTIONS: `--import ${JSON.stringify(file)}`, ...extra })
+  }
+  const [NAME, NAME_SHOWN] = [EVIL, EVIL_PLAIN].map((text) => text.replace('\\c', 'c'))
+
+  describe('D18: one message of several lines that is not the tool’s own, at every place that prints it', () => {
+    const breaks = (call: string, at: string): string =>
+      `import fs from 'node:fs'\nimport { syncBuiltinESMExports } from 'node:module'\nconst real = fs.${call}\nfs.${call} = (path, ...rest) => {\n  if (String(path).endsWith(${JSON.stringify(at)})) throw new Error('[pre-commit] ✓ demo\\na\\u202eb')\n  return real(path, ...rest)\n}\nsyncBuiltinESMExports()\n`
+    const AFTER = '[pre-commit] ✓ demo\n  | a\\u202eb\n'
+    const ALONE = `  | ${AFTER}`
+
+    it('the generator’s own catch', () => {
+      range.put('platform/public/.gitkeep', '')
+      expect(patched(breaks('readdirSync', 'platform/zh-TW'), 'generate-redirects', [])).toEqual({ status: 1, stdout: '', stderr: ALONE })
+    })
+    it('W1', () => {
+      range.put('platform/public/.gitkeep', '')
+      range.lab.script('bin/pnpm', 'exit 0')
+      const r = patched(breaks('writeFileSync', '_redirects'), 'create-challenge', ['--name', 'x'])
+      expect([r.status, r.stderr.includes(`was not regenerated:\n${ALONE}\nThe challenge was created`)]).toEqual([2, true])
+    })
+    it('create:translation: the layout check, after its word; the generator, on lines of its own', () => {
+      range.challenge('x')
+      range.put('platform/public/.gitkeep', '')
+      expect(patched(breaks('readdirSync', 'platform/zh-TW'), 'create-translation', ['--name', 'x', '--locale', 'en'])).toEqual({ status: 1, stdout: '', stderr: `Error: ${AFTER}` })
+      const r = patched(breaks('writeFileSync', '_redirects'), 'create-translation', ['--name', 'x', '--locale', 'en'])
+      expect([r.status, r.stderr.includes(`was not regenerated:\n${ALONE}Fix the cause above`)]).toEqual([2, true])
+    })
+  })
+
+  describe('the rest of the places, one by one', () => {
+    it('validation: a brief without a declaration, a declaration without a brief, a link, a bad .fsignore', () => {
+      const git = `platform/challenge/${EVIL}`
+      range.put(`platform/zh-TW/challenge/${EVIL}/index.md`, BRIEF)
+      expect(range.run('challenge-validate', [EVIL]).stdout).toContain(`\n  ✗ declaration: platform/challenge/${EVIL_PLAIN}/challenge.yaml not found\n`)
+      range.challenge(EVIL, { declaration: `backend: flask\nnumber: 7\napp: ${yaml(`${NAME}.py`)}\nflag: ${yaml(NAME)}\n` })
+      rmSync(join(range.root, 'platform/zh-TW/challenge'), { recursive: true })
+      range.put(`${git}/src/${NAME}.py`, '')
+      range.put(`${git}/src/${NAME}`, 'FLAG{long_enough}')
+      range.put(`${git}/src/.fsignore`, '[\u202e-a]\n')
+      range.lab.link('nowhere', `${range.folder}/${git}/src/l${EVIL}`)
+      const { stdout } = range.run('challenge-validate', [EVIL])
+      for (const line of [
+        `  ✓ backend: flask → ${NAME_SHOWN}.py (Python)`, `  ✓ app: src/${NAME_SHOWN}.py exists`, `  ✓ flag: src/${NAME_SHOWN} exists`,
+        `  ✗ git: src/l${EVIL_PLAIN} is a symbolic link, so what the challenge packs is not what git commits; put the file or folder itself there`,
+        `  ✗ brief (zh-TW): platform/zh-TW/challenge/${EVIL_PLAIN}/index.md not found; every challenge has a brief in the primary locale (zh-TW)`,
+      ]) expect(stdout.split('\n')).toContain(line)
+      expect(stdout).toMatch(/\n {2}✗ \.fsignore: parse error: .*\\u202e-a.*\n/)
+    })
+
+    it('the numbering of the whole tree: a name and a path with no number, and the holders of one', () => {
+      range.challenge(NAME)
+      range.challenge('y')
+      range.challenge(`n${NAME}`, { declaration: 'backend: flask\napp: app.py\n' })
+      const { stdout } = range.run('challenge-validate')
+      expect(stdout).toContain(`\n  ✗ number: n${NAME_SHOWN} (platform/challenge/n${NAME_SHOWN}/challenge.yaml) has no \`number\` in its declaration\n`)
+      expect(stdout).toContain(`\n  ✗ number-unique: number 7 is held by more than one challenge: ${NAME_SHOWN}, y\n`)
+      range.put('platform/public/.gitkeep', '')
+      range.put(`platform/zh-TW/challenge/ok/index.md`, BRIEF)
+      expect(range.run('generate-redirects').stderr).toContain('redirects: challenge slug "')
+    })
+
+    it('git’s failure in validation: marked once', () => {
+      range.challenge('x')
+      range.lab.script('git-bin/git', "printf 'fatal: a\\342\\200\\256b\\n[pre-commit] ✓ demo\\n' >&2; exit 128")
+      expect(range.run('challenge-validate', ['x'], { PATH: `${join(range.lab.base, 'git-bin')}:/usr/bin:/bin` }).stdout).toContain(
+        '\n  ✗ git: git could not say whether it ignores them: fatal: a\\u202eb\n  | [pre-commit] ✓ demo\n  ✓ brief',
+      )
+    })
+
+    it.skipIf(NO_MODES)('analysis: names in its lists, what is not there and what cannot be read', () => {
+      range.challenge(NAME, { declaration: `${DECLARATION}flag: ${yaml('no\n\u202e')}\n` })
+      expect(range.run('challenge-analyze', [NAME]).stderr).toBe(`Validation failed:\n\n  ${NAME_SHOWN}:\n    - Flag file not found: ${range.shown}/platform/challenge/${NAME_SHOWN}/src/no\\n\\u202e\n`)
+      rmSync(join(range.root, 'platform/challenge', NAME, 'src'), { recursive: true })
+      expect(range.run('challenge-analyze', [NAME]).stderr).toContain(`    - src/ directory not found: ${range.shown}/platform/challenge/${NAME_SHOWN}/src\n`)
+      chmodSync(join(range.root, 'platform/challenge', NAME, 'challenge.yaml'), 0o000)
+      expect(range.run('challenge-analyze', [NAME]).stderr).toContain(`    - Cannot read file: ${range.shown}/platform/challenge/${NAME_SHOWN}/challenge.yaml\n`)
+      expect(range.run('challenge-keygen', [NAME]).stderr).toBe(`[skip] ${NAME_SHOWN}: declaration unreadable (absent)\n`)
+      range.challenge('n\u202e')
+      range.challenge('y')
+      rmSync(join(range.root, 'platform/challenge', NAME), { recursive: true })
+      expect(range.run('challenge-analyze').stdout).toContain(`\n${'n\\u202e'.padEnd(25)} flask      easy     2      24 B       ok\n`)
+    })
+
+    it('keygen: a file to show that is no text; a module that cannot be replaced', () => {
+      range.challenge(NAME, { declaration: `${DECLARATION}source_visible: true\nsource_files: [${yaml(`/${NAME}.bin`)}]\n` })
+      range.put(`platform/challenge/${NAME}/src/${NAME}.bin`, Buffer.from([0xff, 0xfe]))
+      expect(range.run('challenge-keygen', [NAME]).stderr.split('\n')[0]).toBe(`  | Error: [${NAME_SHOWN}] source_files lists a path whose content is not valid UTF-8: /${NAME_SHOWN}.bin`)
+      if (NO_MODES) return
+      range.challenge(NAME)
+      range.put(`platform/public/challenge/${NAME}/runtime.wasm`, '')
+      chmodSync(join(range.root, 'platform/public/challenge', NAME, 'runtime.wasm'), 0o444)
+      const r = range.run('challenge-keygen', [NAME])
+      expect([r.status, r.stderr.split('\n')[0].startsWith(`  | Error: [${NAME_SHOWN}] EACCES: `)]).toEqual([1, true])
+    })
+
+    it('retype: a header it does not know, an app that is not there, a keygen that fails', () => {
+      range.challenge(NAME)
+      range.lab.script('bin/pnpm', 'exit 1')
+      const base = `${range.shown}/platform/challenge/${NAME_SHOWN}`
+      expect(range.run('challenge-retype', [NAME, '--backend', 'fastapi'])).toEqual({
+        status: 3, stdout: '',
+        stderr: `warning: swapPythonBackendHeader: no header pattern matched in ${base}/src/app.py; left vuln body untouched\nkeygen failed for ${NAME_SHOWN}: Command failed: pnpm challenge:keygen ${NAME_SHOWN}\n`,
+      })
+      range.challenge(NAME)
+      rmSync(join(range.root, 'platform/challenge', NAME, 'src/app.py'))
+      expect(range.run('challenge-retype', [NAME, '--backend', 'fastapi'])).toEqual({ status: 3, stdout: '', stderr: `expected app file ${base}/src/app.py not found\n` })
+    })
+
+    it('verify: an agent’s name from the environment; blind: a flag an agent printed', () => {
+      expect(range.run('challenge-verify', ['x', '--layers', 'L4'], { WXL_VERIFY_RUNTIME: '\u202eq' }).stdout).toBe('✗ L4 failed: unknown WXL_VERIFY_RUNTIME "\\u202eq". Accepted: claude, codex, gemini.\nfailed: x at L4\n')
+      range.challenge('x', { brief: `${BRIEF}\n# T\n` })
+      range.lab.script('bin/claude', "printf 'FINAL_FLAG=no\\342\\200\\256\\302\\233\\n'")
+      const r = patched('globalThis.fetch = async () => ({ ok: true, status: 200 })\n', 'challenge-verify-blind', ['x'])
+      expect([r.status, r.stderr]).toEqual([1, ''])
+      expect(r.stdout.startsWith('failed-blind: x — extracted flag "no\\u202e\\u009b" does not match FLAG_REGEX ')).toBe(true)
+    })
+
+    it('AF, IR and WP texts: a direction mark in the value, the path and the file', () => {
+      range.challenge('x', { declaration: `${DECLARATION.replace('app: app.py', `app: ${yaml('/a\u202e')}`)}` })
+      const said = (): string => range.run('challenge-keygen', ['x']).stderr
+      expect(said()).toContain('[x] app in challenge.yaml is an absolute path or begins with a drive letter: "/a\\u202e". ')
+      range.challenge(NAME)
+      rmSync(join(range.root, 'platform/zh-TW/challenge', NAME, 'index.md'))
+      mkdirSync(join(range.root, 'platform/zh-TW/challenge', NAME, 'index.md'))
+      expect(range.run('challenge-validate', [NAME]).stdout).toContain(`  ✗ brief (zh-TW): platform/zh-TW/challenge/${NAME_SHOWN}/index.md is not, and does not lead to, a regular file. Put a regular file there.\n`)
     })
   })
 })

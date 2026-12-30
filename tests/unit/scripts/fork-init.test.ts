@@ -6838,6 +6838,7 @@ const rawIn = (printed: string) => [...printed].filter((ch) => ch !== '\n' && si
 it.each([
   ['--author', ['--author', EVIL, '--repo', 'o/n'], `--author rejected (disallowed character U+001B), got: ${EVIL_QUOTED}`],
   ['--repo', ['--author', 'a', '--repo', EVIL], `--repo must be in owner/repo form, got: ${EVIL_QUOTED}`],
+  ['--repo, nothing but a separator', ['--author', 'a', '--repo', '\u2028'], '--repo must not be empty, got: "\\u2028"'],
   ['--origin', [...LOCALE_BASE, '--host', 'github-pages', '--origin', EVIL], EVIL_QUOTED],
   ['--origin on Cloudflare', [...LOCALE_BASE, '--host', 'cloudflare-pages', '--origin', 'https://e.example/x'], 'got: "https://e.example/x"'],
   ['--host', [...LOCALE_BASE, '--host', EVIL], `--host must be "github-pages" or "cloudflare-pages", got: ${EVIL_QUOTED}`],
@@ -6857,13 +6858,14 @@ it.each([
 })
 
 it.skipIf(NO_LINKS)('0012 E8, X18: B mode names files in both of its lists, the old lines and the links in plain form', () => {
-  const root = localeCliFixture({ [`docs/${EVIL}.md`]: 'wxl-locale\n' })
+  const root = localeCliFixture({ [`docs/${EVIL}.md`]: 'wxl-locale and wxl\n' })
   linkAt(root, `docs/${EVIL}.link`, 'nowhere')
   const { stdout, stderr, status } = runCli(root, [...LOCALE_BASE, ...REBRAND, '--dry-run'])
   expect([status, filterExperimentalWarnings(stderr), rawIn(stdout)]).toEqual([0, '', []])
   const found = stdout.split('\n')
   expect(found).toContain(`  change  docs/${EVIL_PLAIN}.md`)
   expect(found.find((line) => line.startsWith('  wxl-locale -> in '))).toMatch(/docs\/a"b\\c\\u001b\\u009b\\u202e\\u2028z\.md(,|$)/)
+  expect(found).toContain(`  docs/${EVIL_PLAIN}.md`)
   expect(found).toContain(`  docs/${EVIL_PLAIN}.link`)
 }, 60_000)
 

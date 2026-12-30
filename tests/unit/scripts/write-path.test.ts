@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { challengeFolderNameFault, writeFault } from '../../../scripts/challenge-utils'
+import { challengeFolderNameFault, openedFileFault, writeFault } from '../../../scripts/challenge-utils'
 import { NO_LINKS, NO_MODES, WINDOWS } from '../../__helpers__/rangeGit'
 
 let base: string
@@ -145,6 +145,15 @@ describe('N52, ADR-0011: the other states', () => {
   it.skipIf(WINDOWS)('a name with control characters is printed in plain form, quotes and backslashes as they are', () => {
     linkFolder('platform/public/challenge/a\n\u001b"b\\c', outside)
     expect(writeFault(root, ['platform', 'public', 'challenge', 'a\n\u001b"b\\c', 'runtime.wasm'])).toBe(WP1('platform/public/challenge/a\\n\\u001b"b\\c'))
+    // Every text that names a path or a code, with a character the set gained later (0012 E8).
+    const [name, shown] = ['a\u202e\u2028', 'a\\u202e\\u2028']
+    writeFileSync(join(root, name), '')
+    expect(writeFault(root, [name, 'x'])).toBe(WP3(shown))
+    mkdirSync(join(root, 'd', name), { recursive: true })
+    expect(openedFileFault(join(root, 'd', name), `d/${name}`)).toBe(`d/${shown} is not, and does not lead to, a regular file. Put a regular file there.`)
+    symlinkSync(name, join(root, 'd/loop'))
+    symlinkSync('self', join(root, 'self'))
+    expect(openedFileFault(join(root, 'self'), name)).toBe(`${shown} could not be checked: the system answered ELOOP. It was not read. Put that right, then run the command again.`)
   })
 })
 

@@ -82,6 +82,16 @@ describe('UP-E14 and UP-A16 texts (U105)', () => {
     expect(zhTW['UP-E14'](args)).toBe(`UP-E14：靶場 無法搬到語系資料夾版面（${token}）："${path}"` + zhSentence)
   })
 
+  it('0012 E8, E15: a direction mark in the slug or name, in every place that names it', () => {
+    for (const table of [en, zhTW]) {
+      const o = table['UP-E14']({ side: 'range', token: 'orphan-brief', path: 'platform/zh-TW/challenge/q\u202e"z/index.md' })
+      const l = table['UP-E14']({ side: 'range', token: 'legacy-brief', path: 'platform/challenge/x\u202ez.md' })
+      expect(o + l).not.toContain('\u202e')
+      expect(o).toContain('platform/challenge/q\\u202e\\"z/challenge.yaml')
+      expect(l).toContain('platform/challenge/x\\u202ez/index.md')
+    }
+  })
+
   it('a control character in the slug or name is escaped without quotes (E6)', () => {
     const orphan = { side: 'range', token: 'orphan-brief', path: 'platform/zh-TW/challenge/q\u001bz/index.md' }
     const legacy = { side: 'range', token: 'legacy-brief', path: 'platform/challenge/x\u001bz.md' }

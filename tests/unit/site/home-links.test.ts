@@ -281,5 +281,10 @@ describe('localizeHomeLinks', () => {
       expect(error.code).toBe('PL-E12')
       expect(noControl(error.message.replace(/\n/g, ''))).toBe(true)
     })
+
+    it('0012 E8: the page and the link, a direction mark and a line separator', () => {
+      const error = errorOf(() => localizeHomeLinks({ layout: 'home', hero: { actions: [{ link: '//\u202e\u2028' }] } }, 'en', 'en', PAGES))
+      expect(error.message).toContain('"//\\u202e\\u2028"')
+    })
   })
 })

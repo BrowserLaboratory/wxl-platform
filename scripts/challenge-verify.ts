@@ -289,8 +289,11 @@ function readPrimary(projectRoot: string): { primary: Locale } | { fault: string
   }
 }
 
-/** What begins L2's reason when the content analysis found a problem; no other reason of L2 begins so (0012, TQ16). */
+/** What begins L2's reason when the content analysis found a problem (0012, VA3). */
 const ANALYZE = 'analyze: '
+
+/** What a child printed, without the empty lines around it. Its first line keeps its beginning, which may be a mark. */
+const outputOf = (text: string | Buffer): string => String(text).replace(/^\s*\n/, '').trimEnd()
 
 export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): LayerRunners {
   const projectRoot = deps.projectRoot ?? PROJECT_ROOT
@@ -303,7 +306,7 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       return { layer: 'L2', status: 'fail', reason: `keygen spawn error: ${keygen.error.message}`, isRelayed: true }
     }
     if ((keygen.status ?? 1) !== 0) {
-      return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${String(keygen.stderr).trim()}`, isRelayed: true }
+      return { layer: 'L2', status: 'fail', reason: `keygen exit ${keygen.status}: ${outputOf(keygen.stderr)}`, isRelayed: true }
     }
 
     // wasm-tools validate — keygen writes to platform/public/challenge/<slug>/runtime.wasm
@@ -316,7 +319,7 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       return { layer: 'L2', status: 'fail', reason: `wasm-tools spawn error: ${wasmTools.error.message}`, isRelayed: true }
     }
     if ((wasmTools.status ?? 1) !== 0) {
-      return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${String(wasmTools.stderr).trim()}`, isRelayed: true }
+      return { layer: 'L2', status: 'fail', reason: `wasm-tools validate exit ${wasmTools.status}: ${outputOf(wasmTools.stderr)}`, isRelayed: true }
     }
 
     return { layer: 'L2', status: 'pass', reason: null }
@@ -432,13 +435,13 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
           return {
             layer: 'L4',
             status: 'inconclusive',
-            reason: String(child.stderr).trim() || 'see run.log',
+            reason: outputOf(child.stderr) || 'see run.log',
             isRelayed: true,
           }
         return {
           layer: 'L4',
           status: 'fail',
-          reason: String(child.stderr).trim() || `blind exit ${code}`,
+          reason: outputOf(child.stderr) || `blind exit ${code}`,
           isRelayed: true,
         }
       }

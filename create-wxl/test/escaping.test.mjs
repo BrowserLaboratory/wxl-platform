@@ -3,7 +3,8 @@
 // copyable commands withheld when a value to place in one holds a control character.
 
 import { describe, it, expect } from 'vitest'
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { run } from '../src/run.mjs'
 import { makeDeps, FIXED_COMMIT } from './helpers/deps.mjs'
@@ -12,7 +13,7 @@ import { makeTmpRoot } from './helpers/tmp.mjs'
 import { messages } from '../src/messages.mjs'
 import { hasControlChar, jsonStringifyEscaped, jsonValue, posixCommand } from '../src/text.mjs'
 import { makeFetchArchive, buildArchiveRaw } from './helpers/archive.mjs'
-import { PRISTINE_FIXTURE, CHANGELOG_CONTENT, OPEN_QUESTIONS_CONTENT, PACKAGE_JSON_CONTENT } from './helpers/fixtures.mjs'
+import { ENGINE_READY_FIXTURE, PRISTINE_FIXTURE, CHANGELOG_CONTENT, OPEN_QUESTIONS_CONTENT, PACKAGE_JSON_CONTENT } from './helpers/fixtures.mjs'
 import * as engineModule from '../../scripts/fork-init.ts'
 import { expectCwLinesStartWithCode } from './helpers/expect-cw-lines.mjs'
 import { makeSignalingCheckpoint } from './helpers/checkpoint-signal.mjs'
@@ -223,6 +224,25 @@ describe('copyable commands', () => {
     const ioHelper = makeIo()
     expect(await run(['--a\u202e\u2028b', 'dir'], ioHelper.io, makeDeps({ cwd: '/' }))).toBe(1)
     expect(ioHelper.stderrText).toMatch(/^CW-E02: "--a\\u202e\\u2028b" is not a valid argument\./)
+  })
+
+  it('0012 E8: a warning of the engine is quoted on its line; a site name it refuses is shown escaped, a joined emoji is accepted', async () => {
+    const tmpRoot = await makeTmpRoot()
+    try {
+      const deps = makeDeps({ cwd: tmpRoot, fetchArchive: makeFetchArchive(ENGINE_READY_FIXTURE, { commit: FIXED_COMMIT }) })
+      const { runForkInit } = deps.engine
+      deps.engine = { ...deps.engine, runForkInit: (...args) => ({ ...runForkInit(...args), warnings: ['a\u202e\nb'] }) }
+      const setup = ['--author', 'Ada', '--repo', 'alice/r', '--host', 'github-pages', '--site-name']
+      const refused = makeIo()
+      expect(await run(['d', ...setup, 'soft\u00adhyphen'], refused.io, deps)).toBe(1)
+      expect(refused.stderrText).toContain('U+00AD), got: \\"soft\\\\u00adhyphen\\"')
+      const done = makeIo()
+      expect(await run(['d', ...setup, '👨‍👩‍👧‍👦'], done.io, deps), done.stderrText).toBe(0)
+      expect(done.stdoutText.split('\n')).toContain('"a\\u202e\\nb"')
+      expect(await readFile(join(tmpRoot, 'd/.vitepress/config.mts'), 'utf8')).toContain('👨‍👩‍👧‍👦')
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true })
+    }
   })
 
   const ESC_SITE_NAME_ARGV =

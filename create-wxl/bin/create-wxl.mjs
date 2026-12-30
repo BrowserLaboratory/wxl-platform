@@ -153,7 +153,8 @@ main().catch(async (err) => {
     const lang = selectLanguage({ env: process.env })
     text = messages[lang]['CW-E14']({ message: err?.message ?? String(err) })
   } catch {
-    // `src/text.mjs` may be what cannot be loaded, so its escape set stands here once more (spec 0012, X19).
+    // `src/text.mjs` may be what cannot be loaded, so its escape set stands here once more (spec 0012, X19), but for
+    // lone surrogates, which `JSON.stringify` escapes itself, as it does C0 in its own short forms.
     const quoted = JSON.stringify(err?.message ?? String(err)).replace(/(?![\u200c\u200d])[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/gu, (ch) =>
       Array.from({ length: ch.length }, (_, i) => `\\u${ch.charCodeAt(i).toString(16).padStart(4, '0')}`).join(''),
     )
