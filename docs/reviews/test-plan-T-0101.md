@@ -2,7 +2,7 @@
 
 狀態：**定案（第 2 版）**，2026-12-30 由 master 依委員會第二十二次決議核對（`9eb7fab`）。由委員會定案（使用者：「委員會核准即可」，OQ-041）。
 決議：`committee/session22/decision-22.md`（範圍、Q1–Q8、字樣定稿、條件 1–10）。訊息全文只寫在規格的「Canonical strings」，下面用代號；**WP 的編號以規格為準**，和第 1 版不同。
-票：`.proj.tickets/0012-links-names-and-consent/T-0101-writes-stay-inside.md`；列 N52、N53，AC-26。量測：`review/measure-T-0101.md`；規格自審與作者的讀法：`review/disposition-T-0101.md`；反方檢查（對第 1 版）：`test-plan-T-0101-challenge.md`。
+票：`.proj.tickets/0012-links-names-and-consent/T-0101-writes-stay-inside.md`；列 N52、N53，AC-26。量測：`review/measure-T-0101.md`；規格自審與作者的讀法：`review/disposition-revision-14.md`；反方檢查（對第 1 版）：`test-plan-T-0101-challenge.md`。
 
 **標記**：★ 新規則；⛔ 今天成功的指令會被拒絕；✎ 改寫既有的測試。這張票不刪除任何檔案，也不會讓指令刪除靶場裡的檔案。
 
@@ -61,7 +61,7 @@
 
 ## 條件與列的對照
 
-1 → K5；2 → 隔離、T1、T2；3 → F1、K1、C1、T1；4 → C1、T3；5 → K6；6 → F4、T1、T4、P1；7 → U1；8 → 隔離；9 → 規格與 `disposition-T-0101.md`；10 → `candidate-tickets.md`。
+1 → K5；2 → 隔離、T1、T2；3 → F1、K1、C1、T1；4 → C1、T3；5 → K6；6 → F4、T1、T4、P1；7 → U1；8 → 隔離；9 → 規格與 `disposition-revision-14.md`；10 → `candidate-tickets.md`。
 
 ## 既有靶場會看到的改變
 

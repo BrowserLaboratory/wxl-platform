@@ -45,7 +45,7 @@ Commands in a terminal, on a throwaway clone: `challenge:keygen`, `create:challe
 
 ## Test plan (stage 5)
 
-Settled on 2026-12-30: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions as they were sent: `review/T-0101-questions.md`; the self-check of the spec's changes: `review/disposition-T-0101.md`, all in the epic's spec folder.
+Settled on 2026-12-30: [`docs/reviews/test-plan-T-0101.md`](../../docs/reviews/test-plan-T-0101.md). Measurements: `review/measure-T-0101.md`; the questions as they were sent: `review/T-0101-questions.md`; the self-check of the spec's changes: `review/disposition-revision-14.md`, all in the epic's spec folder.
 
 ## Coverage report (stage 5)
 

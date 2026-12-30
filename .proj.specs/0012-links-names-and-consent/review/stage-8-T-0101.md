@@ -2,6 +2,8 @@
 
 日期：2026-12-30。拋棄式 clone，macOS（APFS）、Node 24，真的 `wasm-tools` 與 `wasm-opt`（wasm-pack 自帶的 117；CI 是 132）。指令那一節的程式是 `474232a`；`pnpm build` 與網站兩節是 `654ea96`，之後 `scripts/` 只多了 keygen 給建議之前的檢查，沒有重跑。所有靶場外的目標都在同一個暫存資料夾。
 
+**rebase 之後**：這張票在 2026-12-30 rebase 到 `f951bbf`（T-0100 之後的 main）。本文的 `654ea96`、`474232a` 是 rebase 之前的 commit，現在是 `b0ad3d6`、`f593e48`。這張票改過的 `scripts/`、測試與 skill 檔逐位元組相同，所以沒有重跑；T-0100 改的是 hook、`generate-redirects.ts` 的 `--staged`，以及 `source-layout.ts` 裡把 PL-E07 的組字抽成函式，字樣與判斷不變（讀 diff）。
+
 **驗證的面**：終端機的指令；一次停下的 `pnpm build`；建置後的一般題目，在 Playwright 的 Chromium 開 Browser 面板。
 
 ## 指令

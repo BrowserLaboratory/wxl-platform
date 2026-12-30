@@ -1,6 +1,6 @@
-# T-0101：規格新增的規範內容與自審
+# Spec 0012 第 14 版（T-0101）：新增的規範內容與自審
 
-日期：2026-12-30。來源是委員會第二十二次會議（[`../committee/session22/decision-22.md`](../committee/session22/decision-22.md)）。版號在合併前由 master 定。**沒有經過對抗式審查**，列在 PR 描述裡。
+日期：2026-12-30。來源是委員會第二十二次會議（[`../committee/session22/decision-22.md`](../committee/session22/decision-22.md)）。**沒有經過對抗式審查**，列在 PR 描述裡。
 
 | # | 新增或改寫 | 自審 | 出口 |
 |---|---|---|---|
