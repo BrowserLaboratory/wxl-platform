@@ -73,6 +73,8 @@ keygen 沿著連結寫到靶場外（C1、C2）不是候選：第二十一次會
 
 - **`number: &a [*a]`（指回自己的 YAML）沒有像樣的訊息**：`challenge:validate` 以 `Converting circular structure to JSON` 的堆疊結束（實測）。`source_visible`、`source_files` 同理。要新的字樣。
 - **keygen 沒有接住 `wasm-tools` 的 stderr**：直接印到終端機；經 `create:challenge` 時混在 keygen 的輸出裡轉印。內容是工具的說明與暫存路徑，不含題目的值（讀碼）。
+- **題目資料夾名稱含反斜線時，hook 不驗證那一題**（實測，以前就是）：`challenge-lint-staged.ts` 的 `deriveSlugs` 把 `\` 當成 `/`。重現：把 `platform/challenge/a\b/` 加進 index 再 commit，印出 `⊘ a (removed)` 與 `✓ a`，沒有檢查 `a\b`。
+- **`challenge:retype`、`challenge:verify`、`redirects:generate` 把打錯的旗標印成堆疊**（以前就是；第二十七次會議）。
 - **兩個元件的警告可能在建置時印到終端機**：`HomeContent.vue`、`ChallengeList.vue` 在少了 `lists` 時印出頁面路徑，沒有跳脫（讀碼，沒有量）。
 
 ## 發布說明要寫的（結案時帶走，不是候選票）

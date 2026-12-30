@@ -105,6 +105,9 @@
 
 - ★ 8 列：C3、D8、D9、D12、D13、D16、E-1、E-3。
 - ✎ 7 列：C1、D7、D9、D12、D15、E-1、E-4，一共改寫 9 個既有案例與 1 個假工具。清單來自一份不完整的原型；之後若有清單外的既有測試變紅，先回報再改。
+- **核准後追加的 ✎，5 個既有案例**：`publish.test.mjs` 的 COPIES 補一個 import；`challenge-verify-L2.test.ts` 的 N49 補 `isRelayed`；`create-translation-run.test.ts` 的 T8 (25) 兩例補標記（以上由主席依第二十六次決議核准，沒有另開委員會）；同一檔的 T1 (9) 後兩行補標記（第二十七次決議）。
+- **放在哪個檔案**：D2～D11、D15 的指令案例集中在 `terminal-output.test.ts`，用 `tests/__helpers__/commandRange.ts` 造靶場，沒有照表分成多個新檔。
+- **條件 5 的網站名稱**：引擎拒絕所有格式字元（實測），所以 U+00AD 不可能寫入；改測拒絕時印代碼、家庭 emoji 照原樣寫入。
 
 ## 交接事項的對照
 
