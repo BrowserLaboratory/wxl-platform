@@ -5405,6 +5405,8 @@ describe('pre-commit.sh: failures while the stash is taken and put back (0012 L3
     const before = prepare()
     const run = hookWith([fakeTool(repo, 'git', [{ args: FIRST_RESTORE, prefix: true, after: `rm "$TMPDIR"/*/${list}` }])])
     expectKept(run, before)
+    // The hook stops there: the file's own bytes, which the second loop puts back, are in the entry's copy only.
+    expect(read(repo, NOTE)).toBe('line\n')
   }, TIMEOUT)
 
   /** Only where bash writes a here-string into a file, as macOS's 3.2 does, can that fail. */

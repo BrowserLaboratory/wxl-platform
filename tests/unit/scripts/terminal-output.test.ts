@@ -650,6 +650,34 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       expect([r.status, r.stderr.split('\n')[0].startsWith(`  | Error: [${NAME_SHOWN}] EACCES: `)]).toEqual([1, true])
     })
 
+    // What is printed is relayed as a whole, so a line feed that were not escaped in the value itself would begin a line.
+    it.skipIf(NO_MODES)('a line feed in a name or a path stays on its line, where the text is relayed', () => {
+      const [slug, shown] = ['a\n[pre-commit] ✓ b', 'a\\n[pre-commit] ✓ b']
+      const at = (rel: string): string => join(range.root, 'platform/challenge', slug, rel)
+      const first = (): string => range.run('challenge-keygen', [slug]).stderr.split('\n')[0]
+      range.challenge(slug, { declaration: `${DECLARATION}source_visible: true\nsource_files: [/gone]\n` })
+      expect(first()).toBe(`  | Error: [${shown}] source_files lists a path this challenge has no entry for: /gone`)
+      range.challenge(slug, { declaration: `${DECLARATION}source_visible: true\nsource_files: [${yaml('/b\nc')}]\n` })
+      range.put(`platform/challenge/${slug}/src/b\nc`, Buffer.from([0xff]))
+      expect(first()).toBe(`  | Error: [${shown}] source_files lists a path whose content is not valid UTF-8: /b\\nc`)
+      range.challenge(slug)
+      range.put(`platform/public/challenge/${slug}/runtime.wasm`, '')
+      chmodSync(join(range.root, 'platform/public/challenge', slug, 'runtime.wasm'), 0o444)
+      expect(first().startsWith(`  | Error: [${shown}] EACCES: `)).toBe(true)
+      const analyzed = (): string => range.run('challenge-analyze', [slug]).stderr
+      rmSync(at('src'), { recursive: true })
+      expect(analyzed()).toBe(`Validation failed:\n\n  ${shown}:\n    - src/ directory not found: ${range.shown}/platform/challenge/${shown}/src\n`)
+      chmodSync(at('challenge.yaml'), 0o000)
+      expect(analyzed()).toBe(`Validation failed:\n\n  ${shown}:\n    - Cannot read file: ${range.shown}/platform/challenge/${shown}/challenge.yaml\n`)
+    })
+
+    it('a TAB in a quoted value is spelled as every other control character, where the text is relayed', () => {
+      range.challenge('x', { declaration: `${DECLARATION}source_visible: "a\\tb"\n` })
+      expect(range.run('challenge-validate', ['x']).stdout).toContain('source_visible must be a boolean, got string: "a\\u0009b" (a quoted YAML value is a string)\n')
+      range.challenge('x', { declaration: `${DECLARATION}source_files: "a\\tb"\n` })
+      expect(range.run('challenge-keygen', ['x']).stderr.split('\n')[0]).toBe('  | Error: [x] source_files must be an array of virtual paths, got string: "a\\u0009b"')
+    })
+
     it('retype: a header it does not know, an app that is not there, a keygen that fails', () => {
       range.challenge(NAME)
       range.lab.script('bin/pnpm', 'exit 1')
@@ -665,6 +693,8 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
 
     it('verify: an agent’s name from the environment; blind: a flag an agent printed', () => {
       expect(range.run('challenge-verify', ['x', '--layers', 'L4'], { WXL_VERIFY_RUNTIME: '\u202eq' }).stdout).toBe('✗ L4 failed: unknown WXL_VERIFY_RUNTIME "\\u202eq". Accepted: claude, codex, gemini.\nfailed: x at L4\n')
+      const { results: [entry] } = JSON.parse(range.run('challenge-verify', ['x', '--layers', 'L4', '--json'], { WXL_VERIFY_RUNTIME: '\u202eq' }).stdout)
+      expect(entry).toEqual({ layer: 'L4', status: 'fail', reason: 'unknown WXL_VERIFY_RUNTIME "\u202eq". Accepted: claude, codex, gemini.' })
       range.challenge('x', { brief: `${BRIEF}\n# T\n` })
       range.lab.script('bin/claude', "printf 'FINAL_FLAG=no\\342\\200\\256\\302\\233\\n'")
       const r = patched('globalThis.fetch = async () => ({ ok: true, status: 200 })\n', 'challenge-verify-blind', ['x'])

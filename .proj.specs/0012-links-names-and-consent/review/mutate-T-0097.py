@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """T-0097: breaks the code one place at a time and names the test that turns red.
 
-Usage: mutate-T-0097.py <scratch folder> [first] [last]   (run from the repository's root, tree committed)
+Usage: mutate-T-0097.py <scratch folder> [first last | =text ...]   (run from the repository's root, tree committed)
+`=text` runs the mutations whose first column holds the text.
 
 The first part of the list is made from the code: every call that escapes or relays a value is replaced by the bare
 value. The second part is written by hand. Four throwaway clones work at once; each mutation is checked to have
@@ -50,10 +51,6 @@ FILES = [f for f in subprocess.check_output(['git', 'ls-files', 'scripts', '.vit
 EQUIVALENT = {
     '`PL-E12: ${jsonStringifyEscaped(page)}': 'the page is a home page, a fixed path; the value is the other call on the line, and is caught',
     '`PL-E11: ${jsonStringifyEscaped(page)}': 'markdown-it has percent-encoded the link; the page is the other call on the line, and is caught',
-    '`source_visible must be a boolean': 'escaped again where it is printed, since the fix of C1; that it throws has a case',
-    '`Cannot read file:': 'escaped again where it is printed; it only differs for a line feed in a folder name',
-    '`src/ directory not found:': 'as above',
-    'throw new VerifyArgError(plainForm(err.message), 1)': 'escaped again where it is printed',
     '`PL-E10: the primary locale': 'a listed locale',
     'plainForm(result.backend)': 'validated: one of three words', 'plainForm(r.backend)': 'validated: one of three words',
     'invalid tool(s):': 'the declaration was refused before', "fault === 'reserved'": 'the one reserved name, `dist`',
@@ -61,12 +58,10 @@ EQUIVALENT = {
     'could not be written (${plainForm(codeOf(e))})': "the system's code", '(${plainForm(codeOf(e))})': "the system's code",
     'could not be read (${plainForm((err as': "the system's code", 'plainForm((cause as NodeJS': "the system's code",
     'const errorCode =': "the system's code",
-    '--origin must have no path': 'inside the grammar of an address by then', 'disallowed character ${quotedForm(ch)}': 'the character rule before it refuses every character of the set',
+    '--origin must have no path': 'inside the grammar of an address by then', 'disallowed character ${quotedForm(ch)}': 'the character itself is one of < > &; the value beside it has a case',
     'invalid arguments: ${quotedForm(message)}': "only if Node changes its messages", '--rebrand name must not contain': 'inside the grammar by then',
     '...[...bad.keys()].sort()': 'fixed paths', 'to ${quotedForm(finalOrigin)': 'an address inside the grammar; the other call on the line is caught',
     'equals challenge ${name}': 'digits only', 'has no declaration ${declaration}, so no number': 'the names are inside the grammar by then',
-    "throw new Error(`[${plainForm(slug)}] ${detail}`": 'escaped again with the stack', 'source_files must be an array of virtual paths': 'escaped again with the stack; that it throws has a case',
-    'source_files lists a path': 'a line feed aside, escaped again with the stack',
 }
 
 
@@ -82,6 +77,7 @@ def generated():
 
 
 HOOK = ['tests/pre-commit-sh.test.ts', '-t', 'HK4|X25|the places it prints']
+HOOK_C2 = ['tests/pre-commit-sh.test.ts', '-t', 'C2: the list']
 LE, LT = '.vitepress/layout-error.ts', ['tests/unit/site/layout-error.test.ts']
 SET = r'[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Cf}]'
 CW = 'create-wxl:'
@@ -127,6 +123,7 @@ HAND = [
     ('hook: the list is not emptied after a loop', 'scripts/pre-commit.sh', '  rm -f -- "$WORK/skipped"\n', '', HOOK),
     ("hook: git's message as it is", 'scripts/pre-commit.sh', 'relay "$WORK/push-err"', 'cat "$WORK/push-err" >&2', HOOK),
     ('hook: a path as it is', 'scripts/pre-commit.sh', '  ( plain_forms < "$WORK/skipped" > "$forms" )', "  ( tr '\\0' '\\n' < \"$WORK/skipped\" > \"$forms\" )", HOOK),
+    ('hook: goes on after a loop that failed', 'scripts/pre-commit.sh', '  say_skipped "$LEFT_ALONE"\n  [ "$result" -eq 0 ] || return 1\n', '  say_skipped "$LEFT_ALONE"\n', HOOK_C2),
 ]
 
 
@@ -184,8 +181,12 @@ def run(job):
 
 
 jobs = list(enumerate([*generated(), *HAND], 1))
-first, last = (int(x) for x in (sys.argv[2:4] or (1, len(jobs))))
-jobs = [j for j in jobs if first <= j[0] <= last]
+chosen = [a[1:] for a in sys.argv[2:] if a.startswith('=')]
+if chosen:
+    jobs = [j for j in jobs if any(c in j[1][0] for c in chosen)]
+else:
+    first, last = (int(x) for x in (sys.argv[2:4] or (1, len(jobs))))
+    jobs = [j for j in jobs if first <= j[0] <= last]
 free = Queue()
 for i in range(4):
     free.put(clone(i))

@@ -6846,6 +6846,8 @@ it.each([
   ['--base', [...LOCALE_BASE, '--base', EVIL], `got: ${EVIL_QUOTED}`],
   ['--site-name', [...LOCALE_BASE, '--site-name', EVIL], `--site-name rejected (disallowed character U+001B), got: ${EVIL_QUOTED}`],
   ['--site-name, a bracket', [...LOCALE_BASE, '--site-name', 'a<"'], '--site-name rejected (disallowed character "<"), got: "a<\\""'],
+  // Trimmed, this value holds no character of the set; what is shown is the value as it was given.
+  ['--site-name, a separator that is trimmed, and a bracket', [...LOCALE_BASE, '--site-name', '\u2028a<'], '--site-name rejected (disallowed character "<"), got: "\\u2028a<"'],
   ['--rebrand', [...LOCALE_BASE, '--rebrand', EVIL], `got: ${EVIL_QUOTED}`],
   ['--primary-locale', [...LOCALE_BASE, '--primary-locale', EVIL], `--primary-locale must be one of: en, zh-TW, got: ${EVIL_QUOTED}`],
   ['a flag it does not know', [...LOCALE_BASE, `--${EVIL}`], `unknown flag: "--${EVIL_QUOTED.slice(1)}`],

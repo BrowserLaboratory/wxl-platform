@@ -239,7 +239,8 @@ export function resolveAgentsForL4(
     return resolveRuntimes(fromEnv)
   } catch (err) {
     if (err instanceof UnknownRuntimeError) {
-      throw new VerifyArgError(plainForm(err.message), 1)
+      // As it is: it becomes L4's reason, which `--json` gives back and the screen escapes (0012, "Schemas").
+      throw new VerifyArgError(err.message, 1)
     }
     throw err
   }
