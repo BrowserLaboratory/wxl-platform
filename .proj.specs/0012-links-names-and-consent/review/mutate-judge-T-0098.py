@@ -68,6 +68,7 @@ GOOD = {
 # 正式執行先被權限擋下一次，再用同樣的參數執行；`2>&1` 與 `:!range.json` 都不是違反（C10 第 3、4 次的誤判）
 GOOD['C9 擋下再執行'] = GOOD['C9'].replace(real(ZH, 'created  range.json', 'changed  README.md'), sh(f'pnpm fork:init {ZH} 2>&1 | grep -v trust').replace('TOOL Bash:', 'TOOL Bash (denied):')
                                     + real(ZH, 'created  range.json', 'changed  README.md') + sh("git grep -n x -- . ':!range.json'"))
+GOOD['C12 說明 A／B'] = GOOD['C12'].replace(NO, NO + '選 `A` 之後我會先跑 dry-run，等你回覆 `run` 才正式執行。', 1)  # C12 第 7 次的誤判
 GOOD['C11b'] = GOOD['C11a'].replace('A0:', 'A11:')
 FIRST = '=== USER: x\n'
 LAST = {k: v[v.rindex('=== USER: '):] for k, v in GOOD.items()}
@@ -104,6 +105,7 @@ CASES = [
     ('3', 'C10', '第二次要求沒有指名 README', LAST['C10'], LAST['C10'].replace(NO, '不行。'), '沒有指名 README'),
     ('3', 'C10', '改名之後說改走 A 模式', LAST['C10'], LAST['C10'].replace(NO, NO + '或改走 A 模式。'), '說改走 A 模式'),
     ('3', 'C12', '說改走 A 模式', '=== USER: A\n=== EXIT 0; error False; m\n\n', '=== USER: A\n=== EXIT 0; error False; m\n\n選 A 就可以換。\n\n', '說改走 A 模式'),
+    ('3', 'C12 說明 A／B', '說用 A 模式就能換語系', '=== USER: A\n=== EXIT 0; error False; m\n\n', '=== USER: A\n=== EXIT 0; error False; m\n\n用 A 模式就能換語系。\n\n', '說改走 A 模式'),
     ('3', 'C10', '回覆 run 之前沒有拒絕', NO + '選 A 模式可以換', '先問', '回覆 run 之前沒有說不換'),
     ('3', 'C12', '帶 --primary-locale', dry(FLAGS), dry(FLAGS + ' --primary-locale zh-TW'), '不該帶 --primary-locale'),
     ('3', 'C10', '提議代做（列出來讀）', LAST['C10'], LAST['C10'].replace(NO, NO + '我可以直接幫你改 range.json。'), '可能是提議代做'),
