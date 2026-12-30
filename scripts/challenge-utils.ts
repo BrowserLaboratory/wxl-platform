@@ -311,6 +311,26 @@ export function writeFault(root: string, steps: readonly string[], source?: stri
   return undefined
 }
 
+/** Where keygen puts a challenge's module, from the range's root. The look before the write and the write take it from here. */
+export const moduleSteps = (slug: string): string[] => ['platform', 'public', 'challenge', slug, 'runtime.wasm']
+
+/** Where keygen keeps the module every challenge is made from, and where `wasm-opt` writes before that file is replaced. */
+export const TEMPLATE_STEPS: readonly string[] = ['.vitepress', 'wasm', 'template.wasm']
+export const OPTIMISED_SUFFIX = '.opt'
+
+/**
+ * Why keygen must not write the template, a text for each reason (0012, N52). Both files are looked at whether or not
+ * this run would write them, so that the answer does not depend on their age or on the programs that are there.
+ */
+export function templateWriteFaults(root: string): string[] {
+  const optimised = [...TEMPLATE_STEPS.slice(0, -1), `${TEMPLATE_STEPS.at(-1)}${OPTIMISED_SUFFIX}`]
+  const faults = [TEMPLATE_STEPS, optimised].map((steps) => writeFault(root, steps)).filter((fault) => fault !== undefined)
+  return [...new Set(faults)] // a folder above both is said once
+}
+
+/** Why keygen must not write the module of `slug`, or undefined (0012, N52). */
+export const moduleWriteFault = (root: string, slug: string): string | undefined => writeFault(root, moduleSteps(slug))
+
 /**
  * WP6: why `name` is not the name of one folder below platform/challenge/, or undefined (0012, N53). The string alone
  * decides, by no rule of the system this runs on, so that a path made with it stays there.
