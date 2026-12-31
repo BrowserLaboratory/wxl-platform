@@ -2,7 +2,7 @@
 id: T-0102
 title: When the hook asks the teacher to look for a lost stash entry, it says which one is this commit's
 epic: maintenance
-status: review
+status: done
 blocked_by: []
 ---
 
@@ -134,3 +134,34 @@ mutation（在副本各改一處）：主旨只印固定字樣、印的時候才
 - 改了 HK9 第 2、6 行、README 兩份的第 2 步、規格的 HK9、L35、X-1（仍是第 17 版）。
 - A7 在核對與套用之間再放一個別人的 entry；A10 逐項斷言第 2 步要核對的事。上面 coverage report 的「照訊息做」因此多了「核對之後名稱位移」，「README 的指令」多了第 2 步的四件事。
 - mutation 再跑一次，加上：A7 改用核對時的名稱套用（由還原狀態的斷言變紅）、hook 少印 `%H`、README 中英文的第 2 步各刪六處：連同原本的九種共 23 種，全部變紅；舊的 hook 上，A3～A9 的 13 個案例全部變紅。
+
+### 2026-12-31 — 落地
+
+- **合併**：[PR #160](https://github.com/BrowserLaboratory/wxl-platform/pull/160) 以 squash 合併到 `main`，commit `f5e1ee76f13e75f3576938d0124275fb86a31841`，時間 2026-12-31T11:15:28Z，由 master 代為合併（master session 轉述）。
+- **tree 比對**（這個 session 核對）：核准的 head 是 `2882e39`，它和 `f5e1ee7` 的 tree 都是 `df4beeb312b2345c2bddef971b021a42cabd17b1`（`git rev-parse '2882e39^{tree}' 'f5e1ee7^{tree}'`）。
+- **CI，也就是 RP0 (c)**：`2882e39` 的 10 項檢查全部通過（Quality Gates 是 run 52953134489）。`test` 是 9,382 通過、12 略過、0 失敗。RP0 (a)、(b) 在 `review/stage-8-T-0102.md`。
+- **這個 session 跑的整套**：`4f842cc`，macOS，9,384 通過、10 略過、0 失敗；之後到 `2882e39` 只改了第 8 階段的紀錄。
+- **master 的獨立核對**（master session 轉述，macOS）：`433a09b` 的 HK9 相關 102 個案例全過，自己設計的 9 種 mutation 都抓到；`2882e39` 的同一組 102 個全過，另外 3 種 mutation（`%H` 改成 `%h`、拿掉 `%H`、`README.md` 刪掉「兩個都對」）都抓到；定稿字樣用程式比對過五個檔案。整份測試沒有由 master 重跑。
+- **規格**：第 17 版隨這個 PR 落地。
+
+驗收標準在 PR #160 裡就打了勾；落地後在 `f5e1ee7` 逐項再對照一次：
+
+| AC | 證據 |
+|---|---|
+| M1 | `scripts/pre-commit.sh` 的 `say_taken` 印出 `$STASH_SUBJECT` 與 `$HEAD_ID`。有、無備份的結尾都由 `expectHK9` 比對全文與兩個值；A3 證明 `HEAD` 是 push 之前讀到的 |
+| M2 | HK9 說明兩個條件，不符的不要動。第一個上一代用 `%P` 的第一個 id 看，沒有寫成 `<id>^1`。舊的日期建議（`%ci`）在 hook 裡已經沒有；A5 有日期較晚的外來 commit |
+| M3 | README 兩份的第 1、2 步，A9 執行、A10 比對。備份資料夾名稱的認法已拿掉 |
+| M4 | A5（九種，含這一列點名的四種）、A6（K1、K2 的形狀）、A7、A8；第 8 階段在 `4f842cc` 用真的 `git commit` 做到底，32 項沒有失敗 |
+| M5 | `git diff c7ffa60 f5e1ee7 -- scripts` 只有 `say_taken` 的訊息與兩段註解；T-0100 的第 8 階段腳本重跑，81 項沒有失敗 |
+| M6 | 表列的格子都改了，另加 X21。自審在 `review/disposition-revision-17.md` |
+
+- **沒有驗證**：Windows 的 hook 與 PowerShell；GitHub 上真的外來 PR（外來的分支由本機的另一個 clone 抓）；真人照著訊息做；代替老師 commit 的 agent。守住第一個 `LC_ALL=C` 的案例要有中文翻譯的 git 才會執行，在作者的 macOS 上執行過。
+- **仍然不保護的**：看過這一次識別碼的人做的、兩個條件都對的 commit（TB1）；`HEAD` 在 push 前被移動時，自己的 entry 會被留著（L35）。
+- **接下去的事**：T-0103 改同一個檔案，現在可以開始；T-0105 還要等 T-0103。
+- **回顧時要帶的事**（作者列的，由 master 取捨）：
+  - **只檢查了單句，沒有檢查步驟之間**：第一次決議的字樣叫老師用 `stash@{0}` 核對，單看那一句每種狀態都成立，卻沒想到核對之後、套用之前名稱會位移。逐句的檢查表沒有問「兩步之間有什麼會變」，由安全審查找到，第二次決議才改用印出的 id。HK8 早就提醒過名稱會位移，擬字樣時對照了它的寫法，沒有對照它的理由。
+  - **草稿的篩選指令只試過順利的狀態**：缺一個 commit 物件、big5 加中文分支、`HEAD` 被移動時，自己的 entry 也不印，而 README 草稿接著說「就是沒有這一次的」，由委員 opus 實測找到。第三種狀態作者自己量過，只用在逐一核對，沒有拿去試篩選指令。
+  - **數字算錯一次**：分組執行的篩選式漏掉標題是「A2, A5」的 5 個案例，把會紅的 60 個寫成 55 個，由反方檢查指出。分組跑時要核對總數。
+  - **mutation 要從正規表示式的每一段想**：原本的案例守不住篩選指令的 `$`（反方檢查）與第一個 `LC_ALL=C`（code review）。測試環境固定說英文，所以只在別的語言才需要的那一段看不出來。
+  - **有用的做法**：先把字樣的草稿放進副本的 hook 實際印一次，會紅的案例與印出的樣子在定稿前就知道；定稿由程式從決議檔取出再貼進各處，沒有抄錯字。
+- 票改為 `done`。
