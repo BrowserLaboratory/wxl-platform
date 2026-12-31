@@ -1710,5 +1710,5 @@ which rows; this entry is the user's later word. It closes when upstream's answe
 
 **Update on 2026-12-31 (epic 0012 close-out).** The test plans of epic 0012 were settled by the committee, or by the master session on its
 resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. What holds for the
-next one is question 2 of `.proj.specs/0012-links-names-and-consent/retrospective.md`; until the user answers it, the answers of
+next one is question 3 of `.proj.specs/0012-links-names-and-consent/retrospective.md`; until the user answers it, the answers of
 2026-12-28 stand. U9 has not been sent, so upstream has not answered.
