@@ -160,8 +160,14 @@ description: ...         # 題目的摘要
 - **hook 沒辦法把變更放回去**：hook 會把你在 `platform/` 底下還沒 stage 的變更和未追蹤的檔案留在一個 stash entry，並印出它的 commit id。照訊息執行 `git stash apply <id>`。apply 拒絕時，訊息印出的 `git restore` 指令會用 entry 裡的版本覆寫 `platform/` 底下的檔案，所以要在改動那裡的任何東西之前執行。apply 回報衝突時（兩處變更改到同一行或相鄰的行就會這樣），用 `git checkout <id> -- <path>` 從 entry 取回那個檔案。這時 git 會把那個檔案，以及 entry 裡其他已經套用的變更，都留在 stage 的狀態；執行 `git restore --staged --source=<id>^2 -- ':(top)platform/' ':(top,exclude)platform/public/_redirects'` 可以放回 commit 之前 stage 的內容，所以 commit 之前先看一下 `git status`。
 - **hook 沒辦法把 stage 的變更放回去**：git 的 stash 做到一半停下、又改動了 index 時，訊息會說明，並印出 `git restore --staged --source=<id>^2 -- …`。這個指令會用 commit 之前 stage 的內容覆寫 `platform/` 底下已 stage 的內容，所以要等檔案都放回來、而且還沒 stage 那裡的任何東西時執行。訊息只印這個指令時，你沒 stage 的檔案已經放回來了；否則先照上一項的指令做。
 - **hook 找不到自己的 stash entry**：訊息說「found no stash entry of its own」時，還沒 stage 的變更可能不在工作目錄裡，commit 也沒有成立。先不要動 `platform/` 底下的東西。
-  1. 執行 `git stash list`，找主旨結尾是 `pre-commit: stash unstaged changes` 的 entry。沒有這一次的，或指令本身失敗時，再執行 `git fsck --no-reflogs`，在它列出的 commit 裡找；它可能先印出錯誤，清單還是看得到。
-  2. 以前的 commit 和別的 worktree 也會留下同樣結尾的 entry。訊息有印出備份資料夾時，這一次的主旨裡，`pre-commit:` 前面的六個字元就是 `wxl-pre-commit.` 後面的那六個。再用 `git show --format='%ci %s' <id>` 看日期與內容，確定是這一次的才執行 `git stash apply <id>`；不確定就不要套用。
+  1. 訊息裡有兩個值各佔一行：這一次的 stash entry 的主旨（`pre-commit:` 前面是六個字元的識別碼），和一個 commit id。先執行 `git stash list`，找主旨結尾和它相同的 entry。沒有、第 2 步核對不對，或指令本身失敗時，再到 `git fsck --no-reflogs` 列出的 commit 裡找。它只列 id，可能有很多個，用這一行篩選（在 bash 或 zsh 執行，先把 `SUBJECT` 換成訊息裡的主旨，前後不要多出空白或換行；它可能先印出錯誤）：
+
+     ```sh
+     LC_ALL=C git fsck --no-reflogs | sed -n 's/^dangling commit //p' | git log --no-walk --stdin --format='%H %P %s' | LC_ALL=C grep -F ': SUBJECT'
+     ```
+
+     印出來的每一行，開頭是 id，接著是上一代，最後是主旨；能不能套用，看第 2 步。什麼都沒印，不代表變更不見了：先確認主旨換對了；還是沒有，而訊息有印出備份資料夾時，就看第 3 步。
+  2. 套用之前，用 `git show -s --format='%s%n%P%n%H' <id>` 核對（`<id>` 也可以是 `stash@{0}` 這種名稱）：第一行的結尾要和訊息裡的主旨相同，第二行的開頭（第一個上一代）要是訊息裡的 commit id。兩個都對，才執行 `git stash apply <id>`，`<id>` 用第三行印出的 id：不要用 `stash@{0}` 這種名稱，核對之後別的 worktree 又 stash 時，它會指到別的 entry；也不要省略 `<id>`，省略時 git 會套用清單最上面的那一個。有一個不對就不要動它：以前的 commit、別的 worktree，或你抓下來的別人的分支，都可能留下很像的 commit，日期也可以造假。主旨對而 commit id 不對時，可能是別的程式在 hook 執行時 commit 了：一樣不要套用；訊息有印出備份資料夾時照第 3 步取回檔案，刪除和連結要自己重做。找回來之前，先不要再抓別人的分支。
   3. 備份資料夾（名稱是 `raw`）裡有那些變更裡的一般檔案，可以直接複製回來；連結和刪除不在裡面。
   4. `git stash apply` 不會把原本 stage 的內容放回 index，commit 之前先看一下 `git status`。
   5. hook 沒辦法確認時也會印這個訊息，所以檔案可能其實都還在，例如 `git commit -a` 執行到一半被中斷，或別的程式剛好在那時改了檔案。

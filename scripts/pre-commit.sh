@@ -360,9 +360,9 @@ OWN_ENTRY=""
 # Set once the stash push may have started, with refs/stash as it was before.
 PUSH_STARTED=false
 before=""
-# How the message the hook gives its stash ends; HK9 tells the teacher to look for it. In front stands the mark
-# of this run, the random part of its folder's name: it tells the entry from one that another worktree's hook, or
-# an earlier run, made on the same HEAD (0012 D28).
+# STASH_SUBJECT is the message the hook gives its stash, and HK9 prints it. In front of STASH_WORDS stands the mark
+# of this run, the random part of its folder's name: it tells the entry from one that another worktree's hook, or an
+# earlier run, made on the same HEAD (0012 D28).
 STASH_WORDS='pre-commit: stash unstaged changes'
 STASH_SUBJECT="${WORK##*.} $STASH_WORDS"
 HEAD_ID=''
@@ -621,15 +621,21 @@ relay() {
   fi
 }
 
-# HK9: the push left no entry of the hook's, and what it may take is not all where it was. The folder of the
-# copies is asked for, not their list: the list may be what is gone.
+# HK9: the push left no entry of the hook's, and what it may take is not all where it was. It prints two of the four
+# things that `own_entry` asks for, so that the teacher can tell this run's entry from any commit made without knowing
+# this run's mark (TB1). The folder of the copies is asked for, not their list: the list may be what is gone.
 say_taken() {
   local ending=" The hook has no copies of them."
   if [ -d "$WORK/raw" ]; then
     keep_and_show raw
     ending=" The hook's copies of the regular files among those changes are in $SHOWN; nothing else, such as a link or a deletion, is among them."
   fi
-  say "[pre-commit] ✗ The hook started git stash push for your unstaged changes under platform/ other than $REDIRECTS and then found no stash entry of its own, so it put nothing back; some of those changes may be missing from the working tree, and what was staged there may have changed too. Before you change anything under platform/, look for an entry whose subject ends with \"$STASH_WORDS\": first in git stash list, then among the commits that git fsck --no-reflogs lists. Earlier runs leave commits with that subject too, so look at each one's date and changes with git show --format='%ci %s' <id>, and use git stash apply <id> only if you can tell that it is from this commit; otherwise leave it. git stash apply may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.$ending"
+  say "[pre-commit] ✗ The hook started git stash push for your unstaged changes under platform/ other than $REDIRECTS and then found no stash entry of its own, so it put nothing back; some of those changes may be missing from the working tree, and what was staged there may have changed too.
+[pre-commit]   Before you change anything under platform/, look for this commit's stash entry, if there is one: first in git stash list, then among the commits that git fsck --no-reflogs lists (README.en.md has a line that filters them). Check each one with git show -s --format='%s%n%P%n%H' <id>, where a name such as stash@{0} will do for <id>. Take it for this commit's only if the first line ends with
+[pre-commit]     $STASH_SUBJECT
+[pre-commit]   and the second line begins with
+[pre-commit]     $HEAD_ID
+[pre-commit]   which is HEAD as the hook read it before the push; the second line lists the parents, the first one first. Leave every other one alone, whatever its date: it can be from an earlier run, another worktree or someone else's branch. Use git stash apply <id> only for the one where both are right, with the id on the third line for <id>: never with a name such as stash@{0}, which can come to mean another entry when something else stashes, and never without the <id>; it may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.$ending"
 }
 
 # HK3: the version from before the commit is not in the working tree.
