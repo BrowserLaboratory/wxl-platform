@@ -1,7 +1,9 @@
 ---
 title: "只改文件或 skill 的票，也要先找出讀那些檔的測試，並在開 PR 之前跑整套"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/34
 decided: 2026-12-31, the user chose to send it (relayed by the master session)
 ---
 

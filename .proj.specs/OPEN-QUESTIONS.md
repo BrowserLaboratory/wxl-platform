@@ -1692,7 +1692,7 @@ the suggestions and the answer are as the master session relayed them; the table
   only when CI is all green and it has checked the change independently and read the section 「待使用者決定」 of the pull
   request, and it lists every merge to the user. A pull request with something left to decide stops and waits for the user.
 - **(b) Hard rule 2.** `AGENTS.md` is not changed. The rule by rows is recorded only here and in the master session's memory file, and is
-  proposed upstream (`.proj.specs/0011-choosing-the-primary-locale/upstream-proposals/U9-test-plan-approval-by-row.md`, not sent yet).
+  proposed upstream (`.proj.specs/0011-choosing-the-primary-locale/upstream-proposals/U9-test-plan-approval-by-row.md`, sent on 2026-12-31).
 
 **Decided on 2026-12-29 for the test plans of epic 0012.** The master session asked 「epic 0012 的 test plan 裡，新規則列與改寫既有測試的列由委員會核准、只給你列號與數量，這樣可以嗎，還是要逐列給你看過才算數？」;
 the user answered 「委員會核准即可」 (question and answer as the master session relayed them). The question names epic 0012 only, so
@@ -1709,8 +1709,8 @@ which rows; this entry is the user's later word. It closes when upstream's answe
 **Revisit when.** `CXPhoenix/harness-agile` accepts or declines U9, or the user changes either answer.
 
 **Update on 2026-12-31 (epic 0012 close-out).** The test plans of epic 0012 were settled by the committee, or by the master session on its
-resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. U9 has not been sent, so
-upstream has not answered.
+resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. U9 was sent on 2026-12-31
+(https://github.com/CXPhoenix/harness-agile/issues/32); upstream has not answered yet.
 
 **Decided on 2026-12-31 for the next epic** (question 3 of `.proj.specs/0012-links-names-and-consent/retrospective.md`, option A, relayed by the
 master session; 「都照建議」). It takes the place of the answer of 2026-12-28 on test plans; the answer on merges stands.
@@ -1719,3 +1719,7 @@ master session; 「都照建議」). It takes the place of the answer of 2026-12
   one for the pull request. At least one member runs the code, and at least one is not the chair's model.
 - **The master session settles** a confirmation of only one or two questions, and records it.
 - **The user is shown, in a few plain lines,** the rows that stop what used to succeed and the rows that delete or change a teacher's files.
+
+**Decided on 2026-12-31 for maintenance tickets** (the open item of #159, option A, relayed by the master session; the user's words, which cover this
+and the sending of the seven proposals: 「都照建議」). The same smaller committee, with the same limits, settles the test plans of maintenance tickets from T-0102 on: at
+most two sessions a ticket, and the user is shown the rows that stop what used to succeed and those that delete or change a teacher's files.
