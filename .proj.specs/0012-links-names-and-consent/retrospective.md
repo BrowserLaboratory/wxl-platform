@@ -4,7 +4,7 @@
 
 範圍：從 spec 的 PR 開啟（#138，2026-12-29T03:00:45Z）到 T-0098 的落地紀錄（#157，2026-12-30T15:41:10Z）。`T-00NN:行` 指 `.proj.tickets/0012-links-names-and-consent/` 裡那張票，行號以 `ab336fd` 為準；「第 N 次」指委員會會議，決議在 `committee/sessionN/decision-N.md`；沒寫資料夾的檔名在 `review/` 底下。標「**master 陳述**」的，來源是 master session 的轉述或交辦。
 
-**四題都在 2026-12-31 回答了，見[最後一節](#使用者的回答2026-12-31)。epic 0012 還沒有宣告完成：要等 CH-1 有票。**
+**四題都在 2026-12-31 回答了；完成宣告在[最後一節](#epic-0012-完成)。**
 
 ## 結果
 
@@ -220,9 +220,15 @@ OQ-041 裡「合併由 master 代做」的答案沒有期限，所以沒有列�
 
 | # | 選了 | 落點 |
 |---|---|---|
-| 1 | A：CH-1 要先開票，epic 才能宣告完成；不必等它做完 | [`review/chain-analysis.md`](review/chain-analysis.md) 的結論；票由下一個 PR 建立 |
-| 2 | A：七張都開，前三張排在下一次發布之前 | [`candidate-tickets.md`](candidate-tickets.md)；票檔與下一個 epic 的輸入由下一個 PR 建立 |
+| 1 | A：CH-1 要先開票，epic 才能宣告完成；不必等它做完 | [`review/chain-analysis.md`](review/chain-analysis.md) 的結論；`T-0102` |
+| 2 | A：七張都開，前三張排在下一次發布之前 | [`candidate-tickets.md`](candidate-tickets.md)；維護票 `T-0102`～`T-0105`，其餘在 [epic 0013 的輸入](../_discovery/0013-follow-ups-of-0012/stage-1-input.md) |
 | 3 | A：縮小的委員會 | OQ-041 |
 | 4 | A：ADR 收下；U10、U11 連同先前同意的五份一起送 | [ADR-0012](../../docs/adr/0012-outside-text-is-escaped-at-the-exit.md)；兩份提案稿的 frontmatter。都還沒有送出：內容由 master 先給使用者看過才送 |
 
-**epic 0012 還沒有宣告完成。** `docs/agents/review.md` 要求跨越信任邊界的鏈先有票；建立 CH-1 那張票的 PR 合併時，才在這裡寫下宣告。
+### Epic 0012 完成
+
+**epic 0012 自建立 `T-0102` 的 PR 合併進 `main` 起宣告完成；合併之前，這句話不算數。**
+
+依據：`docs/agents/review.md` 只在有鏈跨越信任邊界時，要求先開票才能宣告完成。那條鏈是 CH-1，它的票是 `T-0102`（`.proj.tickets/maintenance/`），由同一個 PR 建立。使用者 2026-12-31 選了「開票就能宣告完成，不必等它做完」。九張票都是 `done`，結案的三個步驟（串連分析、證據報告、回顧）在 #158 落地。
+
+`T-0102`～`T-0105` 與 epic 0013 是後續工作，不屬於這個 epic。`T-0102` 做完時，0012 的規格會升第 17 版，要改的格子列在那張票裡。
