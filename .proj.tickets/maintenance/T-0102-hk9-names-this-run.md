@@ -127,3 +127,10 @@ HK9 is printed in the same cases as before, so no commit that succeeds today is 
 `npx vitest run tests/pre-commit-sh.test.ts -t "T-0102"` 重現新案例。沒有量行或分支的覆蓋率：bash 沒有接工具。
 
 mutation（在副本各改一處）：主旨只印固定字樣、印的時候才問 `HEAD`、`%P` 改成 `%p`、篩選指令拿掉第一個或第二個 `LC_ALL=C`、`^dangling commit` 換回 `.* commit`、主旨換成固定字樣、核對只看主旨、核對只看上一代：九種全部變紅。舊的 hook 上，當時的 12 個新案例全部變紅。
+
+### 2026-12-31 — 委員會第二次決議（PR #160）
+
+- `docs/reviews/T-0102-committee-2.md`：核對的指令多印 `%H`，套用時用第三行印出的 id，不用 `stash@{0}` 這種名稱。「不再看變更內容」（安全審查 C2）不做，TB1 已列。
+- 改了 HK9 第 2、6 行、README 兩份的第 2 步、規格的 HK9、L35、X-1（仍是第 17 版）。
+- A7 在核對與套用之間再放一個別人的 entry；A10 逐項斷言第 2 步要核對的事。上面 coverage report 的「照訊息做」因此多了「核對之後名稱位移」，「README 的指令」多了第 2 步的四件事。
+- mutation 再跑一次，加上：A7 改用核對時的名稱套用（由還原狀態的斷言變紅）、hook 少印 `%H`、README 中英文的第 2 步各刪六處：連同原本的九種共 23 種，全部變紅；舊的 hook 上，A3～A9 的 13 個案例全部變紅。

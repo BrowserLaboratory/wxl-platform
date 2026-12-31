@@ -26,14 +26,14 @@ for K in K1 K2; do
   E=$(git --exec-path); for f in "$E"/*; do [ "${f##*/}" = git ] || ln -s "$f" "$C/exec/"; done
   printf '#!/bin/bash\n"%s" "$@"; s=$?\n[ "$1 $2 $3 $4" = "-c core.safecrlf=false stash push" ] && rm -f .git/refs/stash .git/logs/refs/stash && echo x >> "%s"\nexit $s\n' "$E/git" "$C/called" > "$C/exec/git"; chmod +x "$C/exec/git"
   was=$(git rev-parse HEAD); GIT_EXEC_PATH="$C/exec" git commit -m x > "$C/out" 2>&1; check '真的 git commit 的結束碼' $? 1; check '假 git 被呼叫' "$(wc -l < "$C/called" | tr -d ' ')" 1; check '沒有 commit' "$(git rev-parse HEAD)" "$was"
-  grep '^\[pre-commit\]' "$C/out" | sed "s|$LAB|<lab>|g; s/^/  | /"; check 'HK9 六行' "$(grep -c '^\[pre-commit\]' "$C/out")" 6
+  grep '^\[pre-commit\]' "$C/out" | sed "s|$LAB|<lab>|g; s/^/  | /"; check 'HK9 印的核對指令就是第 2 步這一條' "$(grep -cF "git show -s --format='%s%n%P%n%H' <id>" "$C/out")" 1; check 'HK9 六行' "$(grep -c '^\[pre-commit\]' "$C/out")" 6
   subject=$(grep -A1 'only if the first line ends with$' "$C/out" | tail -1 | sed 's/^\[pre-commit\]     //') head=$(grep -A1 'and the second line begins with$' "$C/out" | tail -1 | sed 's/^\[pre-commit\]     //')
   check '第 1 步：git stash list 沒有' "$(git stash list 2>/dev/null)" ''; check 'git fsck 列得出外來的' "$(git fsck --no-reflogs 2>/dev/null | grep -c " commit $F\$")" 1
   for doc in README.md README.en.md; do sed -n 's/^     \(LC_ALL=C git fsck .*\)$/\1/p' $doc | sed "s/SUBJECT/$subject/" > "$C/line.${doc}"; done; check '兩份 README 是同一行' "$(cat "$C/line.README.md")" "$(cat "$C/line.README.en.md")"
   for sh in /bin/bash /bin/zsh; do $sh -i < "$C/line.README.md" > "$C/printed" 2> "$C/err"; own=$(grep -oE "[0-9a-f]{40} $head .*: $subject\$" "$C/printed" | cut -c1-40); check "貼進 ${sh}：只有一行，外來的沒有印" "$(grep -c "$subject" "$C/printed")$(grep -c "$F" "$C/printed")" 10; done
-  look() { git show -s --format='%s%n%P' "$1"; }; echo '  第 2 步，自己的：'; look "$own" | sed 's/^/  > /'; echo '  第 2 步，外來的：'; look "$F" | sed 's/^/  > /'
+  look() { git show -s --format='%s%n%P%n%H' "$1"; }; echo '  第 2 步，自己的：'; look "$own" | sed 's/^/  > /'; echo '  第 2 步，外來的：'; look "$F" | sed 's/^/  > /'
   check '自己的：兩個都對' "$(look "$own" | grep -cE "$subject\$|^$head")" 2; check '外來的：主旨不對' "$(look "$F" | head -1 | grep -c "$subject\$")" 0
-  git stash apply -q "$own"; check 'git stash apply <id> 的結束碼' $? 0
+  id=$(look "$own" | sed -n 3p); check '第三行是它的 id' "$id" "$own"; git stash apply -q "$id"; check 'git stash apply <第三行的 id> 的結束碼' $? 0
   check '沒 stage 的變更都回來，stage 的也相同' "$(git status --porcelain --untracked-files=all; git diff; cat platform/new.txt 2>/dev/null)" "$before"
   check '外來的內容沒有進來' "$(grep -c PWNED package.json)$(grep -c '{{ 1 + 1 }}' platform/en/index.md)" 00
 done

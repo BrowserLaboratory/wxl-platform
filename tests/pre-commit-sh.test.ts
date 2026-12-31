@@ -5483,11 +5483,11 @@ function pushedSubject(): string {
  *  are, null where there are none. `HEAD` is asked for now: a run that prints HK9 made no commit. */
 const HK9 = (at: string | null, head = git(repo, ['rev-parse', 'HEAD']).trim(), subject = pushedSubject()): string[] => [
   `[pre-commit] ✗ The hook started git stash push for your unstaged changes under platform/ other than platform/public/_redirects and then found no stash entry of its own, so it put nothing back; some of those changes may be missing from the working tree, and what was staged there may have changed too.`,
-  `[pre-commit]   Before you change anything under platform/, look for this commit's stash entry, if there is one: first in git stash list, then among the commits that git fsck --no-reflogs lists (README.en.md has a line that filters them). Check each one with git show -s --format='%s%n%P' <id>, where a name such as stash@{0} will do for <id>. Take it for this commit's only if the first line ends with`,
+  `[pre-commit]   Before you change anything under platform/, look for this commit's stash entry, if there is one: first in git stash list, then among the commits that git fsck --no-reflogs lists (README.en.md has a line that filters them). Check each one with git show -s --format='%s%n%P%n%H' <id>, where a name such as stash@{0} will do for <id>. Take it for this commit's only if the first line ends with`,
   `[pre-commit]     ${subject}`,
   `[pre-commit]   and the second line begins with`,
   `[pre-commit]     ${head}`,
-  `[pre-commit]   which is HEAD as the hook read it before the push; the second line lists the parents, the first one first. Leave every other one alone, whatever its date: it can be from an earlier run, another worktree or someone else's branch. Use git stash apply <id>, never without the <id>, only for the one where both are right; it may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.${at === null ? NO_COPIES : COPIES.replace('<folder>', () => at)}`,
+  `[pre-commit]   which is HEAD as the hook read it before the push; the second line lists the parents, the first one first. Leave every other one alone, whatever its date: it can be from an earlier run, another worktree or someone else's branch. Use git stash apply <id> only for the one where both are right, with the id on the third line for <id>: never with a name such as stash@{0}, which can come to mean another entry when something else stashes, and never without the <id>; it may fail or conflict, and does not bring back what was staged. There may be none, if the push took nothing.${at === null ? NO_COPIES : COPIES.replace('<folder>', () => at)}`,
 ]
 const COPIES = ` The hook's copies of the regular files among those changes are in <folder>; nothing else, such as a link or a deletion, is among them.`
 const NO_COPIES = ' The hook has no copies of them.'
@@ -5535,7 +5535,7 @@ function advice(run: Run): { subject: string; head: string; show(id: string): st
   }
   const [subject, head] = [after(' only if the first line ends with'), after(' and the second line begins with')]
   const sh = (command: string, id: string) => spawnSync('bash', ['-c', command.replace('<id>', `'${id}'`)], { cwd: repo.dir, env: repo.env, encoding: 'utf8' })
-  const [look, apply] = [/Check each one with (git show .* <id>), where/, /Use (git stash apply <id>), never/].map((words) => said.join('\n').match(words)![1])
+  const [look, apply] = [/Check each one with (git show .* <id>), where/, /Use (git stash apply <id>) only for the one where both are right, with the id on the third line for <id>/].map((words) => said.join('\n').match(words)![1])
   const show = (id: string) => {
     const { status, stdout, stderr } = sh(look, id)
     expect(status, stderr).toBe(0)
@@ -6092,7 +6092,7 @@ describe('pre-commit.sh: HK9 and README followed to the end (T-0102)', () => {
     // Neither of the two would do alone.
     expect(listed.filter((id) => look(id)[0].endsWith(subject)).sort()).toEqual([own(), made.otherParent, made.headSecond].sort())
     expect(listed.filter((id) => look(id)[1].startsWith(head))).toEqual(expect.arrayContaining([own(), made.otherMark, made.later, made.longer]))
-    expect(apply(own()).status).toBe(0)
+    expect(apply(look(own())[2]).status).toBe(0)
     const after = snapshot(repo)
     expect([after.files, after.modes]).toEqual([before.files, before.modes])
     unhide()
@@ -6122,30 +6122,35 @@ describe('pre-commit.sh: HK9 and README followed to the end (T-0102)', () => {
     const run = commitWith([broken(HIDE)])
     expect(run.committed).toBe(false)
     expect([run.status, hookLines(run)]).toEqual([1, HK9(which === 'K1' ? null : keptFile('raw'))])
-    const { subject, fits, apply } = advice(run)
+    const { subject, show: look, fits, apply } = advice(run)
     expect(dangling()).toEqual(expect.arrayContaining([own(), id]))
     expect([filtered(subject), dangling().filter(fits)]).toEqual([[own()], [own()]])
-    expect(apply(own()).status).toBe(0)
+    expect(apply(look(own())[2]).status).toBe(0)
     const after = snapshot(repo)
     expect([after.files, after.modes]).toEqual([before.files, before.modes])
     unhide()
   }, TIMEOUT)
 
-  it('A7: another program’s entry stands above its own in git stash list', () => {
+  it('A7: another program’s entry stands above its own in git stash list, and one more comes between the look and the apply', () => {
     stageDoorChange()
     dirty()
     const before = snapshot(repo)
     const theirs = foreign(`On main: zzzzzz ${WORDS}\n`)
     const run = hookWith([fakeTool(repo, 'git', [{ args: STASH_PUSH, after: `git update-ref --create-reflog -m theirs refs/stash ${theirs}` }])])
     expect([run.status, hookLines(run)]).toEqual([1, HK9(keptFile('raw'))])
-    const { fits, apply } = advice(run)
-    const names = git(repo, ['stash', 'list']).trim().split('\n').map((l) => l.split(':')[0])
-    expect(names).toEqual(['stash@{0}', 'stash@{1}', 'stash@{2}'])
-    expect(names.filter(fits)).toEqual(['stash@{1}'])
+    const { show: look, fits, apply } = advice(run)
+    const names = () => git(repo, ['stash', 'list']).trim().split('\n').map((l) => l.split(':')[0])
+    expect(names()).toEqual(['stash@{0}', 'stash@{1}', 'stash@{2}'])
+    expect(names().filter(fits)).toEqual(['stash@{1}'])
+    const id = look('stash@{1}')[2]
+    git(repo, ['stash', 'store', '-m', 'later', foreign(`On main: AAAAAA ${WORDS}\n`)])
+    // The name now means theirs; the id is still its own.
+    expect(names().filter(fits)).toEqual(['stash@{2}'])
     const stash = snapshot(repo).stash
-    expect(apply('stash@{1}').status).toBe(0)
+    const applied = apply(id)
     const after = snapshot(repo)
     expect([after.files, after.modes, after.stash]).toEqual([before.files, before.modes, stash])
+    expect(applied.status).toBe(0)
   }, TIMEOUT)
 
   it('A8: the push took nothing, and only someone else’s commits are there: none fits, and the files are where they were', () => {
@@ -6217,16 +6222,20 @@ describe('pre-commit.sh: HK9 and README followed to the end (T-0102)', () => {
 
   // A range rewrites its README freely, so this holds upstream only.
   it.runIf(realUpstreamDecision(PROJECT_ROOT)).each([
-    ['README.md', '- **hook 找不到自己的 stash entry**', '不要省略 `<id>`'],
-    ['README.en.md', '- **The hook found no stash entry of its own.**', 'never leave out the `<id>`'],
-  ])('A10: %s gives the line that A9 runs, and the message’s own command', (file, start, never) => {
+    ['README.md', '- **hook 找不到自己的 stash entry**', [
+      '第一行的結尾要和訊息裡的主旨相同', '第二行的開頭（第一個上一代）要是訊息裡的 commit id', '兩個都對，才執行 `git stash apply <id>`', '`<id>` 用第三行印出的 id', '不要省略 `<id>`',
+    ]],
+    ['README.en.md', '- **The hook found no stash entry of its own.**', [
+      'the first line has to end with the message\'s subject', 'the second has to begin with the message\'s commit id, which is the first parent', 'Run `git stash apply <id>` only when both are right', 'with the id on the third line for `<id>`', 'never leave out the `<id>`',
+    ]],
+  ])('A10: %s gives the line that A9 runs, the message’s own command and what to compare', (file, start, rules) => {
     const readme = readFileSync(join(PROJECT_ROOT, file), 'utf8')
     const from = readme.indexOf(start)
     expect(from).toBeGreaterThan(-1)
     const item = readme.slice(from, readme.indexOf('\n- **', from))
     expect(item.split('\n').map((l) => l.trim())).toContain(FILTER)
     const second = item.slice(item.indexOf('\n  2. '), item.indexOf('\n  3. '))
-    for (const text of ["`git show -s --format='%s%n%P' <id>`", '`git stash apply <id>`', never]) expect(second).toContain(text)
+    for (const text of ["`git show -s --format='%s%n%P%n%H' <id>`", ...rules]) expect(second).toContain(text)
     // The old ways to tell the entry: the name of the folder of copies, and the date.
     for (const text of ['wxl-pre-commit.', '%ci']) expect(item).not.toContain(text)
   })
