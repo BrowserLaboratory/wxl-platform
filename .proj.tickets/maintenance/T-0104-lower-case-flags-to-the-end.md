@@ -2,7 +2,7 @@
 id: T-0104
 title: A flag the hook accepts also passes the later checks
 epic: maintenance
-status: todo
+status: processing
 blocked_by: []
 ---
 
@@ -29,12 +29,13 @@ this lands, this ticket is what supersedes those two sentences.
 ## Maintenance plan (the requirement)
 
 - M1: L4 judges a flag's format by `FLAG_VALUE_SHAPE`. A pattern that a caller passes (`flagRegex`) works as today. The prompt tells the solver the same rule.
-- M2: the pattern wxl-create puts into an exploit spec accepts what `FLAG_VALUE_SHAPE` accepts, in all of the skill's copies. Whether the anchors
-  (`^…$`) fit a page that returns more than the flag is checked on one challenge, and the finding is recorded.
+- M2: the exploit spec that wxl-create writes has no pattern of its own: it compares the response with the trimmed content of the declared flag file, so it
+  takes whatever `FLAG_VALUE_SHAPE` takes. The template reaches the challenge. (Changed on 2026-12-31, `docs/reviews/T-0104-committee-1.md`, Q1 and Q2.)
 - M3: the blind solve takes its canonical answer from the file the declaration names, by the same function as the other tools (N49).
 - M4: when Playwright fails, L3's reason or output shows Playwright's own words from stdout, as relayed text; `--json` stays one JSON document.
 - M5: L2's test fails when keygen is started for another challenge or `wasm-tools validate` is given another module.
 - M6: a challenge with an upper-case flag gives the same result as today at every layer. A flag that holds a blank already fails at L1.
+  Exceptions: L4 reads the declared flag file (B5) and trims its content (B9), and the rows marked ⛔.
 
 ## Deliverable
 
@@ -73,7 +74,7 @@ Settled at stage 5. No row is expected to stop what succeeds today, or to delete
 
 **老師現在會遇到什麼**：flag 寫成小寫的 `flag{…}` 時，commit 會過，但後面兩關會失敗：用 agent 寫的解題測試，以及盲解。flag 放在 `flag.txt` 以外的檔名時，盲解也會說找不到答案。解題測試失敗時，訊息只叫你去看輸出，輸出卻沒有印出來。
 
-**做完之後**：hook 收的 flag，後面每一關都收；失敗時看得到原因。大寫的 flag 不受影響。學生看不到差別。
+**做完之後**：flag 不會再因為寫成小寫，卡在解題測試或盲解；盲解會讀題目宣告的 flag 檔；解題測試失敗時會印出輸出，太長時省略中間。flag 檔前後的空白和換行，盲解不再計較，所以有些以前失敗的題目會通過。另外有幾種少見的寫法，單獨跑盲解時以前會過、以後不會過（列在 test plan）。學生看不到差別。
 
 **排程**：排在下一次發布之前，不用等別的票，可以和 T-0102 同時做。
 

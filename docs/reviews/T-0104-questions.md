@@ -1,6 +1,8 @@
 # T-0104：要決定的題目
 
-事實都在 [`measure-T-0104.md`](measure-T-0104.md)。沒有一題要改 D21。新字樣都是草稿，由委員會定稿。
+事實都在 [`measure-T-0104.md`](measure-T-0104.md)。沒有一題要改 D21。
+
+**決議**（2026-12-31，[`T-0104-committee-1.md`](T-0104-committee-1.md)）：Q1 A（加失敗說明 T9）、Q2 A、Q3 A 但改成前 40 後 40 行、Q4 A、Q5 都不收而另開維護票、Q6 A、Q7 A。下面各題保留送審時的原文。
 
 ## Q1. 解題測試用什麼確認拿到 flag？
 
@@ -87,28 +89,39 @@ A 不含任何格式規則，所以不會和 D21 的唯一規則分歧；`select
 | **A（建議）** 沒有結論（2），說明原因，不啟動 agent | 以前會過的，現在不會（⛔，已列給使用者） |
 | B 當成沒有宣告，用 `flag.txt` | 可能拿錯檔案當標準答案，正是 C-14 的問題 |
 
-## 給使用者看的幾行（⛔）
+## 給使用者看的幾行（⛔，定稿）
 
-> 這次改完，有幾種題目單獨跑盲解時，以前會過、以後不會過：
+> 有幾種題目，跳過前面幾關、單獨跑盲解時，以前會過，以後會失敗或沒有結論：
 >
-> 1. flag 裡面有空白或 `{`，例如 `FLAG{with blank}`。
-> 2. flag 檔是捷徑（symbolic link）；或檔名的大小寫不對，例如檔案叫 `Flag.txt`，而題目要的是 `flag.txt`。
-> 3. 題目的 `challenge.yaml` 不見或壞掉。
-> 4. 宣告了別的 flag 檔，又留著舊的 `flag.txt`，而盲解交出的是舊的那一個。這本來就是錯的答案。
+> 1. flag 的大括號裡有空白或 `{`，例如 `FLAG{with blank}`。
+> 2. flag 檔或它所在的資料夾是捷徑（symbolic link）；或檔名的大小寫不對，例如檔案叫 `Flag.txt`，而題目要的是 `flag.txt`。
+> 3. 題目的 `challenge.yaml` 不見或壞掉；或裡面的 `flag` 寫錯，指到不存在或不能用的檔案，例如寫成 `/flag.txt` 或 `src/flag.txt`。
+> 4. 宣告了別的 flag 檔，又留著內容不同的舊 `flag.txt`，而盲解交出的是舊的那一個。這本來就是錯的答案。
 >
-> 前三種現在就過不了一般的檢查，也不能 commit，所以只有跳過前面幾關、單獨跑盲解的人會遇到。不會改到或刪掉老師的任何檔案。以前出好的題目，解題測試也不會被改。
+> 前三種現在就過不了一般的檢查。
+>
+> 另外，以後用 wxl-create 出新題時，解題測試要拿到這一題的 flag 才算過；只拿到格式像 flag 的別的字串，不算。
+>
+> 更新不會改到或刪掉老師的任何檔案。以前出好的題目，解題測試也不會被改。
+>
+> 解題測試失敗時，現在會印出輸出，裡面可能有 flag；終端機紀錄、`--json` 和讀輸出的 agent 對話都可能留下它。
 
 第 1 種的檢查 v3.1.0 與 v4.0.0 就有（讀那兩個 tag 的 `scripts/challenge-validate.ts`）。
 
-## 新字樣草稿（★）
+## 字樣（定稿）
 
-| # | 位置 | 現在 | 草稿 |
-|---|---|---|---|
-| T1 | L3 失敗 | `playwright exit 1: see stdout` | `playwright exit 1:`，下一行起是輸出，畫面上每行前面有 `  \| ` |
-| T2 | L3 失敗，兩邊都沒有輸出 | 同上 | `playwright exit 1, and it printed nothing` |
-| T3 | L3 省略的行；過長的行 | — | `… (<n> lines left out)`；行尾 `… (<n> more characters)` |
-| T4 | L4，值不符 | `extracted flag does not byte-match platform/challenge/<slug>/src/flag.txt`（`<slug>` 是照字面印出） | `extracted flag does not byte-match the challenge's flag file` |
-| T5 | L4，flag 檔不在 | `canonical flag.txt not found at <路徑>` | `Flag file not found: <路徑>`（內容分析的句子）；被規則拒絕時用 AF1～AF8 原文 |
-| T6 | L4，宣告不能用 | — | `challenge.yaml not found: <路徑>`、`Invalid YAML in challenge.yaml: …`（兩句都是既有的，用 L2 的寫法：絕對路徑） |
-| T7 | 盲解提示的 `Flag format:` | `^(FLAG\|CTF)\{[^}]+\}$` | 由 `FLAG_VALUE_SHAPE` 直接產生：`/^(FLAG\|CTF)\{[^{}\s]+\}$/i` |
-| T8 | wxl-create Step 5 的表與 Verification、Step 6 | 見 `SKILL.md:175`、`:178`、`:183` | 拿掉 `{{FLAG_REGEX}}`，改成 `{{FLAG_FILE}}`：「the file that `flag` in `challenge.yaml` names, `flag.txt` when it names none」；Verification：「asserts that the response body contains the content of the flag file」；加一句：「When the page escapes the flag (HTML, URL, base64), decode the body before that assertion; do not replace it with a pattern: `.flag{color:red}` in a style sheet matches one.」中文版同義 |
+| # | 定稿 |
+|---|---|
+| T1 | `playwright exit <n>:`；沒有結束碼（例如被訊號終止）時 `playwright ended without an exit status:`。下一行起是輸出，stdout 在前、stderr 在後，畫面上每行前面有 `  \| ` |
+| T2 | `playwright exit <n>, with no output to show`；`playwright ended without an exit status, with no output to show` |
+| T3 | 每一邊最多 80 行來源輸出（省略說明、標記與跳脫另計）：超過時留前 40、後 40 行，中間一行 `… (<n> lines left out)`。一行最多 300 個字元（依 code point 切），行尾 `… (<n> more characters)` |
+| T4 | `extracted flag does not match the value in the challenge's flag file` |
+| T5 | 照草稿：`Flag file not found: <絕對路徑>`；被規則拒絕時用 AF1～AF8 原文 |
+| T6 | 照草稿的兩句，另加 `challenge.yaml is not a YAML mapping`；`openedFileFault` 有回傳句子時用它的原文；一般檔案讀不出來時用 `Cannot read file: <絕對路徑>`。都是既有句子，實作時逐字沿用現有的函式；對不上就停下來問 |
+| T7 | 照草稿：由 `String(FLAG_VALUE_SHAPE)` 產生；給了 `flagRegex` 時用那個字串 |
+| T8 Step 5 表 | `{{FLAG_FILE}}`：`the path under src/ that flag in challenge.yaml names; flag.txt when it names none` |
+| T8 Verification | ``asserts that the response body contains the content of the flag file (`toContain(FLAG)`), trimmed.`` 後面接：``When the page changes how the flag is written (HTML, JSON, URL, base64), decode the body before that assertion; do not replace it with a pattern: `.flag{color:red}` in a style sheet matches one. `__wxlDispatch` does not follow a redirect and drops a `Cookie` header: request the `location` yourself, and send cookies as `X-Wxlsh-Cookie`.`` |
+| T8 Step 6 | `match FLAG_REGEX` 改成 `check that the response holds the content of the flag file`；最後一句的 `flag.txt` 改成 `the flag file` |
+| T9（新增） | 範本：`expect(body, 'the body does not hold the flag as the flag file has it; if the page encodes the flag, this spec has to decode the body first').toContain(FLAG)` |
+
+中文版同義；兩棵樹相同。
