@@ -34,7 +34,7 @@
 | 5 | create-wxl 遇到更多種看不見的字元時，不印可複製的指令，改印說明 | 自己輸入指令 | T-0097 |
 | 6 | `fork:init` 的預覽改說「會做什麼」，並列出每個要建立、改寫、刪除的檔案；B 模式會列出略過的連結 | 不用 | T-0095 |
 | 7 | hook 重建 `_redirects` 時不再說「你的版本」「不要手改」 | 不用 | T-0095 |
-| 8 | hook 的 stash 主旨前面多了六個字元的識別碼 | 不用；要自己找 entry 時，它就是備份資料夾名稱的結尾 | T-0100 |
+| 8 | hook 的 stash 主旨前面多了六個字元的識別碼 | 不用；要自己找 entry 時，hook 的訊息會印出含識別碼的完整主旨，以及它該有的第一個上一代 | T-0100、T-0102 |
 | 9 | `challenge:analyze` 的 `Warnings:` 換成 `Problems:` 與 `Hints:`；清單、總大小與估計值不再算 `.fsignore` 排除的附檔，但一定算 `app`（補） | 有腳本在解析時要跟著改 | T-0096 |
 | 10 | `challenge:retype --backend` 說 keygen 失敗時，檔案其實已經改了（行為和以前一樣，這次寫明） | 修好原因後執行 `pnpm challenge:keygen <slug>`，不要重跑 `challenge:retype` | T-0101 |
 | 11 | 檔名含反斜線的附檔，在題目裡的路徑從 `/a/b.txt` 變成 `/a\b.txt`（補） | 少見；把檔案改名 | T-0099 |
