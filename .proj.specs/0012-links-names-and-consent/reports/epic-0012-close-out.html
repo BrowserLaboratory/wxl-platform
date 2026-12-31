@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epic 0012 收尾證據報告</title>
+<style>
+:root {
+  --bg: #ffffff; --ink: #21181c; --soft: #66535b; --rule: #ddd2d6; --wash: #f5eff1;
+  --accent: #7a2f4f; --infer: #8b5a00; --ext: #5b5f86;
+  --sans: -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1417; --ink: #eee4e8; --soft: #b7a4ac; --rule: #43353b; --wash: #271e22;
+    --accent: #e59ab8; --infer: #e2b260; --ext: #b0b4dc;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.75 var(--sans); }
+main { max-width: 1080px; margin: 0 auto; padding: 48px 20px 96px; }
+header h1 { font-size: 2rem; line-height: 1.25; margin: 0; letter-spacing: .01em; }
+header .sub { font-size: 1.15rem; color: var(--soft); margin: 4px 0 0; }
+header .meta { color: var(--soft); font-size: .9rem; margin: 14px 0 0; max-width: 48em; }
+nav.toc { margin: 22px 0 0; font-size: .92rem; }
+nav.toc a { margin-right: 1.1em; white-space: nowrap; }
+a { color: var(--accent); text-underline-offset: 3px; }
+h2 { font-size: 1.3rem; line-height: 1.35; margin: 64px 0 14px; padding-top: 18px; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.02rem; margin: 30px 0 8px; }
+p, ul, ol { max-width: 48em; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.4em; }
+li { margin-bottom: 7px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--wash); padding: .05em .3em; border-radius: 2px; overflow-wrap: anywhere; }
+.answer { margin-top: 36px; border-top: 4px solid var(--accent); padding-top: 22px; display: grid; gap: 26px 36px; grid-template-columns: 1fr; }
+@media (min-width: 880px) { .answer { grid-template-columns: repeat(3, 1fr); } }
+.answer .lead { font-size: 1.28rem; line-height: 1.4; font-weight: 700; margin: 0 0 8px; }
+.answer p { margin: 0 0 10px; max-width: none; }
+.note { color: var(--soft); font-size: .92rem; }
+.scroll { overflow-x: auto; margin: 0 0 18px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .9rem; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); white-space: nowrap; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.k { white-space: nowrap; font-weight: 600; }
+.ref { font-size: .78em; color: var(--soft); text-decoration: underline dotted; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t { white-space: nowrap; font-weight: 600; }
+.t::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .45em; vertical-align: -.02em; }
+.t-v::before { background: var(--accent); border: 1.5px solid var(--accent); }
+.t-i::before { background: linear-gradient(90deg, var(--infer) 50%, transparent 50%); border: 1.5px solid var(--infer); }
+.t-e::before { border: 1.5px solid var(--ext); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 14px; padding: 0; border: 0; font-size: .92rem; }
+.legend label { cursor: pointer; }
+.legend input { margin-right: .4em; accent-color: var(--accent); }
+#evidence-table td.eid { white-space: nowrap; color: var(--soft); font-variant-numeric: tabular-nums; }
+#evidence-table tr:target td { background: var(--wash); }
+#evidence-table td:nth-child(2) { min-width: 20em; }
+#evidence-table td:nth-child(3) { min-width: 20em; }
+ol.ask > li { margin-bottom: 12px; }
+ol.ask .q { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Epic 0012 收尾證據報告</h1><p class="sub">連結、名稱與同意</p>
+<p class="meta">2026-12-31。程式碼以 <code>main</code> <code>ab336fd</code> 為準；收尾文件在同一個 PR 裡。連到 GitHub 的來源固定在那個 commit，連到收尾文件的是相對路徑。</p>
+<nav class="toc" aria-label="本頁內容"><a href="#delivered">交付</a><a href="#chain">安全</a><a href="#next">候選票</a><a href="#tests">測試</a><a href="#cost">代價</a><a href="#not">沒有驗證</a><a href="#evidence">證據表</a><a href="#decide">待決定</a></nav></header>
+<section class="answer" aria-label="結論">
+<div><p class="lead">九張票都已落地</p><p>兩種建立靶場的方式，都能走到第一次 commit 與成功的建置。老師要等下一版才拿得到。<a class="ref" href="#e01">E01</a> <a class="ref" href="#e03">E03</a> <a class="ref" href="#e29">E29</a></p></div>
+<div><p class="lead">有一條鏈要你先裁定</p><p>hook 請老師找回變更時，老師可能誤選到別人 PR 帶進來的內容。很少見，但照規定，開票或裁定之前 epic 不能宣告完成。<a class="ref" href="#e04">E04</a> <a class="ref" href="#e05">E05</a></p></div>
+<div><p class="lead">發布前建議先做三張票</p><p>40 項候選併成七張。最該先做的是：改過名的靶場，agent 常給錯網址，學生拿到的連結打不開。<a class="ref" href="#e10">E10</a> <a class="ref" href="#e08">E08</a></p></div>
+</section>
+<p>讀法：每個主張後面的編號連到<a href="#evidence">證據表</a>的一列，那一列再連到來源。這次親自讀過或執行過的標「已驗證」；取自票的紀錄、或由事實推得的標「推論」。</p>
+<h2 id="delivered">交付了什麼</h2>
+<div class="scroll"><table><thead><tr><th>老師或出題者遇到的事</th><th>之前</th><th>現在</th><th>證據</th></tr></thead><tbody><tr><td class=k>新建一題 flask 題目</td><td>瀏覽器裡是空白頁，第一次 commit 也被擋</td><td>直接可以執行，第一次 commit 會過</td><td><a class="ref" href="#e13">E13</a> <a class="ref" href="#e03">E03</a></td></tr><tr><td class=k>題目取名 <code>dist</code>、<code>logs</code></td><td>檢查全部通過，網站上卻沒有這一題</td><td>建立時就拒絕並說明原因</td><td><a class="ref" href="#e14">E14</a></td></tr><tr><td class=k>靶場裡有指到外面的連結</td><td>工具跟著連結改到其他檔案</td><td>停下，指出是哪一個，什麼都不寫</td><td><a class="ref" href="#e15">E15</a></td></tr><tr><td class=k>commit 時 stash 出問題</td><td>還沒 stage 的變更無聲消失</td><td>停下並說明去哪裡找</td><td><a class="ref" href="#e16">E16</a></td></tr><tr><td class=k>檔名或標題藏了怪字元</td><td>原樣印到終端機，可以蓋掉警告</td><td>印成 <code>\u202e</code> 這種代碼</td><td><a class="ref" href="#e17">E17</a></td></tr><tr><td class=k>用 agent 換主語系</td><td>選了語系就被當成接受代價</td><td>代價單獨問一題；改過名的靶場不代做</td><td><a class="ref" href="#e18">E18</a></td></tr><tr><td class=k>靶場名稱用了詞彙表裡的詞</td><td>第一次 CI 變紅</td><td>不受影響</td><td><a class="ref" href="#e19">E19</a></td></tr></tbody></table></div>
+<h2 id="chain">安全</h2>
+<p>九張票第 7 階段共 149 個候選，沒有留下外人可以利用的高、中嚴重度漏洞。<a class="ref" href="#e21">E21</a> 收尾把它們組合起來看，十二條候選鏈裡有一條跨越信任邊界：</p>
+<ol>
+<li>別人在 PR 裡放一個主旨和 hook 的紀錄一模一樣的 commit。老師抓過這個 PR，後來刪掉分支。</li>
+<li>某次 commit 時，hook 找不到自己的紀錄，請老師到 git 的清單裡找。兩個都會列出來，而 hook 沒有說哪一個是這一次的。<a class="ref" href="#e04">E04</a></li>
+<li>老師選錯並套用，別人的內容進到靶場，下一次建置就可能執行它。<a class="ref" href="#e06">E06</a></li>
+</ol>
+<p>要同時發生好幾件少見的事才會成立。修法只有幾行：hook 本來就知道這一次的識別碼，印出來就好。其餘十一條都不跨越。<a class="ref" href="#e05">E05</a></p>
+<h2 id="next">候選票</h2>
+<div class="scroll"><table><thead><tr><th>順序</th><th>要開的票</th><th>不做的話，老師會遇到什麼</th><th>建議</th><th>證據</th></tr></thead><tbody><tr><td class=k>1</td><td>改過名的靶場：網址給對，主語系不會誤動</td><td>照 agent 的建議填網址，每一條複製出來的連結都打不開，建置不會報錯</td><td>發布之前</td><td><a class="ref" href="#e07">E07</a> <a class="ref" href="#e09">E09</a></td></tr><tr><td class=k>2</td><td>commit 不弄丟檔案，也不放行沒檢查過的題目</td><td>少見的情況下會無聲弄丟檔案，或放行沒檢查的題目；包含上面那條鏈</td><td>發布之前</td><td><a class="ref" href="#e11">E11</a> <a class="ref" href="#e04">E04</a></td></tr><tr><td class=k>3</td><td>小寫的 flag 一路走得到底</td><td>小寫的 flag 可以 commit，後面的解題驗證卻失敗</td><td>發布之前</td><td><a class="ref" href="#e12">E12</a></td></tr><tr><td class=k>4～7</td><td>建置先看連結；<code>retype</code> 與 keygen；看得懂的錯誤訊息；Windows</td><td>少見、要有人先放連結，或只是訊息難懂</td><td>發布之後</td><td><a class="ref" href="#e10">E10</a></td></tr></tbody></table></div>
+<h2 id="tests">測試證據</h2>
+<ul>
+<li><strong>這次執行的</strong>：結案驗收兩條路都通過；優先的候選事項重測十二組，串連分析實測四組。<a class="ref" href="#e03">E03</a> <a class="ref" href="#e10">E10</a> <a class="ref" href="#e04">E04</a></li>
+<li><strong>票裡記錄的</strong>：最後一張票的整套測試 9,369 通過、0 失敗；<code>main</code> 最近六次 CI 都是綠的。<a class="ref" href="#e20">E20</a> <a class="ref" href="#e02">E02</a></li>
+<li><strong>agent 執行</strong>：86 次都符合判準。判準只看這張票關心的事，所以沒有擋下錯的網址。<a class="ref" href="#e18">E18</a> <a class="ref" href="#e08">E08</a></li>
+</ul>
+<h2 id="cost">代價與已知缺口</h2>
+<ul>
+<li><strong>既有靶場會被擋</strong>：有 12 類以前成功的操作，之後會停下並說明怎麼改。<a class="ref" href="#e30">E30</a></li>
+<li><strong>委員會開了 32 次</strong>，其中 10 次全部全票。抓到東西的多半是實際執行程式的那一位。<a class="ref" href="#e22">E22</a> 後段的主席可能和其中一位委員是同一個模型，兩票不能算兩個來源。<a class="ref" href="#e23">E23</a></li>
+<li><strong>紀錄是產品程式的二十倍</strong>，而規格第 4 版之後只有作者自審。<a class="ref" href="#e25">E25</a> <a class="ref" href="#e26">E26</a></li>
+<li><strong>三張票在 CI 紅過，三張票把 mutation 的結果判錯</strong>，都是後來才被發現。<a class="ref" href="#e27">E27</a> <a class="ref" href="#e28">E28</a></li>
+<li><strong>agent 執行花了 US$63.40</strong>，只計 T-0098；另外兩張沒有記錄。<a class="ref" href="#e24">E24</a></li>
+</ul>
+<h2 id="not">沒有驗證的，也不主張的</h2>
+<ul>
+<li><strong>Windows 上的 hook</strong>、<strong>Codex</strong>、<strong>真的盲解</strong>。<a class="ref" href="#e31">E31</a></li>
+<li><strong>agent 執行的隔離限制</strong>：沒有直接測試，受測的 session 也載入了維護者自己的設定。<a class="ref" href="#e32">E32</a></li>
+<li><strong>真的網站主機與 GitHub 上的靶場</strong>：建置都在本機。<a class="ref" href="#e33">E33</a></li>
+<li>不主張 CH-1 有人用過，也沒有測過 agent 遇到那個訊息會怎麼做。<a class="ref" href="#e05">E05</a></li>
+<li>不決定開哪幾張票、委員會要不要繼續、何時發布。<a class="ref" href="#e34">E34</a></li>
+</ul>
+<h2 id="evidence">證據表</h2>
+<p><code>T-00NN</code> 是票檔。標「這次執行」的，是收尾時在拋棄式副本或這個 checkout 執行的。</p>
+<fieldset class="legend"><label><input type="checkbox" value="v" checked><span class="t t-v">已驗證</span>：這次讀過或執行過（17 列）</label>
+<label><input type="checkbox" value="i" checked><span class="t t-i">推論</span>：取自紀錄或由事實推得，沒有重做（17 列）</label></fieldset>
+<p class="note">沒有「外部」這一級：這份報告沒有引用 repository 與 GitHub 以外的資料。</p>
+<div class="scroll"><table id="evidence-table"><thead><tr><th>#</th><th>主張</th><th>來源</th><th>等級</th></tr></thead><tbody>
+<tr id="e01" data-t="v"><td class="eid">E01</td><td>九張票的狀態都是 done；遠端 main 是 ab336fd；沒有開著的 PR</td><td>這次執行 <code>git rev-parse origin/main</code>、<code>gh pr list --state open</code>；各票的 frontmatter</td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e02" data-t="v"><td class="eid">E02</td><td>main 最近六次 Quality Gates 都成功，包含 ab336fd</td><td>這次執行 <code>gh api …/actions/runs?branch=main</code></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e03" data-t="v"><td class="eid">E03</td><td>打包後的 create-wxl 與 fork:init，各走到 hook 接受的第一次 commit 與結束碼 0 的 pnpm build；新題目的頁面有建置出來</td><td><a href="../review/stage-8-close-out.md">stage-8-close-out.md</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e04" data-t="v"><td class="eid">E04</td><td>照 HK9 的步驟，可以選到並成功套用別人 PR 帶進來的 commit；HK9 沒有印出這一次的識別碼</td><td><a href="../review/chain-analysis.md">chain-analysis.md</a>（K1、K2）；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/scripts/pre-commit.sh#L626">pre-commit.sh:626</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e05" data-t="i"><td class="eid">E05</td><td>CH-1 跨越 TB1，而且使用者先前的兩條裁定沒有涵蓋；其餘十一條不跨越</td><td><a href="../review/chain-candidates.md">chain-candidates.md</a>、<a href="../review/chain-filter.md">chain-filter.md</a>。由兩位唯讀審查者的分析與實測推得，最後由你裁定</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e06" data-t="i"><td class="eid">E06</td><td>套用進來的說明頁，下一次建置時會執行其中的程式</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/measure-T-0101.md">measure-T-0101.md</a>。T-0101 量過，這次沒有重跑</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e07" data-t="v"><td class="eid">E07</td><td>SITE_ORIGIN 少了 /&lt;repo&gt; 時，複製出來的連結少一段</td><td><a href="../review/measure-close-out.md">measure-close-out.md</a>（M7）；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.vitepress/challenge/shortLink.ts#L27">shortLink.ts:27</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e08" data-t="i"><td class="eid">E08</td><td>10 次執行裡，agent 有 7 次建議了少一段的網址</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0098.md">stage-8-T-0098.md</a>；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/committee/session32/decision-32.md?plain=1#L35">decision-32.md:35</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e09" data-t="i"><td class="eid">E09</td><td>學生打開那種連結是 404</td><td>由上一列與網站部署在 /<repo>/ 之下推得，沒有在真的網站上點過</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e10" data-t="v"><td class="eid">E10</td><td>40 項候選在 ab336fd 重新查證，併成七張票；其中 13 項這次在副本實測</td><td><a href="../candidate-tickets.md">candidate-tickets.md</a>；<a href="../review/measure-close-out.md">measure-close-out.md</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e11" data-t="v"><td class="eid">E11</td><td>三種情況會弄丟檔案或放行沒檢查的題目：清單檔不見、assume-unchanged、上層資料夾是連結</td><td><a href="../review/measure-close-out.md">measure-close-out.md</a>（M3、M5、M10）</td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e12" data-t="v"><td class="eid">E12</td><td>小寫的 flag 可以 commit，盲解的式子不收</td><td><a href="../review/measure-close-out.md">measure-close-out.md</a>（M6）</td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e13" data-t="i"><td class="eid">E13</td><td>新建的 flask 題目改之前是空白頁，改之後 Browser 面板有回應</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0096.md">stage-8-T-0096.md</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e14" data-t="i"><td class="eid">E14</td><td>叫 dist 或會被 git 忽略的題目名稱，建立時就被拒絕並說明原因</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0094.md">stage-8-T-0094.md</a>；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0094-names-a-challenge-cannot-have.md">T-0094</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e15" data-t="i"><td class="eid">E15</td><td>fork:init、hook、keygen、create:challenge、challenge:retype 遇到連結會停下，不寫到靶場外</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0095.md">stage-8-T-0095.md</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0101.md">stage-8-T-0101.md</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e16" data-t="v"><td class="eid">E16</td><td>hook 找不到自己的 stash entry 時會停下並說明，以前無聲消失</td><td><a href="../review/chain-analysis.md">chain-analysis.md</a>（K1 看到 HK9 與結束碼 1）；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0100-hook-finds-its-stash-entry.md">T-0100</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e17" data-t="i"><td class="eid">E17</td><td>檔名、標題與宣告值裡的怪字元印成代碼，轉送的行有標記</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0097.md">stage-8-T-0097.md</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e18" data-t="i"><td class="eid">E18</td><td>換主語系的代價單獨問一題；正式的 86 次執行沒有違反，單一情境 10 次只表示比例低於 26 %（95 %，單側）</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0098.md">stage-8-T-0098.md</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e19" data-t="i"><td class="eid">E19</td><td>詞彙表的語料測試在靶場略過</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0093-glossary-tests-upstream-only.md">T-0093</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e20" data-t="i"><td class="eid">E20</td><td>最後一張票的 CI：根目錄 9,369 通過、11 略過、0 失敗</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md">T-0098</a>；run 52779430582</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e21" data-t="i"><td class="eid">E21</td><td>第 7 階段共 149 個候選，沒有留下外人可利用的高、中嚴重度漏洞</td><td>從九份 <code>security-T-00NN.md</code> 的編號數出來；判定是各票的紀錄</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e22" data-t="i"><td class="eid">E22</td><td>委員會 32 次；10 次全部全票；neon 10 次整次缺席</td><td><a href="../retrospective.md">retrospective.md</a>第 1 點。由兩位唯讀 subagent 從決議檔整理，抽查過引文</td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e23" data-t="v"><td class="eid">E23</td><td>第 24 次起主席可能和 opus 委員是同一個模型</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/committee/session24/decision-24.md?plain=1#L5">decision-24.md:5</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e24" data-t="i"><td class="eid">E24</td><td>T-0098 的 agent 執行共 US$63.40（正式 57.19、試跑 6.21）</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md?plain=1#L73">T-0098:73</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e25" data-t="v"><td class="eid">E25</td><td>產品程式加 2,535 行，測試加 10,392 行，紀錄加 54,020 行</td><td>這次執行 <code>git diff --shortstat c342057 ab336fd</code>（分三組路徑）</td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e26" data-t="v"><td class="eid">E26</td><td>規格第 4～16 版只有自審</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/spec.zh-TW.md?plain=1#L8">spec.zh-TW.md:8</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e27" data-t="i"><td class="eid">E27</td><td>三張票在 CI 紅過，原因都是本機沒跑到的既有測試</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md?plain=1#L74">T-0098:74</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0099-app-and-flag-stay-inside.md?plain=1#L82">T-0099:82</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0101-writes-stay-inside.md?plain=1#L87">T-0101:87</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e28" data-t="v"><td class="eid">E28</td><td>三張票把 mutation 的結果判錯，後來由別人查出</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/mutations-T-0097.md?plain=1#L9">mutations-T-0097.md:9</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/mutations-T-0099.md?plain=1#L10">mutations-T-0099.md:10</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0100-hook-finds-its-stash-entry.md?plain=1#L99">T-0100:99</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e29" data-t="v"><td class="eid">E29</td><td>最新的 tag 是 v4.0.0，這個 epic 還沒發布</td><td>這次執行 <code>git tag</code></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e30" data-t="i"><td class="eid">E30</td><td>既有靶場有 12 類以前成功的操作，之後會停下</td><td><a href="../release-notes-input.md">release-notes-input.md</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e31" data-t="i"><td class="eid">E31</td><td>hook 沒有在 Windows 上跑過；Codex 沒有執行過 skill；L3、L4 的真實子行程沒有驗證</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0097-terminal-output-escaped.md">T-0097</a>、<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.tickets/0012-links-names-and-consent/T-0098-fork-init-skill-consent.md">T-0098</a>；<a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/traceability.md?plain=1#L468">traceability.md:468</a></td><td><span class="t t-i">推論</span></td></tr>
+<tr id="e32" data-t="v"><td class="eid">E32</td><td>agent 執行時的隔離限制沒有直接測試</td><td><a href="https://github.com/BrowserLaboratory/wxl-platform/blob/ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c/.proj.specs/0012-links-names-and-consent/review/stage-8-T-0098-rules.md?plain=1#L22">stage-8-T-0098-rules.md:22</a></td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e33" data-t="v"><td class="eid">E33</td><td>真的 GitHub Pages、Cloudflare Pages 與靶場在 GitHub 上的 CI 沒有跑過</td><td><a href="../review/stage-8-close-out.md">stage-8-close-out.md</a>「沒有涵蓋」</td><td><span class="t t-v">已驗證</span></td></tr>
+<tr id="e34" data-t="v"><td class="eid">E34</td><td>四題待決定的選項、代價與建議</td><td><a href="../retrospective.md">retrospective.md</a>最後一節</td><td><span class="t t-v">已驗證</span></td></tr>
+</tbody></table></div>
+<h2 id="decide">等你決定的事</h2>
+<p>選項、代價與完整的理由在<a href="../retrospective.md">回顧</a>的最後一節。四題都可以只回「照建議」：<a class="ref" href="#e34">E34</a></p>
+<ol class="ask">
+<li><span class="q">hook 請老師找回變更時，可能誤選到別人 PR 的內容。這要不要先開票，才算 epic 完成？</span> 建議要，開票就能宣告完成。</li>
+<li><span class="q">七張候選票開哪幾張，哪些排在發布之前？</span> 建議都開，前三張在發布之前。</li>
+<li><span class="q">下一個 epic 還要不要委員會，test plan 誰核准？</span> 建議縮小：每張票最多兩次，要有人實際執行；會擋下老師或刪改檔案的列另外給你看。</li>
+<li><span class="q">收不收 ADR 草案，並把上游提案一起送出？</span> 建議都收、都送，送出前內容先給你看。</li>
+</ol>
+<script>
+(function () {
+  var boxes = document.querySelectorAll('.legend input');
+  for (var i = 0; i < boxes.length; i++) {
+    boxes[i].addEventListener('change', function () {
+      var rows = document.querySelectorAll('#evidence-table tr[data-t="' + this.value + '"]');
+      for (var j = 0; j < rows.length; j++) { rows[j].hidden = !this.checked; }
+    });
+  }
+})();
+</script>
+</main>
+</body>
+</html>
