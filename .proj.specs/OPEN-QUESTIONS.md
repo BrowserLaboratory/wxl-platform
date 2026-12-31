@@ -414,6 +414,12 @@ session to T-0085). The question stays open for later epics.
 applicable" for documents and skills) plus mutation results. No ticket's record says that a missing number
 held up a decision (read, not measured). The condition below was not met, and the user's decision covers epic 0011 only, so the status stays open.
 
+**Update on 2026-12-31 (epic 0012 close-out).** The user's decision of 2026-12-27 covered epic 0011 only. Epic 0012 went on in the same way
+without a decision of its own: its coverage report tables say "not measured" and carry mutation results. No ticket's record says that a
+missing number held up a decision (read). What went wrong is the other half: in three of the nine tickets (T-0097, T-0099, T-0100) a verdict
+on a mutation was wrong until someone else checked it (`.proj.specs/0012-links-names-and-consent/retrospective.md`), which a coverage
+number would not have shown. The status stays open.
+
 ---
 
 ## OQ-010 — Should tracked files be checked for local absolute paths?
@@ -860,6 +866,13 @@ locale with `fork:init` needs every original argument again, because no file hol
 again (`.claude/skills/wxl-fork-init/SKILL.md:105`). An agent that runs the skill has to gather them from the tree or
 from the user. Neither the settings half nor the setup page is scheduled, so the status stays open.
 
+**Update on 2026-12-31 (epic 0012 close-out).** Two more costs of what is not recorded. `fork:init` cannot tell that a range was renamed with
+`--rebrand` earlier, so it carries out `--primary-locale` there, which the README rules out (run again on `ab336fd`:
+`.proj.specs/0012-links-names-and-consent/review/measure-close-out.md`, M1). And in B mode nothing knows the host, so nothing says that
+the address of a GitHub Pages project site ends in `/<repo>`; an agent got it wrong in 7 of 10 runs. They are C-02 and C-01 in that epic's
+`candidate-tickets.md`. Recording that a range was renamed would settle the first. Neither the settings half nor the setup page is
+scheduled, so the status stays open.
+
 ---
 
 ## OQ-021 — Do `npm create wxl -- <flags>` and `pnpm range:upgrade` work through the registry on the npm and pnpm versions teachers use?
@@ -1024,7 +1037,10 @@ Record: T-0057's stage 8 section. The scaffold still writes only the English bri
 ## OQ-024 — Should Traditional Chinese become the root locale, with English moved under `/en/`, and what does that cost?
 
 **Deferred on:** 2026-10-24
-**Status:** closed (2026-12-11, epic 0010)
+**Status:** resolved
+
+**Resolved on 2026-12-11 by epic 0010.** The update of that day, below, lists the tickets and the acceptance criteria. Until 2026-12-31 the
+status read "closed (2026-12-11, epic 0010)", a word this file does not define.
 
 **Reason.** Raised by the user on 2026-10-24 ("把 zh-TW 變成預設（搬移，en 版搬遷到 `/en/`）要計算成本"):
 teachers author mainly in Traditional Chinese and may forget the bilingual version. Two things have to
@@ -1083,7 +1099,7 @@ reference page). The `DEFAULT_VISITING_LOCALE` constant that the Evidence paragr
 exists (D25). The tools epic (create-wxl's question, fork:init's flag, the translation command) is
 still to come and is not this entry's.
 
-**Revisit when.** None: closed by epic 0010.
+**Revisit when.** None: resolved by epic 0010.
 
 ---
 
@@ -1615,6 +1631,12 @@ configuration; or keep the limit as a sentence in every record of a run.
 
 **Revisit when.** A skill ticket next plans runs, or a teacher reports an agent acting in a way the runs did not show.
 
+**Update on 2026-12-31 (epic 0012 close-out).** T-0096, T-0098 and T-0101 ran agents again and still loaded the maintainer's global `CLAUDE.md`;
+T-0098's record adds hooks and plugins, and an effect that was seen: in C9 some runs offered to commit with the user-level `/tw-emoji-commit`
+(`.proj.specs/0012-links-names-and-consent/review/stage-8-T-0098.md`, 「隔離」). T-0098 kept the runs from writing to
+the home folder and from the network, but the restrictions were not tested directly (`stage-8-T-0098-rules.md`). Nobody has run a
+clean configuration, so the comparison this question asks for does not exist yet and the status stays open.
+
 ---
 
 ## OQ-040 — Where is it written that pasting printed text into a shell is outside the threat model?
@@ -1685,3 +1707,15 @@ which rows; this entry is the user's later word. It closes when upstream's answe
 **Not blocked.** The decision record of epic 0011 and the drafting of tickets.
 
 **Revisit when.** `CXPhoenix/harness-agile` accepts or declines U9, or the user changes either answer.
+
+**Update on 2026-12-31 (epic 0012 close-out).** The test plans of epic 0012 were settled by the committee, or by the master session on its
+resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. U9 has not been sent, so
+upstream has not answered.
+
+**Decided on 2026-12-31 for the next epic** (question 3 of `.proj.specs/0012-links-names-and-consent/retrospective.md`, option A, relayed by the
+master session; 「都照建議」). It takes the place of the answer of 2026-12-28 on test plans; the answer on merges stands.
+
+- **A smaller committee settles the test plans.** At most two sessions a ticket: one for the test plan, the wording of messages included, and
+  one for the pull request. At least one member runs the code, and at least one is not the chair's model.
+- **The master session settles** a confirmation of only one or two questions, and records it.
+- **The user is shown, in a few plain lines,** the rows that stop what used to succeed and the rows that delete or change a teacher's files.
