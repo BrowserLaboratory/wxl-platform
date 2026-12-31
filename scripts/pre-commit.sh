@@ -360,9 +360,9 @@ OWN_ENTRY=""
 # Set once the stash push may have started, with refs/stash as it was before.
 PUSH_STARTED=false
 before=""
-# The message the hook gives its stash; HK9 prints it. In front stands the mark of this run, the random part of its
-# folder's name: it tells the entry from one that another worktree's hook, or an earlier run, made on the same HEAD
-# (0012 D28).
+# STASH_SUBJECT is the message the hook gives its stash, and HK9 prints it. In front of STASH_WORDS stands the mark
+# of this run, the random part of its folder's name: it tells the entry from one that another worktree's hook, or an
+# earlier run, made on the same HEAD (0012 D28).
 STASH_WORDS='pre-commit: stash unstaged changes'
 STASH_SUBJECT="${WORK##*.} $STASH_WORDS"
 HEAD_ID=''
@@ -622,8 +622,8 @@ relay() {
 }
 
 # HK9: the push left no entry of the hook's, and what it may take is not all where it was. It prints two of the four
-# things that `own_entry` asks for, so that the teacher can tell this run's entry from anyone else's. The folder of the
-# copies is asked for, not their list: the list may be what is gone.
+# things that `own_entry` asks for, so that the teacher can tell this run's entry from any commit made without knowing
+# this run's mark (TB1). The folder of the copies is asked for, not their list: the list may be what is gone.
 say_taken() {
   local ending=" The hook has no copies of them."
   if [ -d "$WORK/raw" ]; then

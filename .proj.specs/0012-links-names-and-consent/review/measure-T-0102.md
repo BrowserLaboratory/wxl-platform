@@ -23,6 +23,10 @@
 - git 自己不會跳脫主旨裡的 ESC 與 CR（k）。`git show` 預設接分頁程式 `less`，在 pty 裡實測只剩顏色，清除整行的 ESC 沒有出來，CR 印成 `^M`。把分頁程式關掉的人會收到原樣。篩選的指令不接分頁程式，但只印兩個條件都對的。
 - 篩選的指令少掉 `^`、`<commit id>`、`$` 任一處，都會多留下外來的（分別是 j、c、l）。
 
+腳本量的是定案之前的草稿：篩選指令還比對上一代，`check` 要求主旨前面有 `: `，比訊息說的「ends with」嚴格。定稿的指令與字面的核對由 `tests/pre-commit-sh.test.ts` 的 A5～A9 測。腳本只能在 macOS 跑。
+
+安全審查時補量：`refs/stash` 不在或是亂碼，而 repository 裡有外來的標籤 `stash` 時，`git show` 與 `git stash apply` 都不接受 `stash@{0}`，什麼都沒有套用。換成老師本地有個分支叫 `stash` 時，`stash@{0}` 會解到那個分支，`git stash apply` 也收；這時 `git stash list` 是空的，不會叫老師用這個名稱，兩個條件也照樣要對。
+
 ## 沒有量
 
 Windows（Git Bash、PowerShell）；Linux 與 bash 5；真的 GitHub 上的 PR；`log.showSignature` 之類會讓 `git show` 多印東西的個人設定；真人照訊息做。

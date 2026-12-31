@@ -74,7 +74,7 @@
 
 | # | 測什麼 | 需求 | 案例與邊界 | 標記 |
 |---|---|---|---|---|
-| A1 | 全文與兩個值 | M1、M2、M5 | *`HK9`、`HK9_TEXT`、`expectHK9` 改成新字樣*。`HK9(...)` 回傳六行，`<subject>`、`<head>` 由測試自己算：`HEAD` 在 hook 執行前讀；識別碼取自假 `git` 記下的 `-m` 原文，不取自訊息；`calls()` 會把它換成 `<run>`，所以直接讀假 `git` 的紀錄檔。涵蓋有、無備份，各種結束碼與訊號，和 HK3 同時出現。60 個既有案例跟著改，**除了 HK9 的文字，其他斷言一個都不動**（M5）。mutation：`$STASH_SUBJECT` 改成 `$STASH_WORDS` | ★✎ |
+| A1 | 全文與兩個值 | M1、M2、M5 | *`HK9`、`HK9_TEXT`、`expectHK9` 改成新字樣*。`HK9(...)` 回傳六行，`<subject>`、`<head>` 由測試自己算：`HEAD` 在 hook 執行後讀（印 HK9 的那一次沒有 commit，所以相同；`HEAD` 真的移動的 A3 用執行前的值）；識別碼取自假 `git` 記下的 `-m` 原文，不取自訊息；`calls()` 會把它換成 `<run>`，所以直接讀假 `git` 的紀錄檔。涵蓋有、無備份，各種結束碼與訊號，和 HK3 同時出現。60 個既有案例跟著改，**除了 HK9 的文字，其他斷言一個都不動**（M5）。mutation：`$STASH_SUBJECT` 改成 `$STASH_WORDS` | ★✎ |
 | A2 | 訊息的值就是 entry 的值 | M1、M2 | *`expectHK9` 在 `refs/stash` 修好之後，用訊息裡的指令問最上面的 entry*：第一行以 `<subject>` 結尾，第二行以 `<head>` 開頭。有備份時，原本用資料夾名稱比對識別碼的斷言保留。mutation：`%P` 改成 `%p` | ★✎ |
 | A3 | 印的是 push 之前讀到的 `HEAD` | M1 | *假 `git` 在 push 前移動 `HEAD`*：`<head>` 是原來的，照訊息做時自己的 entry 不算符合、沒有套用，備份在。mutation：印的時候才問 `HEAD` | ★ |
 | A4 | 主旨前面的分支名稱 | M1、M2 | 回歸，［E］分支名稱含 shell 字元與中文、detached HEAD，各印一次 HK9，照訊息找得到自己的 | ★ |
@@ -82,7 +82,7 @@
 | A6 | K1、K2 的形狀 | M4 | ［E］*由另一個 repository 抓下來的分支，抓完刪掉*；K1：這次只有刪除、沒有備份，外來的改 `package.json`；K2：外來的只改說明頁、日期 2030 年。照訊息做：變更（刪除）回來，外來的內容沒有進來 | ★ |
 | A7 | 還在 `git stash list` 裡 | M4 | ［P］*別的程式的 entry 在最上面*（B1 的狀態）：照訊息對 `stash@{0}`、`stash@{1}` 各問一次，只有 `stash@{1}` 符合；套用之後變更回來，兩個 entry 都還在 | ★ |
 | A8 | 沒有自己的 entry | M4 | ［P］*push 什麼都沒收而印了 HK9，repository 裡有外來的*：沒有一個符合，什麼都不套用，檔案都在 | ★ |
-| A9 | README 的篩選指令 | M3、M4 | *在 A5 的 repository 執行，`SUBJECT` 換成訊息裡的主旨*：印出自己的；沒有識別碼、識別碼不同的不印；主旨全同而上一代不同的會印，由第 2 步擋下。另五個案例：缺一個 commit 物件；`i18n.logOutputEncoding=big5` 加中文分支名稱（自己設 UTF-8 語系）；`HEAD` 在 push 前被移動（印得出來，第 2 步判為不套用）；`SUBJECT` 沒換（不印）；`fsck` 沒有列出 commit（`git log` 改讀 `HEAD`，篩選後不印）。mutation：`^dangling commit` 換回 `.* commit`；拿掉第二個 `LC_ALL=C`；主旨改成固定字樣 | ★ |
+| A9 | README 的篩選指令 | M3、M4 | *在 A5 的 repository 執行，`SUBJECT` 換成訊息裡的主旨*：印出自己的；沒有識別碼、識別碼不同的不印；主旨全同而上一代不同的會印，由第 2 步擋下。另五個案例：缺一個 commit 物件；`i18n.logOutputEncoding=big5` 加中文分支名稱（自己設 UTF-8 語系）；`HEAD` 在 push 前被移動（印得出來，第 2 步判為不套用；寫在 A3 的測試裡）；`SUBJECT` 沒換（不印）；`fsck` 沒有列出 commit（`git log` 改讀 `HEAD`，篩選後不印）。code review 補：git 說中文（守住第一個 `LC_ALL=C`）。mutation：拿掉第一個 `LC_ALL=C`；`^dangling commit` 換回 `.* commit`；拿掉第二個 `LC_ALL=C`；主旨改成固定字樣 | ★ |
 | A10 | README 兩份寫的就是測過的指令 | M3 | *兩份的篩選指令逐字相同，就是 A9 執行的那一行；第 2 步都有 `git show` 那一條與不要省略 `<id>`；HK9 那一項裡沒有 `wxl-pre-commit.`、沒有 `%ci`*。只在上游執行（`realUpstreamDecision`，和 `sentence-map.test.ts` 相同），因為靶場會改寫自己的 README | ★ |
 
 共 10 列：★ 10 列（A4 是回歸）、✎ 3 列、⛔ 0、⚠ 0。
@@ -125,7 +125,7 @@ D28 的四個條件、hook 停下的時機、AC 都不改。`pre-commit.sh` 裡�
 
 ## 不由測試涵蓋
 
-Windows 與 PowerShell（`sed`、`grep` 不在；README 寫明用 bash 或 zsh）；知道識別碼之後才做的外來 commit（量測 g、h，兩個條件都對）；老師實際讀訊息時會不會看漏；代替老師 commit 的 agent（票的 Out of scope）；`log.showSignature` 等會讓 `git show` 多印東西的設定。
+Windows 與 PowerShell（`sed`、`grep` 不在；README 寫明用 bash 或 zsh）；知道識別碼之後才做的外來 commit（量測 g、h，兩個條件都對）；老師實際讀訊息時會不會看漏；代替老師 commit 的 agent（票的 Out of scope）；`log.showSignature` 等會讓 `git show` 多印東西的設定；git 沒有中文翻譯時（CI 多半如此）第一個 `LC_ALL=C`，沒有 UTF-8 語系時第二個（兩者在作者的 macOS 上都親眼看過變紅）；核對與套用之間別的 worktree 又 stash，`stash@{n}` 因此指到別的 entry。
 
 ## 順序
 
