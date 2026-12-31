@@ -1,7 +1,9 @@
 ---
 title: "合併前必讀 PR 的「待使用者決定」，PR 描述固定有這一節"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/29
 decided: 2026-12-28, the user chose to send it (relayed by the master session)
 ---
 

@@ -1,7 +1,9 @@
 ---
 title: "語言規則：准許 skill 與票的 Comments 使用台灣繁體中文"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/31
 decided: 2026-12-28, the user chose to send it (relayed by the master session)
 ---
 

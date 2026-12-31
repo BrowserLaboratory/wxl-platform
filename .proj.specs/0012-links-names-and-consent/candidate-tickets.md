@@ -2,7 +2,7 @@
 
 日期：2026-12-31。`main` 是 `ab336fdcf88fc89d206105eb3e5ff7efbfd64e2c`。
 
-這張表給使用者挑選要開哪幾張票。**2026-12-31 使用者決定七張都開，前三張排在下一次發布之前**（master session 轉述，原句「都照建議」）；票由下一個 PR 建立。原本散在各次會議底下的條目，拆開後是 57 件（前半 31、後半 26），全部在 `ab336fd` 重新查證；另外從票檔、規格與審查紀錄補進漏列的 18 件（前半 6、後半 12）。原本的寫法在 git 歷史裡（`git show ab336fd:.proj.specs/0012-links-names-and-consent/candidate-tickets.md`）。
+這張表給使用者挑選要開哪幾張票。**2026-12-31 使用者決定七張都開，前三張排在下一次發布之前**（master session 轉述，原句「都照建議」）；T-0102～T-0105 是維護票（`.proj.tickets/maintenance/`），其餘的草案在 [`_discovery/0013-follow-ups-of-0012/stage-1-input.md`](../_discovery/0013-follow-ups-of-0012/stage-1-input.md)，還沒有票號；哪一項到哪裡，看那份的第一張表。原本散在各次會議底下的條目，拆開後是 57 件（前半 31、後半 26），全部在 `ab336fd` 重新查證；另外從票檔、規格與審查紀錄補進漏列的 18 件（前半 6、後半 12）。原本的寫法在 git 歷史裡（`git show ab336fd:.proj.specs/0012-links-names-and-consent/candidate-tickets.md`）。
 
 - **嚴重度**：高＝會弄丟資料，或讓學生打不開；中＝會遇到，而且看不出原因；低＝少見、有明顯的補救，或只影響說明。
 - **依據**：「實測」是這次重做的，見 [`review/measure-close-out.md`](review/measure-close-out.md) 的 M 編號；「舊實測」是 epic 期間量過、這次只讀碼確認程式沒變；其餘是「讀碼」。

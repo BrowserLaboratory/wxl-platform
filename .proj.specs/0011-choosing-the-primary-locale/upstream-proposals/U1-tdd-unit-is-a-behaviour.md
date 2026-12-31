@@ -1,7 +1,9 @@
 ---
 title: "`/tdd` 的單位從「一個測試」改成「一個行為」"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/28
 decided: 2026-12-28, the user chose to send it (relayed by the master session)
 ---
 

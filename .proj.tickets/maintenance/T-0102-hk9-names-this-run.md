@@ -1,0 +1,109 @@
+---
+id: T-0102
+title: When the hook asks the teacher to look for a lost stash entry, it says which one is this commit's
+epic: maintenance
+status: todo
+blocked_by: []
+---
+
+## Context
+
+When the pre-commit hook does not find its own stash entry, HK9 sends the teacher to `git stash list` and
+`git fsck --no-reflogs` to look for an entry by the end of its subject. A pull request that the teacher once fetched can leave a commit there
+with the same subject, any date, and changes under `platform/` only. HK9 does not print what tells the two apart, although the hook
+holds both values: the whole subject (`STASH_SUBJECT`, `scripts/pre-commit.sh:367`) and the `HEAD` the entry was made on (`HEAD_ID`,
+`:922`). The teacher may apply the wrong one, and what it holds can run at the next `pnpm dev`, `pnpm build` or `git commit`.
+
+This is CH-1 of `.proj.specs/0012-links-names-and-consent/review/chain-analysis.md`, the one chain of epic 0012 that crosses a trust boundary
+(TB1), and C-40 of that epic's `candidate-tickets.md`. Measured on `ab336fd` (macOS, bash 3.2.57), K1 and K2 of
+`review/measure-chains.sh`: `git fsck` lists the foreign commit, HK9 names no mark, and `git stash apply` takes it with exit status 0. That a brief's `{{ }}` runs
+during the build was measured by T-0101. Nobody is known to have done this. Line numbers are those of `89c63b2`.
+
+`docs/agents/review.md` wants a ticket for such a chain before the epic is called done. The user chose on 2026-12-31 to open it, and to
+land it before the next release (relayed by the master session: 「都照建議」).
+
+**Why a maintenance ticket.** No rule changes: D28 already says what makes an entry the hook's own, and this prints two of its four
+conditions. But HK9 is a canonical string of spec 0012, so the cells below change with it. Both ways of filing it, with
+reasons, are in the Comments.
+
+## Maintenance plan (the requirement)
+
+- M1: HK9 prints this run's whole subject, the mark included, and the full id of the `HEAD` the entry was made on, with copies and without.
+- M2: HK9 says what makes a commit this run's: that very subject, and that `HEAD` as its first parent (`<id>^1`). One that fails either is
+  to be left alone. The advice to judge by date goes; the date is the author's to set.
+- M3: `README.md` and `README.en.md`, "commit 題目" / its counterpart, step 2 of the item on HK9, say the same and give a command that shows both. The way through the name
+  of the folder of copies goes.
+- M4: following the message and the README to the end finds the hook's own entry and leaves the commits of K1 and K2 alone. A commit that copies the subject's
+  ending, one with a mark of its own, one on another parent, and one dated later are cases.
+- M5: nothing else about HK9 changes: when it is printed, the exit status, what is kept and where.
+- M6: the cells of spec 0012 listed below are corrected in the same pull request, as revision 17.
+
+**The cells of spec 0012 that change** (`.proj.specs/0012-links-names-and-consent/`):
+
+| Cell | Change |
+|---|---|
+| `traceability.md`, "The hook (F3)", HK9 | the new text, word for word |
+| `traceability.md`, D28 | that the message prints the subject and the first parent |
+| `traceability.md`, L35 | HK9 names this run; a foreign commit with the same ending is in the inputs |
+| `traceability.md`, X-1 | what the README says after HK9 |
+| `traceability.md`, TB1, "What it does not protect" | what is left: a teacher who applies a commit that fails the two conditions |
+| `traceability.md` and `spec.en.md`, the revision notes; `spec.zh-TW.md`, `synced_from_sha` and its status line | revision 17 |
+
+AC-25 and the prose of `spec.en.md` need no change: they promise that the hook stops and says so.
+
+## Deliverable
+
+A teacher who meets HK9 can tell this commit's entry from every other by comparing two values the message prints.
+
+## Acceptance criteria
+
+- [ ] M1
+- [ ] M2
+- [ ] M3
+- [ ] M4
+- [ ] M5
+- [ ] M6
+
+## Files
+
+`scripts/pre-commit.sh` (`say_taken`), `tests/pre-commit-sh.test.ts` (`HK9_TEXT` and what uses it), `README.md`, `README.en.md`, and the spec
+files above. Before the plan is settled, search `tests/` and `create-wxl/test/` for what reads the two README files. T-0103 changes the same script and comes after.
+
+## Stage 8
+
+- **Surface** (ADR-0010, a command): real `git commit` in a terminal on a throwaway clone. K1 and K2 again, this time following the new message to
+  the end; T-0100's L35 run once more.
+- Not run on Windows (F6 of `.proj.specs/_discovery/0013-follow-ups-of-0012/stage-1-input.md`; T-0105 measures first).
+- **RP0 (a)–(c) apply**: `scripts/` and `tests/` change.
+
+## Test plan
+
+Settled at stage 5. The new wording and the rewritten cases of `HK9_TEXT` are marked. The wording is drafted in the plan, not in the code.
+HK9 is printed in the same cases as before, so no commit that succeeds today is stopped.
+
+## Out of scope
+
+- Naming the entry's own id: the hook does not know it, which is why it prints HK9.
+- What an agent does that commits for a teacher and meets HK9. No skill says that it stops there; nobody has run it. With M1 and M2 it has the same two values to compare.
+- The other candidates about the hook: T-0103, and F2 of the input for epic 0013.
+
+## 給使用者（zh-TW）
+
+**老師現在會遇到什麼**：commit 時，hook 偶爾會說「找不到自己存的變更」，請老師到 git 的清單裡找回來。清單裡可能混著別人的 PR 帶進來、名稱寫得一模一樣的東西。hook 沒有說哪一個才是這一次的，選錯了，別人的內容就進到靶場，之後可能被執行。很少見，但後果嚴重。
+
+**做完之後**：訊息直接印出這一次的完整名稱，以及它是從哪個 commit 存出來的。兩個都對得上才是自己的，其他的不要動。README 的步驟也跟著改。
+
+**排程**：排在下一次發布之前，不用等別的票。只改訊息與說明，hook 什麼時候停下、停下時做什麼都不變。
+
+## Comments
+
+### 2026-12-31 — 開票：為什麼是維護票
+
+使用者決定 CH-1 要先開票，epic 0012 才能宣告完成（master session 轉述，原句「都照建議」）。建檔的方式有兩種：
+
+| 做法 | 理由 | 代價 |
+|---|---|---|
+| **甲：維護票，票裡列出要改的規格格子（建議，已照這個建檔）** | 規則沒有變：怎麼認自己的 entry，D28 已經寫好，這張只是把其中兩個條件印出來。hook 停下的時機、結束碼與保留的東西都不變。改的格子數得完（上表）。修法只有幾行，又排在發布之前。前例：T-0064 用維護票修正 0005 的一處敘述 | HK9 是委員會兩次定稿的字樣，改它不會經過第 3 階段的對抗式審查。補救：字樣與 test plan 一起審，審的人至少有一位實際照訊息走完；規格升第 17 版，改了哪幾格列在 PR |
+| 乙：放進 epic 0013 | 所有字樣都經過 spec 與審查，規格不必在 epic 結束後再改 | 一個跨越信任邊界、已經重現的問題，要等第 1～4 階段走完才能修；發布跟著等。它也沒有設計問題要在第 1 階段問：要印哪兩個值已經確定 |
+
+什麼情況要改走乙：做的時候發現必須改 D28 的四個條件，或要改 hook 停下的時機。那就停下來問，不在這張票裡加規則。

@@ -1,7 +1,9 @@
 ---
 title: "traceability 的邊界固定列出檔案的狀態，以及 skill 每一題的回答"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/30
 decided: 2026-12-28, the user chose to send it (relayed by the master session)
 ---
 

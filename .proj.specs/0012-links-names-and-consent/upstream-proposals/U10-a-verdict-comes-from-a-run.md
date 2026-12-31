@@ -1,7 +1,9 @@
 ---
 title: "mutation 與判定腳本的結論只能來自執行；「同義」要證明"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/33
 decided: 2026-12-31, the user chose to send it (relayed by the master session)
 ---
 

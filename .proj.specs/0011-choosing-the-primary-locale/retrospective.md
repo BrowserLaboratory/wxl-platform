@@ -158,7 +158,7 @@ T-0084 也偏離，但形式不同：同一列的案例一起寫、一起看紅�
 
 ### 提給上游 harness-agile 的（這個 repo 不改）
 
-使用者決定先送 U1、U2、U5，之後又加上 U8、U9。五份提案稿在 `upstream-proposals/`，**都還沒有送出**；由 master 開 issue，內容先給使用者看過（見「PR #133 留下的四題」）。每份的 frontmatter `title` 是 issue 標題，frontmatter 以下是內文。
+使用者決定先送 U1、U2、U5，之後又加上 U8、U9。五份提案稿在 `upstream-proposals/`，**2026-12-31 已全部送出**，連結在各份的 frontmatter（本文其他地方寫的「還沒有送出」是當時的狀態）；由 master 開 issue，內容先給使用者看過（見「PR #133 留下的四題」）。每份的 frontmatter `title` 是 issue 標題，frontmatter 以下是內文。
 
 | # | 提案 | 依據 |
 |---|---|---|

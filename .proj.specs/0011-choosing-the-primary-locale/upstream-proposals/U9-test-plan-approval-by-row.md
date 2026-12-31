@@ -1,7 +1,9 @@
 ---
 title: "多 session 分工時，test plan 的核准可以分級"
 target: CXPhoenix/harness-agile
-status: draft, not sent
+status: sent
+sent: 2026-12-31, by the master session
+issue: https://github.com/CXPhoenix/harness-agile/issues/32
 decided: 2026-12-28, the user chose to send it (relayed by the master session)
 ---
 
