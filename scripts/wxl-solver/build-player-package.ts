@@ -77,7 +77,8 @@ export function extractDescription(indexMd: string): string {
 function renderMetaYaml(meta: PlayerPackageMeta): string {
   return [
     `base_url: "${meta.base_url}"`,
-    `flag_regex: "${meta.flag_regex}"`,
+    // As JSON: a backslash in a YAML string in double quotes has to be escaped.
+    `flag_regex: ${JSON.stringify(meta.flag_regex)}`,
     `turn_budget: ${meta.turn_budget}`,
     `verification_run_id: "${meta.verification_run_id}"`,
     '',

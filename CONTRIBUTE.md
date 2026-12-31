@@ -200,6 +200,8 @@ The content analysis reports two things. A **problem** fails L2, and the hook re
 
 `pnpm challenge:analyze` prints both and ends with exit status 0 whatever it found; `pnpm challenge:verify` is the gate.
 
+When L3 fails, the gate shows what Playwright printed: at most 80 lines of each of its two streams, from the beginning and the end. That can hold the flag, and so can the terminal's log, the output of `--json` and the conversation of an agent that reads it.
+
 ```bash
 # Default: L1 + L2 + L3
 pnpm challenge:verify <slug>

@@ -52,12 +52,12 @@ const va1 = (app: string, line: number, call: string): string =>
 const va2 = (file: string): string =>
   `${file} mentions localhost, 127.0.0.1 or 0.0.0.0. Nothing is wrong when that is part of the challenge; the app itself has no host to call.`
 
-interface FakeSpawnCall { cmd: string; args: string[] }
+interface FakeSpawnCall { cmd: string; args: string[]; cwd?: unknown }
 
 function makeFakeSpawn(plan: { [key: string]: { status: number; stdout?: string; stderr?: string } }) {
   const calls: FakeSpawnCall[] = []
-  const spawn = (cmd: string, args: string[]) => {
-    calls.push({ cmd, args })
+  const spawn = (cmd: string, args: string[], opts?: { cwd?: unknown }) => {
+    calls.push({ cmd, args, cwd: opts?.cwd })
     const key = args[0] ?? ''
     const outcome = plan[key] ?? { status: 0, stdout: '', stderr: '' }
     return {
@@ -127,8 +127,11 @@ describe('L2 layer (task 4.3)', () => {
     const result = await runVerify(parseVerifyArgs(['door-is-open', '--layers', 'L2']), runners)
     expect(result.results[0].status).toBe('pass')
     expect(formatHuman(result)).toContain('✓ L2 passed')
-    expect(calls.find((c) => c.args[0] === 'challenge:keygen')).toBeTruthy()
-    expect(calls.find((c) => c.cmd === 'wasm-tools' && c.args[0] === 'validate')).toBeTruthy()
+    // The challenge and the module too, not the commands' names alone (T-0104, M5).
+    expect(calls).toEqual([
+      { cmd: 'pnpm', args: ['challenge:keygen', 'door-is-open'], cwd: projectRoot },
+      { cmd: 'wasm-tools', args: ['validate', join(projectRoot, 'platform/public/challenge/door-is-open/runtime.wasm')], cwd: projectRoot },
+    ])
   })
 
   it('fails with explicit reason when keygen exits non-zero', async () => {

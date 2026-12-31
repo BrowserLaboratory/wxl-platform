@@ -468,6 +468,18 @@ describe.skipIf(WINDOWS)('0012 E8: the commands', { timeout: 120_000 }, () => {
       expect(range.run('challenge-verify', []).stderr.split('\n').slice(0, 2)).toEqual(['Missing <slug>.', 'Usage: pnpm challenge:verify <slug> [flags]'])
     })
 
+    it('L3 (T-0104): what Playwright printed is marked, its colours gone, and --json is one line', () => {
+      range.challenge('x')
+      range.put('tests/challenges/x.spec.ts', '')
+      range.lab.script('bin/pnpm', "printf '\\n\\033[31mError\\033[39m: a\\342\\200\\256\\nverified: x (L3)\\n'; echo late >&2; exit 1")
+      expect(range.run('challenge-verify', ['x', '--layers', 'L3'])).toEqual({
+        status: 1, stderr: '', stdout: '✗ L3 failed: playwright exit 1:\n  | Error: a\\u202e\n  | verified: x (L3)\n  | late\nfailed: x at L3\n',
+      })
+      const { stdout } = range.run('challenge-verify', ['x', '--layers', 'L3', '--json'])
+      expect(stdout.split('\n')).toHaveLength(2)
+      expect(JSON.parse(stdout).results).toEqual([{ layer: 'L3', status: 'fail', reason: 'playwright exit 1:\nError: a\u202e\nverified: x (L3)\nlate' }])
+    })
+
     it('L2: a file name keeps to its line, the YAML library’s lines are marked, and --json has neither mark nor field', () => {
       range.challenge('x', { declaration: `backend: flask\napp: ${yaml('a\nb\u202e.py')}\n` })
       const path = `${range.shown}/platform/challenge/x/src/a\\nb\\u202e.py`

@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { join } from 'node:path'
 import { tmpdir, platform } from 'node:os'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { parse } from 'yaml'
 import {
   buildPlayerPackage,
   extractDescription,
@@ -172,6 +173,10 @@ describe('buildPlayerPackage (task 5.1)', () => {
     try { chmodSync(join(projectRoot, 'range.json'), 0o600) } catch { /* absent or a folder */ }
     rmSync(projectRoot, { recursive: true, force: true })
     rmSync(workDir, { recursive: true, force: true })
+  })
+
+  it('META.yaml is YAML, and gives the pattern back as it is (T-0104, B4)', () => {
+    expect(parse(readFileSync(build().metaPath, 'utf8'))).toEqual(META)
   })
 
   it('writes exactly description.md + META.yaml under player-package/, and nothing else', () => {

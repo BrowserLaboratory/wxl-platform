@@ -18,7 +18,7 @@
  *   2  L4 inconclusive (run succeeded but no verdict — no other failure)
  */
 
-import { parseArgs } from 'node:util'
+import { parseArgs, stripVTControlCharacters } from 'node:util'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -296,6 +296,27 @@ const ANALYZE = 'analyze: '
 /** What a child printed, without the empty lines around it. Its first line keeps its beginning, which may be a mark. */
 const outputOf = (text: string | Buffer): string => String(text).replace(/^\s*\n/, '').trimEnd()
 
+/** How much of each of Playwright's two streams L3 shows: lines from either end, and characters of a line. */
+const SHOWN_LINES = 40
+const SHOWN_CHARACTERS = 300
+
+/**
+ * One stream of Playwright's output as L3's reason holds it (T-0104, M4): without the colour codes, which it prints
+ * into a pipe too, whatever the environment says, and cut, because a failed match prints the whole page.
+ */
+function shownOutput(stream: string | Buffer): string[] {
+  const text = outputOf(stripVTControlCharacters(String(stream)))
+  if (text === '') return []
+  const lines = text.split('\n')
+  const left = lines.length - 2 * SHOWN_LINES
+  const kept = left > 0 ? [...lines.slice(0, SHOWN_LINES), `… (${left} lines left out)`, ...lines.slice(-SHOWN_LINES)] : lines
+  return kept.map((line) => {
+    const characters = [...line]
+    const more = characters.length - SHOWN_CHARACTERS
+    return more > 0 ? `${characters.slice(0, SHOWN_CHARACTERS).join('')}… (${more} more characters)` : line
+  })
+}
+
 export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): LayerRunners {
   const projectRoot = deps.projectRoot ?? PROJECT_ROOT
   const spawn = deps.spawn ?? ((cmd, args, opts) => spawnSync(cmd, args, { encoding: 'utf8', ...opts }))
@@ -373,14 +394,18 @@ export function makeDefaultRunners(deps: Partial<DefaultRunnerDeps> = {}): Layer
       const playwright = spawn(
         'pnpm',
         ['exec', 'playwright', 'test', `tests/challenges/${slug}.spec.ts`],
-        { cwd: projectRoot, encoding: 'utf8' },
+        // Node's own limit is 1 MiB; past it the child is stopped and its output is lost.
+        { cwd: projectRoot, encoding: 'utf8', maxBuffer: 64 * 2 ** 20 },
       )
       if (playwright.error) {
         return { layer: 'L3', status: 'fail', reason: `playwright spawn error: ${playwright.error.message}`, isRelayed: true }
       }
       if ((playwright.status ?? 1) !== 0) {
-        const stderr = String(playwright.stderr).trim().split('\n').slice(-3).join(' | ')
-        return { layer: 'L3', status: 'fail', reason: `playwright exit ${playwright.status}: ${stderr || 'see stdout'}`, isRelayed: true }
+        // Why a test failed is on stdout, why the server did not start on stderr.
+        const output = [...shownOutput(playwright.stdout), ...shownOutput(playwright.stderr)]
+        const ended = playwright.status === null ? 'playwright ended without an exit status' : `playwright exit ${playwright.status}`
+        const reason = output.length > 0 ? `${ended}:\n${output.join('\n')}` : `${ended}, with no output to show`
+        return { layer: 'L3', status: 'fail', reason, isRelayed: true }
       }
       return { layer: 'L3', status: 'pass', reason: null }
     },

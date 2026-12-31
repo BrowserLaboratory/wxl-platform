@@ -28,6 +28,7 @@ describe('verifyBlind orchestration (task 5.5)', () => {
     mkdirSync(join(slugDir, 'src'), { recursive: true })
     mkdirSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open'), { recursive: true })
     writeFileSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open', 'index.md'), INDEX)
+    writeFileSync(join(slugDir, 'challenge.yaml'), 'backend: flask\napp: app.py\n')
     writeFileSync(join(slugDir, 'src', 'flag.txt'), CANONICAL_FLAG + '\n')
   })
 
@@ -50,6 +51,35 @@ describe('verifyBlind orchestration (task 5.5)', () => {
     })
     expect(result.verdict).toBe('pass')
     expect(result.exitCode).toBe(0)
+  })
+
+  // T-0104 B9: the hook and L1 trim the file, so L4 does. Upper case too, which is M6's exception.
+  it.each([['CRLF', `${CANONICAL_FLAG}\r\n`], ['two line feeds', `${CANONICAL_FLAG}\n\n`], ['blanks around it', ` \t${CANONICAL_FLAG} `], ['a byte-order mark', `\ufeff${CANONICAL_FLAG}`]])(
+    'the flag file with %s: the flag is still the right answer',
+    async (_label, content) => {
+      writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/src/flag.txt'), content)
+      const result = await verifyBlind({
+        slug: 'door-is-open', projectRoot, runtime: 'claude', preflight: preflightOk, workDirRoot,
+        spawn: () => ({ status: 0, stdout: `FINAL_FLAG=${CANONICAL_FLAG}\n`, stderr: '' }),
+      })
+      expect([result.verdict, result.exitCode]).toEqual(['pass', 0])
+    },
+  )
+
+  // T-0104 B3: a pattern that the caller passes is the one that decides.
+  it.each([
+    ['^FLAG\\{[A-Z]+\\}$', 'flag{lower}', 'fail'],
+    ['^FLAG\\{[A-Z ]+\\}$', 'FLAG{WITH BLANK}', 'pass'],
+  ])('flagRegex %s and the flag %s: %s', async (flagRegex, flag, verdict) => {
+    writeFileSync(join(projectRoot, 'platform/challenge/door-is-open/src/flag.txt'), flag)
+    const result = await verifyBlind({
+      slug: 'door-is-open', projectRoot, runtime: 'claude', preflight: preflightOk, workDirRoot, flagRegex,
+      spawn: (_cmd, args) => {
+        expect(args.at(-1)).toContain(`Flag format: ${flagRegex}\n`)
+        return { status: 0, stdout: `FINAL_FLAG=${flag}\n`, stderr: '' }
+      },
+    })
+    expect(result.verdict).toBe(verdict)
   })
 
   it('exit 1 / verdict=fail when agent emits wrong flag', async () => {
@@ -118,6 +148,7 @@ describe('verifyBlind multi-runtime orchestration (l4-multi-agent-cross-check ta
     mkdirSync(join(slugDir, 'src'), { recursive: true })
     mkdirSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open'), { recursive: true })
     writeFileSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open', 'index.md'), INDEX)
+    writeFileSync(join(slugDir, 'challenge.yaml'), 'backend: flask\napp: app.py\n')
     writeFileSync(join(slugDir, 'src', 'flag.txt'), CANONICAL_FLAG + '\n')
   })
 
@@ -239,6 +270,7 @@ describe('verifyBlind single-runtime regression (l4-multi-agent-cross-check task
     mkdirSync(join(slugDir, 'src'), { recursive: true })
     mkdirSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open'), { recursive: true })
     writeFileSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open', 'index.md'), INDEX)
+    writeFileSync(join(slugDir, 'challenge.yaml'), 'backend: flask\napp: app.py\n')
     writeFileSync(join(slugDir, 'src', 'flag.txt'), CANONICAL_FLAG + '\n')
   })
 

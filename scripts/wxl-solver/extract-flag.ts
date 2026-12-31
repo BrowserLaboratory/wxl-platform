@@ -68,19 +68,19 @@ export function compareToCanonical(
   if (extracted !== canonical) {
     return {
       verdict: 'fail',
-      reason: `extracted flag does not byte-match platform/challenge/<slug>/src/flag.txt`,
+      reason: "extracted flag does not match the value in the challenge's flag file",
     }
   }
   return { verdict: 'pass', reason: 'flag matched canonical value' }
 }
 
 /**
- * Convenience: read the canonical flag for a slug, trim trailing newline only.
+ * Convenience: read the canonical flag for a slug, trimmed as validation and the display copy trim it.
  */
 export function readCanonicalFlag(projectRoot: string, slug: string): string {
   const flagPath = `${projectRoot}/platform/challenge/${slug}/src/flag.txt`
   if (!existsSync(flagPath)) {
     throw new Error(`canonical flag.txt not found at ${flagPath}`)
   }
-  return readFileSync(flagPath, 'utf8').replace(/\n$/, '')
+  return readFileSync(flagPath, 'utf8').trim()
 }

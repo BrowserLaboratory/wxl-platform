@@ -29,6 +29,7 @@ describe('verifyBlind cleanup (task 5.8)', () => {
     mkdirSync(join(slugDir, 'src'), { recursive: true })
     mkdirSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open'), { recursive: true })
     writeFileSync(join(projectRoot, 'platform', 'zh-TW', 'challenge', 'door-is-open', 'index.md'), INDEX)
+    writeFileSync(join(slugDir, 'challenge.yaml'), 'backend: flask\napp: app.py\n')
     writeFileSync(join(slugDir, 'src', 'flag.txt'), CANONICAL_FLAG)
   })
 
