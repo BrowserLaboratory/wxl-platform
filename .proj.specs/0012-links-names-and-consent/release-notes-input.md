@@ -50,7 +50,7 @@
 | 5 | **wxl-fork-init 單獨問換主語系的代價**，回答 `accept` 才繼續；替靶場改名時、或先前改過名的靶場，它不換主語系，請老師照 README（補） | 用 agent 換主語系時多一題 | T-0098 |
 | 6 | wxl-verify、wxl-create 不會因為 `localhost` 或 git 的忽略規則自己改檔案；寫入路徑被擋時停下轉告（補） | 不用 | T-0096、T-0101 |
 
-## 發布前要決定，會改變這份材料的事
+## 會改變這份材料的事
 
-- 候選票 1（改過名的靶場）、2（commit 不弄丟檔案）、3（小寫的 flag）若排在發布之前，要補進來：見 [`candidate-tickets.md`](candidate-tickets.md)。
+- 候選票 1（改過名的靶場）、2（commit 不弄丟檔案）、3（小寫的 flag）已決定排在發布之前（2026-12-31），做完要補進來：見 [`candidate-tickets.md`](candidate-tickets.md)。
 - 「補」的各項取自票檔與 test plan，沒有在既有的靶場上逐一重做升級。

@@ -2,6 +2,7 @@
 title: "只改文件或 skill 的票，也要先找出讀那些檔的測試，並在開 PR 之前跑整套"
 target: CXPhoenix/harness-agile
 status: draft, not sent
+decided: 2026-12-31, the user chose to send it (relayed by the master session)
 ---
 
 > 來自 [wxl-platform](https://github.com/BrowserLaboratory/wxl-platform)（採用 harness-agile 的專案）一個 epic 的回顧。證據的連結固定在 `ab336fd`。

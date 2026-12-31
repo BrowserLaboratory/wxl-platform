@@ -4,7 +4,7 @@
 
 範圍：從 spec 的 PR 開啟（#138，2026-12-29T03:00:45Z）到 T-0098 的落地紀錄（#157，2026-12-30T15:41:10Z）。`T-00NN:行` 指 `.proj.tickets/0012-links-names-and-consent/` 裡那張票，行號以 `ab336fd` 為準；「第 N 次」指委員會會議，決議在 `committee/sessionN/decision-N.md`；沒寫資料夾的檔名在 `review/` 底下。標「**master 陳述**」的，來源是 master session 的轉述或交辦。
 
-**等使用者決定的事在[最後一節](#等使用者決定的事)。**
+**四題都在 2026-12-31 回答了，見[最後一節](#使用者的回答2026-12-31)。epic 0012 還沒有宣告完成：要等 CH-1 有票。**
 
 ## 結果
 
@@ -157,7 +157,7 @@
 | T-0097 | 9 種誤判成同義 | 採用，U10 | 三張票都發生 |
 | T-0097 | 判定憑推論改掉，沒有重跑 | 合併到 U10 | 同一條規則 |
 | T-0097 | 測失敗時，那個失敗要是唯一的失敗 | 採用，寫進候選票 2 的驗收 | 正好是同一段程式 |
-| T-0097 | 盤點出口要看平台的訊息帶出什麼 | 採用，寫進 ADR 草案 | 之後新增指令都會遇到 |
+| T-0097 | 盤點出口要看平台的訊息帶出什麼 | 採用，寫進 ADR-0012 | 之後新增指令都會遇到 |
 | T-0097 | 沒有列全會變紅的既有測試 | 合併到 U11 | 同一個原因 |
 | T-0097 | commit 沒有照條件切開 | 不採用 | squash 之後看不到，不值得訂規則 |
 | T-0098 | 判定腳本先寫樣本再寫判定（兩條） | 合併到 U10 | 同一條規則 |
@@ -182,13 +182,13 @@
 | T-0101 | 自己造成兩次錯誤的紀錄 | 採用，第 8 點 | |
 | T-0101 | 合在一起的 CI 步驟弄壞固定指令的測試 | 合併到 U11 | |
 
-## 草案與提案（都還沒有生效）
+## ADR 與提案
 
 | 檔案 | 內容 |
 |---|---|
-| [`adr-drafts/outside-text-is-escaped-at-the-exit.md`](adr-drafts/outside-text-is-escaped-at-the-exit.md) | 印外來文字的四條規則，之後新增指令時照做 |
-| [`upstream-proposals/U10-a-verdict-comes-from-a-run.md`](upstream-proposals/U10-a-verdict-comes-from-a-run.md) | mutation 與判定腳本的結論只能來自執行 |
-| [`upstream-proposals/U11-find-the-tests-that-pin-a-text.md`](upstream-proposals/U11-find-the-tests-that-pin-a-text.md) | 改文字之前找出釘住它的測試，開 PR 之前跑整套 |
+| [ADR-0012](../../docs/adr/0012-outside-text-is-escaped-at-the-exit.md)，2026-12-31 收下 | 印外來文字的四條規則，之後新增指令時照做。沒有另外加連結：`docs/agents/domain.md` 已要求動手前讀相關的 ADR，ADR-0011 也是如此 |
+| [`upstream-proposals/U10-a-verdict-comes-from-a-run.md`](upstream-proposals/U10-a-verdict-comes-from-a-run.md) | mutation 與判定腳本的結論只能來自執行。同意送出，還沒有送 |
+| [`upstream-proposals/U11-find-the-tests-that-pin-a-text.md`](upstream-proposals/U11-find-the-tests-that-pin-a-text.md) | 改文字之前找出釘住它的測試，開 PR 之前跑整套。同意送出，還沒有送 |
 
 epic 0011 的五份（U1、U2、U5、U8、U9）使用者 2026-12-28 已同意送，到 2026-12-31 上游還沒有對應的 issue（`gh issue list -R CXPhoenix/harness-agile --state all` 只有 #27，是別的事）。
 
@@ -203,7 +203,7 @@ OPEN-QUESTIONS：OQ-024 的狀態改成 `resolved`；OQ-009、OQ-020、OQ-039、
 
 ## 等使用者決定的事
 
-四題。都可以只回「照建議」，或寫哪一題要改。
+以下是提問當時的內容，回答在下一節。
 
 | # | 問題 | 選項與代價 | 建議 |
 |---|---|---|---|
@@ -213,3 +213,16 @@ OPEN-QUESTIONS：OQ-024 的狀態改成 `resolved`；OQ-009、OQ-020、OQ-039、
 | 4 | **收不收 ADR 草案，並把 U10、U11 連同先前同意的五份一起送到上游？** | **A** 都收、都送：每個 issue 送出之前，內容照先前的約定先給你看。**B** 只收 ADR，上游先不送。**C** 都不收：規則只留在 0012 的規格與這份回顧 | **A** |
 
 OQ-041 裡「合併由 master 代做」的答案沒有期限，所以沒有列題；要改的話請一併說。
+
+## 使用者的回答（2026-12-31）
+
+由 master session 轉述，不是使用者直接在這個 session 說的。master 最後問：「四題都照建議（選 A）嗎？」，之後又以簡短版列過同樣四項。使用者的原句：「都照建議」。
+
+| # | 選了 | 落點 |
+|---|---|---|
+| 1 | A：CH-1 要先開票，epic 才能宣告完成；不必等它做完 | [`review/chain-analysis.md`](review/chain-analysis.md) 的結論；票由下一個 PR 建立 |
+| 2 | A：七張都開，前三張排在下一次發布之前 | [`candidate-tickets.md`](candidate-tickets.md)；票檔與下一個 epic 的輸入由下一個 PR 建立 |
+| 3 | A：縮小的委員會 | OQ-041 |
+| 4 | A：ADR 收下；U10、U11 連同先前同意的五份一起送 | [ADR-0012](../../docs/adr/0012-outside-text-is-escaped-at-the-exit.md)；兩份提案稿的 frontmatter。都還沒有送出：內容由 master 先給使用者看過才送 |
+
+**epic 0012 還沒有宣告完成。** `docs/agents/review.md` 要求跨越信任邊界的鏈先有票；建立 CH-1 那張票的 PR 合併時，才在這裡寫下宣告。

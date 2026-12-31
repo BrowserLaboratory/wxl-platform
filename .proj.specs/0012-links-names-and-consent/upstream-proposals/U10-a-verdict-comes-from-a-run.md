@@ -2,6 +2,7 @@
 title: "mutation 與判定腳本的結論只能來自執行；「同義」要證明"
 target: CXPhoenix/harness-agile
 status: draft, not sent
+decided: 2026-12-31, the user chose to send it (relayed by the master session)
 ---
 
 > 來自 [wxl-platform](https://github.com/BrowserLaboratory/wxl-platform)（採用 harness-agile 的專案）一個 epic 的回顧。證據的連結固定在 `ab336fd`。

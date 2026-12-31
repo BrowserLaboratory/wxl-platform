@@ -1709,6 +1709,13 @@ which rows; this entry is the user's later word. It closes when upstream's answe
 **Revisit when.** `CXPhoenix/harness-agile` accepts or declines U9, or the user changes either answer.
 
 **Update on 2026-12-31 (epic 0012 close-out).** The test plans of epic 0012 were settled by the committee, or by the master session on its
-resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. What holds for the
-next one is question 3 of `.proj.specs/0012-links-names-and-consent/retrospective.md`; until the user answers it, the answers of
-2026-12-28 stand. U9 has not been sent, so upstream has not answered.
+resolution, and every pull request was merged by the master session. The answer of 2026-12-29 ends with that epic. U9 has not been sent, so
+upstream has not answered.
+
+**Decided on 2026-12-31 for the next epic** (question 3 of `.proj.specs/0012-links-names-and-consent/retrospective.md`, option A, relayed by the
+master session; 「都照建議」). It takes the place of the answer of 2026-12-28 on test plans; the answer on merges stands.
+
+- **A smaller committee settles the test plans.** At most two sessions a ticket: one for the test plan, the wording of messages included, and
+  one for the pull request. At least one member runs the code, and at least one is not the chair's model.
+- **The master session settles** a confirmation of only one or two questions, and records it.
+- **The user is shown, in a few plain lines,** the rows that stop what used to succeed and the rows that delete or change a teacher's files.
