@@ -2,7 +2,7 @@
 id: T-0102
 title: When the hook asks the teacher to look for a lost stash entry, it says which one is this commit's
 epic: maintenance
-status: todo
+status: processing
 blocked_by: []
 ---
 
