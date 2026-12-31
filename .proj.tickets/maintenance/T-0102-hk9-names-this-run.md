@@ -2,7 +2,7 @@
 id: T-0102
 title: When the hook asks the teacher to look for a lost stash entry, it says which one is this commit's
 epic: maintenance
-status: processing
+status: review
 blocked_by: []
 ---
 
@@ -57,12 +57,12 @@ A teacher who meets HK9 can tell this commit's entry from every other by compari
 
 ## Acceptance criteria
 
-- [ ] M1
-- [ ] M2
-- [ ] M3
-- [ ] M4
-- [ ] M5
-- [ ] M6
+- [x] M1
+- [x] M2
+- [x] M3
+- [x] M4
+- [x] M5
+- [x] M6
 
 ## Files
 
@@ -79,6 +79,7 @@ files above. Before the plan is settled, search `tests/` and `create-wxl/test/` 
 ## Test plan
 
 Settled at stage 5. The new wording and the rewritten cases of `HK9_TEXT` are marked. The wording is drafted in the plan, not in the code.
+The plan: `docs/reviews/test-plan-T-0102.md`; the resolution: `docs/reviews/T-0102-committee-1.md`.
 HK9 is printed in the same cases as before, so no commit that succeeds today is stopped.
 
 ## Out of scope
@@ -107,3 +108,22 @@ HK9 is printed in the same cases as before, so no commit that succeeds today is 
 | 乙：放進 epic 0013 | 所有字樣都經過 spec 與審查，規格不必在 epic 結束後再改 | 一個跨越信任邊界、已經重現的問題，要等第 1～4 階段走完才能修；發布跟著等。它也沒有設計問題要在第 1 階段問：要印哪兩個值已經確定 |
 
 什麼情況要改走乙：做的時候發現必須改 D28 的四個條件，或要改 hook 停下的時機。那就停下來問，不在這張票裡加規則。
+
+### 2026-12-31 — 實作
+
+- 委員會第一次決議（`docs/reviews/T-0102-committee-1.md`）核准 test plan、定稿字樣。沒有改 D28 的四個條件與 hook 停下的時機，所以照維護票做。
+- 規格多改一格 X21，這張票開票時沒有列（決議 Q6）。README 多了一行篩選指令，M3 沒有預期（決議 Q3）。
+- 紀錄：`review/measure-T-0102.md`、`code-review-T-0102.md`、`security-T-0102.md`、`stage-8-T-0102.md`、`disposition-revision-17.md`（都在 `.proj.specs/0012-links-names-and-consent/review/`）。
+
+**Coverage report**
+
+| Seam | Tests | Measured coverage | Acceptance criterion | Uncovered, and why |
+|---|---|---|---|---|
+| S5，hook | 60 個既有案例改用新字樣，`expectHK9` 另外用訊息的指令問 entry；A3、A4 | 印 HK9 的每一個案例都比對六行全文與兩個值 | M1、M2、M5 | Windows |
+| S5，照訊息做 | A5～A8 | 九種外來的 commit、K1 與 K2 的形狀、還在清單裡、沒有自己的 | M2、M4 | 知道識別碼之後才做的 commit：TB1 |
+| S5，README 的指令 | A9 五個案例、A10 | 缺 commit 物件、big5、git 說中文、`SUBJECT` 沒換、沒有懸空 commit、兩份相同 | M3、M4 | CI 的 git 沒有中文翻譯時略過那一例 |
+| 規格 | 用程式比對字樣 | HK9 在 hook、測試、規格逐字相同 | M6 | — |
+
+`npx vitest run tests/pre-commit-sh.test.ts -t "T-0102"` 重現新案例。沒有量行或分支的覆蓋率：bash 沒有接工具。
+
+mutation（在副本各改一處）：主旨只印固定字樣、印的時候才問 `HEAD`、`%P` 改成 `%p`、篩選指令拿掉第一個或第二個 `LC_ALL=C`、`^dangling commit` 換回 `.* commit`、主旨換成固定字樣、核對只看主旨、核對只看上一代：九種全部變紅。舊的 hook 上，當時的 12 個新案例全部變紅。
